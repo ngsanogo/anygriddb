@@ -71,7 +71,7 @@ function fingerprintOf(
   format: SealFormat = SEAL_FORMAT,
 ) {
   return createHash("sha256")
-    .update(`anygriddb-seal-${String(format)}\n${sealText(values)}`)
+    .update(`tableurdb-seal-${String(format)}\n${sealText(values)}`)
     .digest("hex");
 }
 
@@ -220,7 +220,7 @@ export async function attachExternalStatuses(
   const first = firstOf(await statesOf(db, table.id));
   for (const row of rows) {
     const state = found.get(row.id);
-    row.ag_status = state?.status ?? first;
+    row.tableurdb_status = state?.status ?? first;
     const drift = storedDrift(state?.drift);
     if (!state || !drift || !state.driftAt) continue;
     const sealed = (state.sealed ?? {}) as Record<string, unknown>;
@@ -447,7 +447,7 @@ async function queueStatusEvent(
     tableId: input.table.id,
     event: "status",
     rowId: input.rowId,
-    columns: ["ag_status"],
+    columns: ["tableurdb_status"],
     actorId: input.userId,
     source: input.source.slice(0, 100),
     ...(input.depth > 0 ? { depth: input.depth } : {}),

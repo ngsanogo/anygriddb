@@ -425,7 +425,6 @@ async function localAuthority(
       commonName: COMMON_NAMES[kind],
       names,
       key: createPrivateKey(key),
-      again: certText,
     });
     await writeAtomic(join(dir, `${kind}.crt`), renewed.cert, 0o644);
     await writeNames(dir, kind, names);
@@ -482,6 +481,7 @@ async function localTls(settings: TlsSettings, log: Log): Promise<TlsState> {
         cert: authority.issued.cert,
         key: createPrivateKey(authority.issued.key),
         publicKey: authority.cert.publicKey,
+        commonName: AUTHORITY_NAME,
       },
     });
     await writeAtomic(
@@ -790,6 +790,7 @@ export async function issueServiceCertificates(
     cert: authority.issued.cert,
     key: createPrivateKey(authority.issued.key),
     publicKey: authority.cert.publicKey,
+    commonName: COMMON_NAMES["internal-authority"],
   };
   await mkdir(out, { recursive: true, mode: 0o755 });
   for (const service of services) {

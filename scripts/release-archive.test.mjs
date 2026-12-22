@@ -29,7 +29,7 @@ describe("the archive of a release", () => {
   const read = (...path) => readFile(join(install, ...path), "utf8");
 
   before(async () => {
-    dir = await mkdtemp(join(tmpdir(), "ag-archive-"));
+    dir = await mkdtemp(join(tmpdir(), "tableurdb-archive-"));
     const bytes = execFileSync(script, [image], { maxBuffer: 16 * 1024 ** 2 });
     execFileSync("tar", ["-xz", "-C", dir], { input: bytes });
     install = join(dir, "tableurdb");

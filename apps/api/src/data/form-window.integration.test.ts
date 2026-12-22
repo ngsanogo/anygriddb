@@ -131,7 +131,9 @@ describe("the time a form's public link takes answers", () => {
     await app.register(cookie);
     await registerAttachmentRoutes(app, {
       db,
-      files: new DiskStore(await mkdtemp(join(tmpdir(), "ag-form-window-"))),
+      files: new DiskStore(
+        await mkdtemp(join(tmpdir(), "tableurdb-form-window-")),
+      ),
       encryptionKey: env.AUTH_ENCRYPTION_KEY,
       uploads: uploadSlots(4),
     });

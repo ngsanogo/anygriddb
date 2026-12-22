@@ -68,9 +68,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # From 0.32.0 on: the schema began anew there (ADR 0222).
           versions="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 3 \
             --exclude-drafts --exclude-pre-releases --json tagName \
-            --jq '[.[].tagName | ltrimstr("v")] | tostring')"
+            --jq '[.[].tagName | ltrimstr("v")
+              | select((split(".") | map(tonumber)) >= [0, 32, 0])] | tostring')"
           echo "Upgrades from: $versions"
           echo "versions=$versions" >> "$GITHUB_OUTPUT"
 
@@ -416,7 +418,7 @@ jobs:
             fi
           done
           # The upgrade may be skipped for one reason: this repository has
-          # published no release yet, so there is none to upgrade from. A
+          # published no release of 0.32.0 or later to upgrade from. A
           # build that failed leaves the list empty, not "[]", and fails
           # above.
           if [ "$UPGRADE" = "skipped" ] && [ "$VERSIONS" = "[]" ]; then

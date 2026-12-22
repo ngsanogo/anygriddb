@@ -195,7 +195,7 @@ type OwnValue = {
 
 /** A layer's subquery, which its values are read from. */
 function ownLayer(layer: number): string {
-  return `ag_own_${String(layer)}`;
+  return `tableurdb_own_${String(layer)}`;
 }
 
 /** A value as the fields after it read it. */
@@ -203,8 +203,8 @@ function ownRef(value: OwnValue): string {
   return `${quoteIdent(ownLayer(value.layer))}.${quoteIdent(value.name)}`;
 }
 
-/** What reads a value names: `"ag_own_<layer>"."ag_own_<kind><n>"`. */
-const OWN_REF = /"ag_own_\d+"\."ag_own_[ve]\d+"/g;
+/** What reads a value names: `"tableurdb_own_<layer>"."tableurdb_own_<kind><n>"`. */
+const OWN_REF = /"tableurdb_own_\d+"\."tableurdb_own_[ve]\d+"/g;
 
 /** The registry where `table`, read as `alias`, is the page's own. */
 function ownOf(
@@ -257,7 +257,7 @@ function makeOwn(
   if (!typed || deepest === undefined) return undefined;
   own.made += 1;
   return {
-    name: `ag_own_${prefix}${String(own.made)}`,
+    name: `tableurdb_own_${prefix}${String(own.made)}`,
     layer: deepest + 1,
     sql: typed.sql,
     typed,
@@ -588,7 +588,7 @@ function linkedRead(
   if (!set) {
     linked.stamp += 1;
     set = {
-      name: `ag_linked_${String(linked.sets.length)}`,
+      name: `tableurdb_linked_${String(linked.sets.length)}`,
       alias: nextAlias(ctx),
       link,
       target,
@@ -4321,17 +4321,17 @@ function compileCall(
     case "autonumber":
       return number(
         d.name === "postgres"
-          ? `${systemSql(table, alias, "ag_seq")}::numeric`
-          : systemSql(table, alias, "ag_seq"),
+          ? `${systemSql(table, alias, "tableurdb_seq")}::numeric`
+          : systemSql(table, alias, "tableurdb_seq"),
       );
     case "created_time":
       return {
-        sql: systemSql(table, alias, "ag_created_at"),
+        sql: systemSql(table, alias, "tableurdb_created_at"),
         kind: "datetime",
       };
     case "last_modified_time":
       return {
-        sql: systemSql(table, alias, "ag_updated_at"),
+        sql: systemSql(table, alias, "tableurdb_updated_at"),
         kind: "datetime",
       };
     case "array_join": {

@@ -135,7 +135,7 @@ export async function purgeAuthEvents(
   retentionDays: InstanceSettings["authRetentionDays"],
 ): Promise<number> {
   const { rows } = await sql<{ gone: number }>`
-    select gone from ag_purge_auth_events(${retentionDays}::int, now())
+    select gone from tableurdb_purge_auth_events(${retentionDays}::int, now())
   `.execute(db);
   const gone = rows[0]?.gone ?? 0;
   // The purge wrote its own event on the trail, for the collectors too.

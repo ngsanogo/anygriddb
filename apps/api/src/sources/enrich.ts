@@ -23,14 +23,14 @@ import { sourcePools } from "./pools.js";
 
 /** The side table of an exposed table: a name only TableurDB uses. */
 function sideTableName(tableId: string): string {
-  return `ag_t_${tableId.replace(/-/g, "")}`;
+  return `tableurdb_t_${tableId.replace(/-/g, "")}`;
 }
 
 /** A side column's name, apart from every client column's. */
 function sideColumnName(field: string, taken: ReadonlySet<string>): string {
-  let name = `ag_${field}`.slice(0, 60);
+  let name = `tableurdb_${field}`.slice(0, 60);
   for (let suffix = 2; taken.has(name.toLowerCase()); suffix += 1) {
-    name = `ag_${field}`.slice(0, 56) + `_${String(suffix)}`;
+    name = `tableurdb_${field}`.slice(0, 56) + `_${String(suffix)}`;
   }
   return name;
 }

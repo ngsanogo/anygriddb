@@ -16577,8 +16577,8 @@ msgid "The role of the group {group} on {where} ({role}) lasts until {day}"
 msgstr "The role of the group {group} on {where} ({role}) lasts until {day}"
 
 #: components/admin/health-tab.tsx
-msgid "The role that owns TableurDB's tables in PostgreSQL is a superuser, as a volume made before the role was limited keeps it. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role."
-msgstr "The role that owns TableurDB's tables in PostgreSQL is a superuser, as a volume made before the role was limited keeps it. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role."
+msgid "The role that owns TableurDB's tables in PostgreSQL is a superuser. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role."
+msgstr "The role that owns TableurDB's tables in PostgreSQL is a superuser. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role."
 
 #: components/admin/reviews-tab.tsx
 msgid "The roles of Administration too: support, auditors, account and source managers"

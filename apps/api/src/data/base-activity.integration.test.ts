@@ -372,8 +372,8 @@ describe("a base's activity", () => {
   it("tells rows moved by hand apart from rows changed", async () => {
     const { base, id, rows } = await sevenRows("Moved");
     await edited(id, { minute: 2 }, rows, (index) => [
-      { name: `Row ${index}`, ag_position: index },
-      { name: `Row ${index}`, ag_position: index + 10 },
+      { name: `Row ${index}`, tableurdb_position: index },
+      { name: `Row ${index}`, tableurdb_position: index + 10 },
     ]);
     await edited(id, { minute: 2, tenth: 10 }, rows.slice(0, 1), () => [
       { name: "Row 0" },

@@ -104,14 +104,9 @@ ENV STORAGE_PATH=/data/files
 # here when the operator brings none.
 ENV TLS_DIR=/data/tls
 # Operator commands: `docker compose exec app tableurdb storage migrate …`.
-# Under the product's former name too, for one version (ADR 0222): what an
-# operator scheduled goes on, and says so.
 RUN printf '#!/bin/sh\nexec node --enable-source-maps /app/apps/api/dist/cli.js "$@"\n' \
       > /usr/local/bin/tableurdb \
-    && chmod 755 /usr/local/bin/tableurdb \
-    && printf '#!/bin/sh\necho "anygriddb is now tableurdb: this name goes with the next minor version." >&2\nexec tableurdb "$@"\n' \
-      > /usr/local/bin/anygriddb \
-    && chmod 755 /usr/local/bin/anygriddb
+    && chmod 755 /usr/local/bin/tableurdb
 # The image's `node` user, numeric so runAsNonRoot checks can verify it.
 USER 1000:1000
 EXPOSE 4000

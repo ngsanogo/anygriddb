@@ -33,7 +33,7 @@ const unreachable = async () =>
 
 describe("the queue's pool", () => {
   it("waits for a connection at most as long as a request does", async () => {
-    const pool = openQueuePool("postgres://ag:ag@127.0.0.1:1/ag", {
+    const pool = openQueuePool("postgres://grid:grid@127.0.0.1:1/grid", {
       max: 1,
       connectionTimeoutMillis: 0,
     });
@@ -51,7 +51,7 @@ describe("the queue's pool", () => {
     });
     const { port } = server.address() as AddressInfo;
     const pool = openQueuePool(
-      `postgres://ag:ag@127.0.0.1:${String(port)}/ag`,
+      `postgres://grid:grid@127.0.0.1:${String(port)}/grid`,
       { max: 1 },
       200,
     );

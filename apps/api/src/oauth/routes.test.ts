@@ -27,7 +27,7 @@ describe("clientProof", () => {
     expect(clientProof(basic("tdbc_a", "tdbs_b"), { client_secret: "x" })).toBe(
       "twice",
     );
-    expect(clientProof("Bearer ag_token", {})).toBe("unreadable");
+    expect(clientProof("Bearer tableurdb_token", {})).toBe("unreadable");
     expect(clientProof("Basic", {})).toBe("unreadable");
     expect(
       clientProof(`Basic ${Buffer.from("nocolon").toString("base64")}`, {}),

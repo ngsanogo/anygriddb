@@ -21,7 +21,7 @@ wrong, is neither.
 | Where                       | `rows.list`, `GET /api/v1/tables/:id`, `task purge`      |
 | What: the kind and the code | `DatabaseError`, `42P01`, and the same of what caused it |
 | The stack                   | The functions, files and lines                           |
-| Which version               | `tableurdb@0.27.0`, and the commit                       |
+| Which version               | `tableurdb@0.32.0`, and the commit                       |
 
 It is never told the message of an error, which quotes the value that
 failed, nor a row, a cookie, a header, an account, or an address. The line

@@ -107,7 +107,7 @@ describe("audit triggers", () => {
     const statement = buildReadRows(engine, { limit: 10 });
     const read = await query(statement.text, statement.values);
     expect(read[0]?.title).toBe("cell");
-    expect(read[0]?.ag_created_by).toBe(userId);
+    expect(read[0]?.tableurdb_created_by).toBe(userId);
 
     await withAudit(
       database,

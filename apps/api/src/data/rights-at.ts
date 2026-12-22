@@ -122,29 +122,12 @@ type TrailEvent = {
   newValue: unknown;
 };
 
-/** The roles of the trail, as each version kept them (ADR 0131). */
-const ROLE_TRAILS = ["role_bindings", "attributions"] as const;
-
-/**
- * When roles began to add up on this instance (migration 0150): before it,
- * a person's roles are read back from `bindings_before_union`, the roles
- * as they stood then, a group's copies included.
- */
-async function unionSince(db: Database): Promise<Date | null> {
-  const { rows } = await sql<{ appliedAt: Date }>`
-    select applied_at as "appliedAt" from schema_migrations
-    where name = '0150_attributions'
-  `.execute(db);
-  return rows[0]?.appliedAt ?? null;
-}
-
 /** Events of one trail after `at`, newest first, that match `whose`. */
 async function eventsAfter(
   db: Database,
   table: string,
   at: Date,
   whose: ReturnType<typeof sql<boolean>>,
-  until?: Date,
 ): Promise<TrailEvent[]> {
   return (
     db
@@ -153,9 +136,6 @@ async function eventsAfter(
       .where("action", "=", "catalog")
       .where("catalogTable", "=", table)
       .where("occurredAt", ">", at)
-      .$if(until !== undefined, (query) =>
-        query.where("occurredAt", "<=", until ?? at),
-      )
       .where(whose)
       // A role change deletes the binding and inserts the new one in one
       // transaction, so both events share occurred_at. The id is a random
@@ -223,41 +203,9 @@ function stateOf(
 }
 
 /**
- * Before roles added up: the roles as they stood at the upgrade, a
- * group's copies included, then every change after `at` undone.
+ * The person's own attributions and those of the groups they were in at `at`, each walked back from now.
  */
-async function stateBeforeUnion(
-  db: Database,
-  userId: string,
-  at: Date,
-  union: Date,
-): Promise<Map<BindingKey, StateRow>> {
-  const state = stateOf(
-    await db
-      .selectFrom("bindingsBeforeUnion")
-      .select(["scope", "scopeId", "role", "madeRoleId", "groupId"])
-      .where("userId", "=", userId)
-      .execute(),
-  );
-  undo(
-    state,
-    await eventsAfter(
-      db,
-      "role_bindings",
-      at,
-      sql<boolean>`coalesce(new_value->>'user_id', new_value->>'userId', old_value->>'user_id', old_value->>'userId') = ${userId}`,
-      union,
-    ),
-    (row) => row.userId === userId,
-  );
-  return state;
-}
-
-/**
- * Since roles add up: the person's own attributions and those of the
- * groups they were in at `at`, each walked back from now.
- */
-async function stateSinceUnion(
+async function stateAt(
   db: Database,
   userId: string,
   at: Date,
@@ -314,9 +262,7 @@ async function stateSinceUnion(
 }
 
 /**
- * Rights the person held at `at`, theirs and their groups'. Before the
- * upgrade where roles began to add up (ADR 0131), read back from the roles
- * as they stood then. Incomplete when the oldest kept event of the roles
+ * Rights the person held at `at`, theirs and their groups'. Incomplete when the oldest kept event of the roles
  * is after `at`.
  */
 export async function rightsAt(
@@ -328,14 +274,10 @@ export async function rightsAt(
     .selectFrom("auditEvents")
     .select((eb) => eb.fn.min<Date | null>("occurredAt").as("at"))
     .where("action", "=", "catalog")
-    .where("catalogTable", "in", [...ROLE_TRAILS])
+    .where("catalogTable", "=", "attributions")
     .executeTakeFirst();
   const earliestKept = earliest?.at ? new Date(earliest.at) : null;
-  const union = await unionSince(db);
-  const state =
-    union !== null && input.at.getTime() < union.getTime()
-      ? await stateBeforeUnion(db, input.userId, input.at, union)
-      : await stateSinceUnion(db, input.userId, input.at);
+  const state = await stateAt(db, input.userId, input.at);
 
   // No role event left, but the person holds roles: the trail was
   // purged. A date before the oldest kept event is the same.

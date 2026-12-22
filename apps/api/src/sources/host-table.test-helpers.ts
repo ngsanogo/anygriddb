@@ -52,7 +52,7 @@ export async function exerciseHostedBase(input: {
     .where("id", "=", base.id)
     .executeTakeFirstOrThrow();
   const schema = homeSchema ?? "";
-  expect(schema).toMatch(/^ag[0-9a-f]{26}$/);
+  expect(schema).toMatch(/^tableurdb_[0-9a-f]{26}$/);
   expect(
     await count(
       `select count(*) from information_schema.schemata where schema_name = '${schema}'`,
@@ -170,7 +170,7 @@ export async function exerciseHostedBase(input: {
   // A field, then the table, deleted for good: dropped there too.
   const purge = {
     db,
-    files: new DiskStore(await mkdtemp(join(tmpdir(), "ag-home-"))),
+    files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-home-"))),
     log: () => undefined,
   };
   await trashColumn(db, admin, table, due.name);

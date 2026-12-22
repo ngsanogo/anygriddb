@@ -181,7 +181,7 @@ export function idSql(
 ): string {
   if (!table.external) return `${alias}."id"`;
   // A copy keeps the id the client's table gave each row (ADR 0034).
-  if (table.external.synced) return `${alias}."ag_id"`;
+  if (table.external.synced) return `${alias}."tableurdb_id"`;
   const dialect = dialectOf(table);
   const key = table.external.key;
   if (key.length > 0) return dialect.keyId(keyColumns(table, alias));
@@ -210,7 +210,7 @@ export function stableOrderSql(
   alias: string,
   params?: SqlParams,
 ): string[] {
-  if (!table.external) return [`${alias}."ag_seq"`];
+  if (!table.external) return [`${alias}."tableurdb_seq"`];
   const key = table.external.key;
   return key.length > 0
     ? key.map((name) => `${alias}.${quoteExternalIdent(name)}`)
@@ -218,20 +218,20 @@ export function stableOrderSql(
 }
 
 type SystemField =
-  | "ag_status"
-  | "ag_seq"
-  | "ag_created_at"
-  | "ag_updated_at"
-  | "ag_created_by"
-  | "ag_updated_by";
+  | "tableurdb_status"
+  | "tableurdb_seq"
+  | "tableurdb_created_at"
+  | "tableurdb_updated_at"
+  | "tableurdb_created_by"
+  | "tableurdb_updated_by";
 
 const EXTERNAL_SYSTEM: Record<SystemField, string> = {
-  ag_status: "null::text",
-  ag_seq: "null::bigint",
-  ag_created_at: "null::timestamptz",
-  ag_updated_at: "null::timestamptz",
-  ag_created_by: "null::uuid",
-  ag_updated_by: "null::uuid",
+  tableurdb_status: "null::text",
+  tableurdb_seq: "null::bigint",
+  tableurdb_created_at: "null::timestamptz",
+  tableurdb_updated_at: "null::timestamptz",
+  tableurdb_created_by: "null::uuid",
+  tableurdb_updated_by: "null::uuid",
 };
 
 /** A system column, or null on a client's table, which has none. */

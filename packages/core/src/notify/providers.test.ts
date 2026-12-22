@@ -200,7 +200,6 @@ describe("the bounds of each tool's settings", () => {
       "Trailer",
       "Transfer-Encoding",
       "Upgrade",
-      "X-AnyGrid-Signature",
     ]) {
       expect(
         takes("webhook", "secrets", { headers: { [name]: "a" } }),

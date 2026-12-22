@@ -20,6 +20,7 @@ function certificates(names: readonly string[], days?: number) {
       cert: authority.cert,
       key: createPrivateKey(authority.key),
       publicKey: cert.publicKey,
+      commonName: "TableurDB test",
     },
   });
   return { authority: authority.cert, server };
@@ -134,7 +135,7 @@ describe("health settings", () => {
     );
     expect(publicHost({ PUBLIC_URL: "https://[::1]:3000" }, 4000)).toBe("::1");
     expect(publicHost({}, 4000)).toBe("localhost");
-    const dir = await mkdtemp(join(tmpdir(), "ag-health-"));
+    const dir = await mkdtemp(join(tmpdir(), "tableurdb-health-"));
     try {
       const own = certificates(["localhost"]);
       await writeFile(join(dir, "authority.crt"), own.authority);

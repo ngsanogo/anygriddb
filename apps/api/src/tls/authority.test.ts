@@ -33,7 +33,6 @@ import {
   TlsKeyUnreadable,
   type TlsSettings,
 } from "./authority.js";
-import { encryptSecret } from "../auth/crypto.js";
 import { SettingRefused } from "../env.js";
 import { issueAuthority } from "./certificate.js";
 
@@ -644,84 +643,6 @@ describe("processes that start together, or stopped halfway", () => {
     expect(
       await handshake(again, again.authority?.cert ?? "", "grid.lan"),
     ).toBe("verified");
-  });
-});
-
-describe("an authority made under the product's former name", () => {
-  /** Puts in the folder the authority a version before 0.32.0 made there. */
-  async function former(
-    options: TlsSettings,
-    kind: "authority" | "internal-authority",
-    commonName: string,
-    names: readonly string[],
-  ) {
-    const made = issueAuthority({ commonName, names });
-    const { ciphertext, nonce } = encryptSecret(
-      made.key,
-      options.AUTH_ENCRYPTION_KEY,
-      "tls",
-    );
-    const write = (file: string, text: string) =>
-      writeFile(join(options.TLS_DIR, file), text);
-    await write(`${kind}.crt`, made.cert);
-    await write(`${kind}.json`, JSON.stringify({ names }));
-    await write(
-      `${kind}.key.enc`,
-      JSON.stringify({
-        nonce: nonce.toString("base64"),
-        ciphertext: ciphertext.toString("base64"),
-      }),
-    );
-    return made.cert;
-  }
-
-  it("still vouches for the instance on the workstations that installed it", async () => {
-    const options = await settings();
-    await mkdir(options.TLS_DIR);
-    const installed = await former(
-      options,
-      "authority",
-      "AnyGridDB local authority",
-      serverNames(options),
-    );
-    const served = await loadTls(options, quiet);
-    expect(served.authority?.cert).toBe(installed);
-    expect(await handshake(served, installed, "grid.lan")).toBe("verified");
-  });
-
-  it("still vouches for the stack's services, and keeps its name when renewed", async () => {
-    const options = await settings();
-    await mkdir(options.TLS_DIR);
-    const out = join(options.TLS_DIR, "..", "certs");
-    const read = (...path: string[]) => readFile(join(out, ...path), "utf8");
-    const pair = async (name: string) => ({
-      cert: await read(name, `${name}_cert.pem`),
-      key: await read(name, `${name}_key.pem`),
-    });
-    const before = await former(
-      options,
-      "internal-authority",
-      "AnyGridDB internal authority",
-      ["db"],
-    );
-    const db = { name: "db", postgres: true };
-    await issueServiceCertificates(options, [db], out, quiet);
-    expect(await read("internal-authority.crt")).toBe(before);
-    const running = await pair("db");
-    expect(await handshake(running, before, "db")).toBe("verified");
-
-    // Another service joins: the certificate is made again, by the same key.
-    const services = [db, { name: "rustfs" }];
-    await issueServiceCertificates(options, services, out, quiet);
-    const after = await read("internal-authority.crt");
-    expect(after).not.toBe(before);
-    expect(new X509Certificate(after).subject).toBe(
-      new X509Certificate(before).subject,
-    );
-    expect(await handshake(await pair("rustfs"), after, "rustfs")).toBe(
-      "verified",
-    );
-    expect(await handshake(running, after, "db")).toBe("verified");
   });
 });
 

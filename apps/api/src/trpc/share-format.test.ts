@@ -38,7 +38,7 @@ const rows = [
 
 const painted = (rules: FormatRule[], fields = ["name", "tension"]) =>
   paintedShareRows(rows, engine, fields, rules, "UTC").map(
-    (row) => (row as Record<string, unknown>).ag_format,
+    (row) => (row as Record<string, unknown>).tableurdb_format,
   );
 
 describe("the rows a public link is given", () => {

@@ -267,14 +267,14 @@ describe("filterRenaming", () => {
         },
       ],
     };
-    expect(filterRenaming(filter, "gone", "ag_removed")).toEqual({
+    expect(filterRenaming(filter, "gone", "tableurdb_removed")).toEqual({
       conjunction: "and",
       conditions: [
-        { column: "ag_removed", op: "is", value: "gone" },
+        { column: "tableurdb_removed", op: "is", value: "gone" },
         {
           conjunction: "or",
           conditions: [
-            { column: "ag_removed", op: "is_empty" },
+            { column: "tableurdb_removed", op: "is_empty" },
             { column: "kept", op: "is", value: "gone" },
           ],
         },

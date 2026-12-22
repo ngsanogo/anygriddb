@@ -502,7 +502,7 @@ test.describe("a narrow screen", () => {
                 showIf: {
                   conjunction: "and",
                   conditions: [
-                    { column: "ag_removed", op: "is", value: "other" },
+                    { column: "tableurdb_removed", op: "is", value: "other" },
                   ],
                 },
               },

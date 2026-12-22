@@ -180,7 +180,7 @@ export function HealthTab() {
         </p>
       ) : data?.databaseOwnerSuperuser ? (
         <p role="status" className={notice()}>
-          {t`The role that owns TableurDB's tables in PostgreSQL is a superuser, as a volume made before the role was limited keeps it. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role.`}
+          {t`The role that owns TableurDB's tables in PostgreSQL is a superuser. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role.`}
         </p>
       ) : data?.databaseOwnsTables ? (
         <p role="status" className={notice()}>

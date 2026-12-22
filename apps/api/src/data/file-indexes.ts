@@ -18,7 +18,7 @@ import {
 } from "@tableurdb/db";
 import pg from "pg";
 
-const LOCK = "anygriddb.file_indexes";
+const LOCK = "tableurdb.file_indexes";
 /** Opening the connection this work has to itself. */
 const CONNECT_MS = 30_000;
 /** One index on a very large table, waits for running writes included. */

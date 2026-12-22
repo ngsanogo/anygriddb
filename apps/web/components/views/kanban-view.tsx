@@ -366,7 +366,8 @@ export function KanbanView(props: ViewProps) {
   }
   /** Takes the step from a row's state to `target`, or says there is none. */
   function stepTo(row: RowItem, target: string) {
-    const from = typeof row.ag_status === "string" ? row.ag_status : "";
+    const from =
+      typeof row.tableurdb_status === "string" ? row.tableurdb_status : "";
     if (from === target) return;
     const step =
       circuit && mayStep
@@ -407,7 +408,7 @@ export function KanbanView(props: ViewProps) {
     const row = props.rows.find((item) => item.id === rowId);
     // Into another state's stack, the step is the move: its card takes the
     // place the database gives it there.
-    if (row && byState && row.ag_status !== target) {
+    if (row && byState && row.tableurdb_status !== target) {
       stepTo(row, target);
       return;
     }

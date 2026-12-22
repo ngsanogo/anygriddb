@@ -174,7 +174,7 @@ describe("oauth over HTTP", () => {
     const bearer = await post(
       "/oauth/token",
       { grant_type: "refresh_token", refresh_token: "tdbr_x" },
-      "Bearer ag_not_a_client",
+      "Bearer tableurdb_not_a_client",
     );
     expect(bearer.statusCode).toBe(401);
 
@@ -231,7 +231,7 @@ describe("oauth over HTTP", () => {
     const revokeUnread = await post(
       "/oauth/revoke",
       { token: "tdbr_x" },
-      "Bearer ag_not_a_client",
+      "Bearer tableurdb_not_a_client",
     );
     expect([
       [revokeTwice.statusCode, revokeTwice.json()],

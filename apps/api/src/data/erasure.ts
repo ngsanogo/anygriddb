@@ -22,7 +22,7 @@ export const eraseAccountInputSchema = z.object({
 
 /** One account every erased person becomes in the audit trail. */
 export const ERASED_USER_ID = "00000000-0000-0000-0000-000000000000";
-/** The name an erasure leaves on the account's signatures (`ag_erase_account`). */
+/** The name an erasure leaves on the account's signatures (`tableurdb_erase_account`). */
 export const ERASED_SIGNER = "Erased account";
 
 /**
@@ -159,9 +159,9 @@ export async function eraseAccount(
         // The hand-over is the administrator's act in the bases' audit.
         await sql`
           select
-            set_config('anygrid.user_id', ${admin.actorId}, true),
-            set_config('anygrid.reason', ${(own ? admin.reason : "") ?? ""}, true),
-            set_config('anygrid.source', 'web', true)
+            set_config('tableurdb.user_id', ${admin.actorId}, true),
+            set_config('tableurdb.reason', ${(own ? admin.reason : "") ?? ""}, true),
+            set_config('tableurdb.source', 'web', true)
         `.execute(tx);
         for (const base of owned) {
           await handBase(tx, {
@@ -170,13 +170,13 @@ export async function eraseAccount(
             toUserId: successorId,
           });
         }
-        await sql`select set_config('anygrid.source', '', true)`.execute(tx);
+        await sql`select set_config('tableurdb.source', '', true)`.execute(tx);
         taken = { toUserId: successorId, bases: owned };
       }
-      await sql`select set_config('anygrid.user_id', ${ERASED_USER_ID}, true)`.execute(
+      await sql`select set_config('tableurdb.user_id', ${ERASED_USER_ID}, true)`.execute(
         tx,
       );
-      await sql`select set_config('anygrid.reason', 'Account erasure', true)`.execute(
+      await sql`select set_config('tableurdb.reason', 'Account erasure', true)`.execute(
         tx,
       );
       await leaveWorkspaces(tx, userId);
@@ -229,7 +229,7 @@ export async function eraseAccount(
       }
       // The trails move to the erased account with the account's deletion,
       // in one step of their owner (ADR 0119).
-      await sql`select ag_erase_account(${userId}::uuid)`.execute(tx);
+      await sql`select tableurdb_erase_account(${userId}::uuid)`.execute(tx);
       return taken;
     }),
   );

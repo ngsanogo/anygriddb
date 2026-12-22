@@ -568,8 +568,7 @@ function scheduleFor(
 }
 
 /** A webhook trigger's token: what its secret address ends with. */
-/** `aghook_` began those made before 0.32.0, still called by their address. */
-const HOOK_TOKEN = /^(?:tdb|ag)hook_[A-Za-z0-9_-]{43}$/;
+const HOOK_TOKEN = /^tdbhook_[A-Za-z0-9_-]{43}$/;
 
 function newHookToken(): string {
   return `tdbhook_${randomBytes(32).toString("base64url")}`;
@@ -1216,9 +1215,6 @@ async function postFromAutomation(
     "content-type": json ? "application/json" : "text/plain; charset=utf-8",
     "user-agent": "TableurDB-Automation/1",
     "x-tableurdb-automation": automationId,
-    // Deprecated in 0.32.0 and in 0.29.0, gone in 1.0.0 (ADRs 0207, 0222).
-    "x-anygriddb-automation": automationId,
-    "x-anygrid-automation": automationId,
   });
   if (status < 200 || status >= 300) throw new Error(`HTTP ${status}`);
 }

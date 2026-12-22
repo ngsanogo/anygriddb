@@ -23,7 +23,7 @@ const skip = hasCompose() ? false : "needs the docker compose command";
 
 /** Each name's value after the reader ran on a .env holding `text`. */
 async function read(text, names, env = {}) {
-  const dir = await mkdtemp(join(tmpdir(), "ag-env-"));
+  const dir = await mkdtemp(join(tmpdir(), "tableurdb-env-"));
   try {
     const file = join(dir, ".env");
     await writeFile(file, text);
@@ -81,7 +81,7 @@ describe("env-file.sh", { skip }, () => {
   });
 
   it("never runs what a value holds", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "ag-env-mark-"));
+    const dir = await mkdtemp(join(tmpdir(), "tableurdb-env-mark-"));
     const first = join(dir, "first");
     const second = join(dir, "second");
     try {

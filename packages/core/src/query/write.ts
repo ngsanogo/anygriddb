@@ -44,7 +44,7 @@ export function bindPosition(params: SqlParams, value: string): string {
   return `${params.bind(value)}::numeric`;
 }
 
-/** A row's sequence number, as `ag_seq` keeps it. */
+/** A row's sequence number, as `tableurdb_seq` keeps it. */
 const SEQ = /^[1-9]\d{0,18}$/;
 
 /**
@@ -74,10 +74,10 @@ export type KeptRowStamp = {
 
 const ROW_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 const STAMP_FIELDS = [
-  `"ag_created_at"`,
-  `"ag_updated_at"`,
-  `"ag_created_by"`,
-  `"ag_updated_by"`,
+  `"tableurdb_created_at"`,
+  `"tableurdb_updated_at"`,
+  `"tableurdb_created_by"`,
+  `"tableurdb_updated_by"`,
 ];
 const STAMP_ALIASES = [`"kc"`, `"ku"`, `"kb"`, `"kw"`];
 
@@ -176,12 +176,12 @@ export function buildInsert(input: {
   const assigned = assignments(params, input.columns, input.values);
   if (input.position !== undefined) {
     assigned.push({
-      name: `"ag_position"`,
+      name: `"tableurdb_position"`,
       sql: bindPosition(params, input.position),
     });
   }
   if (input.seq !== undefined) {
-    assigned.push({ name: `"ag_seq"`, sql: bindSeq(params, input.seq) });
+    assigned.push({ name: `"tableurdb_seq"`, sql: bindSeq(params, input.seq) });
   }
   if (input.stamp) {
     bindStamp(params, input.stamp).forEach((sql, index) => {
@@ -269,11 +269,11 @@ export function buildInsertMany(input: {
   });
   const aliases = names.map((_, index) => `"c${String(index)}"`);
   if (positions) {
-    fields.push(`"ag_position"`);
+    fields.push(`"tableurdb_position"`);
     aliases.push(`"cp"`);
   }
   if (seqs) {
-    fields.push(`"ag_seq"`);
+    fields.push(`"tableurdb_seq"`);
     aliases.push(`"cs"`);
   }
   if (stamps) {
@@ -437,7 +437,7 @@ export function buildReadStatus(input: {
   assertIdentifier(input.table, "table name");
   assertRowId(input.id);
   return {
-    text: `select "ag_status" from ${quoteIdent(input.table)} where "id" = $1 for update`,
+    text: `select "tableurdb_status" from ${quoteIdent(input.table)} where "id" = $1 for update`,
     values: [input.id],
   };
 }
@@ -455,7 +455,7 @@ export function buildReadStatuses(input: {
   assertIdList(input.ids);
   const params = new SqlParams();
   return {
-    text: `select "id", "ag_status" from ${quoteIdent(input.table)} where "id" = any(${params.bindTextArray(input.ids)}::uuid[]) order by "id" for update`,
+    text: `select "id", "tableurdb_status" from ${quoteIdent(input.table)} where "id" = any(${params.bindTextArray(input.ids)}::uuid[]) order by "id" for update`,
     values: params.values,
   };
 }
@@ -498,7 +498,7 @@ export function buildSetStatus(input: {
     throw new AppError("invalid_status");
   }
   return {
-    text: `update ${quoteIdent(input.table)} set "ag_status" = $1 where "id" = $2 returning "id"`,
+    text: `update ${quoteIdent(input.table)} set "tableurdb_status" = $1 where "id" = $2 returning "id"`,
     values: [input.status, input.id],
   };
 }
@@ -595,28 +595,28 @@ export function buildRestoreRow(input: {
   }
   const list = [
     "id",
-    "ag_seq",
-    "ag_created_at",
-    "ag_created_by",
+    "tableurdb_seq",
+    "tableurdb_created_at",
+    "tableurdb_created_by",
     ...input.columns.map((column) => column.name),
-    "ag_position",
+    "tableurdb_position",
   ]
     .map(quoteIdent)
     .join(", ");
   // A row deleted before rows had a place of their own stood at its
   // sequence number. A number or a place nothing can follow is not given
   // back: the row takes the next one.
-  const seq = `(s."o" ->> 'ag_seq')::bigint`;
-  const place = `coalesce((s."o" ->> 'ag_position')::numeric, (s."o" ->> 'ag_seq')::numeric)`;
+  const seq = `(s."o" ->> 'tableurdb_seq')::bigint`;
+  const place = `coalesce((s."o" ->> 'tableurdb_position')::numeric, (s."o" ->> 'tableurdb_seq')::numeric)`;
   const row = [
     `(s."o" ->> 'id')::uuid`,
-    `case when ${seq} <= ${FAR_ROW_NUMBER} then ${seq} else nextval(pg_get_serial_sequence('${quoteIdent(input.table)}', 'ag_seq')) end`,
-    `(s."o" ->> 'ag_created_at')::timestamptz`,
-    `(s."o" ->> 'ag_created_by')::uuid`,
+    `case when ${seq} <= ${FAR_ROW_NUMBER} then ${seq} else nextval(pg_get_serial_sequence('${quoteIdent(input.table)}', 'tableurdb_seq')) end`,
+    `(s."o" ->> 'tableurdb_created_at')::timestamptz`,
+    `(s."o" ->> 'tableurdb_created_by')::uuid`,
     ...input.columns.map(({ name, fieldType }) =>
       storedFromJson(fieldType, `g."v" -> '${name}'`),
     ),
-    `case when abs(${place}) <= ${FAR_ROW_NUMBER} then ${place} else nextval('ag_row_position') end`,
+    `case when abs(${place}) <= ${FAR_ROW_NUMBER} then ${place} else nextval('tableurdb_row_position') end`,
   ].join(", ");
   return {
     text: `with "held" as (select e."old_value" as "o" from "audit_events" e where e."id" = $1::uuid and e."record_id" = $2::uuid and e."action" = 'delete'), "given" as (select $3::text::jsonb as "v") insert into ${quoteIdent(input.table)} (${list}) select ${row} from "held" s cross join "given" g returning "id"`,
@@ -664,7 +664,7 @@ export function buildReadReferencing(input: {
   assertIdentifier(input.column, "column name");
   assertRowId(input.targetId);
   return {
-    text: `select "id", "ag_status" from ${quoteIdent(input.table)} where ${quoteIdent(input.column)} = $1 order by "id" for update`,
+    text: `select "id", "tableurdb_status" from ${quoteIdent(input.table)} where ${quoteIdent(input.column)} = $1 order by "id" for update`,
     values: [input.targetId],
   };
 }
@@ -695,7 +695,7 @@ export function buildReadHolders(input: {
   assertIdList(input.ids);
   const params = new SqlParams();
   return {
-    text: `select "id", "ag_status", ${quoteIdent(input.column)} as "key" from ${quoteIdent(input.table)} where "id" = any(${params.bindTextArray(input.ids)}::uuid[]) order by "id" for update`,
+    text: `select "id", "tableurdb_status", ${quoteIdent(input.column)} as "key" from ${quoteIdent(input.table)} where "id" = any(${params.bindTextArray(input.ids)}::uuid[]) order by "id" for update`,
     values: params.values,
   };
 }
@@ -821,7 +821,7 @@ export function buildNonNullValues(input: {
 export function buildCountLocked(table: string): ParameterizedSql {
   assertIdentifier(table, "table name");
   return {
-    text: `select count(*)::int as "count" from ${quoteIdent(table)} where "ag_status" in ('locked', 'signed')`,
+    text: `select count(*)::int as "count" from ${quoteIdent(table)} where "tableurdb_status" in ('locked', 'signed')`,
     values: [],
   };
 }

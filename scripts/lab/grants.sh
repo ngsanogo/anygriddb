@@ -12,11 +12,11 @@ if [[ -z "${LAB_PASSWORD:-}" ]]; then
 fi
 PASSWORD="${LAB_PASSWORD:-Lab!Admin-2026}"
 # The compose lab's containers, or the ones a sample suite started.
-PG="${LAB_PG_CONTAINER:-aglab-pg}"
-MYSQL="${LAB_MYSQL_CONTAINER:-aglab-mysql}"
-MARIADB="${LAB_MARIADB_CONTAINER:-aglab-mariadb}"
-MSSQL="${LAB_MSSQL_CONTAINER:-aglab-mssql}"
-ORACLE="${LAB_ORACLE_CONTAINER:-aglab-oracle}"
+PG="${LAB_PG_CONTAINER:-tableurdb-lab-pg}"
+MYSQL="${LAB_MYSQL_CONTAINER:-tableurdb-lab-mysql}"
+MARIADB="${LAB_MARIADB_CONTAINER:-tableurdb-lab-mariadb}"
+MSSQL="${LAB_MSSQL_CONTAINER:-tableurdb-lab-mssql}"
+ORACLE="${LAB_ORACLE_CONTAINER:-tableurdb-lab-oracle}"
 READER=tableurdb
 
 # --- PostgreSQL ---
@@ -68,8 +68,8 @@ if docker inspect -f '{{.State.Running}}' "$MYSQL" 2>/dev/null | grep true >/dev
   docker exec -i "$MYSQL" mysql -uroot -p"$PASSWORD" <<SQL
 CREATE USER IF NOT EXISTS '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
 ALTER USER '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
-CREATE DATABASE IF NOT EXISTS ag_side;
-GRANT CREATE, ALTER, SELECT, INSERT, UPDATE, DELETE ON ag_side.* TO '${READER}'@'%';
+CREATE DATABASE IF NOT EXISTS tableurdb_side;
+GRANT CREATE, ALTER, SELECT, INSERT, UPDATE, DELETE ON tableurdb_side.* TO '${READER}'@'%';
 GRANT SELECT ON Chinook.* TO '${READER}'@'%';
 GRANT SELECT ON northwind.* TO '${READER}'@'%';
 GRANT SELECT ON sakila.* TO '${READER}'@'%';
@@ -88,8 +88,8 @@ if docker inspect -f '{{.State.Running}}' "$MARIADB" 2>/dev/null | grep true >/d
   docker exec -i "$MARIADB" mariadb -uroot -p"$PASSWORD" <<SQL
 CREATE USER IF NOT EXISTS '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
 ALTER USER '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
-CREATE DATABASE IF NOT EXISTS ag_side;
-GRANT CREATE, ALTER, SELECT, INSERT, UPDATE, DELETE ON ag_side.* TO '${READER}'@'%';
+CREATE DATABASE IF NOT EXISTS tableurdb_side;
+GRANT CREATE, ALTER, SELECT, INSERT, UPDATE, DELETE ON tableurdb_side.* TO '${READER}'@'%';
 GRANT SELECT ON Chinook.* TO '${READER}'@'%';
 GRANT SELECT ON northwind.* TO '${READER}'@'%';
 GRANT SELECT ON sakila.* TO '${READER}'@'%';

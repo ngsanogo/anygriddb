@@ -105,12 +105,9 @@ EOF
   } >"$dir/compose.verify.yml"
 }
 
-# An operator command, by the name the stack's version gives it: a release
-# from before 0.32.0 has the product's former name.
+# An operator command.
 cli() {
-  local command=tableurdb
-  if grep -q '^name: anygriddb$' "$docker_dir/compose.yml"; then command=anygriddb; fi
-  stack_compose exec -T app "$command" "$@"
+  stack_compose exec -T app tableurdb "$@"
 }
 
 setting() {

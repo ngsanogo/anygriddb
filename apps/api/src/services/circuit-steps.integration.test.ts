@@ -142,7 +142,7 @@ describe("the steps of a table's circuit", () => {
       .where("id", "=", tableId)
       .executeTakeFirstOrThrow();
     const { rows } = await sql<{ status: string }>`
-      select "ag_status" as status from ${sql.table(table.physicalName)}
+      select "tableurdb_status" as status from ${sql.table(table.physicalName)}
        where id = ${rowId}
     `.execute(db);
     return rows[0]?.status;
@@ -534,7 +534,7 @@ describe("the steps of a table's circuit", () => {
     const shown = async (tableId: string, rowId: string) =>
       (await owner.call().rows.read({ tableId, limit: 10 })).rows.find(
         (item) => item.id === rowId,
-      )?.ag_signature?.meaning ?? null;
+      )?.tableurdb_signature?.meaning ?? null;
     const change = (tableId: string, rowId: string, note: string) =>
       owner.call().rows.updateMany({
         tableId,

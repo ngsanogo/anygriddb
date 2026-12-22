@@ -133,8 +133,8 @@ export async function giveOwnInstanceRole(
   input: { userId: string; role: InstanceCaller; source: string },
 ): Promise<void> {
   await sql`
-    select set_config('anygrid.user_id', ${input.userId}, true),
-      set_config('anygrid.source', ${input.source}, true)
+    select set_config('tableurdb.user_id', ${input.userId}, true),
+      set_config('tableurdb.source', ${input.source}, true)
   `.execute(tx);
   await setInstanceAttribution(tx, {
     userId: input.userId,

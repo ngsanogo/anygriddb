@@ -203,7 +203,7 @@ describe("an import read as it is written", () => {
     return db
       .selectFrom(target.physicalName as never)
       .select(columns as never)
-      .orderBy("ag_created_at" as never)
+      .orderBy("tableurdb_created_at" as never)
       .orderBy("id" as never)
       .execute() as Promise<Array<Record<string, unknown>>>;
   }
@@ -330,7 +330,7 @@ describe("an import read as it is written", () => {
       (
         await sql<{ kind: string | null; tags: string[] | null }>`
           select ${sql.ref(kind)} as kind, ${sql.ref(tags)} as tags
-            from ${sql.table(physicalName)} order by ag_seq
+            from ${sql.table(physicalName)} order by tableurdb_seq
         `.execute(db)
       ).rows.map((row) => [row.kind, row.tags]);
     const expected = [

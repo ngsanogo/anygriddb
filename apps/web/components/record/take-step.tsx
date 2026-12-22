@@ -30,8 +30,8 @@ type Step = {
 /** A step that makes a sealed row writable again is confirmed first. */
 function reopens(step: Step): boolean {
   const from =
-    typeof step.row.ag_status === "string"
-      ? stateByKey(step.circuit, step.row.ag_status)
+    typeof step.row.tableurdb_status === "string"
+      ? stateByKey(step.circuit, step.row.tableurdb_status)
       : undefined;
   const to = stateByKey(step.circuit, step.transition.toStateKey);
   return (
@@ -146,7 +146,7 @@ export function useTakeStep(): {
       <UnlockDialog
         open={asking === "confirm"}
         onOpenChange={(open) => setAsking(open ? "confirm" : null)}
-        hadSignature={step.row.ag_status === "signed"}
+        hadSignature={step.row.tableurdb_status === "signed"}
         transitionLabel={label}
         onConfirm={() => run(step)}
       />

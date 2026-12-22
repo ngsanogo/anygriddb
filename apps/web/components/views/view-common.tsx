@@ -126,14 +126,14 @@ export function useRowTitle(titleColumn?: string) {
   const table = useTable();
   const chosen = titleField(table.table.columns, titleColumn);
   return (row: RowItem) => {
-    if (!chosen) return `#${cellText(row.ag_seq)}`;
+    if (!chosen) return `#${cellText(row.tableurdb_seq)}`;
     return (
       cellDisplay(
         row[chosen.name as keyof RowItem],
         chosen,
         table.locale,
         table.people,
-      ) || `#${cellText(row.ag_seq)}`
+      ) || `#${cellText(row.tableurdb_seq)}`
     );
   };
 }

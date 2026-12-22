@@ -31,7 +31,6 @@ import { readMailVoice } from "./settings.js";
 import { sendMail, type SmtpConfig } from "./mail.js";
 import {
   assertOutboundTarget,
-  formerSignature,
   newSigningSecret,
   outboundFailureText,
   postOutbound,
@@ -476,12 +475,13 @@ export type WebhookPayload = {
 export function payloadRow(row: RowRecord): WebhookPayload["row"] {
   const fields = Object.fromEntries(
     Object.entries(row).filter(
-      ([key]) => key !== "id" && !key.startsWith("ag_"),
+      ([key]) => key !== "id" && !key.startsWith("tableurdb_"),
     ),
   );
   return {
     id: row.id,
-    status: typeof row.ag_status === "string" ? row.ag_status : null,
+    status:
+      typeof row.tableurdb_status === "string" ? row.tableurdb_status : null,
     fields,
   };
 }
@@ -647,10 +647,6 @@ async function send(
     "content-type": "application/json",
     "user-agent": "TableurDB-Webhook/2",
     ...signedHeaders({ secret, id, body }),
-    // Deprecated in 0.29.0, gone in 1.0.0 (ADR 0207).
-    "x-anygrid-event": event,
-    "x-anygrid-delivery": id,
-    "x-anygrid-signature": `sha256=${formerSignature(secret, body)}`,
   });
   if (status < 200 || status >= 300) {
     throw new Error(`HTTP ${status}`);

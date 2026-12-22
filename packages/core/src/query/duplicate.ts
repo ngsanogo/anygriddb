@@ -18,10 +18,10 @@ const SEQ = /^\d{1,19}$/;
 
 /** What a copied row keeps of when and by whom it was written. */
 const KEPT_STAMPS = [
-  "ag_created_at",
-  "ag_updated_at",
-  "ag_created_by",
-  "ag_updated_by",
+  "tableurdb_created_at",
+  "tableurdb_updated_at",
+  "tableurdb_created_by",
+  "tableurdb_updated_by",
 ] as const;
 
 function assertSeq(value: string): void {
@@ -52,7 +52,7 @@ export function buildDuplicateComments(input: {
     throw new AppError("invalid_body");
   }
   return {
-    text: `with source as (select c.*, t."id" as "copy_row", gen_random_uuid() as "copy_id" from "comments" c join ${quoteIdent(input.from)} s on s."id"::text = c."row_id" join ${quoteIdent(input.to)} t on t."ag_seq" = s."ag_seq" where c."table_id" = $1::uuid and s."ag_seq" > $3::bigint and s."ag_seq" <= $4::bigint) insert into "comments" ("id", "table_id", "row_id", "author_id", "body", "parent_id", "created_at", "updated_at", "deleted_at", "resolved_at", "resolved_by") select c."copy_id", $2::uuid, c."copy_row"::text, c."author_id", c."body", p."copy_id", c."created_at", c."updated_at", c."deleted_at", c."resolved_at", c."resolved_by" from source c left join source p on p."id" = c."parent_id"`,
+    text: `with source as (select c.*, t."id" as "copy_row", gen_random_uuid() as "copy_id" from "comments" c join ${quoteIdent(input.from)} s on s."id"::text = c."row_id" join ${quoteIdent(input.to)} t on t."tableurdb_seq" = s."tableurdb_seq" where c."table_id" = $1::uuid and s."tableurdb_seq" > $3::bigint and s."tableurdb_seq" <= $4::bigint) insert into "comments" ("id", "table_id", "row_id", "author_id", "body", "parent_id", "created_at", "updated_at", "deleted_at", "resolved_at", "resolved_by") select c."copy_id", $2::uuid, c."copy_row"::text, c."author_id", c."body", p."copy_id", c."created_at", c."updated_at", c."deleted_at", c."resolved_at", c."resolved_by" from source c left join source p on p."id" = c."parent_id"`,
     values: [input.fromTableId, input.toTableId, input.after, input.upto],
   };
 }
@@ -83,22 +83,22 @@ export function buildDuplicateRows(input: {
   }
   const into = [
     `"id"`,
-    `"ag_seq"`,
-    `"ag_position"`,
+    `"tableurdb_seq"`,
+    `"tableurdb_position"`,
     ...KEPT_STAMPS.map((column) => `"${column}"`),
     ...names(input.columns.map((column) => column.to)),
   ].join(", ");
   const values = [
-    "ag_uuidv7()",
-    `s."ag_seq"`,
-    `s."ag_position"`,
+    "tableurdb_uuidv7()",
+    `s."tableurdb_seq"`,
+    `s."tableurdb_position"`,
     ...KEPT_STAMPS.map((column) => `s."${column}"`),
     ...names(input.columns.map((column) => column.from)).map(
       (column) => `s.${column}`,
     ),
   ].join(", ");
   return {
-    text: `with copied as (insert into ${quoteIdent(input.to)} (${into}) select ${values} from ${quoteIdent(input.from)} s where s."ag_seq" > $1::bigint order by s."ag_seq" limit $2 returning "ag_seq") select count(*)::int as "count", max("ag_seq")::text as "last" from copied`,
+    text: `with copied as (insert into ${quoteIdent(input.to)} (${into}) select ${values} from ${quoteIdent(input.from)} s where s."tableurdb_seq" > $1::bigint order by s."tableurdb_seq" limit $2 returning "tableurdb_seq") select count(*)::int as "count", max("tableurdb_seq")::text as "last" from copied`,
     values: [input.after, input.limit],
   };
 }
@@ -110,7 +110,7 @@ export function buildSequenceAfter(input: {
 }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
   assertSeq(input.last);
-  return ownerCall("ag_set_row_number", input.table, input.last);
+  return ownerCall("tableurdb_set_row_number", input.table, input.last);
 }
 
 /**
@@ -139,7 +139,7 @@ export function buildDuplicateStates(input: {
     throw new AppError("invalid_limit");
   }
   return {
-    text: `select s."ag_seq"::text as "seq", s."ag_status" as "status" from ${quoteIdent(input.from)} s join ${quoteIdent(input.to)} d on d."ag_seq" = s."ag_seq" where s."ag_seq" > $1::bigint and s."ag_seq" <= $2::bigint and s."ag_status" <> $3 and d."ag_updated_at" = s."ag_updated_at" order by s."ag_seq" limit $4`,
+    text: `select s."tableurdb_seq"::text as "seq", s."tableurdb_status" as "status" from ${quoteIdent(input.from)} s join ${quoteIdent(input.to)} d on d."tableurdb_seq" = s."tableurdb_seq" where s."tableurdb_seq" > $1::bigint and s."tableurdb_seq" <= $2::bigint and s."tableurdb_status" <> $3 and d."tableurdb_updated_at" = s."tableurdb_updated_at" order by s."tableurdb_seq" limit $4`,
     values: [input.after, input.upto, input.first, input.limit],
   };
 }
@@ -166,7 +166,7 @@ export function buildDuplicateSelfLinks(input: {
   const from = quoteIdent(input.from);
   const to = quoteIdent(input.to);
   return {
-    text: `update ${to} d set ${toColumn ?? ""} = t."id" from ${from} s join ${from} r on r."id" = s.${fromColumn ?? ""} join ${to} t on t."ag_seq" = r."ag_seq" where s."ag_seq" = d."ag_seq" and d."ag_seq" > $1::bigint and d."ag_seq" <= $2::bigint`,
+    text: `update ${to} d set ${toColumn ?? ""} = t."id" from ${from} s join ${from} r on r."id" = s.${fromColumn ?? ""} join ${to} t on t."tableurdb_seq" = r."tableurdb_seq" where s."tableurdb_seq" = d."tableurdb_seq" and d."tableurdb_seq" > $1::bigint and d."tableurdb_seq" <= $2::bigint`,
     values: [input.after, input.upto],
   };
 }
@@ -206,10 +206,10 @@ export function buildDuplicateJunction(input: {
   const to = quoteIdent(input.to);
   const far = input.self ? `t."id"` : `j."right_id"`;
   const self = input.self
-    ? ` join ${from} r on r."id" = j."right_id" join ${to} t on t."ag_seq" = r."ag_seq"`
+    ? ` join ${from} r on r."id" = j."right_id" join ${to} t on t."tableurdb_seq" = r."tableurdb_seq"`
     : "";
   return {
-    text: `with linked as (insert into ${quoteIdent(input.toJunction)} ("left_id", "right_id") select d."id", ${far} from ${quoteIdent(input.fromJunction)} j join ${from} s on s."id" = j."left_id" join ${to} d on d."ag_seq" = s."ag_seq"${self} where s."ag_seq" > $1::bigint and s."ag_seq" <= $2::bigint returning "left_id", "right_id") insert into "audit_events" ("user_id", "action", "table_id", "record_id", "old_value", "new_value", "source") select $3::uuid, 'update', $4::uuid, l."left_id", jsonb_build_object($5::text, '[]'::jsonb), jsonb_build_object($5::text, jsonb_agg(l."right_id" order by l."right_id")), 'duplicate' from linked l group by l."left_id"`,
+    text: `with linked as (insert into ${quoteIdent(input.toJunction)} ("left_id", "right_id") select d."id", ${far} from ${quoteIdent(input.fromJunction)} j join ${from} s on s."id" = j."left_id" join ${to} d on d."tableurdb_seq" = s."tableurdb_seq"${self} where s."tableurdb_seq" > $1::bigint and s."tableurdb_seq" <= $2::bigint returning "left_id", "right_id") insert into "audit_events" ("user_id", "action", "table_id", "record_id", "old_value", "new_value", "source") select $3::uuid, 'update', $4::uuid, l."left_id", jsonb_build_object($5::text, '[]'::jsonb), jsonb_build_object($5::text, jsonb_agg(l."right_id" order by l."right_id")), 'duplicate' from linked l group by l."left_id"`,
     values: [input.after, input.upto, input.userId, input.tableId, input.field],
   };
 }

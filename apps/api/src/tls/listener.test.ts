@@ -67,6 +67,7 @@ describe("one port, HTTPS only", () => {
       cert: authority.cert,
       key: createPrivateKey(authority.key),
       publicKey: ca.publicKey,
+      commonName: "TableurDB test",
     },
   });
   const chain = { key: issued.key, cert: issued.cert + authority.cert };

@@ -25,7 +25,7 @@ const COMPOSE = [
 ];
 
 /** The scripts it carries that start containers themselves. */
-const SCRIPTS = ["backup.sh", "restore.sh", "upgrade-postgres.sh"];
+const SCRIPTS = ["backup.sh", "restore.sh"];
 
 /** The mounts of a file or a folder of the host, or of one `.env` may name. */
 function hostMounts(text) {

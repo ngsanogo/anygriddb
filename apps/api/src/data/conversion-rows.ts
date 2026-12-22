@@ -110,7 +110,7 @@ export async function writeConverted(
 
 /** How the row trigger stamps what follows: keeps the stamp, or moves it. */
 const setStamping = (tx: Tx, stamps: boolean) =>
-  sql`select set_config('anygrid.converting', 'inline', true), set_config('anygrid.conversion_stamp', ${stamps ? "on" : ""}, true)`.execute(
+  sql`select set_config('tableurdb.converting', 'inline', true), set_config('tableurdb.conversion_stamp', ${stamps ? "on" : ""}, true)`.execute(
     tx,
   );
 
@@ -146,7 +146,7 @@ export async function rewriteField(
     }
     await writeConverted(tx, field, changed, { beside });
     if (rows.length < CONVERSION_BATCH) {
-      await sql`select set_config('anygrid.converting', '', true), set_config('anygrid.conversion_stamp', '', true)`.execute(
+      await sql`select set_config('tableurdb.converting', '', true), set_config('tableurdb.conversion_stamp', '', true)`.execute(
         tx,
       );
       return;

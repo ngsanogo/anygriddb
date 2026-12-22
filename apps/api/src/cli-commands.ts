@@ -25,6 +25,7 @@
 import { parseArgs } from "node:util";
 import {
   createDb,
+  DatabaseFromBefore,
   DatabaseNewer,
   grantRuntimeRole,
   PostgresTooOld,
@@ -38,7 +39,6 @@ import { BUILD, describeBuild } from "./build-info.js";
 import {
   databaseAddress,
   databasePasswordHint,
-  formerSettings,
   publicUrl,
   readEncryptionKey,
   readEnv,
@@ -73,7 +73,6 @@ import {
   verifyTrail,
 } from "./integrations/trail-verify.js";
 import {
-  applicationRole,
   assertSessionConnection,
   NoDatabaseConnection,
   migrateStore,
@@ -277,13 +276,6 @@ async function trashRecoverLinks(args: string[]) {
   return 0;
 }
 
-/** Said beside what the command answers, never in it. */
-function warnOfFormerSettings(): void {
-  for (const warning of formerSettings(process.env)) {
-    process.stderr.write(`${warning}\n`);
-  }
-}
-
 /**
  * What a start reads before it reaches anything. A setting refused there
  * stops the application once the migrations have run, when the version
@@ -291,7 +283,6 @@ function warnOfFormerSettings(): void {
  */
 async function settingsCheck(args: string[]): Promise<number> {
   parseArgs({ args, options: {}, strict: true });
-  warnOfFormerSettings();
   const env = readEnv();
   // The operator's own certificate is opened. The instance's authority is
   // left alone: a start may issue or renew it.
@@ -314,10 +305,9 @@ function databaseUrl(): string {
 async function databasePrepare(args: string[]): Promise<number> {
   const { values } = parseArgs({
     args,
-    options: { role: { type: "string" } },
+    options: { role: { type: "string", default: "tableurdb_app" } },
     strict: true,
   });
-  warnOfFormerSettings();
   const url = databaseUrl();
   const { db, pool, close } = createDb(url, { max: 2 });
   try {
@@ -333,6 +323,7 @@ async function databasePrepare(args: string[]): Promise<number> {
       // Nothing was changed, and nothing failed half-way: said, not told.
       if (
         error instanceof PostgresTooOld ||
+        error instanceof DatabaseFromBefore ||
         error instanceof DatabaseNewer ||
         error instanceof PooledConnection
       ) {
@@ -346,9 +337,8 @@ async function databasePrepare(args: string[]): Promise<number> {
       }
       return 1;
     }
-    const role = values.role ?? (await applicationRole(pool));
-    await grantRuntimeRole(pool, role);
-    process.stdout.write(`The database is ready for ${role}.\n`);
+    await grantRuntimeRole(pool, values.role);
+    process.stdout.write(`The database is ready for ${values.role}.\n`);
     return 0;
   } finally {
     await close();
@@ -817,7 +807,6 @@ async function scriptsCheck(): Promise<number> {
 
 /** Made-up bases on an instance nobody uses, and how to sign in to them. */
 async function demo(): Promise<number> {
-  warnOfFormerSettings();
   const password = secretFromEnv(process.env, "DEMO_PASSWORD");
   if (!password) {
     throw new UsageError("DEMO_PASSWORD or DEMO_PASSWORD_FILE is required");

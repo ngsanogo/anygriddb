@@ -597,7 +597,7 @@ test.describe("a field's menu", () => {
     await expect(shown.nth(2)).toHaveClass(/font-semibold/);
     await expect(shown.nth(0)).toHaveClass(/opt-orange/);
     await expect(shown.nth(1)).not.toHaveClass(/opt-/);
-    await expect.poll(() => told.join("\n")).toContain("ag_format");
+    await expect.poll(() => told.join("\n")).toContain("tableurdb_format");
     expect(told.join("\n")).not.toContain('"format"');
     expect(told.join("\n")).not.toContain("gte");
     await visitorContext.close();

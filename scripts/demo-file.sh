@@ -16,11 +16,9 @@ docker="$(cd "$(dirname "${BASH_SOURCE[0]}")/../docker" && pwd)"
 # alone is left to whoever starts the demo: a number nothing else here
 # holds takes its place, then gives it back.
 port=64999
-former=64998
 file="$(
   env -i PATH="$PATH" HOME="${HOME:-/}" DOCKER_CONFIG="${DOCKER_CONFIG:-}" \
     TABLEURDB_DEMO_IMAGE="$1" TABLEURDB_DEMO_PORT="$port" \
-    ANYGRIDDB_DEMO_PORT="$former" \
     POSTGRES_USER=tableurdb POSTGRES_DB=tableurdb \
     POSTGRES_PASSWORD=unused AUTH_ENCRYPTION_KEY=unused \
     docker compose --env-file /dev/null --project-directory "$docker" \
@@ -45,9 +43,5 @@ cat <<HEAD
 #   docker compose -p tableurdb-demo down --volumes
 HEAD
 # shellcheck disable=SC2016 # Compose expands it, where the demo starts
-# Its former name too, in 0.32 (ADR 0222).
-chosen='${TABLEURDB_DEMO_PORT:-${ANYGRIDDB_DEMO_PORT:-3000}}'
-file="${file//$port/$chosen}"
-# shellcheck disable=SC2016
-chosen='${ANYGRIDDB_DEMO_PORT:-}'
-printf '%s\n' "${file//$former/$chosen}"
+chosen='${TABLEURDB_DEMO_PORT:-3000}'
+printf '%s\n' "${file//$port/$chosen}"

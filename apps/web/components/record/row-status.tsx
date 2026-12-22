@@ -81,13 +81,13 @@ export function RowStatus({ row }: { row: RowItem }) {
   const table = useTable();
   const circuitQuery = useTableCircuit(table.table.id);
   const circuit = circuitQuery.data;
-  const status = row.ag_status;
+  const status = row.tableurdb_status;
   if (!statusShown(row, circuit) || typeof status !== "string") return null;
 
   const current = circuit ? stateByKey(circuit, status) : undefined;
   const sealed = statusSealed(circuit, status);
   const external = table.table.external !== null;
-  const drift = row.ag_drift;
+  const drift = row.tableurdb_drift;
   const byName = new Map(
     table.table.columns.map((column) => [column.name, column]),
   );
@@ -131,11 +131,11 @@ export function RowStatus({ row }: { row: RowItem }) {
             : null}
         </div>
       </div>
-      {row.ag_signature ? (
+      {row.tableurdb_signature ? (
         <p className="text-xs text-muted-foreground">
-          {t`Signed by ${{ name: row.ag_signature.displayName }} on ${{
-            date: formatInstant(row.ag_signature.signedAt, table.locale),
-          }}: “${{ meaning: row.ag_signature.meaning }}”`}
+          {t`Signed by ${{ name: row.tableurdb_signature.displayName }} on ${{
+            date: formatInstant(row.tableurdb_signature.signedAt, table.locale),
+          }}: “${{ meaning: row.tableurdb_signature.meaning }}”`}
         </p>
       ) : null}
       {external && sealed && !drift ? (
@@ -159,7 +159,7 @@ function TransitionAction(props: {
   row: RowItem;
   circuit: StatusCircuit;
   transition: StatusTransition;
-  drift: RowItem["ag_drift"];
+  drift: RowItem["tableurdb_drift"];
 }) {
   const { i18n } = useLingui();
   const steps = useTakeStep();
@@ -195,7 +195,7 @@ function DriftAlert({
   table,
   locale,
 }: {
-  drift: NonNullable<RowItem["ag_drift"]>;
+  drift: NonNullable<RowItem["tableurdb_drift"]>;
   byName: Map<string, (typeof table.table.columns)[number]>;
   table: ReturnType<typeof useTable>;
   locale: Locale;

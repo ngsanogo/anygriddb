@@ -1,6 +1,6 @@
 # 0004 — Kysely, `pg`, plain SQL migrations, generated types
 
-- Status: Accepted; amended by 0097, 0106
+- Status: Accepted; amended by 0097, 0106, 0222
 - Date: 2026-11-07
 
 ## Context

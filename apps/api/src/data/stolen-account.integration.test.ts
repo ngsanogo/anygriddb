@@ -49,7 +49,7 @@ describe("the application's account, stolen", () => {
     try {
       await client.query("begin");
       await client.query(
-        "select set_config('anygrid.user_id', $1, true), set_config('anygrid.table_id', $2, true)",
+        "select set_config('tableurdb.user_id', $1, true), set_config('tableurdb.table_id', $2, true)",
         [owner, letters.id],
       );
       let count = 0;
@@ -162,7 +162,7 @@ describe("the application's account, stolen", () => {
         });
       }
       const { rows } = await ownerPool.query<{ status: string }>(
-        `select ag_status as status from "${table.physicalName}" where id = $1`,
+        `select tableurdb_status as status from "${table.physicalName}" where id = $1`,
         [rowId],
       );
       if (rows[0]?.status !== "locked") {

@@ -207,7 +207,7 @@ export async function assertStorageRoom(
   const perBase = limitIn("storage.base_mib", settings.limits) * MIB;
   const perAccount = limitIn("storage.account_mib", settings.limits) * MIB;
   const lock = (held: string) =>
-    sql`select pg_advisory_xact_lock(hashtext(${`ag_storage:${held}`}))`.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`tableurdb_storage:${held}`}))`.execute(
       db,
     );
   if (perBase > 0) {

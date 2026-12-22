@@ -747,13 +747,13 @@ export async function runSync(
 ): Promise<number | null> {
   return deps.db.connection().execute(async (conn) => {
     const { rows } = await sql<{ locked: boolean }>`
-      select pg_try_advisory_lock(hashtext(${`ag_sync:${tableId}`})) as "locked"
+      select pg_try_advisory_lock(hashtext(${`tableurdb_sync:${tableId}`})) as "locked"
     `.execute(conn);
     if (!rows[0]?.locked) return null;
     try {
       return await refresh(deps, tableId);
     } finally {
-      await sql`select pg_advisory_unlock(hashtext(${`ag_sync:${tableId}`}))`.execute(
+      await sql`select pg_advisory_unlock(hashtext(${`tableurdb_sync:${tableId}`}))`.execute(
         conn,
       );
     }

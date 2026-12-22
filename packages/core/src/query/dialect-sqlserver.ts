@@ -459,7 +459,7 @@ export const SQLSERVER: SqlDialect = {
   countWhere: (condition) => `sum(case when ${condition} then 1 else 0 end)`,
   json,
   row: (entries) =>
-    `(select ${entries.map(([name, sql]) => `${sql} as "${name}"`).join(", ")} for json path, without_array_wrapper, include_null_values) as "ag_row"`,
+    `(select ${entries.map(([name, sql]) => `${sql} as "${name}"`).join(", ")} for json path, without_array_wrapper, include_null_values) as "tableurdb_row"`,
   groupKey: json,
   groupKeyOrder: (sql) => sql,
   emptyLinks: () => "'[]'",
@@ -565,7 +565,7 @@ export const SQLSERVER: SqlDialect = {
       ? `, min("rn") - 1 as "start", max("rn") - min("rn") + 1 as "span"`
       : "";
     const order = starts ? ` order by g2."start", g2."depth"` : "";
-    return `select top (${String(Math.trunc(limit))}) (select ${row} for json path, without_array_wrapper, include_null_values) as "ag_row" from (select ${names.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${source}) g group by grouping sets (${sets.join(", ")})) g2${order}`;
+    return `select top (${String(Math.trunc(limit))}) (select ${row} for json path, without_array_wrapper, include_null_values) as "tableurdb_row" from (select ${names.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${source}) g group by grouping sets (${sets.join(", ")})) g2${order}`;
   },
   // The aggregate is computed in a derived table and made JSON outside:
   // FOR JSON's subquery would count its own single row.
@@ -578,7 +578,7 @@ export const SQLSERVER: SqlDialect = {
       ...names.map((name) => `g2.${name} as ${name}`),
       `${json(`g2."a0"`, kind)} as "a0"`,
     ].join(", ");
-    return `select top (${String(Math.trunc(limit))}) (select ${row} for json path, without_array_wrapper, include_null_values) as "ag_row" from (select ${names.join(", ")}, ${value} as "a0" from (${source}) q group by ${names.join(", ")}) g2 order by ${names.map((name) => `g2.${name}`).join(", ")}`;
+    return `select top (${String(Math.trunc(limit))}) (select ${row} for json path, without_array_wrapper, include_null_values) as "tableurdb_row" from (select ${names.join(", ")}, ${value} as "a0" from (${source}) q group by ${names.join(", ")}) g2 order by ${names.map((name) => `g2.${name}`).join(", ")}`;
   },
   // LEAST and GREATEST came with SQL Server 2022: the bounds are a CASE.
   histogramBucket: (value, lo, width, bins) => {

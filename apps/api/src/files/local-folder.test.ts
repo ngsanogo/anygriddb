@@ -46,13 +46,11 @@ describe("working folders left by a process", () => {
       root,
       `tableurdb-export-${String(process.pid)}.ffffffff-x2`,
     );
-    // One named after the product's former name, before 0.32.0.
-    const former = join(root, `anygriddb-import-${String(pid)}.0a1b2c3d-x4`);
-    for (const path of [gone, unmarked, restarted, former]) {
+    for (const path of [gone, unmarked, restarted]) {
       await mkdir(path);
       await writeFile(join(path, "upload"), "x");
     }
-    expect(await removeLeftFolders()).toBe(4);
+    expect(await removeLeftFolders()).toBe(3);
     expect(await readdir(root)).toEqual([]);
   });
 

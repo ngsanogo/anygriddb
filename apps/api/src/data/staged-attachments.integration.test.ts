@@ -111,7 +111,9 @@ describe("files sent to a public form", () => {
     const created = await createTestDatabase("staged_attachments");
     db = created.db;
     close = created.close;
-    store = new DiskStore(await mkdtemp(join(tmpdir(), "ag-form-files-")));
+    store = new DiskStore(
+      await mkdtemp(join(tmpdir(), "tableurdb-form-files-")),
+    );
     const people = await db
       .insertInto("users")
       .values([

@@ -1,11 +1,11 @@
 /**
  * The order of TableurDB's own rows (ADR 0060). Each row has a place,
- * `ag_position`, apart from its sequence number, which never changes:
+ * `tableurdb_position`, apart from its sequence number, which never changes:
  * rows are read by place, then by sequence. A new row takes the next value
- * of `ag_row_position`, one sequence for every table, so it comes after
+ * of `tableurdb_row_position`, one sequence for every table, so it comes after
  * every row placed so far. Rows put just before or just after another take
  * numbers between that row's and its neighbour's, with as few decimals as
- * the gap needs (`ag_row_positions`, migration 0069): no other row moves.
+ * the gap needs (`tableurdb_row_positions`, migration 0069): no other row moves.
  */
 import { AppError } from "../errors";
 import { assertIdentifier, quoteIdent, SqlParams } from "./params";
@@ -38,7 +38,7 @@ export function buildOrderLock(table: string): ParameterizedSql {
   assertIdentifier(table, "table name");
   return {
     text: `select pg_advisory_xact_lock(hashtext($1))`,
-    values: [`ag_order:${table}`],
+    values: [`tableurdb_order:${table}`],
   };
 }
 
@@ -66,12 +66,12 @@ export function buildRowPlaces(input: {
   const table = quoteIdent(input.table);
   const before = side === "before";
   // The neighbour on that side, in the order rows are read.
-  const neighbour = `(select n."ag_position" from ${table} n where (n."ag_position", n."ag_seq") ${before ? "<" : ">"} (x."ag_position", x."ag_seq") order by n."ag_position" ${before ? "desc" : "asc"}, n."ag_seq" ${before ? "desc" : "asc"} limit 1)`;
+  const neighbour = `(select n."tableurdb_position" from ${table} n where (n."tableurdb_position", n."tableurdb_seq") ${before ? "<" : ">"} (x."tableurdb_position", x."tableurdb_seq") order by n."tableurdb_position" ${before ? "desc" : "asc"}, n."tableurdb_seq" ${before ? "desc" : "asc"} limit 1)`;
   const bounds = before
-    ? `${neighbour}, x."ag_position"`
-    : `x."ag_position", ${neighbour}`;
+    ? `${neighbour}, x."tableurdb_position"`
+    : `x."tableurdb_position", ${neighbour}`;
   return {
-    text: `select ag_row_positions(${bounds}, $2::int)::text[] as "positions" from ${table} x where x."id" = $1::uuid`,
+    text: `select tableurdb_row_positions(${bounds}, $2::int)::text[] as "positions" from ${table} x where x."id" = $1::uuid`,
     values: [rowId, input.count],
   };
 }
@@ -99,7 +99,7 @@ export function buildMoveRows(input: {
   const ids = params.bindTextArray(input.rowIds);
   const places = input.positions.map((value) => bindPosition(params, value));
   return {
-    text: `update ${table} t set "ag_position" = p."position" from (select m."id", row_number() over (order by m."ag_position", m."ag_seq") as "n" from ${table} m where m."id" = any(${ids}::uuid[])) o join (values ${places.map((place, index) => `(${String(index + 1)}, ${place})`).join(", ")}) as p ("n", "position") on p."n" = o."n" where t."id" = o."id" returning t."id"`,
+    text: `update ${table} t set "tableurdb_position" = p."position" from (select m."id", row_number() over (order by m."tableurdb_position", m."tableurdb_seq") as "n" from ${table} m where m."id" = any(${ids}::uuid[])) o join (values ${places.map((place, index) => `(${String(index + 1)}, ${place})`).join(", ")}) as p ("n", "position") on p."n" = o."n" where t."id" = o."id" returning t."id"`,
     values: params.values,
   };
 }

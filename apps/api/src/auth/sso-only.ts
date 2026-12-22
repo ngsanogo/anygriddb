@@ -65,7 +65,7 @@ export async function assertProviderRemains(
   env: ProviderEnvironment,
   otherTable: "instanceOidc" | "instanceSaml",
 ): Promise<void> {
-  await sql`select pg_advisory_xact_lock(hashtext('anygriddb:sso-providers'))`.execute(
+  await sql`select pg_advisory_xact_lock(hashtext('tableurdb:sso-providers'))`.execute(
     tx,
   );
   if (!(await readSettings(tx)).ssoOnly) return;

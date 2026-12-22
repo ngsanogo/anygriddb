@@ -32,7 +32,7 @@ describe("a field of the row's state (ADR 0133)", () => {
       fields: ["state"],
       sort: [{ column: "state", direction: "asc" }],
     });
-    expect(page.text).toContain(`r."ag_status" as "state"`);
+    expect(page.text).toContain(`r."tableurdb_status" as "state"`);
     expect(page.text).toMatch(/order by array_position\(.*q\."state"\) asc/);
     expect(page.values).toContain(
       JSON.stringify(["draft", "in_review", "approved"]),

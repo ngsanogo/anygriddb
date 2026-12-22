@@ -177,7 +177,7 @@ describe("the change trail kept for a time", () => {
       .execute();
     await expect(
       ownerDb.transaction().execute(async (tx) => {
-        await sql`select set_config('anygrid.purge_audit', 'on', true)`.execute(
+        await sql`select set_config('tableurdb.purge_audit', 'on', true)`.execute(
           tx,
         );
         await tx.deleteFrom("rowSignatures").execute();

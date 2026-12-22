@@ -21,18 +21,6 @@ import { ERASED_USER_ID } from "../data/erasure.js";
 import { readGateSettings, readSettings } from "../settings.js";
 
 export const SESSION_COOKIE = "__Host-tableurdb_session";
-/**
- * Its name before 0.32.0. An upgrade signs nobody out: the session it names
- * goes on, and its next renewal writes the cookie under today's name.
- */
-export const FORMER_SESSION_COOKIE = "__Host-ag_session";
-
-/** A request's cookies, its session under today's name whichever it came by. */
-export function carryFormerSession(
-  cookies: Record<string, string | undefined>,
-): void {
-  cookies[SESSION_COOKIE] ??= cookies[FORMER_SESSION_COOKIE];
-}
 
 /**
  * A session ends after an idle window, renewed while it is used, and at an

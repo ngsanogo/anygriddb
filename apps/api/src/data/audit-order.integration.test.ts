@@ -32,8 +32,8 @@ describe("the order of a row's history", () => {
   const begin = async (client: pg.PoolClient) => {
     await client.query("begin");
     await client.query(
-      `select set_config('anygrid.user_id', $1, true),
-              set_config('anygrid.table_id', $2, true)`,
+      `select set_config('tableurdb.user_id', $1, true),
+              set_config('tableurdb.table_id', $2, true)`,
       [userId, tableId],
     );
   };
@@ -129,7 +129,7 @@ describe("the order of a row's history", () => {
         userId,
         tableId,
         rowId,
-        options.marker ? '{"__ag_m2m":[],"__ag_fk":[]}' : null,
+        options.marker ? '{"__tableurdb_m2m":[],"__tableurdb_fk":[]}' : null,
         options.at ?? null,
         options.unordered === true,
         count,

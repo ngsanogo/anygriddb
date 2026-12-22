@@ -187,7 +187,7 @@ export function ViewWidget(props: {
                             )}
                           >
                             {cellDisplay(value, column, locale, people) ||
-                              `#${cellText(row.ag_seq)}`}
+                              `#${cellText(row.tableurdb_seq)}`}
                           </Link>
                         ) : (
                           // A table cell takes no width limit of its own:

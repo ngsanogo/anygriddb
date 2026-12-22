@@ -59,11 +59,8 @@ report() {
   fi
   if [[ -n "$recipient" ]]; then flags+=(--encrypted); fi
   # Before .env is read the project's name comes from the options alone.
-  # A stack from before 0.32.0 has it there, on a line of its own.
   if [[ -z "$project" ]]; then
-    local kept
-    kept="$(sed -nE 's/^COMPOSE_PROJECT_NAME=([a-z0-9][a-z0-9_-]*)$/\1/p' "$env_file" 2>/dev/null | tail -n 1)" || kept=""
-    project="$(COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$kept}" docker compose --env-file /dev/null ${args[@]+"${args[@]}"} config --no-interpolate 2>/dev/null |
+    project="$(docker compose --env-file /dev/null ${args[@]+"${args[@]}"} config --no-interpolate 2>/dev/null |
       sed -n 's/^name: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' | head -n 1)" || project=""
     name="${project:-backup}-${stamp}"
   fi
@@ -207,7 +204,7 @@ for volume in "${volumes[@]}"; do
   # shellcheck disable=SC2016 # run in the container, where it expands
   docker run --rm --network none -v "${project}_${volume}:/volume:ro" \
     docker.io/library/postgres:18 sh -c 'tar "$@"; code=$?; [ "$code" -le 1 ] || exit "$code"' tar \
-    -C /volume --exclude='./.ag-restore-*' --warning=no-file-changed -czf - . |
+    -C /volume --exclude='./.tableurdb-restore-*' --warning=no-file-changed -czf - . |
     keep "$out/${volume}.tar.gz"
   archives+=("${volume}.tar.gz$suffix")
 done

@@ -91,7 +91,7 @@ const sumOf = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 /** A backup's folder, a fake docker, and the log of what reached it. */
 async function prepared({ names, sums }) {
-  const dir = await mkdtemp(join(tmpdir(), "ag-restore-"));
+  const dir = await mkdtemp(join(tmpdir(), "tableurdb-restore-"));
   const backup = join(dir, "backup");
   const bin = join(dir, "bin");
   await mkdir(backup);
@@ -270,7 +270,7 @@ describe("restore.sh --in-place", () => {
       const stopped = at(calls, " stop app");
       const emptied = at(calls, "-mindepth 1 -delete");
       assert.ok(sealed >= 0 && sealed < proved, "the sealed rows come first");
-      assert.match(calls[sealed], /-d anygriddb_restore_new .*-t totp_secrets/);
+      assert.match(calls[sealed], /-d tableurdb_restore_new .*-t totp_secrets/);
       assert.ok(proved < stopped, "the key is tried while all still runs");
       assert.ok(stopped < emptied);
     });

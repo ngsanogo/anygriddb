@@ -16,42 +16,6 @@ export class SettingRefused extends Error {
   }
 }
 
-/**
- * The settings renamed with the product in 0.32.0, by what follows its name.
- * That version still reads them as `ANYGRIDDB_…`, and says so (ADR 0222).
- */
-const RENAMED_SETTINGS = [
-  "ACCEPT_UPGRADE",
-  "DEMO_PORT",
-  "PROXY_ALLOW_PLAINTEXT",
-  "SOURCES_ALLOWED_HOSTS",
-  "SOURCES_ALLOW_PLAINTEXT",
-  "TRUSTED_PROXIES",
-] as const;
-
-/** The environment with each renamed setting under its name of today. */
-export function underTodaysNames(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const read = { ...source };
-  for (const setting of RENAMED_SETTINGS) {
-    const former = source[`ANYGRIDDB_${setting}`]?.trim();
-    if (former && !source[`TABLEURDB_${setting}`]?.trim()) {
-      read[`TABLEURDB_${setting}`] = former;
-    }
-  }
-  return read;
-}
-
-/** What to tell an operator of each setting still given under its former name. */
-export function formerSettings(source: NodeJS.ProcessEnv): string[] {
-  return RENAMED_SETTINGS.filter((setting) =>
-    source[`ANYGRIDDB_${setting}`]?.trim(),
-  ).map((setting) =>
-    source[`TABLEURDB_${setting}`]?.trim()
-      ? `ANYGRIDDB_${setting} is not read: TABLEURDB_${setting}, its name since 0.32.0, is set too. Remove the former.`
-      : `ANYGRIDDB_${setting} is read for TABLEURDB_${setting}, its name since 0.32.0. Rename it: the next minor version no longer reads the former.`,
-  );
-}
-
 export type Env = {
   DATABASE_URL: string;
   /**
@@ -664,8 +628,7 @@ export function readEncryptionKey(
   }
 }
 
-export function readEnv(given: NodeJS.ProcessEnv = process.env): Env {
-  const source = underTodaysNames(given);
+export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const key = readEncryptionKey(source);
 
   const port = boundedInteger(source.PORT ?? "4000", "PORT", 1, 65_535);

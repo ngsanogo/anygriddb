@@ -123,7 +123,7 @@ describe("a demo", () => {
   it("opens on its rows, each along the circuit", async () => {
     const rows = await read(owner);
     expect(rows).toHaveLength(SAMPLE_COUNT);
-    expect(rows.map((row) => row.ag_status)).toEqual(
+    expect(rows.map((row) => row.tableurdb_status)).toEqual(
       rows.map((_, index) => sampleStep(index)),
     );
     // Every sample has its site, and a site its figures.
@@ -157,7 +157,7 @@ describe("a demo", () => {
       })
     ).rows;
     expect(rows).toHaveLength(CONDITION_COUNT);
-    expect(rows.map((row) => row.ag_status)).toEqual(
+    expect(rows.map((row) => row.tableurdb_status)).toEqual(
       rows.map((_, index) => conditionStep(index)),
     );
     expect(rows.every((row) => row.visit !== null)).toBe(true);
@@ -314,7 +314,7 @@ describe("a demo", () => {
         limit: 100,
       });
       const open = page.rows.find(
-        (row) => !row.ag_status || row.ag_status === "draft",
+        (row) => !row.tableurdb_status || row.tableurdb_status === "draft",
       );
       const { status, error } = await runAutomation(deps, automation, {
         rowId: String(open?.id),

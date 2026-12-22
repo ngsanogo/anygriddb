@@ -7,24 +7,17 @@
  */
 import type { SignInAction } from "@tableurdb/core";
 import { randomBytes } from "node:crypto";
-import { migrateDb, type Database } from "@tableurdb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { purgeAuthEvents, recordAuthEvent } from "../auth/auth-events.js";
 import { keyRing } from "../auth/key-ring.js";
-import {
-  catalogBefore,
-  MIGRATIONS,
-} from "../data/catalog-before.test-helpers.js";
-import { migrateQueue } from "../queue/worker.js";
 import { createTestDatabase } from "../test-database.js";
 import type { CollectorPayload } from "./siem.js";
 import { type FeedCollector, feedSignIns } from "./sign-in-feed.js";
 
 const key = keyRing(randomBytes(32), "test");
-const quiet = () => undefined;
-const QUIET_LOG = { error: quiet, warn: quiet, info: quiet, debug: quiet };
 
 /** Two collectors that keep what they take, either of which can be down. */
 function collectors() {
@@ -265,58 +258,4 @@ describe("the sign-in trail at its collectors", () => {
     expect(await purgeAuthEvents(db, 365)).toBe(1);
     expect(await waiting()).toEqual([{ queue: "sign_in_feed" }]);
   });
-});
-
-describe("the sign-in trail's collectors after the upgrade", () => {
-  it("send the events their tasks were still waiting for, then the trail's", async () => {
-    const { db, pool, close } = await catalogBefore("0178");
-    const sink = collectors();
-    try {
-      await migrateQueue(pool.options.connectionString ?? "", QUIET_LOG);
-      // Long before: already sent, and not sent again.
-      await sql`insert into auth_events (action, detail, occurred_at)
-        values ('login_failure', 'long ago', now() - interval '1 hour')`.execute(
-        db,
-      );
-      // Waiting, each with its task, for the HTTPS collector only.
-      for (const detail of ["waiting one", "waiting two"]) {
-        await sql`insert into auth_events (action, detail)
-          values ('login_failure', ${detail})`.execute(db);
-        await sql`select graphile_worker.add_job('siem_event',
-          json_build_object('action', 'login_failure'), max_attempts => 3)`.execute(
-          db,
-        );
-      }
-
-      await migrateDb(pool, MIGRATIONS);
-
-      const { rows: tasks } = await sql<{ count: string }>`select count(*)
-        from graphile_worker.jobs
-       where task_identifier in ('siem_event', 'syslog_event')`.execute(db);
-      expect(tasks[0]?.count).toBe("0");
-      await marked(db, "account_locked", "after");
-      const run = () =>
-        feedSignIns({
-          db,
-          key,
-          env: { PUBLIC_URL: "https://grid.example.org" },
-          send: sink.send,
-          runMs: 5_000,
-        });
-      await feedUntil(
-        run,
-        () => sink.got.siem.length >= 3 && sink.got.syslog.length >= 1,
-      );
-      await run();
-      expect(sink.details("siem")).toEqual([
-        "waiting one",
-        "waiting two",
-        "after",
-      ]);
-      // It had nothing waiting: the trail from the upgrade on.
-      expect(sink.details("syslog")).toEqual(["after"]);
-    } finally {
-      await close();
-    }
-  }, 120_000);
 });

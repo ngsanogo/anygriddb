@@ -237,7 +237,7 @@ async function alreadyKept(
       "in",
       deletions.map((item) => item.recordId),
     )
-    .where(sql<boolean>`jsonb_exists(old_value, '__ag_fk')`)
+    .where(sql<boolean>`jsonb_exists(old_value, '__tableurdb_fk')`)
     .execute();
   const done = new Set<string>();
   for (const marker of markers) {

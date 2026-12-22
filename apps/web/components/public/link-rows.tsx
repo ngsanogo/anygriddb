@@ -66,7 +66,7 @@ export function useRowNames(
             locale,
             NO_PEOPLE,
           )
-        : "") || `#${cellText(row.ag_seq)}`,
+        : "") || `#${cellText(row.tableurdb_seq)}`,
     titleFormat: (row: LinkRow): string =>
       titleField ? formatClass(rowFormat(row, titleField.name)) : "",
   };

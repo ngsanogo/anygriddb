@@ -187,7 +187,7 @@ function archive(path: string): Command {
       "-C",
       path,
       // What an interrupted restore set aside is no part of the instance.
-      "--exclude=./.ag-restore-*",
+      "--exclude=./.tableurdb-restore-*",
       // Root's own, at the top of a disk mounted there.
       "--exclude=./lost+found",
       "--warning=no-file-changed",

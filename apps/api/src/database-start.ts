@@ -10,7 +10,6 @@ import {
 } from "@tableurdb/db";
 import { randomBytes } from "node:crypto";
 import type pg from "pg";
-import { underTodaysNames } from "./env.js";
 import { loggedError } from "./logged-error.js";
 import { migrationsCurrent } from "./readiness.js";
 import { migrateQueue, type QueueLog } from "./queue/worker.js";
@@ -114,7 +113,7 @@ export async function signsInAsOwner(
   pool: Pick<pg.Pool, "query">,
 ): Promise<boolean> {
   const found = await pool.query<{ fn: string | null }>(
-    "select to_regprocedure('public.ag_role_owns_store(name)')::text as fn",
+    "select to_regprocedure('public.tableurdb_role_owns_store(name)')::text as fn",
   );
   if (!found.rows[0]?.fn) {
     const { rows } = await pool.query<{ may: boolean }>(
@@ -124,7 +123,7 @@ export async function signsInAsOwner(
     return rows[0]?.may !== false;
   }
   const { rows } = await pool.query<{ owns: boolean }>(
-    "select public.ag_role_owns_store(current_user) as owns",
+    "select public.tableurdb_role_owns_store(current_user) as owns",
   );
   return rows[0]?.owns === true;
 }
@@ -171,21 +170,7 @@ export async function migrateStore(
 ): Promise<void> {
   // An operator accepts what a migration's check refused by naming it.
   await migrateDb(pool, undefined, {
-    accept: underTodaysNames(process.env).TABLEURDB_ACCEPT_UPGRADE,
+    accept: process.env.TABLEURDB_ACCEPT_UPGRADE,
   });
   await migrateQueue(connectionString, log);
-}
-
-/**
- * The role the application signs in as, when `database prepare` is not told:
- * `tableurdb_app`, or the one a PostgreSQL of the operator's own still has
- * under the product's former name. The stack's own database renames it.
- */
-export async function applicationRole(pool: pg.Pool): Promise<string> {
-  const { rows } = await pool.query<{ rolname: string }>(
-    `select rolname from pg_roles
-      where rolname in ('tableurdb_app', 'anygriddb_app')
-      order by rolname desc limit 1`,
-  );
-  return rows[0]?.rolname ?? "tableurdb_app";
 }

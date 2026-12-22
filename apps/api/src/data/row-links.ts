@@ -26,15 +26,15 @@ import { runRows, type AuditTx } from "./audit-context.js";
 import { closedStates, type ClosedStates } from "./status-circuits.js";
 
 /** Marker of a post-delete event: the many-to-many links of the row. */
-const JUNCTIONS_KEPT = "__ag_m2m";
+const JUNCTIONS_KEPT = "__tableurdb_m2m";
 /** In the same marker: the rows whose key pointed to it. */
-const HOLDERS_KEPT = "__ag_fk";
+const HOLDERS_KEPT = "__tableurdb_fk";
 /** A marker written after the delete names the delete it completes. */
-const FOR_DELETE = "__ag_for";
+const FOR_DELETE = "__tableurdb_for";
 /** In a marker for a row still in the trash: the keys it takes back. */
-const KEYS_KEPT = "__ag_keys";
+const KEYS_KEPT = "__tableurdb_keys";
 /** Left by a restore for a row still in the trash, not read from the trail. */
-const NOTE = "__ag_note";
+const NOTE = "__tableurdb_note";
 
 /** Rows one statement locks. */
 const LOCKED_TOGETHER = 1000;
@@ -207,11 +207,13 @@ async function underTable<T>(
   backTo: string,
   write: () => Promise<T>,
 ): Promise<T> {
-  await sql`select set_config('anygrid.table_id', ${tableId}, true)`.execute(
+  await sql`select set_config('tableurdb.table_id', ${tableId}, true)`.execute(
     tx,
   );
   const result = await write();
-  await sql`select set_config('anygrid.table_id', ${backTo}, true)`.execute(tx);
+  await sql`select set_config('tableurdb.table_id', ${backTo}, true)`.execute(
+    tx,
+  );
   return result;
 }
 
@@ -222,7 +224,9 @@ async function lockedStatuses(
   ids: readonly string[],
 ): Promise<Map<string, string>> {
   const rows = await runRows(tx, buildReadStatuses({ table, ids: [...ids] }));
-  return new Map(rows.map((row) => [String(row.id), String(row.ag_status)]));
+  return new Map(
+    rows.map((row) => [String(row.id), String(row.tableurdb_status)]),
+  );
 }
 
 /**
@@ -568,7 +572,7 @@ export async function detachLinks(
     const closed = await closedStates(tx, holder.tableId, {
       fields: [holder.column],
     });
-    for (const row of others) assertOpen(row.ag_status, closed);
+    for (const row of others) assertOpen(row.tableurdb_status, closed);
     const ids = others.map((row) => String(row.id));
     await underTable(tx, holder.tableId, who.tableId, () =>
       runRows(
@@ -961,7 +965,9 @@ export async function reattachLinks(
     const refusing = await closedStates(tx, holder.tableId, {
       fields: [holder.column],
     });
-    const free = empty.filter((row) => !refusing.has(String(row.ag_status)));
+    const free = empty.filter(
+      (row) => !refusing.has(String(row.tableurdb_status)),
+    );
     refused += empty.length - free.length;
     if (free.length === 0) continue;
     await underTable(tx, holder.tableId, who.tableId, () =>

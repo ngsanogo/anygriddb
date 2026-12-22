@@ -168,7 +168,7 @@ describe("a field converted", () => {
     column: string,
   ): Promise<Array<string | null>> {
     const rows = await runStatement(db, {
-      text: `select "${column}"::text as "value" from "${physical}" order by "ag_seq"`,
+      text: `select "${column}"::text as "value" from "${physical}" order by "tableurdb_seq"`,
       values: [],
     });
     return rows.map((row) => row.value as string | null);
@@ -278,7 +278,7 @@ describe("a field converted", () => {
             },
           );
           const read = await runStatement(db, {
-            text: `select "v" as "raw", "v"::text as "spelled", ${from === "number" || from === "rating" || from === "duration" ? `trim_scale("v")::text` : from === "date" ? `to_char("v", 'YYYY-MM-DD')` : from === "datetime" ? `to_char("v" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')` : `"v"::text`} as "text" from "${physical}" order by "ag_seq"`,
+            text: `select "v" as "raw", "v"::text as "spelled", ${from === "number" || from === "rating" || from === "duration" ? `trim_scale("v")::text` : from === "date" ? `to_char("v", 'YYYY-MM-DD')` : from === "datetime" ? `to_char("v" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')` : `"v"::text`} as "text" from "${physical}" order by "tableurdb_seq"`,
             values: [],
           });
           const config =
@@ -513,7 +513,7 @@ describe("a field converted", () => {
       ]);
       await convert(id, "v", "datetime", { timeZone: PARIS });
       const back = await runStatement(db, {
-        text: `select to_char("v" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') as "value" from "${physical}" order by "ag_seq"`,
+        text: `select to_char("v" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') as "value" from "${physical}" order by "tableurdb_seq"`,
         values: [],
       });
       expect(back.map((row) => row.value)).toEqual([
@@ -1005,7 +1005,7 @@ describe("a field converted", () => {
     const stamps = async (physical: string) =>
       (
         await runStatement(db, {
-          text: `select "ag_updated_at"::text as "at" from "${physical}" order by "ag_seq"`,
+          text: `select "tableurdb_updated_at"::text as "at" from "${physical}" order by "tableurdb_seq"`,
           values: [],
         })
       ).map((row) => row.at as string);
@@ -1079,7 +1079,7 @@ describe("a field converted", () => {
     const printOf = async (physical: string) =>
       (
         await runStatement(db, {
-          text: `select md5(string_agg("v"::text, ',' order by "ag_seq")) as "print" from "${physical}"`,
+          text: `select md5(string_agg("v"::text, ',' order by "tableurdb_seq")) as "print" from "${physical}"`,
           values: [],
         })
       )[0]?.print;
@@ -1097,7 +1097,7 @@ describe("a field converted", () => {
     /** A row given the value another row holds. */
     const copied = async (tableId: string, physical: string) => {
       const [first, second] = await runStatement(db, {
-        text: `select "id", "v"::text as "value" from "${physical}" order by "ag_seq" limit 2`,
+        text: `select "id", "v"::text as "value" from "${physical}" order by "tableurdb_seq" limit 2`,
         values: [],
       });
       return errorCode(
@@ -1125,11 +1125,11 @@ describe("a field converted", () => {
 
     const leftovers = async (physical: string) => {
       const columns = await runStatement(db, {
-        text: `select count(*)::int as "count" from information_schema.columns where table_name = $1 and column_name like 'ag_tmp%'`,
+        text: `select count(*)::int as "count" from information_schema.columns where table_name = $1 and column_name like 'tableurdb_tmp%'`,
         values: [physical],
       });
       const triggers = await runStatement(db, {
-        text: `select count(*)::int as "count" from pg_trigger where tgrelid = to_regclass($1) and tgname = 'ag_converting'`,
+        text: `select count(*)::int as "count" from pg_trigger where tgrelid = to_regclass($1) and tgname = 'tableurdb_converting'`,
         values: [`"${physical}"`],
       });
       return {
@@ -1142,7 +1142,7 @@ describe("a field converted", () => {
       const { id, physical, ids } = await seeded(ROWS);
       const firstIds = (
         await runStatement(db, {
-          text: `select "id" from "${physical}" order by "ag_seq" limit 200`,
+          text: `select "id" from "${physical}" order by "tableurdb_seq" limit 200`,
           values: [],
         })
       ).map((row) => row.id as string);
@@ -1228,12 +1228,12 @@ describe("a field converted", () => {
     it("leaves the type and the values as they were when it fails half way", async () => {
       const { id, physical } = await seeded(30_000);
       const before = await runStatement(db, {
-        text: `select md5(string_agg("v", ',' order by "ag_seq")) as "print" from "${physical}"`,
+        text: `select md5(string_agg("v", ',' order by "tableurdb_seq")) as "print" from "${physical}"`,
         values: [],
       });
       const stampsOf = () =>
         runStatement(db, {
-          text: `select md5(string_agg("ag_updated_at"::text, ',' order by "ag_seq")) as "print" from "${physical}"`,
+          text: `select md5(string_agg("tableurdb_updated_at"::text, ',' order by "tableurdb_seq")) as "print" from "${physical}"`,
           values: [],
         });
       const stamped = await stampsOf();
@@ -1255,7 +1255,7 @@ describe("a field converted", () => {
       expect(await columnType(id, "v")).toBe("text");
       expect(await leftovers(physical)).toEqual({ columns: 0, guards: 0 });
       const after = await runStatement(db, {
-        text: `select md5(string_agg("v", ',' order by "ag_seq")) as "print" from "${physical}"`,
+        text: `select md5(string_agg("v", ',' order by "tableurdb_seq")) as "print" from "${physical}"`,
         values: [],
       });
       expect(after).toEqual(before);
@@ -1272,7 +1272,7 @@ describe("a field converted", () => {
         (tx) =>
           sql
             .raw(
-              `update "${physical}" set "v" = 'not a number' where "ag_seq" % 10 = 0`,
+              `update "${physical}" set "v" = 'not a number' where "tableurdb_seq" % 10 = 0`,
             )
             .execute(tx),
       );
@@ -1281,7 +1281,7 @@ describe("a field converted", () => {
         new Map(
           (
             await runStatement(db, {
-              text: `select "id", "ag_updated_at"::text as "at" from "${physical}"`,
+              text: `select "id", "tableurdb_updated_at"::text as "at" from "${physical}"`,
               values: [],
             })
           ).map((row) => [row.id as string, row.at as string]),

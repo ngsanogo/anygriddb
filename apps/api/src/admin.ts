@@ -1001,7 +1001,7 @@ export async function databaseOwnerIsSuperuser(db: Database): Promise<boolean> {
  */
 export async function databaseRoleOwnsTables(db: Database): Promise<boolean> {
   const found = await sqlTag<{ owns: boolean }>`
-    select ag_role_owns_store(current_user) as owns
+    select tableurdb_role_owns_store(current_user) as owns
   `.execute(db);
   return found.rows[0]?.owns === true;
 }

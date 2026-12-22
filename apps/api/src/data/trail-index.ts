@@ -18,7 +18,7 @@ export function trailsIndexed(db: Database): Promise<boolean> {
   return indexesValid(db, Object.keys(INDEXES));
 }
 
-const LOCK = "anygriddb.trail_index";
+const LOCK = "tableurdb.trail_index";
 /** Opening the connection this work has to itself. */
 const CONNECT_MS = 30_000;
 /** The index of a very long trail, waits for running writes included. */

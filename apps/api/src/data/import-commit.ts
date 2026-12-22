@@ -61,7 +61,7 @@ async function rowsByKey(
       if (key === "" || known.has(key)) continue;
       known.set(key, {
         id: row.id,
-        locked: closed.has(String(row.ag_status)) || sealed.has(row.id),
+        locked: closed.has(String(row.tableurdb_status)) || sealed.has(row.id),
         existing: true,
       });
     }

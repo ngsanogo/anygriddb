@@ -72,8 +72,8 @@ describe("payloadRow", () => {
     expect(
       payloadRow({
         id: "r1",
-        ag_status: "draft",
-        ag_seq: 4,
+        tableurdb_status: "draft",
+        tableurdb_seq: 4,
         nom: "Acme",
         montant: 3,
       }),

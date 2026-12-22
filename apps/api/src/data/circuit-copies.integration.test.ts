@@ -149,8 +149,8 @@ describe("what a table's copies keep of its status circuit", () => {
   /** Each row's state, by its reference. */
   async function statesOf(tableId: string): Promise<Record<string, string>> {
     const { rows } = await sql<{ ref: string; status: string }>`
-      select ref, "ag_status" as status
-        from ${sql.table(await physicalOf(tableId))} order by "ag_seq"
+      select ref, "tableurdb_status" as status
+        from ${sql.table(await physicalOf(tableId))} order by "tableurdb_seq"
     `.execute(db);
     return Object.fromEntries(rows.map((row) => [row.ref, row.status]));
   }

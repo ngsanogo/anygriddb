@@ -480,7 +480,7 @@ describe("a member limited to some views", () => {
     const gone = await sharedView("Gone", {
       filter: {
         conjunction: "and",
-        conditions: [{ column: "ag_removed", op: "is", value: "x" }],
+        conditions: [{ column: "tableurdb_removed", op: "is", value: "x" }],
       },
     });
     const unread = await sharedView("Unread", { filter: "nonsense" });

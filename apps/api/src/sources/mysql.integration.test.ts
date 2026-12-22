@@ -519,7 +519,7 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
     expect(new Date(String(largest?.sent_at)).toISOString()).toBe(
       "2026-01-10T08:30:00.250Z",
     );
-    expect(largest?.ag_seq).toBeNull();
+    expect(largest?.tableurdb_seq).toBeNull();
 
     const ids = async (
       spec: Omit<Parameters<typeof readPage>[2], "limit" | "timeZone">,
@@ -864,7 +864,7 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
           status: "locked",
           sealed,
           fingerprint: createHash("sha256")
-            .update(`anygriddb-seal-2\n${sealText(sealed)}`)
+            .update(`tableurdb-seal-2\n${sealText(sealed)}`)
             .digest("hex"),
           sealedAt: new Date(),
           sealFormat: 2,
@@ -914,7 +914,7 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
     // beside it: a global CREATE would be refused as an administrator's.
     // The grant the guide gives: "ag" and 26 characters, a base's own
     // database, and not the client's others that start with "ag".
-    const own = `ag${"_".repeat(26)}`;
+    const own = `tableurdb_${"_".repeat(26)}`;
     const granted = await server?.exec([
       flavor.client,
       "-uroot",

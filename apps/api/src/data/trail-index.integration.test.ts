@@ -107,7 +107,7 @@ describe("the trails' indexes", () => {
     await other.connect();
     try {
       await other.query("select pg_advisory_lock(hashtext($1))", [
-        "anygriddb.trail_index",
+        "tableurdb.trail_index",
       ]);
       expect(await build()).toEqual([]);
       expect(await trailsIndexed(db)).toBe(false);

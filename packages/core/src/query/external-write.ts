@@ -183,10 +183,9 @@ function keyMatch(
 
 /**
  * What TableurDB's own writes leave in SQL Server's Change Tracking, as
- * the context of their changes: the product's former name in bytes, kept
- * so that what an earlier version wrote is still told from others' writes.
+ * the context of their changes: its name in bytes.
  */
-export const CHANGE_CONTEXT = "0x616e79677269646462";
+export const CHANGE_CONTEXT = "0x7461626c6575726462";
 
 /** A client's statement, marked as TableurDB's where Change Tracking watches it. */
 function marked(table: EngineTable, statement: string): string {
@@ -606,7 +605,7 @@ export function buildExternalInsert(
   if (dialect === "oracle" && key.length > 0) {
     // RETURNING takes INTO there: a block keeps the key in variables of
     // the columns' own types, then gives the id back as a result.
-    const kept = key.map((_, index) => `"ag_k${String(index)}"`);
+    const kept = key.map((_, index) => `"tableurdb_k${String(index)}"`);
     const declared = key
       .map(
         (name, index) =>
@@ -614,7 +613,7 @@ export function buildExternalInsert(
       )
       .join(" ");
     return {
-      text: `declare ${declared} "ag_id" sys_refcursor; begin ${into}${rows} returning ${key.map((name) => quoteExternalIdent(name)).join(", ")} into ${kept.join(", ")}; open "ag_id" for select ${d.keyId(kept.map((sql) => ({ sql })))} as "id" from dual; dbms_sql.return_result("ag_id"); end;`,
+      text: `declare ${declared} "tableurdb_id" sys_refcursor; begin ${into}${rows} returning ${key.map((name) => quoteExternalIdent(name)).join(", ")} into ${kept.join(", ")}; open "tableurdb_id" for select ${d.keyId(kept.map((sql) => ({ sql })))} as "id" from dual; dbms_sql.return_result("tableurdb_id"); end;`,
       values: params.values,
     };
   }

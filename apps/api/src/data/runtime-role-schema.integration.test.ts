@@ -89,7 +89,7 @@ describe("the rights given at each start", () => {
     expect(await may("DELETE", "audit_events")).toBe(false);
     expect(
       await ask(
-        `has_function_privilege('${RUNTIME_ROLE}', 'ag_drop_table(text)', 'EXECUTE')`,
+        `has_function_privilege('${RUNTIME_ROLE}', 'tableurdb_drop_table(text)', 'EXECUTE')`,
       ),
     ).toBe(true);
     // Every sequence of the owner's, if it has any: a `case` is read in

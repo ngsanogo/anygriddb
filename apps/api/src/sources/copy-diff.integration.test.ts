@@ -35,7 +35,9 @@ describe("comparing two copies of a wide table", () => {
     for (const next of [false, true]) {
       const table = `"${SYNC_SCHEMA}"."${copyTable(tableId, next)}"`;
       await sql
-        .raw(`create table ${table} ("ag_id" text primary key, ${columns})`)
+        .raw(
+          `create table ${table} ("tableurdb_id" text primary key, ${columns})`,
+        )
         .execute(db);
       await sql.raw(`insert into ${table} values ('1', ${values})`).execute(db);
     }
