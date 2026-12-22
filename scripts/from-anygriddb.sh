@@ -41,17 +41,17 @@ trap 'rm -f "$part" "$part.next"' EXIT
 renamed=()
 both=()
 for setting in $settings; do
-  if ! grep -Eq "^[[:space:]]*(export[[:space:]]+)?ANYGRIDDB_$setting[[:space:]]*=" "$part.next"; then
+  if ! grep -Eq "^[[:space:]]*(export[[:space:]]+)?ANYGRIDDB_${setting}[[:space:]]*=" "$part.next"; then
     # Left commented, it is an example: it follows the name, unsaid.
     :
-  elif grep -Eq "^[[:space:]]*(export[[:space:]]+)?TABLEURDB_$setting[[:space:]]*=" "$part.next"; then
+  elif grep -Eq "^[[:space:]]*(export[[:space:]]+)?TABLEURDB_${setting}[[:space:]]*=" "$part.next"; then
     # Which of the two is right is the operator's to say.
     both+=("$setting")
     continue
   else
     renamed+=("$setting")
   fi
-  sed -E "s/^([[:space:]]*(#[[:space:]]*)?(export[[:space:]]+)?)ANYGRIDDB_($setting[[:space:]]*=)/\1TABLEURDB_\4/" \
+  sed -E "s/^([[:space:]]*(#[[:space:]]*)?(export[[:space:]]+)?)ANYGRIDDB_(${setting}[[:space:]]*=)/\1TABLEURDB_\4/" \
     "$part.next" >"$part"
   cat "$part" >"$part.next"
 done

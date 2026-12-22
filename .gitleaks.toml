@@ -15,13 +15,14 @@ condition = "AND"
 paths = ['''^docker/lab/compose\.yml$''']
 regexes = ['''^admin:\$\$OPENSEARCH_INITIAL_ADMIN_PASSWORD$''']
 
-# The guide's examples name a client and its secret by their first letters.
+# The guide's examples name a client and its secret by their first letters:
+# those of today, and those the history keeps from before 0.32.0.
 [[allowlists]]
 description = "A client's identifier and secret cut short, in the OAuth guide's examples"
 targetRules = ["curl-auth-user"]
 condition = "AND"
 paths = ['''^docs/integrations/oauth\.md$''']
-regexes = ['''^'tdbc_…:tdbs_…'$''']
+regexes = ['''^'tdbc_…:tdbs_…'$''', '''^'agc_…:ags_…'$''']
 
 # The key the installer's tests move from one file to another: the digits
 # and letters from 0 to f, twice, and what they read as in base64.
