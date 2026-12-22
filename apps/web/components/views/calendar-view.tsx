@@ -16,9 +16,13 @@ import { useNarrowScreen } from "../../lib/narrow-screen";
 import { useTRPC } from "../../lib/trpc";
 import type { RowsQuery } from "../grid/use-rows";
 import { LoadFailed } from "../shell/load-failed";
-import type { FilterGroup } from "@anygriddb/core";
-import type { CatalogColumn, RowItem } from "../../lib/types";
-import { canDateBy, startField } from "../table/field-roles";
+import type { RowItem } from "../../lib/types";
+import {
+  canDateBy,
+  endField,
+  startField,
+  writtenDate,
+} from "../table/field-roles";
 import { cellLets } from "../table/cell-lets";
 import { useTable } from "../table/table-context";
 import {
@@ -32,13 +36,18 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { CalendarFeedButton } from "./calendar-feed";
 import { formatNumber, intlLocale } from "../../lib/format";
+import { droppedOnDay } from "./calendar-drop";
 import {
+  daysBetween,
+  daysOf,
   dayToAdd,
   dayValue,
   inDayOrder,
   isoDay,
   monthDays,
+  rowsByDay,
   undrawnOnDay,
+  type ShownDays,
 } from "./view-days";
 
 /** Events a day shows; the others are counted under them. */
@@ -165,9 +174,16 @@ function MoreOfDay(props: {
   );
 }
 
-function dayOf(value: unknown, withTime: boolean): string | null {
-  if (typeof value !== "string") return null;
-  return withTime ? isoDay(new Date(value)) : value.slice(0, 10);
+/** Which of its days a row of several days is drawn on. */
+type DayPart = { day: number; of: number };
+
+/** The part of a row one day draws, when the row lasts several days. */
+function partOn(days: ShownDays | null, day: string): DayPart | undefined {
+  if (!days || days.to <= days.from) return undefined;
+  return {
+    day: daysBetween(days.from, day) + 1,
+    of: daysBetween(days.from, days.to) + 1,
+  };
 }
 
 function Event({
@@ -177,6 +193,9 @@ function Event({
   draggable,
   tint,
   format,
+  day,
+  part,
+  joined,
 }: {
   row: RowItem;
   label: string;
@@ -185,14 +204,30 @@ function Event({
   draggable: boolean;
   tint?: string;
   format: string;
+  /** The day it is drawn on: a row of several days is taken by one of them. */
+  day: string;
+  part?: DayPart | undefined;
+  /** Drawn in a day of the month: a row that goes on reaches the day's edge. */
+  joined?: boolean;
 }) {
+  const { t } = useLingui();
   const table = useTable();
   // By mouse or touch; from the keyboard, the date is edited in the record.
-  const { dragProps, isDragging } = useRowDrag(row.id, label, draggable);
+  const { dragProps, isDragging } = useRowDrag(row.id, label, draggable, {
+    list: day,
+    index: 0,
+  });
+  // What it shows, then which of its days this is: what its cut edges
+  // say, for who does not see them (and its name holds what is written,
+  // WCAG 2.5.3).
+  const shown = time ? `${time} ${label}` : label;
+  const nth = String(part?.day ?? 1);
+  const count = String(part?.of ?? 1);
   return (
     <button
       type="button"
       {...dragProps}
+      aria-label={part ? t`${shown}, day ${nth} of ${count}` : undefined}
       style={isDragging ? { opacity: 0.5 } : undefined}
       onClick={(event) => {
         event.stopPropagation();
@@ -200,6 +235,10 @@ function Event({
       }}
       className={cn(
         "min-h-6 w-full shrink-0 truncate rounded bg-accent px-1.5 py-0.5 text-left text-xs text-accent-foreground",
+        // A row that began the day before, or goes on the next, is cut
+        // square on that side and reaches the day's edge: its days join.
+        joined && part && part.day > 1 && "-ml-1 w-auto rounded-l-none pl-2.5",
+        joined && part && part.day < part.of && "-mr-1 w-auto rounded-r-none",
         tint && `row-tint-${tint}`,
         format,
       )}
@@ -236,12 +275,14 @@ function DayCount({ total }: { total: number }) {
  */
 function ChosenDay(props: {
   name: string;
+  day: string;
   rows: readonly RowItem[];
   more: number;
   tableId: string;
   query: RowsQuery | undefined;
   title: (row: RowItem) => string;
-  timeOf: (row: RowItem) => string;
+  timeOf: (row: RowItem, day: string) => string;
+  partOf: (row: RowItem, day: string) => DayPart | undefined;
   titleFormat: (row: RowItem) => string;
   movable: (row: RowItem) => boolean;
   tintOf: ((row: RowItem) => string | undefined) | undefined;
@@ -266,10 +307,12 @@ function ChosenDay(props: {
               <Event
                 row={row}
                 label={props.title(row)}
-                time={props.timeOf(row)}
+                time={props.timeOf(row, props.day)}
                 draggable={props.movable(row)}
                 tint={props.tintOf?.(row)}
                 format={props.titleFormat(row)}
+                day={props.day}
+                part={props.partOf(row, props.day)}
               />
             </li>
           ))}
@@ -330,8 +373,8 @@ function Day({
   tabStop: boolean;
   children: React.ReactNode;
   onCreate?: () => void;
-  /** An event was dropped here: move row `rowId` to `day`. */
-  onMove: (rowId: string, day: string) => void;
+  /** An event was dropped here: move row `rowId`, taken on `from`, to `day`. */
+  onMove: (rowId: string, day: string, from: string | undefined) => void;
   /** Only a day of the month, for someone who may add a row, is chosen. */
   onPick?: () => void;
   onStep: (by: number) => void;
@@ -339,8 +382,8 @@ function Day({
   short?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { dropProps, isDropTarget } = useRowDrop(ref, (rowId) =>
-    onMove(rowId, day),
+  const { dropProps, isDropTarget } = useRowDrop(ref, (rowId, from) =>
+    onMove(rowId, day, from),
   );
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // What the day holds keeps its keys: Enter on an event opens it.
@@ -410,49 +453,14 @@ function calendarDays(month: Date): Date[] {
 }
 
 /**
- * The rows a month's page shows, filtered in the database: a calendar
- * reads a page of rows at most, so it asks for those of its six weeks.
+ * The first and last days of the six weeks a month's page shows: a
+ * calendar reads a page of rows at most, so it asks for those of them.
  */
-export function calendarFilter(start: CatalogColumn, month: Date): FilterGroup {
+export function calendarWeeks(month: Date): ShownDays {
   const days = calendarDays(month);
-  const from = isoDay(days[0] ?? month);
-  const to = isoDay(days.at(-1) ?? month);
   return {
-    conjunction: "and",
-    conditions: [
-      {
-        column: start.name,
-        op: "is_on_or_after",
-        value: { mode: "exact", date: from },
-      },
-      {
-        column: start.name,
-        op: "is_on_or_before",
-        value: { mode: "exact", date: to },
-      },
-    ],
-  };
-}
-
-/** The rows of one day, as `calendarFilter` asks for those of six weeks. */
-export function calendarDayFilter(
-  start: CatalogColumn,
-  day: string,
-): FilterGroup {
-  return {
-    conjunction: "and",
-    conditions: [
-      {
-        column: start.name,
-        op: "is_on_or_after",
-        value: { mode: "exact", date: day },
-      },
-      {
-        column: start.name,
-        op: "is_on_or_before",
-        value: { mode: "exact", date: day },
-      },
-    ],
+    from: isoDay(days[0] ?? month),
+    to: isoDay(days.at(-1) ?? month),
   };
 }
 
@@ -504,26 +512,33 @@ export function CalendarView(
     );
   }
   const withTime = start.kind === "datetime";
-  const editable =
-    props.canEdit &&
-    (start.fieldType === "date" || start.fieldType === "datetime");
-  // A day takes the rows whose date the reader may change.
+  const startDay = { name: start.name, withTime };
+  // Where a row ends, when the view names another date for it: the row is
+  // then on every day from its start to that one.
+  const named = endField(props.config, props.allColumns);
+  const end = named && named.name !== start.name ? named : undefined;
+  const endDay = end
+    ? { name: end.name, withTime: end.kind === "datetime" }
+    : undefined;
+  const editable = props.canEdit && writtenDate(start) !== undefined;
+  // A row carried to another day keeps its length: its end moves with its
+  // start, unless the table works that end out.
+  const endMoves = writtenDate(end) !== undefined;
+  // A day takes the rows whose dates the reader may change, both of them.
   const movable = (row: RowItem) =>
-    editable && cellLets(row, start, table.states);
-  const addable =
-    props.canAdd &&
-    (start.fieldType === "date" || start.fieldType === "datetime");
+    editable &&
+    cellLets(row, start, table.states) &&
+    (!end || !endMoves || cellLets(row, end, table.states));
+  const addable = props.canAdd && writtenDate(start) !== undefined;
   const days = calendarDays(month);
-  const byDay = new Map<string, RowItem[]>();
-  for (const row of props.rows) {
-    const day = dayOf(row[start.name as keyof RowItem], withTime);
-    if (day) byDay.set(day, [...(byDay.get(day) ?? []), row]);
-  }
+  const byDay = rowsByDay(props.rows, startDay, endDay, calendarWeeks(month));
   const ordered = (props.config.sort?.length ?? 0) > 0;
   const rowsOf = (day: string) => {
     const read = byDay.get(day) ?? [];
-    return withTime && !ordered ? inDayOrder(read, start.name) : read;
+    return ordered ? read : inDayOrder(read, startDay, endDay);
   };
+  const partOf = (row: RowItem, day: string) =>
+    partOn(daysOf(row, startDay, endDay), day);
   const todayKey = isoDay(new Date());
   // The day "Add a row" would take is where the keyboard enters the month.
   const tabStop = dayToAdd(monthDays(month), new Date(), props.pickedDay);
@@ -536,23 +551,18 @@ export function CalendarView(
       ?.querySelector<HTMLElement>(`[data-day="${key}"]`)
       ?.focus();
   }
-  function move(rowId: string, day: string) {
-    if (!start) return;
+  function move(rowId: string, day: string, from: string | undefined) {
     const row = props.rows.find((item) => item.id === rowId);
     if (!row) return;
-    if (dayOf(row[start.name as keyof RowItem], withTime) === day) return;
-    void table.updateCells([
-      {
-        rowId: row.id,
-        values: {
-          [start.name]: dayValue(
-            day,
-            withTime,
-            row[start.name as keyof RowItem],
-          ),
-        },
-      },
-    ]);
+    const values = droppedOnDay({
+      row,
+      day,
+      takenOn: from,
+      start: startDay,
+      end: endDay,
+      endMoves,
+    });
+    if (values) void table.updateCells([{ rowId: row.id, values }]);
   }
   const intl = intlLocale(locale);
   const weekdays = Array.from({ length: 7 }, (_, index) =>
@@ -569,9 +579,12 @@ export function CalendarView(
             .then((id) => id && table.openRecord(id))
       : undefined;
   const hour = new Intl.DateTimeFormat(intl, { timeStyle: "short" });
-  const timeOf = (row: RowItem) => {
+  // The hour a row starts at is said on the day it starts.
+  const timeOf = (row: RowItem, day: string) => {
     const value = row[start.name as keyof RowItem];
-    return withTime && typeof value === "string"
+    return withTime &&
+      typeof value === "string" &&
+      (partOf(row, day)?.day ?? 1) === 1
       ? hour.format(new Date(value))
       : "";
   };
@@ -622,6 +635,16 @@ export function CalendarView(
           columns={dated}
           onChange={(value) => props.onPatch({ startColumn: value })}
         />
+        {dated.length > 1 ? (
+          // With a date to end on, a row is on each of its days.
+          <ColumnPicker
+            label={t`End`}
+            value={end?.name}
+            columns={dated.filter((column) => column.name !== start.name)}
+            allowNone
+            onChange={(value) => props.onPatch({ endColumn: value })}
+          />
+        ) : null}
         {props.total > props.rows.length ? (
           // The page read does not hold every row of these weeks: a day
           // says how many more it has, and opens them.
@@ -693,10 +716,13 @@ export function CalendarView(
                   key={row.id}
                   row={row}
                   label={title(row)}
-                  time={timeOf(row)}
+                  time={timeOf(row, key)}
                   draggable={movable(row)}
                   tint={props.tintOf?.(row)}
                   format={titleFormat(row)}
+                  day={key}
+                  part={partOf(row, key)}
+                  joined
                 />
               ))}
               <MoreOfDay
@@ -717,6 +743,7 @@ export function CalendarView(
       {narrow ? (
         <ChosenDay
           name={dayName.format(new Date(`${tabStop}T00:00:00`))}
+          day={tabStop}
           rows={chosen}
           more={undrawnOnDay(
             props.counts?.get(tabStop),
@@ -727,6 +754,7 @@ export function CalendarView(
           query={props.dayQuery?.(tabStop)}
           title={title}
           timeOf={timeOf}
+          partOf={partOf}
           titleFormat={titleFormat}
           movable={movable}
           tintOf={props.tintOf}

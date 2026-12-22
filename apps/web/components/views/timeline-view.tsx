@@ -7,7 +7,12 @@ import { useLocale, useWhen } from "../../lib/i18n";
 import { useNarrowScreen } from "../../lib/narrow-screen";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 
-import { canDateBy, endField, startField } from "../table/field-roles";
+import {
+  canDateBy,
+  endField,
+  startField,
+  writtenDate,
+} from "../table/field-roles";
 import { cellLets } from "../table/cell-lets";
 import { useTable, type CellValue } from "../table/table-context";
 import { thisMonth } from "./calendar-view";
@@ -29,6 +34,7 @@ import {
   draggedDays,
   type BarGrip,
 } from "./timeline-drag";
+import type { DayField } from "./view-days";
 import {
   ColumnPicker,
   useRowTitle,
@@ -62,15 +68,7 @@ function utcDay(date: Date): number {
 }
 
 /** A date field a bar is drawn from, as a drag writes it. */
-type BarField = { name: string; withTime: boolean };
-
-/** A field a drag may write: a date the row holds, not one worked out. */
-function barField(column: CatalogColumn | undefined): BarField | undefined {
-  if (column?.fieldType !== "date" && column?.fieldType !== "datetime") {
-    return undefined;
-  }
-  return { name: column.name, withTime: column.kind === "datetime" };
-}
+type BarField = DayField;
 
 export function TimelineView(
   props: ViewProps & {
@@ -256,9 +254,9 @@ function TimelineLines(
   const namesScrollRef = useRef<HTMLDivElement>(null);
   // A bar moves when its start is a date the row holds; its edges move
   // when its end is one too, another field than the start.
-  const startMoves = props.canEdit ? barField(startColumn) : undefined;
+  const startMoves = props.canEdit ? writtenDate(startColumn) : undefined;
   const endMoves =
-    startMoves && endName !== startName ? barField(endColumn) : undefined;
+    startMoves && endName !== startName ? writtenDate(endColumn) : undefined;
   const drag = startMoves ? { start: startMoves, end: endMoves } : undefined;
   // A bar stays put where the reader may not change every date it would.
   const dates = [startColumn, endMoves ? endColumn : undefined];

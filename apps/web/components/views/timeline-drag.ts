@@ -3,7 +3,7 @@
  * both its dates move; by an edge, that date alone, never past the other.
  * Days are counted where the reader is, as the calendar counts them.
  */
-import { dayValue, isoDay } from "./view-days";
+import { addDays, dayDate, dayOf, daysBetween, dayValue } from "./view-days";
 
 /** The part of a bar the pointer took. */
 export type BarGrip = "move" | "start" | "end";
@@ -24,34 +24,9 @@ export function draggedDays(pixels: number, perDay: number): number {
   return Math.round(pixels / perDay) || 0;
 }
 
-/** The day a date field's value falls on, where the reader is. */
-function dayOf(value: string, withTime: boolean): string {
-  return withTime ? isoDay(new Date(value)) : value.slice(0, 10);
-}
-
-function dayParts(day: string): [number, number, number] {
-  const [year, month, date] = day.split("-").map(Number);
-  return [year ?? 2000, (month ?? 1) - 1, date ?? 1];
-}
-
-/** The day `days` after this one, before it when negative. */
-export function addDays(day: string, days: number): string {
-  const [year, month, date] = dayParts(day);
-  return isoDay(new Date(year, month, date + days));
-}
-
 /** The day a date field's value falls on, as a date where the reader is. */
 export function dayShown(value: string, withTime: boolean): Date {
-  if (withTime) return new Date(value);
-  const [year, month, date] = dayParts(value.slice(0, 10));
-  return new Date(year, month, date);
-}
-
-/** Whole days from one day to another. */
-function daysBetween(from: string, to: string): number {
-  return Math.round(
-    (Date.UTC(...dayParts(to)) - Date.UTC(...dayParts(from))) / 86_400_000,
-  );
+  return withTime ? new Date(value) : dayDate(value.slice(0, 10));
 }
 
 /**
@@ -67,12 +42,9 @@ export function barDragValues(input: {
   end?: BarDate | undefined;
 }): Record<string, string> | null {
   const { grip, days, start, end } = input;
-  if (days === 0 || start.value === null) return null;
   const startDay = dayOf(start.value, start.withTime);
-  const endDay =
-    end?.value === null || end === undefined
-      ? null
-      : dayOf(end.value, end.withTime);
+  if (days === 0 || startDay === null) return null;
+  const endDay = end ? dayOf(end.value, end.withTime) : null;
   // A bar ending before it starts is drawn as its first day.
   const span = endDay === null ? 0 : Math.max(0, daysBetween(startDay, endDay));
   const moved = (field: BarDate, from: string, by: number) =>

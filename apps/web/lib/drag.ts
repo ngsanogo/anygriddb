@@ -10,7 +10,10 @@ import { dropPlace, type RowPlace } from "./row-place";
 
 const ROW_TYPE = "application/x-anygriddb-row";
 
-/** Where a row sits in a list of rows: a grid, or one kanban stack. */
+/**
+ * Where a row sits in a list of rows: a grid, one kanban stack, or one
+ * day of a calendar.
+ */
 export type ListSlot = { list: string; index: number };
 
 /**
@@ -49,19 +52,29 @@ export function useRowDrag(
   });
 }
 
-/** Calls `onRow` with the id of each row dropped on `ref`. */
+/**
+ * Calls `onRow` with the id of each row dropped on `ref`, and with the
+ * list it was taken from when its drag said one.
+ */
 export function useRowDrop(
   ref: RefObject<HTMLElement | null>,
-  onRow: (rowId: string) => void,
+  onRow: (rowId: string, from: string | undefined) => void,
 ) {
   return useDrop({
     ref,
     getDropOperation: (types) => (types.has(ROW_TYPE) ? "move" : "cancel"),
     onDrop: (event) => {
+      // Where the row came from is read now: the drag ends before its id
+      // is read.
+      const from = drag.row;
       for (const item of event.items) {
         if (isTextDropItem(item) && item.types.has(ROW_TYPE)) {
           // The text of a drag item is read asynchronously.
-          void item.getText(ROW_TYPE).then(onRow);
+          void item
+            .getText(ROW_TYPE)
+            .then((rowId) =>
+              onRow(rowId, from?.rowId === rowId ? from.list : undefined),
+            );
         }
       }
     },

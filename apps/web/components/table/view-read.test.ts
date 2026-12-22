@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn, ViewConfig } from "../../lib/types";
 import {
-  countsByDay,
   kanbanStack,
   keepsOwnRows,
+  pastOnePage,
   prefillForDays,
   prefillFromFilter,
   rowsLayout,
@@ -180,20 +180,16 @@ describe("rowsLayout", () => {
   });
 });
 
-describe("countsByDay", () => {
-  it("counts the rows of each day, and leaves inner groups out", () => {
-    expect(
-      countsByDay([
-        { keys: ["2026-03-04"], depth: 1, count: 3 },
-        { keys: ["2026-03-04", "x"], depth: 2, count: 2 },
-        { keys: [null], depth: 1, count: 1 },
-      ]),
-    ).toEqual(
-      new Map([
-        ["2026-03-04", 3],
-        ["", 1],
-      ]),
-    );
+describe("pastOnePage", () => {
+  it("is a view whose rows are more than its page holds", () => {
+    expect(pastOnePage(1001, false)).toBe(true);
+    // A total that is an estimate proves nothing of what the page lacks.
+    expect(pastOnePage(12, true)).toBe(true);
+  });
+
+  it("is not a view whose page holds every row", () => {
+    expect(pastOnePage(1000, false)).toBe(false);
+    expect(pastOnePage(0, false)).toBe(false);
   });
 });
 

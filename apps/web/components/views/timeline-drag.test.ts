@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, barDragValues, draggedDays } from "./timeline-drag";
+import { barDragValues, draggedDays } from "./timeline-drag";
 
 const start = (value: string | null, withTime = false) => ({
   name: "start",
@@ -21,15 +21,6 @@ describe("draggedDays", () => {
   it("counts none for a move shorter than half a day", () => {
     expect(draggedDays(19, 40)).toBe(0);
     expect(draggedDays(-1, 4)).toBe(0);
-  });
-});
-
-describe("addDays", () => {
-  it("crosses months, years, and a change of clocks", () => {
-    expect(addDays("2026-11-29", 3)).toBe("2026-12-02");
-    expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
-    expect(addDays("2026-03-28", 2)).toBe("2026-03-30");
-    expect(addDays("2026-10-24", 2)).toBe("2026-10-26");
   });
 });
 

@@ -1,4 +1,3 @@
-import type { FilterGroup } from "@anygriddb/core";
 import { isoDay } from "./view-days";
 
 export type TimelineScale = "day" | "week" | "month";
@@ -126,46 +125,4 @@ export function shiftPeriod(
 ): Date {
   const { first } = timelinePeriod(focus, scale);
   return fromIndex(monthIndex(first) + step * MONTHS[scale]);
-}
-
-/**
- * The rows whose bar crosses the period, filtered in the database: those
- * that start before it ends and end, or start, once it has begun. A row
- * without an end is a bar of one day.
- */
-export function timelineFilter(
-  start: string,
-  end: string | undefined,
-  period: TimelinePeriod,
-): FilterGroup {
-  const startsBy = {
-    column: start,
-    op: "is_on_or_before" as const,
-    value: { mode: "exact" as const, date: period.to },
-  };
-  const startsIn = {
-    column: start,
-    op: "is_on_or_after" as const,
-    value: { mode: "exact" as const, date: period.from },
-  };
-  if (!end || end === start) {
-    return { conjunction: "and", conditions: [startsIn, startsBy] };
-  }
-  return {
-    conjunction: "and",
-    conditions: [
-      startsBy,
-      {
-        conjunction: "or",
-        conditions: [
-          {
-            column: end,
-            op: "is_on_or_after",
-            value: { mode: "exact", date: period.from },
-          },
-          startsIn,
-        ],
-      },
-    ],
-  };
 }

@@ -1,26 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
-import { useChannel } from "../../lib/realtime";
+import { useChannel, useTableChanges } from "../../lib/realtime";
 import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, ViewConfig, ViewItem } from "../../lib/types";
 import { useRows } from "../grid/use-rows";
-import {
-  calendarDayFilter,
-  calendarFilter,
-  thisMonth,
-} from "../views/calendar-view";
+import { calendarWeeks, thisMonth } from "../views/calendar-view";
 import { placeColumns, placeFilter } from "../views/map-places";
-import {
-  timelineFilter,
-  timelinePeriod,
-  timelineScale,
-} from "../views/timeline-period";
-import { monthDays } from "../views/view-days";
+import { timelinePeriod, timelineScale } from "../views/timeline-period";
+import { countsAcross, monthDays, rowsAcross } from "../views/view-days";
 import { endField, startField } from "./field-roles";
 import { readKey } from "./view-patch";
 import {
-  countsByDay,
   kanbanStack,
+  pastOnePage,
   prefillForDays,
   rowsLayout,
   rowsQuery,
@@ -59,6 +51,14 @@ export function useViewRows(input: {
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const calendarField =
     viewType === "calendar" ? startField(config, columns) : undefined;
+  const calendarStart = calendarField?.name;
+  // Where its rows end, when the view names another date for it: a row is
+  // then on every day from its start to that one.
+  const calendarNamedEnd = calendarStart
+    ? endField(config, columns)?.name
+    : undefined;
+  const calendarEnd =
+    calendarNamedEnd === calendarStart ? undefined : calendarNamedEnd;
   // A timeline reads the rows whose bars cross the period it shows.
   const [timelineFocus, setTimelineFocus] = useState(thisMonth);
   const timelineField =
@@ -76,17 +76,18 @@ export function useViewRows(input: {
   const longitude = mapPlaces?.longitude;
   const scope = useMemo(
     () =>
-      calendarField
-        ? calendarFilter(calendarField, calendarMonth)
+      calendarStart
+        ? rowsAcross(calendarStart, calendarEnd, calendarWeeks(calendarMonth))
         : timelineStart
-          ? timelineFilter(
+          ? rowsAcross(
               timelineStart,
               timelineEnd,
               timelinePeriod(timelineFocus, timelineAt),
             )
           : placeFilter({ place, latitude, longitude }),
     [
-      calendarField,
+      calendarStart,
+      calendarEnd,
       calendarMonth,
       timelineStart,
       timelineEnd,
@@ -131,10 +132,16 @@ export function useViewRows(input: {
   const layout = rowsLayout({ viewType, grouped, stacked: Boolean(stack) });
   const rows = useRows(tableId, readQuery, layout, ready);
 
-  // A calendar shows a page of rows; its days count every row, as the
-  // database groups them. A field that keeps a time is grouped by the
+  // A calendar shows a page of rows. While the page holds every row of
+  // its six weeks, a day counts those it has: what a row carried to
+  // another day leaves is right at once. Past the page, its days count
+  // every row as the database groups them: by the day they start and,
+  // when the view names an end, by the day they end, so that a row counts
+  // on each day it covers. A field that keeps a time is grouped by the
   // day where the reader is, as the calendar places its rows.
-  const dayField = calendarField?.name;
+  const dayField = pastOnePage(rows.total, rows.totalEstimated)
+    ? calendarStart
+    : undefined;
   const dayCounts = useQuery({
     ...api.rows.read.queryOptions({
       ...query,
@@ -143,17 +150,27 @@ export function useViewRows(input: {
       limit: 1,
       withTotal: false,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      groupBy: [{ column: dayField ?? "", direction: "asc" }],
+      groupBy: [dayField ?? "", ...(calendarEnd ? [calendarEnd] : [])].map(
+        (column) => ({ column, direction: "asc" as const }),
+      ),
     }),
     enabled: dayField !== undefined,
   });
   const counts = useMemo(
     () =>
       dayField && dayCounts.data
-        ? countsByDay(dayCounts.data.groups)
+        ? countsAcross(
+            dayCounts.data.groups,
+            calendarEnd !== undefined,
+            calendarWeeks(calendarMonth),
+          )
         : undefined,
-    [dayField, dayCounts.data],
+    [dayField, calendarEnd, calendarMonth, dayCounts.data],
   );
+  // The counts are a figure of the table: read again once its rows have
+  // changed, or a day went on counting a row that had left it.
+  const countAgain = dayCounts.refetch;
+  useTableChanges(dayField ? tableId : undefined, () => void countAgain());
 
   // A row added from the view's bar takes a day the view shows: without
   // one, a calendar or a timeline would not show the row it just made.
@@ -192,17 +209,20 @@ export function useViewRows(input: {
   // search, its order.
   const dayQuery = useMemo(
     () =>
-      calendarField
+      calendarStart
         ? (day: string) =>
             rowsQuery({
               viewId: view?.id,
               search,
               config,
               local,
-              scope: calendarDayFilter(calendarField, day),
+              scope: rowsAcross(calendarStart, calendarEnd, {
+                from: day,
+                to: day,
+              }),
             })
         : undefined,
-    [calendarField, view?.id, search, config, local],
+    [calendarStart, calendarEnd, view?.id, search, config, local],
   );
   return {
     rows,
