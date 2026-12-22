@@ -1,41 +1,11 @@
 import { isWritableType } from "@anygriddb/core";
-import type { CatalogColumn, ViewConfig } from "../../lib/types";
+import type { CatalogColumn } from "../../lib/types";
 
 /**
- * What a field can do for a view beyond being shown. A field AnyGridDB
- * keeps in its own database beside the rows of a live client table
- * (ADR 0046) is read once the client's database has chosen and ordered
- * the rows of a page: it cannot order them, group them, stack them, or
- * choose them by a period. The server refuses each; a screen offers a
- * field only what it can do.
+ * What a field can do on a screen beyond being shown, where only a screen
+ * asks: whether rows are sorted, grouped or stacked by it is core's
+ * (`field-roles.ts` there), which the server reads too.
  */
-
-/** Rows can be sorted by the field. */
-export function canSortBy(column: CatalogColumn): boolean {
-  return !column.controlPlane && !column.noCompare;
-}
-
-/**
- * Rows can be grouped by the field: files make no group, nor does what the
- * table's engine cannot compare, which the server says of the field.
- */
-export function canGroupBy(column: CatalogColumn): boolean {
-  return (
-    canSortBy(column) && column.fieldType !== "attachment" && !column.noGroup
-  );
-}
-
-/**
- * A kanban can stack its cards by the field: a list of one option, or the
- * row's state, whose stacks are its circuit's states (ADR 0133).
- */
-export function canStackBy(column: CatalogColumn): boolean {
-  return (
-    (column.fieldType === "single_select" ||
-      column.fieldType === "row_state") &&
-    canGroupBy(column)
-  );
-}
 
 /**
  * The field can be duplicated. A formula stores nothing, so any table takes
@@ -49,18 +19,6 @@ export function canDuplicate(
     column.fieldType === "formula" ||
     (tableKeepsValues && isWritableType(column.fieldType))
   );
-}
-
-/**
- * The field a kanban stacks its cards by: the one its view names while
- * rows can be grouped by it, else the table's first list that can stack.
- */
-export function stackField(
-  config: Pick<ViewConfig, "stackColumn">,
-  columns: readonly CatalogColumn[],
-): CatalogColumn | undefined {
-  const named = columns.find((column) => column.name === config.stackColumn);
-  return named && canGroupBy(named) ? named : columns.find(canStackBy);
 }
 
 /**

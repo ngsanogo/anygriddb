@@ -13,9 +13,9 @@ import {
   viewItems,
 } from "../grid/group-layout";
 import { useTable } from "../table/table-context";
+import { CardOpener } from "./card-opener";
 import {
   CardFields,
-  CardOpener,
   cardColumns,
   useRowTitle,
   useTitleFormat,

@@ -1,4 +1,4 @@
-import { cellFormatter } from "@anygriddb/core";
+import { cellFormatter, stackField } from "@anygriddb/core";
 import { Button, Loading, Skeleton, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +26,6 @@ import { DEFAULT_FROZEN, orderColumns, visibleColumns } from "./column-layout";
 import { fieldTakesChanges } from "./cell-lets";
 import { EmptyTableHint } from "./empty-table-hint";
 import { emptyTableHint, type EmptyStartPlace } from "./empty-table-hint-model";
-import { stackField } from "./field-roles";
 import {
   aggregatePatch,
   fieldMenuPatch,

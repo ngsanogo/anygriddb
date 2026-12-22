@@ -5,9 +5,12 @@
  * empty choice shows its first entry whatever the form holds, and the
  * form saves what its lists show.
  */
-import { DEFAULT_HISTOGRAM_BINS, MAX_CHART_CATEGORIES } from "@anygriddb/core";
+import {
+  canGroupBy,
+  DEFAULT_HISTOGRAM_BINS,
+  MAX_CHART_CATEGORIES,
+} from "@anygriddb/core";
 import type { CatalogColumn } from "../../lib/types";
-import { canGroupBy } from "../table/field-roles";
 import { groupsDates } from "./span-label";
 import {
   categoriesAsked,

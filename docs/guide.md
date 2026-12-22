@@ -91,7 +91,8 @@ A view, a form, or a whole base can also be opened by a link, with a
 password and a date it stops working. A shared form accepts new rows. A
 shared view and a shared base are read-only. A shared calendar is drawn
 as its calendar, month by month, as long as the view shows the date its
-rows are placed by.
+rows are placed by; a shared kanban as its columns, as long as the view
+shows the field it stacks by.
 
 ## Import and export
 

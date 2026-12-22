@@ -31,12 +31,12 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { isPrimaryType } from "@anygriddb/core";
+import { canGroupBy, canSortBy, isPrimaryType } from "@anygriddb/core";
 import { useRef, useState } from "react";
 import type { CatalogColumn } from "../../lib/types";
 import { FieldIcon } from "../fields/field-meta";
 import { fieldBeside } from "../table/column-layout";
-import { canDuplicate, canGroupBy, canSortBy } from "../table/field-roles";
+import { canDuplicate } from "../table/field-roles";
 import { COLUMN_WIDTH } from "./column-width";
 import { ResizeHandle } from "../shell/resize-handle";
 import { distinctLimits, useLimitText } from "../../lib/limits";

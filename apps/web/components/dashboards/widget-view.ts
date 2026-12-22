@@ -1,4 +1,5 @@
 import {
+  canGroupBy,
   aggregatesOfField,
   cellText,
   type FilterKind,
@@ -7,7 +8,6 @@ import {
 } from "@anygriddb/core";
 import { cellDisplay } from "../../lib/format";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
-import { canGroupBy } from "../table/field-roles";
 
 const NO_PEOPLE: ReadonlyMap<string, Collaborator> = new Map();
 

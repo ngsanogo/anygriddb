@@ -1,3 +1,4 @@
+import { ceilingOf } from "@anygriddb/core";
 import { i18n } from "@lingui/core";
 import {
   createTRPCClient,
@@ -52,6 +53,16 @@ export function goesAlone(call: { type: string; path: string }): boolean {
     call.type === "mutation" ||
     (call.type === "query" && SLOW_READS.has(call.path))
   );
+}
+
+/**
+ * A call of a public link. The API takes so many of them a request and
+ * refuses a request that names more (`request.link_calls`): a board reads
+ * each of its stacks, so its calls go in batches of their own, none
+ * larger than the server takes.
+ */
+export function isLinkCall(call: { path: string }): boolean {
+  return call.path.startsWith("share.");
 }
 
 /**
@@ -110,13 +121,23 @@ export function createClient() {
           headers,
           fetch: outlivingFetch(send),
         }),
-        // The API takes 100 calls a request at most (`maxBatchSize`).
-        false: httpBatchLink({
-          url: "/trpc",
-          maxURLLength: 6_000,
-          maxItems: 50,
-          headers,
-          fetch: awaitedFetch(send),
+        false: splitLink({
+          condition: isLinkCall,
+          true: httpBatchLink({
+            url: "/trpc",
+            maxURLLength: 6_000,
+            maxItems: ceilingOf("request.link_calls"),
+            headers,
+            fetch: awaitedFetch(send),
+          }),
+          // The API takes 100 calls a request at most (`maxBatchSize`).
+          false: httpBatchLink({
+            url: "/trpc",
+            maxURLLength: 6_000,
+            maxItems: 50,
+            headers,
+            fetch: awaitedFetch(send),
+          }),
         }),
       }),
     ],

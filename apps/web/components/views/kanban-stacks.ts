@@ -30,7 +30,7 @@ export function stackPlaces(
  */
 export function kanbanStacks(
   options: ReadonlyArray<{ name: string; color?: string }>,
-  places: ReadonlyMap<string, StackPlace>,
+  places: ReadonlyMap<string, unknown>,
 ): KanbanStack[] {
   return [
     { id: "", label: "" },

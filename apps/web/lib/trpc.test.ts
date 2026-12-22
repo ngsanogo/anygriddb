@@ -5,7 +5,13 @@ import {
   reserveKeepalive,
 } from "./keepalive-budget";
 import { refusedAs, unreached } from "./errors";
-import { awaitedFetch, createClient, goesAlone, outlivingFetch } from "./trpc";
+import {
+  awaitedFetch,
+  createClient,
+  goesAlone,
+  isLinkCall,
+  outlivingFetch,
+} from "./trpc";
 import { hasUnsentChanges } from "./unsent-changes";
 
 afterEach(() => {
@@ -73,6 +79,40 @@ describe("a read its page waits for", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]?.url).toContain("/trpc/session.current?batch=1");
     expect(asked[0]?.init?.priority).toBe("high");
+  });
+
+  it("names no more calls of a public link than the server takes in a request", async () => {
+    const asked = browser();
+    const client = createClient();
+    const token = "t".repeat(32);
+    // A board of eleven stacks, and its counts: twelve calls at once.
+    await Promise.all(
+      Array.from({ length: 12 }, (_, index) =>
+        client.share.rows
+          .query({ token, stack: `S${String(index)}` })
+          .catch(() => undefined),
+      ),
+    );
+    const named = asked.map(({ url }) =>
+      (url.split("?")[0] ?? "").split("/trpc/")[1]?.split(","),
+    );
+    expect(named.map((calls) => calls?.length)).toEqual([10, 2]);
+    expect(new Set(named.flat())).toEqual(new Set(["share.rows"]));
+    // The app's own reads still share one request.
+    const own = browser();
+    await Promise.all(
+      Array.from({ length: 12 }, () =>
+        client.session.current.query().catch(() => undefined),
+      ),
+    );
+    expect(own).toHaveLength(1);
+  });
+
+  it("knows a public link's calls by their name", () => {
+    expect(isLinkCall({ path: "share.rows" })).toBe(true);
+    expect(isLinkCall({ path: "share.open" })).toBe(true);
+    expect(isLinkCall({ path: "catalog.shares" })).toBe(false);
+    expect(isLinkCall({ path: "rows.read" })).toBe(false);
   });
 
   it("is not what a change is: it keeps the browser's own rank", async () => {

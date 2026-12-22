@@ -5,7 +5,13 @@ import {
   type ViewConfig,
 } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
-import { linkCalendar, publicConfig } from "./share-config.js";
+import {
+  linkCalendar,
+  linkKanban,
+  publicConfig,
+  stackCounts,
+  stackRows,
+} from "./share-config.js";
 
 describe("a view's settings on a public link", () => {
   it("names no field the link does not show", () => {
@@ -229,5 +235,130 @@ describe("the dates a link's calendar places its rows by", () => {
         every,
       ),
     ).toEqual({ start: "starts", ordered: true });
+  });
+});
+
+describe("the field a link's board stacks its cards by", () => {
+  const columns = [
+    { name: "title", fieldType: "text" },
+    { name: "tags", fieldType: "multi_select" },
+    { name: "stage", fieldType: "single_select" },
+    { name: "size", fieldType: "single_select" },
+    { name: "state", fieldType: "row_state" },
+    // Kept in AnyGridDB beside a client's rows.
+    { name: "kept", fieldType: "single_select", controlPlane: true },
+  ];
+  const every = columns.map((column) => column.name);
+
+  it("is the view's own, and its first list of one option when it names none", () => {
+    expect(
+      linkKanban("kanban", { stackColumn: "size" }, columns, every),
+    ).toEqual({ stack: "size", hideEmpty: false });
+    expect(linkKanban("kanban", {}, columns, every)).toEqual({
+      stack: "stage",
+      hideEmpty: false,
+    });
+  });
+
+  it("says that its view leaves the empty stacks out", () => {
+    expect(
+      linkKanban("kanban", { hideEmptyStacks: true }, columns, every),
+    ).toEqual({ stack: "stage", hideEmpty: true });
+  });
+
+  it("is none for another kind of view, or a table without a list", () => {
+    expect(
+      linkKanban("grid", { stackColumn: "stage" }, columns, every),
+    ).toBeNull();
+    expect(
+      linkKanban("calendar", { stackColumn: "stage" }, columns, every),
+    ).toBeNull();
+    expect(
+      linkKanban(
+        "kanban",
+        {},
+        [{ name: "title", fieldType: "text" }],
+        ["title"],
+      ),
+    ).toBeNull();
+  });
+
+  it("is none when the link does not show the field, never another list in its place", () => {
+    expect(
+      linkKanban("kanban", { stackColumn: "stage" }, columns, [
+        "title",
+        "size",
+      ]),
+    ).toBeNull();
+    // Unnamed, the board stacks by its table's first list: hidden, it
+    // leaves no board either.
+    expect(linkKanban("kanban", {}, columns, ["title", "size"])).toBeNull();
+  });
+
+  it("is none for a board stacked by the rows' state, whose steps a link does not tell", () => {
+    expect(
+      linkKanban("kanban", { stackColumn: "state" }, columns, every),
+    ).toBeNull();
+    expect(
+      linkKanban(
+        "kanban",
+        {},
+        [
+          { name: "title", fieldType: "text" },
+          { name: "state", fieldType: "row_state" },
+        ],
+        ["title", "state"],
+      ),
+    ).toBeNull();
+  });
+
+  it("takes no list kept beside a client's rows, as the app's board takes none", () => {
+    expect(
+      linkKanban("kanban", { stackColumn: "kept" }, columns, every),
+    ).toEqual({ stack: "stage", hideEmpty: false });
+  });
+});
+
+describe("a link's board counted", () => {
+  it("gives each stack's rows by its value, in the order read", () => {
+    expect(
+      stackCounts([
+        { keys: ["Doing"], count: 2 },
+        { keys: ["Done"], count: 1 },
+      ]),
+    ).toEqual([
+      { value: "Doing", count: 2 },
+      { value: "Done", count: 1 },
+    ]);
+    expect(stackCounts([])).toEqual([]);
+  });
+
+  it("counts as one stack the rows whose field holds nothing, however it is kept", () => {
+    expect(
+      stackCounts([
+        { keys: [null], count: 3 },
+        { keys: [""], count: 2 },
+        { keys: ["Done"], count: 1 },
+      ]),
+    ).toEqual([
+      { value: "", count: 5 },
+      { value: "Done", count: 1 },
+    ]);
+  });
+});
+
+describe("the rows of one stack of a link's board", () => {
+  it("are those that hold the stack's value", () => {
+    expect(stackRows({ stack: "stage" }, "Doing")).toEqual({
+      conjunction: "and",
+      conditions: [{ column: "stage", op: "is", value: "Doing" }],
+    });
+  });
+
+  it("are those whose field holds nothing, for the stack of no value", () => {
+    expect(stackRows({ stack: "stage" }, "")).toEqual({
+      conjunction: "and",
+      conditions: [{ column: "stage", op: "is_empty" }],
+    });
   });
 });

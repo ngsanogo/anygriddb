@@ -8,6 +8,21 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **A kanban opened by its link is a kanban.** Whoever opens a kanban's
+  link sees its columns, one for each option of the field the view stacks
+  by, each card in the column of its value, where the page was a list of
+  cards that said nothing of where each stood. A column says how many
+  rows it holds and shows the first of them, more when asked; they fold
+  columns, search, and open a card on the fields the link shows of its
+  row. Nothing is moved or changed from there. A kanban whose view hides
+  the field it stacks by keeps the cards, and so does one stacked by the
+  rows' state: the link shows no more than the view does. For a script
+  that reads a link: `share.open` says which field the board stacks by
+  (`view.kanban`), and `share.rows` gives the rows each value holds
+  (`stacks`) or the rows of one value (`stack`).
+
 ## 0.31.3 - 2026-12-22
 
 ### Added

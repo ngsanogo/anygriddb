@@ -8,10 +8,10 @@ import type { RowItem } from "../../lib/types";
 import { cardsOf } from "./gallery-lines";
 import { useTable } from "../table/table-context";
 import { cn, DragHandle, Select } from "@anygriddb/ui";
+import { CardOpener } from "./card-opener";
 import {
   CardFields,
   CardFieldsPicker,
-  CardOpener,
   cardColumns,
   ColumnPicker,
   useRowTitle,

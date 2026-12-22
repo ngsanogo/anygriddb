@@ -238,6 +238,7 @@ export {
   startField,
   type ShownDays,
 } from "./dated-views";
+export { canGroupBy, canSortBy, canStackBy, stackField } from "./field-roles";
 export { MCP_TOOLS } from "./mcp-tools";
 
 export {

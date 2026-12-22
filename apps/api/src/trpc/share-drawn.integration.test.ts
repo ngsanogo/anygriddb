@@ -1,8 +1,9 @@
 /**
- * A calendar's public link, through the real router on a migrated
- * database: it says which dates its page places rows by, while it shows
- * them, and gives the rows of the days asked and no other, under the
- * view's own filter.
+ * A public link drawn as its view, through the real router on a migrated
+ * database. A calendar's says which dates its page places rows by, while
+ * it shows them, and gives the rows of the days asked and no other. A
+ * kanban's says which field its board stacks by, while it shows it, and
+ * gives its rows stack after stack. Both under the view's own filter.
  */
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
@@ -21,7 +22,7 @@ const PASSWORD = "correct horse battery staple";
 // The page of November 2026: Monday 26 October to Sunday 6 December.
 const NOVEMBER = { from: "2026-10-26", to: "2026-12-06" };
 
-describe("a calendar's public link", () => {
+describe("a public link drawn as its view", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   const env = {
@@ -39,23 +40,54 @@ describe("a calendar's public link", () => {
   let tableId = "";
   let gridId = "";
 
-  /** A calendar of the table with these settings, and its link. */
-  const calendarLink = async (
+  /** A view of the table with these settings, and its link. */
+  const linkOf = async (
+    viewType: "calendar" | "kanban",
     name: string,
     config: Record<string, unknown>,
   ) => {
     const view = await owner
       .call()
-      .catalog.createView({ tableId, name, viewType: "calendar" });
+      .catalog.createView({ tableId, name, viewType });
     await owner.call().catalog.updateView({ viewId: view.id, config });
     return (await owner.call().catalog.createShare({ viewId: view.id })).token;
   };
+  const calendarLink = (name: string, config: Record<string, unknown>) =>
+    linkOf("calendar", name, config);
+  const kanbanLink = (name: string, config: Record<string, unknown>) =>
+    linkOf("kanban", name, config);
 
-  /** The dates the link's page places its rows by, as it says them. */
-  const calendarOf = async (token: string) => {
+  /** What the link says its page is drawn from. */
+  const drawnAs = async (token: string) => {
     const link = await visitor.call().share.open({ token });
     if (link.locked) throw new Error("the link is locked");
-    return link.view.calendar;
+    return link.view;
+  };
+  /** The dates the link's page places its rows by, as it says them. */
+  const calendarOf = async (token: string) => (await drawnAs(token)).calendar;
+  /** The field the link's board stacks its cards by, as it says it. */
+  const kanbanOf = async (token: string) => (await drawnAs(token)).kanban;
+
+  /**
+   * A board as its link gives it: each stack's count by its value, and the
+   * names of its rows, read by that value.
+   */
+  const board = async (token: string, search?: string) => {
+    const counted = await visitor
+      .call()
+      .share.rows({ token, stacks: true, limit: 1, search });
+    const stacks: Record<string, string[]> = {};
+    for (const { value, count } of counted.stacks) {
+      const page = await visitor
+        .call()
+        .share.rows({ token, stack: value, search });
+      stacks[value] = page.rows.map((row) => String(row.title)).sort();
+      // A stack's rows are as many as its count says, and carry no count
+      // of the others: those were asked once.
+      expect(page.total).toBe(count);
+      expect(page.stacks).toEqual([]);
+    }
+    return { stacks, total: counted.total };
   };
 
   /** The names of the rows a link gives, in their order by name. */
@@ -71,7 +103,7 @@ describe("a calendar's public link", () => {
   };
 
   beforeAll(async () => {
-    const created = await createTestDatabase("share_calendar");
+    const created = await createTestDatabase("share_drawn");
     db = created.db;
     close = created.close;
     await owner.signUpFirst({
@@ -91,15 +123,31 @@ describe("a calendar's public link", () => {
           { name: "starts", label: "Starts", fieldType: "date" },
           { name: "ends", label: "Ends", fieldType: "date" },
           { name: "doors", label: "Doors", fieldType: "datetime" },
+          {
+            name: "stage",
+            label: "Stage",
+            fieldType: "single_select",
+            config: { options: ["Idea", "Doing", "Done"] },
+          },
         ],
       })
     ).id;
     const rows: Record<string, string>[] = [
-      { title: "Before", starts: "2026-10-01", ends: "2026-10-05" },
+      {
+        title: "Before",
+        starts: "2026-10-01",
+        ends: "2026-10-05",
+        stage: "Idea",
+      },
       // Begun before the days shown, it ends among them.
-      { title: "Across", starts: "2026-10-20", ends: "2026-11-03" },
-      { title: "Inside", starts: "2026-11-10" },
-      { title: "After", starts: "2026-12-20" },
+      {
+        title: "Across",
+        starts: "2026-10-20",
+        ends: "2026-11-03",
+        stage: "Doing",
+      },
+      { title: "Inside", starts: "2026-11-10", stage: "Doing" },
+      { title: "After", starts: "2026-12-20", stage: "Done" },
       // The last half hour of 6 December in UTC, the next day in Paris.
       { title: "Late", doors: "2026-12-06T23:30:00Z" },
       { title: "Undated" },
@@ -221,5 +269,113 @@ describe("a calendar's public link", () => {
         "BAD_REQUEST",
       );
     }
+  });
+
+  it("says which field its board stacks by, and gives its rows stack by stack", async () => {
+    const token = await kanbanLink("Board", { stackColumn: "stage" });
+    expect(await kanbanOf(token)).toEqual({ stack: "stage", hideEmpty: false });
+    expect(await calendarOf(token)).toBeNull();
+    expect(await board(token)).toEqual({
+      stacks: {
+        "": ["Late", "Undated"],
+        Doing: ["Across", "Inside"],
+        Done: ["After"],
+        Idea: ["Before"],
+      },
+      total: 6,
+    });
+    // Asked without stacks, it gives its rows as it always did.
+    const plain = await visitor.call().share.rows({ token });
+    expect(plain.total).toBe(6);
+    expect(plain.stacks).toEqual([]);
+    // A value no row holds names an empty stack, not a refusal.
+    const none = await visitor.call().share.rows({ token, stack: "Nowhere" });
+    expect(none).toMatchObject({ rows: [], total: 0 });
+  });
+
+  it("stacks by the first list of one option when its view names no field", async () => {
+    const token = await kanbanLink("Unset", {});
+    expect(await kanbanOf(token)).toEqual({ stack: "stage", hideEmpty: false });
+  });
+
+  it("is no board, and takes no stacks, when the link does not show the field", async () => {
+    const token = await kanbanLink("No stage", {
+      stackColumn: "stage",
+      hiddenFields: ["stage"],
+    });
+    expect(await kanbanOf(token)).toBeNull();
+    // Neither its counts by the field it keeps, nor the rows of one value
+    // of it: either would say what that field holds.
+    expect(
+      await errorCode(visitor.call().share.rows({ token, stacks: true })),
+    ).toBe("invalid_group");
+    for (const stack of ["Doing", ""]) {
+      expect(await errorCode(visitor.call().share.rows({ token, stack }))).toBe(
+        "invalid_group",
+      );
+    }
+    // Its rows are still read, as cards.
+    expect((await named(token)).total).toBe(6);
+  });
+
+  it("takes stacks for a kanban only", async () => {
+    const { token } = await owner
+      .call()
+      .catalog.createShare({ viewId: gridId });
+    const agenda = await calendarLink("No board", { startColumn: "starts" });
+    for (const other of [token, agenda]) {
+      expect(await kanbanOf(other)).toBeNull();
+      expect(
+        await errorCode(
+          visitor.call().share.rows({ token: other, stacks: true }),
+        ),
+      ).toBe("invalid_group");
+      expect(
+        await errorCode(
+          visitor.call().share.rows({ token: other, stack: "Doing" }),
+        ),
+      ).toBe("invalid_group");
+    }
+  });
+
+  it("keeps the view's own filter and a visitor's search under the stacks", async () => {
+    const token = await kanbanLink("Filtered board", {
+      stackColumn: "stage",
+      filter: {
+        conjunction: "and",
+        conditions: [{ column: "title", op: "is_not", value: "Inside" }],
+      },
+    });
+    expect(await board(token)).toEqual({
+      stacks: {
+        "": ["Late", "Undated"],
+        Doing: ["Across"],
+        Done: ["After"],
+        Idea: ["Before"],
+      },
+      total: 5,
+    });
+    // The filter holds on a stack asked by its value alone, too.
+    expect(
+      (await visitor.call().share.rows({ token, stack: "Doing" })).total,
+    ).toBe(1);
+    expect(await board(token, "Across")).toEqual({
+      stacks: { Doing: ["Across"] },
+      total: 1,
+    });
+  });
+
+  it("refuses a stack's value longer than any it reads", async () => {
+    const token = await kanbanLink("Bounds", { stackColumn: "stage" });
+    expect(
+      await errorCode(
+        visitor.call().share.rows({ token, stack: "x".repeat(1_001) }),
+      ),
+    ).toBe("BAD_REQUEST");
+    expect(
+      await errorCode(
+        visitor.call().share.rows({ token, stacks: "all" as unknown as true }),
+      ),
+    ).toBe("BAD_REQUEST");
   });
 });
