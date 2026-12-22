@@ -11,7 +11,7 @@ Open source, **MIT**, self-hosted, with no paid feature. On TableurDB's own Post
 [![CI](https://github.com/tableurdb/tableurdb/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tableurdb/tableurdb/actions/workflows/ci.yml?query=branch%3Amain)
 [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=tableurdb_tableurdb&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=tableurdb_tableurdb)
 
-![The Samples grid of a made-up water-quality base, from its first row: each sample, the day it was taken, and its verdict.](docs/images/grid.png)
+![The Samples grid of a made-up water-quality base, grouped by verdict: each sample, the day it was taken, and what was measured.](docs/images/grid.png)
 
 ## Try it
 
