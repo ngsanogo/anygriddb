@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+## 0.31.4 - 2026-12-22
+
+**Nothing to do before upgrading.** This release holds all of 0.31.3,
+which was never published: read its section below too.
+
 ### Added
 
 - **The API creates or updates records by a key of yours.**
@@ -56,6 +61,9 @@ first.
   the stop is seen, wherever it stops a service.
 
 ## 0.31.3 - 2026-12-22
+
+Tagged and never published: the trial of its image met a restore that gave
+up on a busy machine, corrected in 0.31.4, which holds everything below.
 
 ### Added
 
