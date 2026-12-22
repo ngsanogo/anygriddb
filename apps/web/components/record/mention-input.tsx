@@ -102,7 +102,10 @@ export function MentionTextarea({
           }
           onKeyDown?.(event);
         }}
-        onBlur={() => setTimeout(() => setQuery(null), 150)}
+        // A press on a suggestion leaves the keyboard in the field: only
+        // leaving it for good closes the list, and at once. Closed a moment
+        // later, it took away the list of who had come back to type.
+        onBlur={() => setQuery(null)}
         // The suggestions are named from the field: the arrows move
         // through them, Enter or Tab inserts the one announced.
         aria-autocomplete="list"
