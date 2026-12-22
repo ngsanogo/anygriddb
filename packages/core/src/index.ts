@@ -564,6 +564,7 @@ export {
   moveRowsInputSchema,
   linkCandidatesInputSchema,
   listCommentsInputSchema,
+  listBaseViewsInputSchema,
   listViewsInputSchema,
   listWebhooksInputSchema,
   conversionOptionsInputSchema,

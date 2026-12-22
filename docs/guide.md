@@ -53,7 +53,8 @@ Save a view to open that arrangement of the table again. A calendar view
 can give you a private address that a calendar application reads.
 
 The command palette (Ctrl K, or ⌘ K on a Mac) opens a base or a table by
-its name, and finds a row by a word in it, in the tables you may read.
+its name, a view of the base you are in by its own, and finds a row by a
+word in it, in the tables you may read.
 
 ## Gather bases in a workspace
 

@@ -15497,8 +15497,8 @@ msgid "Table to go through"
 msgstr "Tabela a percorrer"
 
 #: components/shell/command-palette.tsx
-msgid "Table, base, row, or action"
-msgstr "Tabela, base, linha ou ação"
+msgid "Table, view, base, row, or action"
+msgstr "Tabela, vista, base, linha ou ação"
 
 #: components/admin/base-admin-page.tsx
 #: components/admin/bases-tab.tsx
@@ -18663,6 +18663,7 @@ msgid "Viewer"
 msgstr "Observador"
 
 #: components/settings/table-rules-panel.tsx
+#: components/shell/palette-views.tsx
 #: components/shell/product-tour.tsx
 #: components/table/view-tabs.tsx
 msgid "Views"

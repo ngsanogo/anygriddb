@@ -818,6 +818,8 @@ export function assertRequiredValues(
 
 export const listViewsInputSchema = z.object({ tableId: z.uuid() });
 
+export const listBaseViewsInputSchema = z.object({ baseId: z.uuid() });
+
 export const createViewInputSchema = z.object({
   tableId: z.uuid(),
   name: labelSchema,

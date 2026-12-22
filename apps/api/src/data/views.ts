@@ -3,6 +3,7 @@ import {
   applyViewConfigPatch,
   type Binding,
   buildReadRows,
+  effectiveTableRole,
   type EngineCatalog,
   keepUnreadable,
   keepUnseenParts,
@@ -11,6 +12,7 @@ import {
   normalizeViewConfig,
   pruneViewConfig,
   REMOVED_FIELD,
+  roleGrants,
   takingOut,
   type Grant,
   type ViewConfig,
@@ -29,7 +31,12 @@ import { sql as sqlTag } from "kysely";
 import { hiddenColumnNames, type Reader, readerAccess } from "./acl.js";
 import { sqlArray } from "../auth/delegated.js";
 import { withAudit } from "./audit-context.js";
-import { liveColumnNames, liveView, trashedColumnNames } from "./live.js";
+import {
+  liveColumnNames,
+  liveTable,
+  liveView,
+  trashedColumnNames,
+} from "./live.js";
 import { hasOpenLink } from "./sharing.js";
 import { queueSortIndexes } from "./sort-indexes.js";
 import { clientFilter } from "../sources/control-plane-read-filter.js";
@@ -148,6 +155,64 @@ export async function listViews(
       ? rows
       : rows.filter((row) => row.ownerId !== null || allowed.includes(row.id));
   return open.map((row) => publicView(row, known, hidden));
+}
+
+/**
+ * The views of a base that this reader may open, each named with its
+ * table: the tables in the base's order, a table's views in its own. A
+ * view is theirs to open as its table lists it: shared, unless their
+ * role on the table names the views it opens (ADR 0211), or their own.
+ * One statement whatever the number of tables, and no settings: a view's
+ * are read with its table.
+ */
+export async function listBaseViews(
+  db: Database,
+  baseId: string,
+  reader: Reader,
+) {
+  const rows = await db
+    .selectFrom("views as v")
+    .innerJoin("dataTables as t", "t.id", "v.tableId")
+    .select(["v.id", "v.name", "v.viewType", "v.tableId", "v.ownerId"])
+    .where("t.baseId", "=", baseId)
+    .where(liveTable("t"))
+    .where(liveView("v"))
+    .where((eb) =>
+      eb.or([eb("v.ownerId", "is", null), eb("v.ownerId", "=", reader.userId)]),
+    )
+    .orderBy("t.position", "asc")
+    .orderBy("t.name", "asc")
+    .orderBy("t.id", "asc")
+    .orderBy("v.position", "asc")
+    .orderBy("v.createdAt", "asc")
+    .execute();
+  // What a role lets open is asked once a table, not once a view.
+  const opens = new Map<string, readonly string[] | null | false>();
+  const opensOf = (tableId: string) => {
+    let open = opens.get(tableId);
+    if (open === undefined) {
+      open = roleGrants(
+        effectiveTableRole(reader.bindings, tableId, baseId),
+        "rows.read",
+      )
+        ? viewAllowance(reader.bindings, tableId, baseId)
+        : false;
+      opens.set(tableId, open);
+    }
+    return open;
+  };
+  return rows
+    .filter((row) => {
+      const open = opensOf(row.tableId);
+      if (open === false) return false;
+      return open === null || row.ownerId !== null || open.includes(row.id);
+    })
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      viewType: row.viewType,
+      tableId: row.tableId,
+    }));
 }
 
 /**
