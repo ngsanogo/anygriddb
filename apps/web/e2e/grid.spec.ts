@@ -2669,14 +2669,17 @@ test("a table takes another status circuit, and a row moves along it", async ({
   // The row's state as a field (ADR 0133): each row's in the circuit's
   // words, no editor on it, and a filter that chooses among its states.
   await page.goto(`${base}/t/${tableId}`);
+  const addField = page.getByRole("button", { name: "Add a field" });
+  await expect(addField).toBeVisible();
+  const before = await addField.boundingBox();
   await page.getByRole("button", { name: "Add a row", exact: true }).click();
-  // The bar says the row is saved, and the grid shows it: until then the
-  // header can move under a click, which is then lost.
-  await expect(page.getByText(/Saved at/)).toBeVisible();
+  // The bar says the row is saved, and nothing moves under a click for it.
+  await expect(page.getByText(/Saved at/)).toBeAttached();
+  expect((await addField.boundingBox())?.y).toBe(before?.y);
   await expect(
     page.locator('[role="gridcell"][data-column="name"]'),
   ).toHaveCount(2);
-  await page.getByRole("button", { name: "Add a field" }).click();
+  await addField.click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Field name").fill("State");
   await pickFieldType(page, dialog, "Row state");

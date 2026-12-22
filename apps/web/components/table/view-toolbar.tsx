@@ -465,14 +465,14 @@ export function ViewToolbar(props: {
         />
 
         <div className="flex min-w-min flex-1 basis-0 items-center justify-end gap-1">
-          {props.localSettings ? (
-            <LocalSettings locked={props.localSettings.locked} />
-          ) : null}
           <SaveState
             status={props.saveStatus}
             savedAt={props.savedAt}
             compact
           />
+          {props.localSettings ? (
+            <LocalSettings locked={props.localSettings.locked} />
+          ) : null}
           <ToolButton
             aria-label={t`Undo`}
             disabled={!props.canUndo}
