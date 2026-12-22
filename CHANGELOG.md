@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **The command palette opens a view by its name.** Inside a base it lists
+  the views of the tables you read, each with its table and those of the
+  table on screen first: a view is one name away, as a table is. Whoever
+  reads a table through some of its views is offered those, and their
+  own.
+
 ### Changed
 
 - **Every mail the instance writes to a person says that a program wrote

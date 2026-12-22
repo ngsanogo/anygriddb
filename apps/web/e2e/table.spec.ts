@@ -650,6 +650,27 @@ test.describe("a field's menu", () => {
         .getByRole("complementary", { name: "Row details" })
         .getByText("Samples to send"),
     ).toBeVisible();
+    // A view of the base is one name away, as a table is: found by its
+    // name, said with its table, and opened there.
+    await send(page, "catalog.createView", {
+      tableId: tableIdOf(page),
+      name: "Deadlines",
+      viewType: "kanban",
+    });
+    await page.keyboard.press("Control+k");
+    await typed.fill("deadl");
+    const view = palette.getByRole("option", { name: /^Deadlines/ });
+    await expect(view).toContainText("Samples");
+    await expect(view).toHaveAttribute("aria-selected", "true");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect(palette).toBeHidden();
+    await expect(
+      page
+        .getByRole("navigation", { name: "Views" })
+        .getByRole("link", { name: "Deadlines" }),
+    ).toHaveAttribute("aria-current", "page");
+
     // From home, the same word still finds the row.
     await page.goto("/");
     await expect(

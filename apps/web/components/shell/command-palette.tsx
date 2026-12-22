@@ -25,6 +25,7 @@ import { tableAddress } from "../../lib/table-address";
 import { useLingui } from "@lingui/react/macro";
 import { useAdminSections } from "../admin/admin-sections";
 import { PaletteResults } from "./palette-rows";
+import { PaletteViews } from "./palette-views";
 import { useReadScreenActions } from "./screen-actions";
 import {
   shortcutKeys,
@@ -44,8 +45,8 @@ export function CommandPalette() {
   const navigate = useNavigate();
   const catalog = useCatalog();
   const adminSections = useAdminSections();
-  // The base on screen, for its settings and dashboards.
-  const { baseId } = useParams({ strict: false });
+  // The base on screen, for its settings, its dashboards and its views.
+  const { baseId, tableId } = useParams({ strict: false });
   const base = (catalog.data ?? []).find((item) => item.id === baseId);
   const { setTheme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -100,7 +101,7 @@ export function CommandPalette() {
       >
         <Command loop>
           <CommandInput
-            placeholder={t`Table, base, row, or action`}
+            placeholder={t`Table, view, base, row, or action`}
             autoFocus
           />
           <PaletteResults
@@ -149,6 +150,9 @@ export function CommandPalette() {
                 )),
               )}
             </CommandGroup>
+            {open && base ? (
+              <PaletteViews base={base} tableId={tableId} go={go} />
+            ) : null}
             <CommandGroup heading={t`Bases`}>
               {(catalog.data ?? []).map((base) => (
                 <CommandItem

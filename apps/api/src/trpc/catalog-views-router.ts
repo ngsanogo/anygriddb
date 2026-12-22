@@ -7,6 +7,7 @@ import {
   createViewInputSchema,
   deleteViewInputSchema,
   duplicateViewInputSchema,
+  listBaseViewsInputSchema,
   listViewsInputSchema,
   reorderViewsInputSchema,
   roleGrants,
@@ -20,6 +21,7 @@ import {
   canEditView,
   createView,
   duplicateView,
+  listBaseViews,
   listViews,
   loadView,
   reorderViews,
@@ -34,6 +36,7 @@ import type { Context } from "./context.js";
 import {
   authorize,
   grantedToPerson,
+  guardBase,
   guardTable,
   handle,
   tableAccess,
@@ -92,6 +95,30 @@ export const catalogViewProcedures = {
           ),
           /** Whether a view's earlier versions are theirs to see. */
           seesEveryField: hidden.size === 0,
+        };
+      }),
+    ),
+  /**
+   * The views of a base, by name, for going to one from anywhere in it:
+   * those of the tables this person reads, as each table lists them. A
+   * role on one table is enough to be told that table's views.
+   */
+  baseViews: asking({ asks: ["rows.read"] })
+    .input(listBaseViewsInputSchema)
+    .query(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const { user, bindings } = await guardBase(
+          ctx,
+          input.baseId,
+          "rows.read",
+          false,
+          "tables",
+        );
+        return {
+          views: await listBaseViews(ctx.db, input.baseId, {
+            userId: user.id,
+            bindings,
+          }),
         };
       }),
     ),
