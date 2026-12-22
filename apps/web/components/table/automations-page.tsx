@@ -61,6 +61,7 @@ import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
 import { useSubmitGuard } from "../../lib/submit-guard";
 import {
+  NO_ROW,
   ROWLESS,
   ROW_ACTIONS,
   automationProblems,
@@ -527,6 +528,8 @@ function ActionEditor(props: {
   action: AutomationAction;
   /** The fields of the rows the action is about: a loop's, or the table's. */
   columns?: readonly CatalogColumn[];
+  /** Whether no row started the run: none names anyone to notify. */
+  rowless?: boolean;
   onChange: (action: AutomationAction) => void;
 }) {
   const { t } = useLingui();
@@ -842,6 +845,17 @@ function ActionEditor(props: {
             ))}
           </fieldset>
           <PartMissing at={at} part="users" />
+          <RowPeople
+            columns={columns}
+            rowless={props.rowless === true}
+            named={action.columns ?? []}
+            onChange={(named) => {
+              const { columns: _named, ...rest } = action;
+              props.onChange(
+                named.length > 0 ? { ...rest, columns: named } : rest,
+              );
+            }}
+          />
           <Input
             aria-label={t`Message`}
             {...message.props}
@@ -864,6 +878,61 @@ function ActionEditor(props: {
         />
       );
   }
+}
+
+/**
+ * The fields of people a notification reads its row's people from: those
+ * the row has, and any it still names that it cannot read them from (no row
+ * starts the run, the field went or holds people no more), to take out.
+ */
+function RowPeople(props: {
+  /** The fields of the rows the step is about. */
+  columns: readonly CatalogColumn[];
+  /** Whether no row started the run: none names anyone to notify. */
+  rowless: boolean;
+  named: readonly string[];
+  onChange: (named: string[]) => void;
+}) {
+  const { t } = useLingui();
+  const offered = props.rowless
+    ? []
+    : props.columns.filter((column) => column.holds === "people");
+  const stale = props.named.filter(
+    (name) => !offered.some((column) => column.name === name),
+  );
+  if (offered.length === 0 && stale.length === 0) return null;
+  const labelOf = (name: string) =>
+    props.columns.find((column) => column.name === name)?.label ??
+    (name === REMOVED_FIELD ? t`Deleted field` : name);
+  const toggled = (name: string, on: boolean) =>
+    on ? [...props.named, name] : props.named.filter((kept) => kept !== name);
+  return (
+    <fieldset className="flex flex-wrap gap-3 text-xs">
+      <legend className="mb-1 text-xs text-muted-foreground">
+        {t`And whoever the row names in`}
+      </legend>
+      {offered.map((column) => (
+        <label key={column.name} className="flex items-center gap-1">
+          <Checkbox
+            checked={props.named.includes(column.name)}
+            onChange={(event) =>
+              props.onChange(toggled(column.name, event.target.checked))
+            }
+          />
+          {column.label}
+        </label>
+      ))}
+      {stale.map((name) => (
+        <label key={name} className="flex items-center gap-1 text-danger">
+          <Checkbox
+            checked
+            onChange={() => props.onChange(toggled(name, false))}
+          />
+          {labelOf(name)}
+        </label>
+      ))}
+    </fieldset>
+  );
 }
 
 /** A script's source, and what it may use: said once, under the text. */
@@ -1556,6 +1625,7 @@ function AutomationEditor(props: {
             <ActionEditor
               at={`a${String(index)}`}
               action={action}
+              rowless={NO_ROW.has(trigger.type)}
               onChange={(next) =>
                 setActions((current) =>
                   current.map((item, at) => (at === index ? next : item)),

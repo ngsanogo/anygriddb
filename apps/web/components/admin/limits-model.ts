@@ -140,6 +140,7 @@ export const FAMILY_OF = {
   "automation.script_log_chars": "automations",
   "automation.script_error_chars": "automations",
   "automation.email_recipients": "automations",
+  "automation.notified_people": "automations",
   "automation.event_depth": "automations",
   "comments.listed": "reads",
   "chart.series": "reads",

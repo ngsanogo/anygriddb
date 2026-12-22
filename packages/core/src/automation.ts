@@ -15,6 +15,8 @@ export const MAX_LOOP_ROWS = ceilingOf("automation.max_loop_rows");
 export const MAX_SCRIPT_LENGTH = ceilingOf("automation.max_script_chars");
 /** Secrets one automation keeps for its scripts, at most. */
 export const MAX_AUTOMATION_SECRETS = ceilingOf("automation.max_secrets");
+/** People one step notifies, at most: those it names and those its row does. */
+export const MAX_NOTIFIED_PEOPLE = ceilingOf("automation.notified_people");
 
 const templateSchema = z.string().max(10_000);
 const valuesSchema = z
@@ -141,13 +143,20 @@ const automationStepSchema = z.discriminatedUnion("type", [
       title: z.string().trim().max(200).optional(),
     })
     .strict(),
+  // Tells people in the app, and by mail those who asked for it: the
+  // accounts it names, and whoever its row names in fields of people.
   z
     .object({
       type: z.literal("notify"),
-      users: z.array(z.uuid()).min(1).max(20),
+      users: z.array(z.uuid()).max(20),
+      /** Fields of the step's row that hold people. */
+      columns: z.array(columnNameSchema).min(1).max(20).optional(),
       message: z.string().trim().min(1).max(300),
     })
-    .strict(),
+    .strict()
+    .refine((step) => step.users.length > 0 || step.columns !== undefined, {
+      error: "Invalid automation",
+    }),
   /**
    * Runs its author's JavaScript apart from the instance (ADR 0099). The
    * script reads `input`, reads and writes records with its author's
@@ -217,6 +226,15 @@ const ROWLESS_TRIGGERS = new Set<AutomationTrigger["type"]>([
   "row_deleted",
 ]);
 
+/**
+ * Triggers that never had a row: a deleted one still names its people, as
+ * the trail kept them.
+ */
+const NO_ROW_TRIGGERS = new Set<AutomationTrigger["type"]>([
+  "schedule",
+  "webhook",
+]);
+
 /** A secret's name, as a script writes it: `{{secret.NAME}}`. */
 const secretNameSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/);
 
@@ -279,6 +297,15 @@ function checkShape(
   if (
     ROWLESS_TRIGGERS.has(input.trigger.type) &&
     input.actions.some((action) => ROW_ACTIONS.has(action.type))
+  ) {
+    context.addIssue({ code: "custom", message: "Invalid automation" });
+  }
+  // Whoever a row names is told of that row: a loop's, where none started it.
+  if (
+    NO_ROW_TRIGGERS.has(input.trigger.type) &&
+    input.actions.some(
+      (action) => action.type === "notify" && action.columns !== undefined,
+    )
   ) {
     context.addIssue({ code: "custom", message: "Invalid automation" });
   }

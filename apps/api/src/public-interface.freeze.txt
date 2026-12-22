@@ -812,6 +812,7 @@ refusal smtp_tls 400
 refusal smtp_account 400
 refusal no_recipients 400
 refusal too_many_recipients 400
+refusal too_many_notified 400
 refusal operator_mail_limited 429
 refusal invalid_oidc 400
 refusal oidc_unreachable 400

@@ -3595,6 +3595,10 @@ msgstr "An XLSX file holds about a million rows at most: export this view as CSV
 msgid "and"
 msgstr "and"
 
+#: components/table/automations-page.tsx
+msgid "And whoever the row names in"
+msgstr "And whoever the row names in"
+
 #: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
 msgid "Announcement"
@@ -11933,6 +11937,10 @@ msgid "People of the base"
 msgstr "People of the base"
 
 #: components/admin/limits-tab.tsx
+msgid "People one action of an automation notifies"
+msgstr "People one action of an automation notifies"
+
+#: components/admin/limits-tab.tsx
 msgid "People one comment mentions"
 msgstr "People one comment mentions"
 
@@ -16580,6 +16588,10 @@ msgstr "The row has disappeared from the client's database."
 #: components/table/new-row-dialog.tsx
 msgid "The row is added in the client's database, which checks the values. A field left empty takes the database's default."
 msgstr "The row is added in the client's database, which checks the values. A field left empty takes the database's default."
+
+#: lib/errors.ts
+msgid "The row names more people than one action notifies"
+msgstr "The row names more people than one action notifies"
 
 #: components/table/automations-page.tsx
 msgid "The row the run is about, with its id and its fields; none when the trigger has no row."

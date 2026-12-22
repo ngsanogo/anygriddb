@@ -22,6 +22,16 @@ first.
   that reads a link: `share.open` says which field the board stacks by
   (`view.kanban`), and `share.rows` gives the rows each value holds
   (`stacks`) or the rows of one value (`stack`).
+- **An automation notifies whoever its row names.** The "Notify
+  collaborators" action takes fields of people beside the accounts it
+  always tells: a collaborator field, "Created by", "Last modified by", or
+  a lookup of one. Each person the row names there is told once, in the app
+  and by mail if they asked for it, as long as they read the table. Inside
+  a loop the loop's row names them; a deleted row, those its own fields
+  held. One action tells 50 people at most (`automation.notified_people`):
+  past that its run fails as `too_many_notified`, and its author is told.
+  Where no row starts the run (a schedule, a webhook), such an action is
+  refused outside a loop. In the API, the action's `columns`.
 
 ## 0.31.3 - 2026-12-22
 

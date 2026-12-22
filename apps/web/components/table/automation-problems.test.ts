@@ -96,6 +96,56 @@ describe("an action about a row", () => {
   });
 });
 
+describe("a notification to the people a row names", () => {
+  const tells = (step: {
+    users: string[];
+    columns?: string[];
+  }): AutomationAction => ({ type: "notify", message: "Yours", ...step });
+  const named = tells({ users: [], columns: ["owner"] });
+
+  it("lacks nobody once a field of the row names them", () => {
+    const problems = (action: AutomationAction) =>
+      automationProblems(
+        { name: "Tell", trigger: { type: "row_created" }, actions: [action] },
+        true,
+      );
+    expect(problems(named)).toEqual([]);
+    expect(problems(tells({ users: [PERSON], columns: ["owner"] }))).toEqual(
+      [],
+    );
+    expect(problems(tells({ users: [] }))).toEqual([
+      { at: "a0", part: "users" },
+    ]);
+  });
+
+  it("is said to need a row where none started the run, outside a loop", () => {
+    const loop: AutomationAction = {
+      type: "for_each",
+      tableId: TABLE,
+      limit: 5,
+      actions: [
+        { type: "notify", users: [], columns: ["owner"], message: "m" },
+      ],
+    };
+    const problems = (type: "schedule" | "webhook" | "row_deleted") =>
+      automationProblems(
+        {
+          name: "Tell",
+          trigger:
+            type === "schedule"
+              ? { type, every: "day", at: "08:00", timeZone: "UTC" }
+              : { type },
+          actions: [named, tells({ users: [PERSON] }), loop],
+        },
+        true,
+      );
+    expect(problems("schedule")).toEqual([{ at: "a0", part: "row" }]);
+    expect(problems("webhook")).toEqual([{ at: "a0", part: "row" }]);
+    // A deleted row still names its people, as the trail kept them.
+    expect(problems("row_deleted")).toEqual([]);
+  });
+});
+
 describe("an automation's conditions", () => {
   const region = (value: string) => ({
     conjunction: "and" as const,

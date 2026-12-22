@@ -277,6 +277,71 @@ describe("createAutomationInputSchema", () => {
   });
 });
 
+describe("a notification to the people a row names", () => {
+  const PERSON = "00000000-0000-4000-8000-00000000000a";
+  const saved = (trigger: unknown, actions: unknown[]) =>
+    createAutomationInputSchema.safeParse({
+      tableId: TABLE,
+      name: "Tell them",
+      trigger,
+      actions,
+    }).success;
+  const tells = (step: object) => ({ type: "notify", message: "m", ...step });
+  const everyDay = {
+    type: "schedule",
+    every: "day",
+    at: "08:00",
+    timeZone: "Europe/Paris",
+  };
+
+  it("takes accounts, fields of the row, or both", () => {
+    const created = { type: "row_created" };
+    expect(saved(created, [tells({ users: [PERSON] })])).toBe(true);
+    expect(saved(created, [tells({ users: [], columns: ["owner"] })])).toBe(
+      true,
+    );
+    expect(
+      saved(created, [tells({ users: [PERSON], columns: ["owner", "lead"] })]),
+    ).toBe(true);
+    // A deleted row still names its people, as the trail kept them.
+    expect(
+      saved({ type: "row_deleted" }, [
+        tells({ users: [], columns: ["owner"] }),
+      ]),
+    ).toBe(true);
+  });
+
+  it("refuses a step that tells nobody, and more fields than it takes", () => {
+    const created = { type: "row_created" };
+    expect(saved(created, [tells({ users: [] })])).toBe(false);
+    expect(saved(created, [tells({ users: [], columns: [] })])).toBe(false);
+    const fields = (count: number) =>
+      Array.from({ length: count }, (_, index) => `field_${String(index)}`);
+    expect(saved(created, [tells({ users: [], columns: fields(20) })])).toBe(
+      true,
+    );
+    expect(saved(created, [tells({ users: [], columns: fields(21) })])).toBe(
+      false,
+    );
+    expect(
+      saved(created, [tells({ users: [], columns: ["not a name"] })]),
+    ).toBe(false);
+  });
+
+  it("refuses a row's people where no row started the run, outside a loop", () => {
+    const named = tells({ users: [PERSON], columns: ["owner"] });
+    expect(saved(everyDay, [named])).toBe(false);
+    expect(saved({ type: "webhook" }, [named])).toBe(false);
+    expect(saved(everyDay, [tells({ users: [PERSON] })])).toBe(true);
+    // A loop's step is about the loop's row.
+    expect(
+      saved(everyDay, [
+        { type: "for_each", tableId: TABLE, limit: 5, actions: [named] },
+      ]),
+    ).toBe(true);
+  });
+});
+
 describe("branches, loops, and rowless triggers", () => {
   const parse = (trigger: unknown, actions: unknown[]) =>
     createAutomationInputSchema.safeParse({

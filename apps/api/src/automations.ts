@@ -29,6 +29,7 @@ import {
   isWritableType,
   MAX_EVENT_DEPTH,
   MAX_LOOP_ROWS,
+  MAX_NOTIFIED_PEOPLE,
   nextScheduleRun,
   renderBodyTemplate,
   renderTemplate,
@@ -314,6 +315,14 @@ export async function assertAutomation(
           if (!column || !isWritableType(column.fieldType)) {
             throw new AppError("invalid_automation");
           }
+        }
+      }
+      if (action.type === "notify" && action.columns) {
+        // Whoever its rows name: fields of people. One hidden from its
+        // author is refused below, as a field that went is.
+        const people = fieldsHolding(writes, "people");
+        if (action.columns.some((name) => !people.has(name))) {
+          throw new AppError("invalid_automation");
         }
       }
       if (action.type === "create_record") {
@@ -1259,6 +1268,8 @@ type Run = {
   files: Readonly<Record<string, string>>;
   /** The same, as a message says them (`messageValues`). */
   shown: Record<string, string>;
+  /** Whom its row names: a deleted one's fields, as the trail kept them. */
+  named: PeopleNamed;
   /** How its messages are written. */
   style: MessageStyle;
   people: ReadonlyMap<string, string>;
@@ -1278,7 +1289,29 @@ type Frame = {
   values: Record<string, string>;
   files: Readonly<Record<string, string>>;
   shown: Record<string, string>;
+  /** Whom its row names, by field of people (`peopleNamed`). */
+  named: PeopleNamed;
 };
+
+/** The accounts a row names, by each field of people its reader reads. */
+type PeopleNamed = ReadonlyMap<string, readonly string[]>;
+
+/**
+ * Whom a row names in its fields of people, as the engine's reader reads
+ * them: a field hidden from them is left out, as one that holds no people
+ * is, and a step that names it says so.
+ */
+function peopleNamed(
+  engine: EngineCatalog,
+  row: Readonly<Record<string, unknown>>,
+): PeopleNamed {
+  const { access, table } = engine;
+  return new Map(
+    [...fieldsHolding(engine, "people").keys()]
+      .filter((name) => !access?.hidden(table.id, name))
+      .map((name) => [name, keysIn(ownValue(row, name))]),
+  );
+}
 
 /** A message's text, for whoever reads it: files by their names. */
 function message(
@@ -1545,6 +1578,7 @@ async function openRun(
       values,
       files: files ?? {},
       shown,
+      named: peopleNamed(readEngine, row ?? before),
       style,
       people,
       resolveUser: (text) => {
@@ -1573,6 +1607,7 @@ async function runActions(run: Run): Promise<string | null> {
     values: run.values,
     files: run.files,
     shown: run.shown,
+    named: run.named,
   };
   for (const [index, action] of run.actions.entries()) {
     const path = String(index + 1);
@@ -1686,6 +1721,7 @@ async function runForEach(
         ...messageValues(reading, item, run.people, run.style),
         ...files[place],
       },
+      named: peopleNamed(reading, item),
     };
     const failed = await runSteps(
       run,
@@ -1992,9 +2028,19 @@ async function notifyStep(
     log: deps.log,
     keys: deps.key,
   };
+  const named = (action.columns ?? []).flatMap((name) => {
+    const people = frame.named.get(name);
+    // No longer a field of people its author reads: said, not passed over.
+    if (!people) throw new AppError("invalid_value", name);
+    return people;
+  });
+  const told = [...new Set([...action.users, ...named])];
+  if (told.length > MAX_NOTIFIED_PEOPLE) {
+    throw new AppError("too_many_notified");
+  }
   await notify(
     notifyDeps,
-    action.users.map((userId) => ({
+    told.map((userId) => ({
       userId,
       kind: "automation" as const,
       actorId: null,

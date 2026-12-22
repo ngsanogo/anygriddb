@@ -41,6 +41,19 @@ export const ROWLESS: ReadonlySet<AutomationTrigger["type"]> = new Set<
   AutomationTrigger["type"]
 >(["schedule", "webhook", "row_deleted"]);
 
+/**
+ * Triggers that never had a row: a deleted one still names its people, as
+ * the trail kept them.
+ */
+export const NO_ROW: ReadonlySet<AutomationTrigger["type"]> = new Set<
+  AutomationTrigger["type"]
+>(["schedule", "webhook"]);
+
+/** Whether an action tells the people its row names, which takes a row. */
+function tellsRowPeople(action: AutomationAction): boolean {
+  return action.type === "notify" && action.columns !== undefined;
+}
+
 /** The key of a problem, as the editor looks it up. */
 export function problemKey(at: string, part: AutomationPart): string {
   return at ? `${at}:${part}` : part;
@@ -90,7 +103,10 @@ function stepProblems(
       ];
     case "notify":
       return [
-        ...missing("users", step.users.length === 0),
+        ...missing(
+          "users",
+          step.users.length === 0 && step.columns === undefined,
+        ),
         ...missing("message", !step.message.trim()),
       ];
     case "run_script":
@@ -169,8 +185,8 @@ export function automationProblems(
     // Nothing else it lacks matters until it has a row to act on.
     if (
       draft.trigger &&
-      ROWLESS.has(draft.trigger.type) &&
-      ROW_ACTIONS.has(action.type)
+      ((ROWLESS.has(draft.trigger.type) && ROW_ACTIONS.has(action.type)) ||
+        (NO_ROW.has(draft.trigger.type) && tellsRowPeople(action)))
     ) {
       found.push({ at, part: "row" });
       return;

@@ -1,7 +1,8 @@
 /**
  * The fields an automation names, by the table each belongs to: those its
  * trigger watches or filters on, those its conditions and loops read, those
- * its updates and new rows write, and those its texts put in (`{{name}}`).
+ * its updates and new rows write, those whose people it notifies, and those
+ * its texts put in (`{{name}}`).
  * Once one is deleted for good, every such place names `REMOVED_FIELD`, so
  * that a field made later under the old name never takes it up; a script,
  * whose code cannot be rewritten, keeps the name in `removed`. While a
@@ -92,6 +93,13 @@ function forgetInText(text: string, name: string): string {
   );
 }
 
+/** Names whose `name` is `REMOVED_FIELD`: two deleted under one mark are one. */
+function forgetInNames(names: readonly string[], name: string): string[] {
+  return [
+    ...new Set(names.map((field) => (field === name ? REMOVED_FIELD : field))),
+  ];
+}
+
 /** Values to write whose field `name` is `REMOVED_FIELD`, and whose texts too. */
 function forgetInValues(
   values: Readonly<Record<string, string>>,
@@ -124,16 +132,7 @@ export function forgetFieldInAutomation(
     on ? filterRenaming(group, name, REMOVED_FIELD) : group;
   let trigger = parts.trigger;
   if (own && trigger.type === "row_updated" && trigger.columns) {
-    trigger = {
-      ...trigger,
-      columns: [
-        ...new Set(
-          trigger.columns.map((field) =>
-            field === name ? REMOVED_FIELD : field,
-          ),
-        ),
-      ],
-    };
+    trigger = { ...trigger, columns: forgetInNames(trigger.columns, name) };
   } else if (trigger.type === "enters_filter") {
     trigger = { ...trigger, filter: filter(trigger.filter, own) };
   } else if (own && trigger.type === "button" && trigger.column === name) {
@@ -190,7 +189,13 @@ export function forgetFieldInAutomation(
           ...(item.title === undefined ? {} : { title: text(item.title) }),
         };
       case "notify":
-        return { ...item, message: text(item.message) };
+        return {
+          ...item,
+          message: text(item.message),
+          ...(item.columns && rowsOf === tableId
+            ? { columns: forgetInNames(item.columns, name) }
+            : {}),
+        };
       case "run_script":
         return codeNames(item.code, name) && !item.removed?.includes(name)
           ? { ...item, removed: [...(item.removed ?? []), name] }
@@ -278,6 +283,7 @@ export function automationFieldsGone(
       if (step.type === "create_record") {
         lacks(step.tableId, Object.keys(step.values));
       }
+      if (step.type === "notify") lacks(rowsOf, step.columns ?? []);
       if (step.type === "run_script") {
         for (const name of step.removed ?? []) script.add(name);
       }

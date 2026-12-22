@@ -515,6 +515,7 @@ export const LIMITS = {
   "automation.script_log_chars": fixed("characters", 500, "automation"),
   "automation.script_error_chars": fixed("characters", 300, "automation"),
   "automation.email_recipients": fixed("items", 10, "automation"),
+  "automation.notified_people": fixed("accounts", 50, "automation"),
   "automation.event_depth": fixed("levels", 3, "automation"),
   "automation.script_answer_bytes": fixed("bytes", 1_048_576, "automation"),
   // The last ceilings found outside the catalogue.

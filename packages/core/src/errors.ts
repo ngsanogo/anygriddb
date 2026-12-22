@@ -389,6 +389,7 @@ export const ERRORS = {
   smtp_account: [BAD, "Mail relay refused the account"],
   no_recipients: [BAD, "No recipients"],
   too_many_recipients: [BAD, "Too many recipients"],
+  too_many_notified: [BAD, "Too many people to notify"],
   operator_mail_limited: [429, "Operator mail rate limited"],
   invalid_oidc: [BAD, "Invalid OIDC settings"],
   oidc_unreachable: [BAD, "Identity provider unreachable"],

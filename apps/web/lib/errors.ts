@@ -270,6 +270,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   smtp_account: msg`The mail relay refused the username or the password`,
   no_recipients: msg`No accounts match this selection`,
   too_many_recipients: msg`Too many recipients (500 at most per send)`,
+  too_many_notified: msg`The row names more people than one action notifies`,
   operator_mail_limited: msg`At most five notices an hour: try again later`,
   invalid_oidc: msg`Invalid OpenID Connect settings: the issuer must be an address in https://, and a provider saved for the first time needs its client secret`,
   oidc_unreachable: msg`No identity provider answers at this address. Check it, and that this instance may reach it.`,
