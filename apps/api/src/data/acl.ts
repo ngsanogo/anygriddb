@@ -21,7 +21,7 @@ import {
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
-import { authorBindings } from "../auth/access.js";
+import { reachOf } from "../auth/access.js";
 import { sqlArray } from "../auth/delegated.js";
 import { holderOf, liveAttribution } from "./attributions.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
@@ -561,10 +561,10 @@ export async function hiddenColumnNames(
 
 /**
  * Whether a field of these tables is hidden from someone now, as what they
- * make reads it (`authorBindings`): their rules hide it, or they do not
- * read its table's rows at all. To the names they save, such a field is
- * one its table does not have: what they made would read it empty, and a
- * refusal set apart would tell them it exists.
+ * make reads it (their reach as an author, `reachOf`): their rules hide it,
+ * or they do not read its table's rows at all. To the names they save, such
+ * a field is one its table does not have: what they made would read it
+ * empty, and a refusal set apart would tell them it exists.
  */
 export async function hiddenFrom(
   db: Database,
@@ -577,7 +577,7 @@ export async function hiddenFrom(
     .select(["id", "baseId"])
     .where("id", "in", [...new Set(tableIds)])
     .execute();
-  const bindings = await authorBindings(db, userId);
+  const { bindings } = await reachOf(db, { author: userId });
   const unread = new Set(
     tables
       .filter(

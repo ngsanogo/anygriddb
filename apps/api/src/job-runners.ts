@@ -35,7 +35,7 @@ import {
   granted,
   holds,
 } from "./access/declaration.js";
-import { loadInstanceFlags } from "./auth/instance-roles.js";
+import { isAdminOf, loadInstanceFlags } from "./auth/instance-roles.js";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -43,9 +43,8 @@ import type { AuditTx } from "./data/audit-context.js";
 import type { Bus } from "./realtime/bus.js";
 import { cleanFilename } from "./attachments.js";
 import { findLiveTable } from "./services/rows.js";
-import { loadBindings, scopeBindings } from "./auth/access.js";
+import { loadBindings, reachOf } from "./auth/access.js";
 import { liveTokenScope } from "./auth/tokens.js";
-import { openBaseIds, withOpenBases } from "./data/emergency-access.js";
 import { readerEngine, readerRulesPrint } from "./data/acl.js";
 import { announceRows } from "./data/announce.js";
 import { runConversion } from "./data/conversion-job.js";
@@ -154,32 +153,22 @@ async function activeAuthor(
   if (!job.userId) throw new AppError("access_denied");
   const author = await db
     .selectFrom("users")
-    .select("disabledAt")
+    .select(["id", "disabledAt", isAdminOf("users.id").as("isAdmin")])
     .where("id", "=", job.userId)
     .executeTakeFirst();
   if (!author || author.disabledAt) throw new AppError("access_denied");
-  if (job.tokenId) {
-    const scope = await liveTokenScope(db, job.tokenId, job.userId);
-    if (!scope) throw new AppError("access_denied");
-    return {
-      userId: job.userId,
-      bindings: await scopeBindings(
-        db,
-        await loadBindings(db, job.userId),
-        scope,
-      ),
-    };
-  }
-  // A job is what its author asked for from their own session: it reads
-  // the bases they have open as an administrator, as their pages do, and
-  // only while the opening lasts (ADR 0074).
-  return {
-    userId: job.userId,
-    bindings: withOpenBases(
-      await loadBindings(db, job.userId),
-      await openBaseIds(db, job.userId),
-    ),
-  };
+  const scope = job.tokenId
+    ? await liveTokenScope(db, job.tokenId, job.userId)
+    : undefined;
+  if (scope === null) throw new AppError("access_denied");
+  // Without a token, a job is what its author asked for from their own
+  // session: it reads the bases they have open as an administrator, as
+  // their pages do, and only while the opening lasts (ADR 0074).
+  const { bindings } = await reachOf(
+    db,
+    scope ? { token: scope, userId: author.id } : { session: author },
+  );
+  return { userId: author.id, bindings };
 }
 
 /**

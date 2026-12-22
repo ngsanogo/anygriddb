@@ -50,21 +50,60 @@ export async function loadBindings(
 }
 
 /**
- * The roles of someone acting through what they made (a link, a webhook,
- * an automation, a feed), as they are now: none while their account is
- * disabled. What they made then does nothing, and stays.
+ * Who calls, as far as the roles that reach a table go: a person's own
+ * session (`actingAs`, the person an administrator acts as, ADR 0091), one
+ * of their tokens as it was given, or what someone made that acts in their
+ * name without them (a link, a feed, an automation, a webhook).
  */
-export async function authorBindings(
-  db: Pick<Database, "selectFrom">,
-  userId: string,
-): Promise<Binding[]> {
-  const active = await db
-    .selectFrom("users")
-    .select("id")
-    .where("id", "=", userId)
-    .where("disabledAt", "is", null)
-    .executeTakeFirst();
-  return active ? loadBindings(db, userId) : [];
+export type Caller =
+  | {
+      session: {
+        id: string;
+        isAdmin: boolean;
+        actingAs?: { id: string } | null;
+      };
+    }
+  | { token: TokenScope; userId: string }
+  | { author: string };
+
+export type Reach = {
+  /** The roles the account holds, as the policy of second factors counts them. */
+  held: Binding[];
+  /** The roles it reaches tables with. */
+  bindings: Binding[];
+};
+
+/**
+ * The roles a caller reaches tables with, written once for every way in
+ * (ADR 0131). A session reads too the bases its administrator has open
+ * (ADR 0074), but not while they act as someone, who has only their own
+ * roles. A token keeps to the account's roles, narrowed to what it was
+ * given. What someone made reaches nothing while their account is
+ * disabled: it does nothing then, and stays.
+ */
+export async function reachOf(db: Database, caller: Caller): Promise<Reach> {
+  if ("author" in caller) {
+    const active = await db
+      .selectFrom("users")
+      .select("id")
+      .where("id", "=", caller.author)
+      .where("disabledAt", "is", null)
+      .executeTakeFirst();
+    const held = active ? await loadBindings(db, caller.author) : [];
+    return { held, bindings: [...held] };
+  }
+  if ("token" in caller) {
+    const held = await loadBindings(db, caller.userId);
+    return { held, bindings: await scopeBindings(db, held, caller.token) };
+  }
+  const { session } = caller;
+  const held = await loadBindings(db, session.actingAs?.id ?? session.id);
+  return {
+    held,
+    bindings: session.actingAs
+      ? [...held]
+      : await sessionBindings(db, session, held),
+  };
 }
 
 /**
@@ -181,7 +220,6 @@ export async function authorizeGrid(
   channel: string,
   permission: "rows.read" | "rows.write",
 ): Promise<GridDecision> {
-  const raw = await loadBindings(db, userId);
   const account = await db
     .selectFrom("users")
     .select([
@@ -192,14 +230,14 @@ export async function authorizeGrid(
     .where("id", "=", userId)
     .executeTakeFirst();
   if (!account) return "denied";
+  // A socket is a person's own session: it follows the bases they have
+  // open as an administrator, as their pages do.
+  const { held, bindings } = await reachOf(db, { session: account });
   if (
-    (await mfaGate(db, account, raw, false, factorsIn(account))) === "enroll"
+    (await mfaGate(db, account, held, false, factorsIn(account))) === "enroll"
   ) {
     return "enroll";
   }
-  // A socket is a person's own session: it follows the bases they have
-  // open as an administrator, as their pages do.
-  const bindings = await sessionBindings(db, account, raw);
   if (!/^[0-9a-f-]{36}$/i.test(channel)) {
     return "denied";
   }
@@ -410,16 +448,13 @@ export async function gridChannelRights(
 /**
  * Narrows bindings to what an API token allows: its bases only, the roles
  * that let a token in, and viewer rights when it is read-only (of a made
- * role, those it gives). Session requests pass through.
+ * role, those it gives).
  */
-export async function scopeBindings(
+async function scopeBindings(
   db: Database,
   bindings: readonly Binding[],
-  scope: TokenScope | undefined,
+  scope: TokenScope,
 ): Promise<Binding[]> {
-  if (!scope) {
-    return [...bindings];
-  }
   let list = [...bindings];
   if (scope.baseIds) {
     const allowed = new Set(scope.baseIds);
@@ -499,20 +534,14 @@ export async function requestActor(
   }
   const { user } = caller;
   await assertNotInMaintenance(db, user);
-  const raw = await loadBindings(db, user.actingAs?.id ?? user.id);
-  await assertEnrolled(db, user, raw, false, caller.factors);
-  // As in `authorize`: the session reads the bases its administrator has
-  // open, a token does not.
-  const own = bearer
-    ? raw
-    : await sessionBindings(
-        db,
-        user.actingAs ? { id: user.actingAs.id, isAdmin: false } : user,
-        raw,
-      );
+  const { held, bindings } = await reachOf(
+    db,
+    bearer ? { token: bearer.scope, userId: user.id } : { session: user },
+  );
+  await assertEnrolled(db, user, held, false, caller.factors);
   return {
     user: withActingRights(user),
-    bindings: await scopeBindings(db, own, bearer?.scope),
+    bindings,
     scope: bearer?.scope,
   };
 }

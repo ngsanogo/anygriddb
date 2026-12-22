@@ -57,7 +57,7 @@ import type { UpdateQueryBuilder, UpdateResult } from "kysely";
 import { hashSecret, liveAccess } from "./auth/delegated.js";
 import type { Bus } from "./realtime/bus.js";
 import { z } from "zod";
-import { authorBindings } from "./auth/access.js";
+import { reachOf } from "./auth/access.js";
 import { decryptSecret, encryptSecret } from "./auth/crypto.js";
 import type { KeyRing } from "./auth/key-ring.js";
 import { type ScriptSecret, scriptHost } from "./automation-scripts/host.js";
@@ -992,7 +992,7 @@ async function creatorEngine(
   userId: string,
   tableId: string,
 ): Promise<RowScope | null> {
-  const bindings = await authorBindings(db, userId);
+  const { bindings } = await reachOf(db, { author: userId });
   const table = await findLiveTable(db, tableId);
   if (
     !table ||
@@ -1015,7 +1015,7 @@ async function valuesEngine(
   out: boolean,
 ): Promise<EngineCatalog> {
   if (!out) return scope.engine;
-  const bindings = takingOut(await authorBindings(db, userId));
+  const bindings = takingOut((await reachOf(db, { author: userId })).bindings);
   return (await readerEngine(db, scope.table.id, { userId, bindings })).engine;
 }
 
@@ -1039,7 +1039,7 @@ async function authorActor(db: Database, userId: string): Promise<Actor> {
       isAuditor: false,
       instanceRoles: [],
     },
-    bindings: await authorBindings(db, userId),
+    bindings: (await reachOf(db, { author: userId })).bindings,
   };
 }
 
@@ -1054,7 +1054,7 @@ async function authorExports(
   tableIds: readonly string[],
 ): Promise<boolean> {
   if (tableIds.length === 0) return true;
-  const bindings = await authorBindings(db, userId);
+  const { bindings } = await reachOf(db, { author: userId });
   const tables = await db
     .selectFrom("dataTables")
     .select(["id", "baseId"])

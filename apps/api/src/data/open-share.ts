@@ -22,7 +22,7 @@ import {
 } from "@anygriddb/core";
 import { granted } from "../access/declaration.js";
 import type { Database } from "@anygriddb/db";
-import { authorBindings } from "../auth/access.js";
+import { reachOf } from "../auth/access.js";
 import { readerEngine } from "./acl.js";
 import { liveTable } from "./live.js";
 import { writeColumns } from "./rows.js";
@@ -77,7 +77,9 @@ export async function openShare(
   // A link acts as its creator, as they are now: it stops while they may
   // no longer make it (a view's shows rows, an export), and comes back
   // if they may again.
-  const bindings = await authorBindings(deps.db, resolved.share.createdBy);
+  const { bindings } = await reachOf(deps.db, {
+    author: resolved.share.createdBy,
+  });
   const role = effectiveTableRole(
     bindings,
     resolved.table.id,
@@ -182,7 +184,8 @@ export async function openBaseShare(
   const resolved = await resolveBaseShare(deps.db, deps.encryptionKey, input);
   const reader = {
     userId: resolved.share.createdBy,
-    bindings: await authorBindings(deps.db, resolved.share.createdBy),
+    bindings: (await reachOf(deps.db, { author: resolved.share.createdBy }))
+      .bindings,
   };
   const held = roleFor(reader.bindings, "base", resolved.base.id);
   if (
