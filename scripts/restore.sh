@@ -208,6 +208,17 @@ read_dump() { read_back "$backup/database.dump"; }
 is_running() {
   [[ -n "$("${compose[@]}" ps -q --status running "$1" 2>/dev/null </dev/null || true)" ]]
 }
+# Stops services, and returns once none is listed as running. The engine can
+# list a container it has just stopped as running for a moment, and `up`
+# starts only what is listed as stopped: the database would stay down, and
+# all that waits for it would refuse to start.
+stop_services() {
+  local service deadline=$((SECONDS + 30))
+  "${compose[@]}" stop "$@" || return
+  for service in "$@"; do
+    while is_running "$service" && [[ "$SECONDS" -lt "$deadline" ]]; do sleep 0.2; done
+  done
+}
 app_ran=""
 db_ran=""
 if is_running app; then app_ran=yes; fi
@@ -262,8 +273,8 @@ start_database() {
 
 put_back() {
   local volume failed="" back="$VOLUME_BACK" held
-  "${compose[@]}" stop "${served[@]}" >/dev/null 2>&1
-  if [[ -n "$store" ]]; then "${compose[@]}" stop rustfs >/dev/null 2>&1; fi
+  stop_services "${served[@]}" >/dev/null 2>&1
+  if [[ -n "$store" ]]; then stop_services rustfs >/dev/null 2>&1; fi
   start_database >/dev/null 2>&1
   if ! held="$("${compose[@]}" exec -T db psql -X -At -U "$db_admin" -d "$maintenance" \
     -c "select count(*) from pg_database where datname = '$old_db'" </dev/null)"; then
@@ -327,14 +338,14 @@ wait_for_app() {
 start_what_ran() {
   if [[ -n "$app_ran" ]]; then
     # The database takes its certificate from the authority put back.
-    "${compose[@]}" stop db >/dev/null 2>&1
+    stop_services db >/dev/null 2>&1
     if "${compose[@]}" up -d "${served[@]}" >/dev/null 2>&1 && wait_for_app; then
       echo "AnyGridDB is running again on what it held before this restore." >&2
     else
       echo "AnyGridDB did not come back by itself: its data is in place, start it with: docker compose up -d" >&2
     fi
   elif [[ -z "$db_ran" ]]; then
-    "${compose[@]}" stop db >/dev/null 2>&1
+    stop_services db >/dev/null 2>&1
   fi
 }
 
@@ -349,7 +360,7 @@ finish() {
   case "$stage" in
     proving)
       if [[ -n "${db_admin:-}" ]]; then drop_database "$new_db" >/dev/null 2>&1; fi
-      if [[ -z "$db_ran" ]] && [[ -z "$app_ran" ]]; then "${compose[@]}" stop db >/dev/null 2>&1; fi
+      if [[ -z "$db_ran" ]] && [[ -z "$app_ran" ]]; then stop_services db >/dev/null 2>&1; fi
       if [[ "$status" -ne 0 ]]; then echo "Nothing was changed." >&2; fi
       ;;
     switching)
@@ -551,8 +562,8 @@ if [[ -n "$in_place" ]]; then
   drop_database "$new_db"
   say "Replacing in place, as asked: a failure from here cannot be undone"
   stage=in-place
-  "${compose[@]}" stop "${served[@]}"
-  if [[ -n "$store" ]]; then "${compose[@]}" stop rustfs; fi
+  stop_services "${served[@]}"
+  if [[ -n "$store" ]]; then stop_services rustfs; fi
   in_db --set=name="$POSTGRES_DB" --set=owner="$POSTGRES_USER" >/dev/null <<'SQL'
 SET client_min_messages = warning;
 DROP DATABASE IF EXISTS :"name" WITH (FORCE);
@@ -565,7 +576,7 @@ SQL
     read_back "$backup/${volume}.tar.gz" |
       in_volume "$volume" 'find /volume -mindepth 1 -delete && tar -C /volume -xzf -'
   done
-  "${compose[@]}" stop db >/dev/null
+  stop_services db >/dev/null
   say "Starting AnyGridDB"
   "${compose[@]}" up -d
   wait_for_app || refuse "AnyGridDB did not start healthy on the restored data."
@@ -587,8 +598,8 @@ prove_key
 
 say "Stopping AnyGridDB"
 stage=switching
-"${compose[@]}" stop "${served[@]}"
-if [[ -n "$store" ]]; then "${compose[@]}" stop rustfs; fi
+stop_services "${served[@]}"
+if [[ -n "$store" ]]; then stop_services rustfs; fi
 
 for volume in "${volumes[@]}"; do
   say "Volume ${project}_${volume}: unpacked beside what it holds"
@@ -633,7 +644,7 @@ done
 # The services' certificates come from the authority just restored: the
 # database starts again with the ones `certs` issues from it, or a stack
 # other than the one backed up would refuse its own database.
-"${compose[@]}" stop db >/dev/null
+stop_services db >/dev/null
 
 say "Starting AnyGridDB"
 "${compose[@]}" up -d
