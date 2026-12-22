@@ -82,7 +82,16 @@ describe("every way into a table's rows", () => {
       AUTH_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
       PUBLIC_URL: "https://grid.example.org",
     });
-    const [admin, owner, stranger, reader, contributor, narrow, author] = (
+    const [
+      admin,
+      owner,
+      stranger,
+      reader,
+      contributor,
+      narrow,
+      author,
+      unenrolled,
+    ] = (
       await db
         .insertInto("users")
         .values(
@@ -94,6 +103,7 @@ describe("every way into a table's rows", () => {
             "contributor",
             "narrow",
             "author",
+            "unenrolled",
           ].map((name) => ({
             email: `${name}-${suffix}@example.org`,
             displayName: name,
@@ -109,8 +119,11 @@ describe("every way into a table's rows", () => {
       string,
       string,
       string,
+      string,
     ];
     await giveInstanceRole(db, admin);
+    // An administrator owes a second factor here, and this one has none.
+    await giveInstanceRole(db, unenrolled);
     // A base's owner reads here without a second factor of their own.
     await writeSettings(db, admin, { mfaScope: "admins" });
     const files = new DiskStore(await mkdtemp(join(tmpdir(), "ways-in-")));
@@ -146,6 +159,7 @@ describe("every way into a table's rows", () => {
           baseId,
         );
         await bindRole(tx, author, "editor", baseId);
+        await bindRole(tx, unenrolled, "editor", baseId);
       });
       // An administrator who opened the base, as ADR 0074 lets them.
       await db
@@ -224,6 +238,12 @@ describe("every way into a table's rows", () => {
         bearer: await token(admin),
       },
       "administrator acting as the stranger, by session": { cookie: acting },
+      "administrator who owes a second factor, by session": {
+        cookie: await session(unenrolled),
+      },
+      "administrator who owes a second factor, by token": {
+        bearer: await token(unenrolled),
+      },
       "disabled author, by session": { cookie: await session(author) },
       "disabled author, by token": { bearer: await token(author) },
     } satisfies Record<string, Caller>);

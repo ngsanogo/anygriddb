@@ -66,6 +66,18 @@
       "base in trash": "403 access_denied",
       "names nothing": "403 access_denied"
     },
+    "administrator who owes a second factor, by session": {
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
+    },
+    "administrator who owes a second factor, by token": {
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
+    },
     "disabled author, by session": {
       "live": "401 unauthenticated",
       "table in trash": "401 unauthenticated",
@@ -145,6 +157,18 @@
       "table in trash": "404 not_found",
       "base in trash": "404 not_found",
       "names nothing": "404 not_found"
+    },
+    "administrator who owes a second factor, by session": {
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
+    },
+    "administrator who owes a second factor, by token": {
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
     },
     "disabled author, by session": {
       "live": "401 unauthenticated",
@@ -226,6 +250,18 @@
       "base in trash": "401 unauthenticated",
       "names nothing": "401 unauthenticated"
     },
+    "administrator who owes a second factor, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "administrator who owes a second factor, by token": {
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
+    },
     "disabled author, by session": {
       "live": "401 unauthenticated",
       "table in trash": "401 unauthenticated",
@@ -305,6 +341,18 @@
       "table in trash": "404 not_found",
       "base in trash": "404 not_found",
       "names nothing": "404 not_found"
+    },
+    "administrator who owes a second factor, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "administrator who owes a second factor, by token": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
     },
     "disabled author, by session": {
       "live": "401 unauthenticated",
@@ -386,6 +434,18 @@
       "base in trash": "404 not_found",
       "names nothing": "404 not_found"
     },
+    "administrator who owes a second factor, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "administrator who owes a second factor, by token": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
     "disabled author, by session": {
       "live": "401 unauthenticated",
       "table in trash": "401 unauthenticated",
@@ -466,6 +526,18 @@
       "base in trash": "403 access_denied",
       "names nothing": "403 access_denied"
     },
+    "administrator who owes a second factor, by session": {
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
+    },
+    "administrator who owes a second factor, by token": {
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
+    },
     "disabled author, by session": {
       "live": "401 unauthenticated",
       "table in trash": "401 unauthenticated",
@@ -541,6 +613,18 @@
       "names nothing": "no job"
     },
     "administrator acting as the stranger, by session": {
+      "live": "no job",
+      "table in trash": "no job",
+      "base in trash": "no job",
+      "names nothing": "no job"
+    },
+    "administrator who owes a second factor, by session": {
+      "live": "no job",
+      "table in trash": "no job",
+      "base in trash": "no job",
+      "names nothing": "no job"
+    },
+    "administrator who owes a second factor, by token": {
       "live": "no job",
       "table in trash": "no job",
       "base in trash": "no job",
@@ -626,6 +710,18 @@
       "base in trash": "refused",
       "names nothing": "refused"
     },
+    "administrator who owes a second factor, by session": {
+      "live": "refused",
+      "table in trash": "refused",
+      "base in trash": "refused",
+      "names nothing": "refused"
+    },
+    "administrator who owes a second factor, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
     "disabled author, by session": {
       "live": "closed 4401",
       "table in trash": "closed 4401",
@@ -705,6 +801,18 @@
       "table in trash": "refused",
       "base in trash": "refused",
       "names nothing": "refused"
+    },
+    "administrator who owes a second factor, by session": {
+      "live": "refused",
+      "table in trash": "refused",
+      "base in trash": "refused",
+      "names nothing": "refused"
+    },
+    "administrator who owes a second factor, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
     },
     "disabled author, by session": {
       "live": "closed 4401",
