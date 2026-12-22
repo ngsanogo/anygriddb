@@ -125,7 +125,9 @@ describe("accounts in Administration", () => {
             .executeTakeFirst(),
         ).toBeUndefined();
         const welcome = mailText(await smtp.next(email));
-        expect(welcome).toContain("Ada Admin created a TableurDB account");
+        expect(welcome).toContain(
+          "Ada Admin created an account for you on TableurDB",
+        );
         const token = RESET.exec(welcome)?.[1] ?? "";
         const link = await db
           .selectFrom("passwordResets")

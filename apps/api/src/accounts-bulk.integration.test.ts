@@ -205,7 +205,9 @@ describe("accounts by the dozen", () => {
     await runJobs(pool, tasks);
     expect(await queued()).toBe(0);
     const welcome = mailText(await smtp.next(at("grace")));
-    expect(welcome).toContain("Ada Admin created a TableurDB account");
+    expect(welcome).toContain(
+      "Ada Admin created an account for you on TableurDB",
+    );
     await smtp.next(at("alan"));
     await smtp.next(at("donald"));
     const token = RESET.exec(welcome)?.[1] ?? "";
