@@ -30,19 +30,23 @@ describe("summarizeLatencies", () => {
 
 describe("accountFor", () => {
   const base = "https://localhost:3100";
-  const made = { token: "ag_made", tableId: "made" };
+  const made = { token: "tableurdb_made", tableId: "made" };
 
   it("takes the account an earlier run made", async () => {
     const account = await accountFor(
       base,
-      { VPS_API_TOKEN: "ag_x", VPS_TABLE_ID: "t" },
+      { VPS_API_TOKEN: "tableurdb_x", VPS_TABLE_ID: "t" },
       () => assert.fail("a second account was made"),
     );
-    assert.deepEqual(account, { token: "ag_x", tableId: "t" });
+    assert.deepEqual(account, { token: "tableurdb_x", tableId: "t" });
   });
 
   it("makes one when none is named, or only half of one", async () => {
-    for (const env of [{}, { VPS_API_TOKEN: "ag_x" }, { VPS_TABLE_ID: "t" }]) {
+    for (const env of [
+      {},
+      { VPS_API_TOKEN: "tableurdb_x" },
+      { VPS_TABLE_ID: "t" },
+    ]) {
       assert.deepEqual(await accountFor(base, env, async () => made), made);
     }
   });

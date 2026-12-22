@@ -1,4 +1,4 @@
-import { cn } from "@anygriddb/ui";
+import { cn } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "@tanstack/react-router";

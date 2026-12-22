@@ -1,10 +1,10 @@
-import { ownValue } from "@anygriddb/core";
-import type { AggregateFn } from "@anygriddb/core";
+import { ownValue } from "@tableurdb/core";
+import type { AggregateFn } from "@tableurdb/core";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -295,7 +295,7 @@ export function GridView(props: GridProps) {
   const padStart =
     (virtualColumns[0]?.start ?? gutter + frozenWidth) - gutter - frozenWidth;
   // Comments on the rows on screen, for the badge in the row header. A
-  // client's rows carry comments too: they are kept in AnyGridDB.
+  // client's rows carry comments too: they are kept in TableurDB.
   const shownIds = virtualRows.flatMap((virtual) => {
     const item = items[virtual.index];
     const row = item?.type === "row" ? rows.rowAt(item.index) : undefined;

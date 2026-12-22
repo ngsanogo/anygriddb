@@ -1,5 +1,5 @@
-import type { EarlierChange } from "@anygriddb/core";
-import { Button, Loading, SkeletonText } from "@anygriddb/ui";
+import type { EarlierChange } from "@tableurdb/core";
+import { Button, Loading, SkeletonText } from "@tableurdb/ui";
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -78,8 +78,8 @@ function EarlierList(props: {
           <p className="text-xs">
             <span className="font-medium">
               {event.actingName
-                ? t`${event.displayName ?? "AnyGridDB"}, acting as ${event.actingName}`
-                : (event.displayName ?? "AnyGridDB")}
+                ? t`${event.displayName ?? "TableurDB"}, acting as ${event.actingName}`
+                : (event.displayName ?? "TableurDB")}
             </span>{" "}
             {event.verb === "created"
               ? t({ message: "created", context: "what someone did" })

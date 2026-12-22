@@ -106,7 +106,7 @@ PY
 make_account() {
   local install_token made
   fetch_authority || echo "warning: no authority copied from the app" >&2
-  install_token="$(compose exec -T app anygriddb install-token 2>/dev/null | head -n 1 || true)"
+  install_token="$(compose exec -T app tableurdb install-token 2>/dev/null | head -n 1 || true)"
   made="$(VPS_INSTALL_TOKEN="$install_token" NODE_EXTRA_CA_CERTS="$AUTHORITY" \
     node "$SCRIPT_DIR/load.mjs" --base "$BASE_URL" --bootstrap-only)"
   read -r VPS_API_TOKEN VPS_TABLE_ID <<<"$made"

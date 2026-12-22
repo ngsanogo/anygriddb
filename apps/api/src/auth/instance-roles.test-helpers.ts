@@ -2,8 +2,8 @@
  * A role of Administration given in a test, as an administrator gives it
  * (ADR 0131): an attribution at the instance, on the change trail.
  */
-import type { InstanceCaller } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { InstanceCaller } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { withAudit } from "../data/audit-context.js";
 import { setInstanceAttribution } from "./instance-roles.js";
 

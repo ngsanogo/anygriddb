@@ -11,8 +11,8 @@ import {
   type InstanceSettingsPatch,
   type LimitEntry,
   type LimitValues,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { endOtherSessions } from "./admin-control.js";
 import { dropPasswordChallenges } from "./auth/challenge.js";
 import { parseSignInCidr, SignInAllowList } from "./auth/sign-in-allowlist.js";

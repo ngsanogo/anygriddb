@@ -19,14 +19,14 @@ describe("trace reload", () => {
     await expect(
       applyTracing({
         endpoint: "https://collector.example.com",
-        serviceName: "anygriddb",
+        serviceName: "tableurdb",
         version: "0.0.0",
       }),
     ).resolves.toBe("live");
     startTracing.mockResolvedValueOnce(async () => undefined);
     await applyTracing({
       endpoint: "https://other.example.com",
-      serviceName: "anygriddb",
+      serviceName: "tableurdb",
       version: "0.0.0",
     });
     expect(stopped).toHaveBeenCalledOnce();
@@ -37,7 +37,7 @@ describe("trace reload", () => {
     await expect(
       applyTracing({
         endpoint: "https://collector.example.com",
-        serviceName: "anygriddb",
+        serviceName: "tableurdb",
         version: "0.0.0",
       }),
     ).resolves.toBe("restart");

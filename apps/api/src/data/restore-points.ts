@@ -13,8 +13,8 @@ import {
   type MadeNames,
   MAX_RESTORE_POINTS,
   type RestorePoint,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { assertFileKey, deleteFiles, type FileStore } from "../files/index.js";
 import { localFolder } from "../files/local-folder.js";

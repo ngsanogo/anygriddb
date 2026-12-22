@@ -1,4 +1,4 @@
-import { Checkbox, cn, Input, Select, Textarea } from "@anygriddb/ui";
+import { Checkbox, cn, Input, Select, Textarea } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { optionsOf } from "../fields/cell-value";

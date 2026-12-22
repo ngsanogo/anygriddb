@@ -1,4 +1,4 @@
-import { Loading, SkeletonRows } from "@anygriddb/ui";
+import { Loading, SkeletonRows } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { unreadable } from "../../lib/failed-reads";

@@ -1,4 +1,4 @@
-import { sameDocument, type Locale } from "@anygriddb/core";
+import { sameDocument, type Locale } from "@tableurdb/core";
 import { useState } from "react";
 import { readingIn } from "../../lib/cell-reading";
 import type { SentFile } from "../../lib/send-file";

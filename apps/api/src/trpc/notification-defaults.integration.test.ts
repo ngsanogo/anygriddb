@@ -3,7 +3,7 @@
  * from Administration: kept, held to the channels an event requires, and
  * written on the sign-in trail as every setting an administrator changes.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminBench } from "./admin-bench.test-helpers.js";
 import type { TestBrowser } from "./caller.test-helpers.js";

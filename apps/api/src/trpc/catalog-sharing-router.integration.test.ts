@@ -231,7 +231,7 @@ describe("the links and feeds of a base", () => {
       const { url } = await world.owner
         .call()
         .catalog.renewCalendarFeed({ viewId: calendarId });
-      expect(url).toMatch(/^https:\/\/grid\.example\.org\/ical\/agcal_/);
+      expect(url).toMatch(/^https:\/\/grid\.example\.org\/ical\/tdbcal_/);
       const { feed } = await world.owner
         .call()
         .catalog.calendarFeed({ viewId: calendarId });
@@ -277,7 +277,7 @@ describe("the links and feeds of a base", () => {
       const { url } = await world.viewer
         .call()
         .catalog.renewCalendarFeed({ viewId: calendarId });
-      const token = /\/ical\/(agcal_[A-Za-z0-9_-]+)/.exec(url)?.[1] ?? "";
+      const token = /\/ical\/(tdbcal_[A-Za-z0-9_-]+)/.exec(url)?.[1] ?? "";
       const read = () =>
         calendarFeedDocument(world.db, token, "https://grid.example.org");
       expect(await read()).toContain("BEGIN:VCALENDAR");
@@ -309,7 +309,7 @@ describe("the links and feeds of a base", () => {
       const { url } = await world.viewer
         .call()
         .catalog.renewCalendarFeed({ viewId: calendarId });
-      const token = /\/ical\/(agcal_[A-Za-z0-9_-]+)/.exec(url)?.[1] ?? "";
+      const token = /\/ical\/(tdbcal_[A-Za-z0-9_-]+)/.exec(url)?.[1] ?? "";
       const read = () =>
         calendarFeedDocument(world.db, token, "https://grid.example.org");
       expect(await read()).toContain("BEGIN:VCALENDAR");
@@ -330,7 +330,7 @@ describe("the links and feeds of a base", () => {
       const { url } = await world.owner
         .call()
         .catalog.renewCalendarFeed({ viewId: calendarId });
-      const token = /\/ical\/(agcal_[A-Za-z0-9_-]+)/.exec(url)?.[1] ?? "";
+      const token = /\/ical\/(tdbcal_[A-Za-z0-9_-]+)/.exec(url)?.[1] ?? "";
       const readAt = (at: string) =>
         calendarFeedDocument(
           world.db,

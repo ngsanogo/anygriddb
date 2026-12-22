@@ -1,10 +1,10 @@
 import { isAdminOf } from "./instance-roles.js";
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { hashSessionToken, isSessionToken, type SignOn } from "./session.js";
 
-export const MFA_COOKIE = "__Host-ag_mfa";
+export const MFA_COOKIE = "__Host-tableurdb_mfa";
 const MFA_TTL_MS = ceilingOf("protocol.second_factor_ms");
 export const MFA_ATTEMPT_LIMIT = ceilingOf("auth.second_factor_attempts");
 

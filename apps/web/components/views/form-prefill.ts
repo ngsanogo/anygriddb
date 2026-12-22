@@ -1,4 +1,4 @@
-import { readYesNo } from "@anygriddb/core";
+import { readYesNo } from "@tableurdb/core";
 import type { CatalogColumn } from "../../lib/types";
 import { editingOf } from "../fields/field-editing";
 

@@ -14,7 +14,16 @@
 import { pathToFileURL } from "node:url";
 
 const SITE = "https://sonarcloud.io";
-const PROJECT = "ngsanogo_anygriddb";
+/** SonarCloud names a project after its repository, `owner_name`. */
+export function projectOf(env) {
+  const repository = env.GITHUB_REPOSITORY || "tableurdb/tableurdb";
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
+    throw new Error("GITHUB_REPOSITORY is not a repository.");
+  }
+  return repository.replace("/", "_");
+}
+
+const PROJECT = projectOf(process.env);
 const KINDS = ["bugs", "vulnerabilities", "codeSmells"];
 const WAIT_MS = 10 * 60 * 1000;
 const PAUSE_MS = 15 * 1000;

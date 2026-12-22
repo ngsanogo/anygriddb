@@ -11,7 +11,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import {
   AlignLeft,
   ArrowLeft,
@@ -37,7 +37,7 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
-import { LINK_PERMISSIONS, NAME_CHARS } from "@anygriddb/core";
+import { LINK_PERMISSIONS, NAME_CHARS } from "@tableurdb/core";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Earlier } from "../history/earlier";

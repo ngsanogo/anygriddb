@@ -6,8 +6,8 @@ import {
   parseProviderConfig,
   type DeliveredEvent,
   type InstanceEventType,
-} from "@anygriddb/core";
-import type { Database, Json } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, Json } from "@tableurdb/db";
 import type { KeyRing } from "../auth/key-ring.js";
 import { decryptSecret, encryptSecret } from "../auth/crypto.js";
 import { recordAuthEvent } from "../auth/auth-events.js";

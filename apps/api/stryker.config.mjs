@@ -5,8 +5,8 @@
 // worker (vitest.mutation.config.ts) and takes hours. Not part of
 // `check`:
 //
-//   pnpm --filter @anygriddb/api test:mutation --mutate src/auth/access.ts
-//   pnpm --filter @anygriddb/api test:mutation --concurrency 4
+//   pnpm --filter @tableurdb/api test:mutation --mutate src/auth/access.ts
+//   pnpm --filter @tableurdb/api test:mutation --concurrency 4
 //
 // The run is core's (its reasons are written there): what differs is
 // below. STRYKER_CONCURRENCY sets how many workers run.

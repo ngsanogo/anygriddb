@@ -1,4 +1,4 @@
-import type { Locale } from "@anygriddb/core";
+import type { Locale } from "@tableurdb/core";
 
 /**
  * What the page shows when its words could not be loaded: the language
@@ -9,23 +9,23 @@ import type { Locale } from "@anygriddb/core";
  */
 const WORDS: Record<Locale, { text: string; action: string }> = {
   en: {
-    text: "AnyGridDB could not be loaded. Check your connection, then reload the page.",
+    text: "TableurDB could not be loaded. Check your connection, then reload the page.",
     action: "Reload the page",
   },
   fr: {
-    text: "AnyGridDB n’a pas pu être chargé. Vérifiez votre connexion, puis rechargez la page.",
+    text: "TableurDB n’a pas pu être chargé. Vérifiez votre connexion, puis rechargez la page.",
     action: "Recharger la page",
   },
   de: {
-    text: "AnyGridDB konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und laden Sie dann die Seite neu.",
+    text: "TableurDB konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und laden Sie dann die Seite neu.",
     action: "Seite neu laden",
   },
   es: {
-    text: "No se ha podido cargar AnyGridDB. Compruebe su conexión y vuelva a cargar la página.",
+    text: "No se ha podido cargar TableurDB. Compruebe su conexión y vuelva a cargar la página.",
     action: "Volver a cargar la página",
   },
   pt: {
-    text: "Não foi possível carregar o AnyGridDB. Verifique a sua ligação e volte a carregar a página.",
+    text: "Não foi possível carregar o TableurDB. Verifique a sua ligação e volte a carregar a página.",
     action: "Voltar a carregar a página",
   },
 };

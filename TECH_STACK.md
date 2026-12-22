@@ -14,7 +14,7 @@ what comes next is in the [roadmap](ROADMAP.md#next).
 | pnpm           | 11        | Workspace package manager; versions wait seven days before install         |
 | Turborepo      | 2         | `dev`, `build`, `lint`, `typecheck`, `test`                                |
 | TypeScript     | 6         | Newest release `typescript-eslint` can parse. 7.0 is published and blocked |
-| PostgreSQL     | 18        | Default OLTP; 17 stacks move with `scripts/upgrade-postgres.sh`            |
+| PostgreSQL     | 18        | Default OLTP; 16 and 17 as a server of your own                            |
 | Files          | Disk      | A directory by default; any S3 service as an option (ADR 0010)             |
 | RustFS         | 1         | Optional S3-compatible store (`compose.s3.yml`), Apache-2.0                |
 | Docker Compose | `docker/` | One install path. One multi-stage image without compilers, as `node`       |
@@ -65,4 +65,4 @@ what comes next is in the [roadmap](ROADMAP.md#next).
 
 Packages resolve modules with `moduleResolution: Bundler`: they run through tsx, Vitest, esbuild, or Vite, never through `tsc` output.
 
-The catalog goes through Kysely with camelCase names in TypeScript and snake_case in PostgreSQL; keys inside `jsonb` documents are left as they are. User tables never go through that mapping: the SQL that `packages/core` builds runs with `runStatement`. Arrays and plain objects written to the catalog are sent as JSON (the catalog has no array columns). After a migration, regenerate the types with `pnpm --filter @anygriddb/db db:types` against a freshly migrated database (`DATABASE_URL`); the integration test `db-types.integration.test.ts` fails when they lag.
+The catalog goes through Kysely with camelCase names in TypeScript and snake_case in PostgreSQL; keys inside `jsonb` documents are left as they are. User tables never go through that mapping: the SQL that `packages/core` builds runs with `runStatement`. Arrays and plain objects written to the catalog are sent as JSON (the catalog has no array columns). After a migration, regenerate the types with `pnpm --filter @tableurdb/db db:types` against a freshly migrated database (`DATABASE_URL`); the integration test `db-types.integration.test.ts` fails when they lag.

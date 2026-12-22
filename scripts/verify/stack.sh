@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A throwaway AnyGridDB started from an image the way an operator starts it
+# A throwaway TableurDB started from an image the way an operator starts it
 # (docker/compose.yml, its own TLS, PostgreSQL over verified TLS, the
 # migrations), with its files in the object store (compose.s3.yml), under
 # a Compose project of its own, on a port of the loopback. Its first
@@ -9,14 +9,15 @@
 #   scripts/verify/stack.sh up        start it (again: same volumes, same secrets)
 #   scripts/verify/stack.sh env       what the other scripts read: `eval "$(… env)"`
 #   scripts/verify/stack.sh compose … the stack's own `docker compose`
+#   scripts/verify/stack.sh cli …     an operator command, in the application
 #   scripts/verify/stack.sh logs      what its services said, on failure
 #   scripts/verify/stack.sh stop      stop it, volumes and secrets kept
 #   scripts/verify/stack.sh down      remove it, its volumes, and its folder
 #
 # Set by the environment:
-#   VERIFY_PROJECT   the Compose project (anygriddb-verify)
-#   VERIFY_IMAGE     the image (anygriddb:local, built by scripts/build-image.sh),
-#                    or a published one, ghcr.io/ngsanogo/anygriddb:X.Y.Z
+#   VERIFY_PROJECT   the Compose project (tableurdb-verify)
+#   VERIFY_IMAGE     the image (tableurdb:local, built by scripts/build-image.sh),
+#                    or a published one, ghcr.io/tableurdb/tableurdb:X.Y.Z
 #   VERIFY_PORT      the port on 127.0.0.1 (3443)
 #   VERIFY_S3        1: files in the object store (default); 0: on the volume
 #   VERIFY_ACCOUNTS  1: make the first administrator and the tokens (default);
@@ -24,6 +25,9 @@
 #   VERIFY_DOCKER    the folder of the Compose files (the checkout's docker/):
 #                    an earlier release's own, to install it as it shipped
 #   VERIFY_DIR       where its secrets and tokens are kept (data/verify/<project>)
+#   VERIFY_MEMORY    the memory the application is held to, as Compose writes
+#                    it (640m): the smallest of docs/operations.md. None by
+#                    default: it takes what the machine has
 #   VERIFY_OVERLAY   one more Compose file, applied last
 #
 # `env` names VERIFY_URL, VERIFY_CA (the instance's authority), the tokens
@@ -34,15 +38,20 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 here="$root/scripts/verify"
-project="${VERIFY_PROJECT:-anygriddb-verify}"
-image="${VERIFY_IMAGE:-anygriddb:local}"
+project="${VERIFY_PROJECT:-tableurdb-verify}"
+image="${VERIFY_IMAGE:-tableurdb:local}"
 port="${VERIFY_PORT:-3443}"
 dir="${VERIFY_DIR:-$root/data/verify/$project}"
 docker_dir="${VERIFY_DOCKER:-$root/docker}"
 url="https://localhost:${port}"
+memory="${VERIFY_MEMORY:-}"
 
 if ! [[ "$port" =~ ^[0-9]+$ ]]; then
   echo "VERIFY_PORT is not a port: $port" >&2
+  exit 1
+fi
+if [[ -n "$memory" ]] && ! [[ "$memory" =~ ^[0-9]+[mg]$ ]]; then
+  echo "VERIFY_MEMORY is not an amount such as 640m: $memory" >&2
   exit 1
 fi
 
@@ -63,9 +72,9 @@ write_settings() {
     (
       umask 077
       cat >"$dir/compose.env" <<EOF
-POSTGRES_USER=anygriddb
+POSTGRES_USER=tableurdb
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
-POSTGRES_DB=anygriddb
+POSTGRES_DB=tableurdb
 AUTH_ENCRYPTION_KEY=$(openssl rand -base64 32)
 PUBLIC_URL=$url
 METRICS_TOKEN=$(openssl rand -hex 32)
@@ -89,7 +98,16 @@ EOF
     done
     echo "    ports: !override"
     echo "      - \"127.0.0.1:${port}:4000\""
+    if [[ -n "$memory" ]]; then
+      echo "    mem_limit: $memory"
+      echo "    memswap_limit: $memory"
+    fi
   } >"$dir/compose.verify.yml"
+}
+
+# An operator command.
+cli() {
+  stack_compose exec -T app tableurdb "$@"
 }
 
 setting() {
@@ -116,7 +134,7 @@ up() {
   wait_ready
   if [[ "${VERIFY_ACCOUNTS:-1}" == 1 && ! -f "$dir/accounts.env" ]]; then
     local install_token
-    install_token="$(stack_compose exec -T app anygriddb install-token | head -n 1)"
+    install_token="$(cli install-token | head -n 1)"
     (
       umask 077
       VERIFY_URL="$url" VERIFY_INSTALL_TOKEN="$install_token" \
@@ -125,7 +143,7 @@ up() {
     )
     mv "$dir/accounts.env.part" "$dir/accounts.env"
   fi
-  echo "AnyGridDB answers at $url (project $project, image $image)." >&2
+  echo "TableurDB answers at $url (project $project, image $image)." >&2
 }
 
 print_env() {
@@ -154,6 +172,10 @@ case "${1:-}" in
     shift
     stack_compose "$@"
     ;;
+  cli)
+    shift
+    cli "$@"
+    ;;
   logs)
     if [[ -f "$dir/compose.env" ]]; then
       stack_compose logs --no-color --tail 200
@@ -169,7 +191,7 @@ case "${1:-}" in
     rm -rf "$dir"
     ;;
   *)
-    echo "usage: scripts/verify/stack.sh up|env|compose …|logs|stop|down" >&2
+    echo "usage: scripts/verify/stack.sh up|env|compose …|cli …|logs|stop|down" >&2
     exit 2
     ;;
 esac

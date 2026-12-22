@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import pg from "pg";
 import { addressRefused, connectionError } from "./connection-error.js";
 import type { CheckOptions, SourceCheck, SourceConnection } from "./types.js";
@@ -6,7 +6,7 @@ import type { CheckOptions, SourceCheck, SourceConnection } from "./types.js";
 /**
  * Signs in to a PostgreSQL source the way every read does, and reads in one
  * read-only transaction: verified TLS (with the pasted certificate when
- * there is one), the application name AnyGridDB, and the source's time
+ * there is one), the application name TableurDB, and the source's time
  * limit. A superuser is refused.
  *
  * The limit is the transaction's, never asked as the connection opens: a
@@ -24,7 +24,7 @@ export async function readPostgres<T>(
     database: source.database,
     user: source.username,
     password: source.password,
-    application_name: "AnyGridDB",
+    application_name: "TableurDB",
     connectionTimeoutMillis: 10_000,
     query_timeout: source.queryTimeoutMs,
     // No switch turns verification off (ADR 0026): only the operator's

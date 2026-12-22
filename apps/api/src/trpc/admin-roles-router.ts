@@ -3,7 +3,7 @@
  * #111, ADR 0128): what each gives, made, changed, and deleted once nobody
  * holds it.
  */
-import { madeRoleInputSchema, ROLES, rolePermissions } from "@anygriddb/core";
+import { madeRoleInputSchema, ROLES, rolePermissions } from "@tableurdb/core";
 import { z } from "zod";
 import {
   createMadeRole,

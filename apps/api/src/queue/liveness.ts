@@ -1,4 +1,4 @@
-import { KEEP_ALIVE, POOL_WAIT_MS, SESSION_OPTIONS } from "@anygriddb/db";
+import { KEEP_ALIVE, POOL_WAIT_MS, SESSION_OPTIONS } from "@tableurdb/db";
 import pg from "pg";
 import type { QueueLog } from "./worker.js";
 
@@ -6,7 +6,7 @@ import type { QueueLog } from "./worker.js";
  * Where a worker's lock is named (ADR 0170): this name's hash is the
  * lock's first key, the worker's id's hash its second.
  */
-export const LIVENESS_SPACE = "anygriddb.queue_worker";
+export const LIVENESS_SPACE = "tableurdb.queue_worker";
 
 /** How long a lost connection waits before it is opened again. */
 const RECONNECT_MS = 1_000;
@@ -66,7 +66,7 @@ export async function holdLiveness(
     if (closed) return;
     const opened = new pg.Client({
       connectionString,
-      application_name: "anygriddb-worker-liveness",
+      application_name: "tableurdb-worker-liveness",
       options: SESSION_OPTIONS,
       connectionTimeoutMillis: POOL_WAIT_MS,
       // It only holds its locks: the system checks that the server still

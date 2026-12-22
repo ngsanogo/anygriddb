@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { measureSource, registry } from "./observability.js";
 import { SOURCE_LOAD_SLOW_MS } from "./source-load.js";
 
@@ -17,7 +17,7 @@ describe("source load", () => {
     ).rejects.toMatchObject({ code: "source_timeout" });
     const body = await registry.metrics();
     expect(body).toMatch(
-      /anygriddb_source_operation_duration_seconds_count\{[^}]*outcome="timeout"/,
+      /tableurdb_source_operation_duration_seconds_count\{[^}]*outcome="timeout"/,
     );
   });
 
@@ -30,7 +30,7 @@ describe("source load", () => {
     ).rejects.toMatchObject({ code: "source_unreachable" });
     const body = await registry.metrics();
     expect(body).toMatch(
-      /anygriddb_source_operation_duration_seconds_count\{[^}]*outcome="error"/,
+      /tableurdb_source_operation_duration_seconds_count\{[^}]*outcome="error"/,
     );
   });
 });

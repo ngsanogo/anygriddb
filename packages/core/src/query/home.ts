@@ -1,7 +1,7 @@
 /**
  * A base held in a SQL source (ADR 0090): the schema it owns there, and
- * the tables and columns AnyGridDB creates in it. Every name is the
- * product's: the schema is `ag` and part of the base's id, a table `t`
+ * the tables and columns TableurDB creates in it. Every name is the
+ * product's: the schema is `tableurdb_` and part of the base's id, a table `t`
  * and random digits, a column the field's own name. A column takes the
  * type a side table gives its field (ADR 0032), so a value reads back
  * exactly as it was written.
@@ -26,7 +26,7 @@ export function isHomeDialect(name: string): name is HomeDialect {
 }
 
 /**
- * A table of such a base, as the catalog names it in AnyGridDB's own
+ * A table of such a base, as the catalog names it in TableurDB's own
  * database, where nothing of it is stored.
  */
 const HOME_TABLE_PREFIX = "h_";
@@ -36,7 +36,7 @@ export function homePhysicalName(random: string): string {
   return `${HOME_TABLE_PREFIX}${random}`;
 }
 
-/** True for a table AnyGridDB created in the schema its base owns. */
+/** True for a table TableurDB created in the schema its base owns. */
 export function isHomeTable(table: {
   storage: string;
   physicalName: string;
@@ -47,18 +47,21 @@ export function isHomeTable(table: {
   );
 }
 
-const SCHEMA = /^ag[0-9a-f]{26}$/;
+const SCHEMA = /^tableurdb_[0-9a-f]{26}$/;
 const TABLE = /^t[0-9a-f]{26}$/;
 const COLUMN = /^[a-z_][a-z0-9_]{0,62}$/;
 
-/** True for a schema name AnyGridDB mints, and for nothing else. */
+/** True for a schema name TableurDB mints, and for nothing else. */
 export function isHomeSchemaName(name: string): boolean {
   return SCHEMA.test(name);
 }
 
 /** The schema of a base: stable, and short enough for every engine. */
 export function homeSchemaName(baseId: string): string {
-  return checked(SCHEMA, `ag${baseId.replaceAll("-", "").slice(0, 26)}`);
+  return checked(
+    SCHEMA,
+    `tableurdb_${baseId.replaceAll("-", "").slice(0, 26)}`,
+  );
 }
 
 /** A new table's name in that schema: never the person's label. */

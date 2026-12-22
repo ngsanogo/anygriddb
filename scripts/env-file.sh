@@ -56,7 +56,7 @@ read_env_file() {
   if [ ! -f "$file" ]; then return 0; fi
   folder="$(cd "$(dirname "$file")" && pwd)"
   file="$folder/$(basename "$file")"
-  asked=$'name: anygriddb-env\nservices:\n  env:\n    image: scratch\n    environment:\n      ANYGRIDDB_ENV_DOLLAR: "$$"\n'
+  asked=$'name: tableurdb-env\nservices:\n  env:\n    image: scratch\n    environment:\n      TABLEURDB_ENV_DOLLAR: "$$"\n'
   for key in "$@"; do
     asked+="      ${key}: \${${key}-}"$'\n'
   done
@@ -67,7 +67,7 @@ read_env_file() {
   fi
   # `config` writes each `$` of a value twice, in the versions that do:
   # the variable above, a single `$`, says which this one is.
-  case "$out" in *'"ANYGRIDDB_ENV_DOLLAR": "$$"'*) doubled=yes ;; esac
+  case "$out" in *'"TABLEURDB_ENV_DOLLAR": "$$"'*) doubled=yes ;; esac
   while IFS= read -r line; do
     if [[ ! "$line" =~ $pattern ]]; then continue; fi
     key="${BASH_REMATCH[1]}"

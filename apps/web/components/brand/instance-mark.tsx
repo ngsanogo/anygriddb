@@ -1,5 +1,5 @@
-import { PRODUCT_NAME } from "@anygriddb/core";
-import { cn } from "@anygriddb/ui";
+import { PRODUCT_NAME } from "@tableurdb/core";
+import { cn } from "@tableurdb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "../../lib/trpc";
 import { BrandMark } from "./brand-mark";

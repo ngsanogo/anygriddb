@@ -1,8 +1,8 @@
 /**
  * The trails and the reports drawn from them.
  */
-import type { AuthAction } from "@anygriddb/db";
-import { CHANGE_ACTIONS, SIGN_IN_ACTIONS } from "@anygriddb/core";
+import type { AuthAction } from "@tableurdb/db";
+import { CHANGE_ACTIONS, SIGN_IN_ACTIONS } from "@tableurdb/core";
 import { z } from "zod";
 import { trailCursorSchema } from "../trail-cursor.js";
 import {

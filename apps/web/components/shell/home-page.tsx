@@ -1,4 +1,4 @@
-import { Button, listHeading, notice, textLink } from "@anygriddb/ui";
+import { Button, listHeading, notice, textLink } from "@tableurdb/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, ShieldAlert, Table2 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -318,8 +318,8 @@ export function HomePage() {
               session.data?.canCreateBases === false
                 ? t`On this instance, administrators create the bases: ask one for a base, or to be invited to one.`
                 : needsMfaForBases
-                  ? t`Enable a second factor, then create a base. A base holds tables: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected.`
-                  : t`A base holds tables. A table is a real SQL table: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected.`
+                  ? t`Enable a second factor, then create a base. A base holds tables: one TableurDB keeps in PostgreSQL, or one of a database an administrator connected.`
+                  : t`A base holds tables. A table is a real SQL table: one TableurDB keeps in PostgreSQL, or one of a database an administrator connected.`
             }
             action={
               session.data?.canCreateBases ===

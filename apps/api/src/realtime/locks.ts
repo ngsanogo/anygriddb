@@ -1,6 +1,6 @@
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 
 /**
  * Takes a lock for `ttlSeconds`, or renews it for its owner. Another owner

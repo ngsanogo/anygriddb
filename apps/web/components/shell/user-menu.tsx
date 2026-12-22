@@ -1,4 +1,4 @@
-import { LOCALES, LOCALE_ENDONYMS } from "@anygriddb/core";
+import { LOCALES, LOCALE_ENDONYMS } from "@tableurdb/core";
 import {
   Avatar,
   DropdownMenu,
@@ -10,7 +10,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -89,7 +89,7 @@ export function UserMenu({
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={openAbout}>
             <Info className="h-4 w-4" aria-hidden />
-            {t`About AnyGridDB`}
+            {t`About TableurDB`}
           </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>

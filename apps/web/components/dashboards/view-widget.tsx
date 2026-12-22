@@ -1,4 +1,4 @@
-import { cellFormatter, cellText } from "@anygriddb/core";
+import { cellFormatter, cellText } from "@tableurdb/core";
 import {
   Button,
   cn,
@@ -6,7 +6,7 @@ import {
   SkeletonRows,
   TableScroll,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
@@ -188,7 +188,7 @@ export function ViewWidget(props: {
                             )}
                           >
                             {cellDisplay(value, column, locale, people) ||
-                              `#${cellText(row.ag_seq)}`}
+                              `#${cellText(row.tableurdb_seq)}`}
                           </Link>
                         ) : (
                           // A table cell takes no width limit of its own:

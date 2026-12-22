@@ -2,7 +2,7 @@
  * What the demo shows of the product's templates, and of the base that
  * uses every kind of field.
  */
-import { AppError, findTemplate, type BaseTemplate } from "@anygriddb/core";
+import { AppError, findTemplate, type BaseTemplate } from "@tableurdb/core";
 import { FIELD_TYPES_BASE } from "./showcase.js";
 import {
   type BaseUses,

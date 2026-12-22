@@ -1,6 +1,6 @@
-import { rowError, rowHidden } from "@anygriddb/core";
+import { rowError, rowHidden } from "@tableurdb/core";
 import { formatClass } from "../table/cell-format";
-import { cn } from "@anygriddb/ui";
+import { cn } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { EyeOff } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
@@ -192,7 +192,7 @@ export function GridCell(props: {
       {props.peer && !active ? (
         // A colleague's cell: the purple of the options' palette, its
         // label at AA contrast in both themes.
-        <span className="pointer-events-none absolute inset-0 z-mark border-2 border-dashed border-[var(--ag-series-7)]">
+        <span className="pointer-events-none absolute inset-0 z-mark border-2 border-dashed border-[var(--tdb-series-7)]">
           <span className="opt-purple absolute -top-4 left-0 rounded-sm px-1 text-micro leading-4 font-medium">
             {props.peer.name}
           </span>

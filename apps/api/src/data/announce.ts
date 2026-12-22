@@ -1,5 +1,5 @@
 import { queueFileRelease } from "../files/release.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { Bus } from "../realtime/bus.js";
 import {
   publishRows,

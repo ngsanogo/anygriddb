@@ -1,4 +1,4 @@
-import { cn } from "@anygriddb/ui";
+import { cn } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useVirtualizer } from "@tanstack/react-virtual";

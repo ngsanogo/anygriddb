@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { request as httpsRequest } from "node:https";
 import { connect as connectTls } from "node:tls";
 import { brotliCompressSync, brotliDecompressSync } from "node:zlib";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SESSION_COOKIE } from "./auth/session.js";
@@ -42,7 +42,7 @@ type Answer = {
 
 describe("the instance's port over HTTP/2", () => {
   const authority = issueAuthority({
-    commonName: "AnyGridDB test",
+    commonName: "TableurDB test",
     names: ["localhost", "127.0.0.1"],
   });
   const issued = issueServer({
@@ -51,7 +51,7 @@ describe("the instance's port over HTTP/2", () => {
       cert: authority.cert,
       key: createPrivateKey(authority.key),
       publicKey: new X509Certificate(authority.cert).publicKey,
-      commonName: "AnyGridDB test",
+      commonName: "TableurDB test",
     },
   });
   const SCRIPT = "export const app = 'the app, as it was built';\n";
@@ -81,14 +81,14 @@ describe("the instance's port over HTTP/2", () => {
       DATABASE_URL: created.url,
       AUTH_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
       PUBLIC_URL: "https://grid.example.org",
-      STORAGE_PATH: await mkdtemp(join(tmpdir(), "anygriddb-http2-files-")),
+      STORAGE_PATH: await mkdtemp(join(tmpdir(), "tableurdb-http2-files-")),
     });
     storage = env.STORAGE_PATH;
-    webRoot = await mkdtemp(join(tmpdir(), "anygriddb-http2-"));
+    webRoot = await mkdtemp(join(tmpdir(), "tableurdb-http2-"));
     await mkdir(join(webRoot, "assets"));
     await writeFile(
       join(webRoot, "index.html"),
-      "<!doctype html><html><head></head><body>AnyGridDB</body></html>",
+      "<!doctype html><html><head></head><body>TableurDB</body></html>",
     );
     await writeFile(join(webRoot, "assets", "app.js"), SCRIPT);
     await writeFile(
@@ -251,7 +251,7 @@ describe("the instance's port over HTTP/2", () => {
   });
 
   it("takes a file as it arrives, and gives it back", async () => {
-    const boundary = "----anygriddb-http2";
+    const boundary = "----tableurdb-http2";
     const stream = session.request({
       ":method": "POST",
       ":path": `/api/attachments?tableId=${tableId}`,
@@ -293,7 +293,7 @@ describe("the instance's port over HTTP/2", () => {
   });
 
   it("takes a file that needs longer to arrive than a request is given, over either protocol", async () => {
-    const boundary = "----anygriddb-http2";
+    const boundary = "----tableurdb-http2";
     const path = `/api/attachments?tableId=${tableId}`;
     const headers = {
       cookie,
@@ -386,7 +386,7 @@ describe("the instance's port over HTTP/2", () => {
   it("sends the app's page with its policy and its files compressed", async () => {
     const document = await ask("/", { headers: { accept: "text/html" } });
     expect(document.status).toBe(200);
-    expect(document.body.toString()).toContain("AnyGridDB");
+    expect(document.body.toString()).toContain("TableurDB");
     expect(document.headers["content-security-policy"]).toContain(
       "frame-ancestors",
     );
@@ -599,7 +599,7 @@ describe("the instance's port over HTTP/2", () => {
       },
       write.slice(0, -3),
     );
-    const boundary = "----anygriddb-http2";
+    const boundary = "----tableurdb-http2";
     await cut(
       {
         ":path": `/api/attachments?tableId=${tableId}`,

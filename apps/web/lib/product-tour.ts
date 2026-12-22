@@ -5,7 +5,7 @@ import { browserFlag } from "./browser-flag";
  * the grid's tips and the theme are kept: once done, it stays so on
  * every table.
  */
-const tour = browserFlag("ag_product_tour", "done");
+const tour = browserFlag("tableurdb_product_tour", "done");
 
 export const productTourDone = tour.isSet;
 export const finishProductTour = tour.set;

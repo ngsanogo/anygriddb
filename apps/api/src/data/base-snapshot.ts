@@ -69,10 +69,10 @@ import {
   widgetSettings,
   writeSnapshotLine,
   ownValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { runStatement, type Database } from "@anygriddb/db";
+import { runStatement, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import {
   aclColumnsOf,
@@ -504,7 +504,7 @@ async function describeBase(
     .selectFrom("dataTables")
     .selectAll()
     .where("baseId", "=", baseId)
-    // A snapshot holds AnyGridDB's own tables: a client's stay in its
+    // A snapshot holds TableurDB's own tables: a client's stay in its
     // database, and are exposed again from their source.
     .where("storage", "=", "native")
     .where(liveTable())

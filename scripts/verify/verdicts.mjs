@@ -220,8 +220,9 @@ export function memoryHeld(samples) {
 /**
  * A load run against its thresholds: the server errors the instance
  * counted, the clients' error rate, the p95 of the API's reads and
- * writes, the share of the pace asked of the API that it kept, and the
- * application's memory at its peak, with what held it.
+ * writes, the share of the pace asked of the API that it kept, whether a
+ * process was killed for want of memory or the application started again,
+ * and its memory at its peak, with what it was held to and what held it.
  */
 export function loadVerdict(report, thresholds) {
   const { load } = report;
@@ -247,6 +248,8 @@ export function loadVerdict(report, thresholds) {
     readP50Ms: Math.round(load.read.latency.p50 ?? 0),
     memoryPeakMiB:
       report.memoryPeakBytes == null ? null : mib(report.memoryPeakBytes),
+    memoryLimitMiB:
+      report.memoryLimitBytes == null ? "none" : mib(report.memoryLimitBytes),
     ...memoryHeld(report.memorySamples ?? []),
   };
   const checks = {
@@ -258,6 +261,8 @@ export function loadVerdict(report, thresholds) {
     [`memory peak under ${String(thresholds.maxMemoryMiB)} MiB`]:
       measured.memoryPeakMiB !== null &&
       measured.memoryPeakMiB < thresholds.maxMemoryMiB,
+    "no process killed for want of memory": report.memoryKills === 0,
+    "the application never started again": report.restarts === 0,
     [`at least ${String(thresholds.minPace * 100)}% of the pace kept`]:
       measured.apiPerSecond !== null &&
       measured.apiPerSecond >= thresholds.minPace * (report.apiRps ?? Infinity),

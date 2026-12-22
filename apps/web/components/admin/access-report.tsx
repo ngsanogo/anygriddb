@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -28,7 +28,7 @@ export function AccessReport() {
           void (async () => {
             try {
               const report = await trpc.admin.accessReport.mutate();
-              downloadCsv(datedName("anygriddb-access", "csv"), report.csv);
+              downloadCsv(datedName("tableurdb-access", "csv"), report.csv);
             } catch (cause) {
               toast.error(errorText(cause));
             }

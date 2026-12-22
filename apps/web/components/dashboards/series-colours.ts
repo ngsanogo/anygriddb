@@ -3,14 +3,14 @@
  * takes the one of its place, in the drawing and beside its name.
  */
 export const SERIES_COLOURS = [
-  "var(--ag-series-1)",
-  "var(--ag-series-2)",
-  "var(--ag-series-3)",
-  "var(--ag-series-4)",
-  "var(--ag-series-5)",
-  "var(--ag-series-6)",
-  "var(--ag-series-7)",
-  "var(--ag-series-8)",
+  "var(--tdb-series-1)",
+  "var(--tdb-series-2)",
+  "var(--tdb-series-3)",
+  "var(--tdb-series-4)",
+  "var(--tdb-series-5)",
+  "var(--tdb-series-6)",
+  "var(--tdb-series-7)",
+  "var(--tdb-series-8)",
 ] as const;
 
 /** The colour of the series at this place. */

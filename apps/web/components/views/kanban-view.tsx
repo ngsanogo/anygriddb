@@ -1,5 +1,5 @@
-import { canStackBy, stackField } from "@anygriddb/core";
-import { Checkbox, cn, DragHandle, Loading, SkeletonRows } from "@anygriddb/ui";
+import { canStackBy, stackField } from "@tableurdb/core";
+import { Checkbox, cn, DragHandle, Loading, SkeletonRows } from "@tableurdb/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronsDownUp, ChevronsUpDown, Plus } from "lucide-react";
 import { useEffect, useRef } from "react";
@@ -324,13 +324,13 @@ export function KanbanView(props: ViewProps) {
     props.onPatch({ collapsedStacks: next.size > 0 ? [...next] : null });
   }
   if (!stack) {
-    // A list is there, kept in AnyGridDB beside a client's rows: it
+    // A list is there, kept in TableurDB beside a client's rows: it
     // cannot stack them, and another one added would not either.
     return props.allColumns.some(
       (column) => column.fieldType === "single_select",
     ) ? (
       <ViewSetupPrompt
-        title={t`A field kept in AnyGridDB cannot arrange the rows of a live client table in columns.`}
+        title={t`A field kept in TableurDB cannot arrange the rows of a live client table in columns.`}
         description={t`A kanban needs a single select field that the client's database holds.`}
       />
     ) : (
@@ -375,7 +375,8 @@ export function KanbanView(props: ViewProps) {
   }
   /** Takes the step from a row's state to `target`, or says there is none. */
   function stepTo(row: RowItem, target: string) {
-    const from = typeof row.ag_status === "string" ? row.ag_status : "";
+    const from =
+      typeof row.tableurdb_status === "string" ? row.tableurdb_status : "";
     if (from === target) return;
     const step =
       circuit && mayStep
@@ -416,7 +417,7 @@ export function KanbanView(props: ViewProps) {
     const row = props.rows.find((item) => item.id === rowId);
     // Into another state's stack, the step is the move: its card takes the
     // place the database gives it there.
-    if (row && byState && row.ag_status !== target) {
+    if (row && byState && row.tableurdb_status !== target) {
       stepTo(row, target);
       return;
     }

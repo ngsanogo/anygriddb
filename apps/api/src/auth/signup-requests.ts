@@ -6,11 +6,11 @@
  * or joined to an account by its address can reach a person who does not
  * read that mailbox.
  */
-import { trimEndRun, ceilingOf } from "@anygriddb/core";
+import { trimEndRun, ceilingOf } from "@tableurdb/core";
 import { createHash, randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
-import { AppError, type Locale } from "@anygriddb/core";
+import { AppError, type Locale } from "@tableurdb/core";
 import { isUniqueViolation } from "../data/schema-ops.js";
 import { giveOwnInstanceRole } from "./instance-roles.js";
 
@@ -49,7 +49,7 @@ export async function createSignupRequest(
   return db.transaction().execute(async (tx) => {
     // Sign-ups racing for one address wait for each other, the first one
     // too: a lock on rows would hold nothing while none exists yet.
-    await sql`select pg_advisory_xact_lock(hashtext(${`ag_signup:${input.email}`}))`.execute(
+    await sql`select pg_advisory_xact_lock(hashtext(${`tableurdb_signup:${input.email}`}))`.execute(
       tx,
     );
     const live = await tx

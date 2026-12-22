@@ -8,7 +8,7 @@ import {
   MAX_CHART_CATEGORIES,
   MAX_HISTOGRAM_BINS,
   sameDocument,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Button,
   DialogDraft,
@@ -16,7 +16,7 @@ import {
   Label,
   Select,
   Spinner,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";

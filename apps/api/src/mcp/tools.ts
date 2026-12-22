@@ -1,4 +1,4 @@
-import { AppError, publicError, rowIdSchema } from "@anygriddb/core";
+import { AppError, publicError, rowIdSchema } from "@tableurdb/core";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { runDeclared } from "../access/declaration.js";

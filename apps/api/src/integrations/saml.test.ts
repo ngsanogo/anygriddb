@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import {
   proveSamlCertificate,
   publicSaml,

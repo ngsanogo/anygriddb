@@ -4,8 +4,8 @@ import type {
   DecimalMark,
   EngineCatalog,
   ImportCommitInput,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { SheetRow } from "../import-file.js";
 import type { AuditTx } from "./audit-context.js";
 import type { TableRow } from "./engine.js";
@@ -78,13 +78,13 @@ export type ImportRequest = {
    */
   onUnkeyed?: () => Promise<void>;
   /**
-   * An import that only adds rows to AnyGridDB's table, taken up after
+   * An import that only adds rows to TableurDB's table, taken up after
    * the lines it had done (ADR 0149).
    */
   resume?: ImportCheckpoint;
   /**
    * Notes where an import stands, in the transaction of each write to
-   * AnyGridDB's table: what it says is exactly what was kept. It throws
+   * TableurDB's table: what it says is exactly what was kept. It throws
    * once another run has the import's job, and the write goes back with
    * it (ADR 0168). A client's table is written elsewhere: there it is
    * called before each batch.

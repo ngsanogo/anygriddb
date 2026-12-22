@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32, deflateRawSync } from "node:zlib";
-import type { ImportFormat } from "@anygriddb/core";
+import type { ImportFormat } from "@tableurdb/core";
 import {
   type ImportPreview,
   type ReadChoice,
@@ -17,7 +17,7 @@ export async function onDisk<T>(
   bytes: Buffer | string,
   use: (path: string) => Promise<T>,
 ): Promise<T> {
-  const folder = await mkdtemp(join(tmpdir(), "anygriddb-import-test-"));
+  const folder = await mkdtemp(join(tmpdir(), "tableurdb-import-test-"));
   try {
     const path = join(folder, "file");
     await writeFile(path, bytes);

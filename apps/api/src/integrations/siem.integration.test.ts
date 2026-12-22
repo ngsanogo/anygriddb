@@ -4,7 +4,7 @@
  * other collectors; the machine itself stays refused.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { keyRing } from "../auth/key-ring.js";

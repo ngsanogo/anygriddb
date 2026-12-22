@@ -71,11 +71,11 @@ const declared = new Map([
 ]);
 
 describe("copies of synced tables", () => {
-  it("keeps the id, the key, and each stored field in AnyGridDB's types", () => {
+  it("keeps the id, the key, and each stored field in TableurDB's types", () => {
     expect(
       copyColumns(table, declared).map((item) => [item.name, item.type]),
     ).toEqual([
-      ["ag_id", "text"],
+      ["tableurdb_id", "text"],
       ["order_id", "bigint"],
       ["line_no", "bigint"],
       ["product_id", "text"],
@@ -132,7 +132,7 @@ describe("copies of synced tables", () => {
         ["7", "2"],
       ),
     ).toEqual({
-      ag_id: "[7, 2]",
+      tableurdb_id: "[7, 2]",
       order_id: "7",
       line_no: "2",
       product_id: "SKU-1",
@@ -148,25 +148,25 @@ describe("copies of synced tables", () => {
     expect(current).toBe("t_01a1bb33cdda724aad417b2a0c980c42");
     const created = buildCopyCreate(TABLE_ID, columns).map((s) => s.text);
     expect(created[1]).toContain(
-      `constraint "${next}_pkey" primary key ("ag_id")`,
+      `constraint "${next}_pkey" primary key ("tableurdb_id")`,
     );
     expect(created.slice(2)).toEqual([
       // A foreign key in the key is indexed by the key's index.
-      `create index "${next}_k" on "ag_sync"."${next}" ("order_id", "line_no")`,
-      `create index "${next}_f0" on "ag_sync"."${next}" ("product_id")`,
+      `create index "${next}_k" on "tableurdb_sync"."${next}" ("order_id", "line_no")`,
+      `create index "${next}_f0" on "tableurdb_sync"."${next}" ("product_id")`,
     ]);
     expect(buildCopyInsert(TABLE_ID, columns, []).text).toContain(
-      'on conflict ("ag_id") do nothing',
+      'on conflict ("tableurdb_id") do nothing',
     );
     expect(buildCopyUpsert(TABLE_ID, columns, []).text).toContain(
-      'on conflict ("ag_id") do update set',
+      'on conflict ("tableurdb_id") do update set',
     );
     expect(buildCopySwap(TABLE_ID, columns).map((s) => s.text)).toEqual([
-      `drop table if exists "ag_sync"."${current}"`,
-      `alter table "ag_sync"."${next}" rename to "${current}"`,
-      `alter index "ag_sync"."${next}_pkey" rename to "${current}_pkey"`,
-      `alter index "ag_sync"."${next}_k" rename to "${current}_k"`,
-      `alter index "ag_sync"."${next}_f0" rename to "${current}_f0"`,
+      `drop table if exists "tableurdb_sync"."${current}"`,
+      `alter table "tableurdb_sync"."${next}" rename to "${current}"`,
+      `alter index "tableurdb_sync"."${next}_pkey" rename to "${current}_pkey"`,
+      `alter index "tableurdb_sync"."${next}_k" rename to "${current}_k"`,
+      `alter index "tableurdb_sync"."${next}_f0" rename to "${current}_f0"`,
     ]);
   });
 });
@@ -191,16 +191,16 @@ describe("a copy's columns, rows and name", () => {
         column("again", "number", {
           physical: { name: "qty", type: "text", zone: "UTC" },
         }),
-        column("ag_id", "text"),
+        column("tableurdb_id", "text"),
       ],
     } as unknown as EngineTable;
     expect(copyColumns(twice, new Map()).map((each) => each.name)).toEqual([
-      "ag_id",
+      "tableurdb_id",
       "qty",
     ]);
   });
 
-  it("refuses, by its code, a table AnyGridDB keeps", () => {
+  it("refuses, by its code, a table TableurDB keeps", () => {
     expect(() =>
       copyColumns({ ...table, external: undefined }, declared),
     ).toThrow(expect.objectContaining({ code: "internal_error" }));
@@ -222,11 +222,11 @@ describe("a copy's columns, rows and name", () => {
   it("drops the copy being loaded, then the one read, and nothing else", () => {
     expect(buildCopyDrop(TABLE_ID)).toEqual([
       {
-        text: 'drop table if exists "ag_sync"."n_01a1bb33cdda724aad417b2a0c980c42"',
+        text: 'drop table if exists "tableurdb_sync"."n_01a1bb33cdda724aad417b2a0c980c42"',
         values: [],
       },
       {
-        text: 'drop table if exists "ag_sync"."t_01a1bb33cdda724aad417b2a0c980c42"',
+        text: 'drop table if exists "tableurdb_sync"."t_01a1bb33cdda724aad417b2a0c980c42"',
         values: [],
       },
     ]);

@@ -1,4 +1,4 @@
-import { type AppError, ceilingOf } from "@anygriddb/core";
+import { type AppError, ceilingOf } from "@tableurdb/core";
 import type { SheetRow } from "../import-file.js";
 
 const MAX_ERRORS = ceilingOf("import.errors_listed");

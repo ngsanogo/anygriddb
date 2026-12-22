@@ -5,8 +5,8 @@
  * (`setTableRole`), so a test that starts from an account the base does
  * not reach writes that role where the service writes it.
  */
-import type { Database } from "@anygriddb/db";
-import type { Role } from "@anygriddb/core";
+import type { Database } from "@tableurdb/db";
+import type { Role } from "@tableurdb/core";
 import { withAudit } from "./audit-context.js";
 
 export async function giveOnTableOnly(

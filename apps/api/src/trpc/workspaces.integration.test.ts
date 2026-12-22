@@ -4,7 +4,7 @@
  * workspaces. A workspace keeps an owner, and keeps its bases.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { insertBase } from "../data/schema-ops.js";
 import { removeBase } from "../data/tables.js";

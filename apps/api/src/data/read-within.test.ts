@@ -1,4 +1,4 @@
-import { DatabaseUnreachable, readWithin } from "@anygriddb/db";
+import { DatabaseUnreachable, readWithin } from "@tableurdb/db";
 import { describe, expect, it } from "vitest";
 import { onStandIn } from "./postgres-stand-in.test-helpers.js";
 

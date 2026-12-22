@@ -1,5 +1,5 @@
-import { cellFormatter, stackField } from "@anygriddb/core";
-import { Button, Loading, Skeleton, SkeletonRows } from "@anygriddb/ui";
+import { cellFormatter, stackField } from "@tableurdb/core";
+import { Button, Loading, Skeleton, SkeletonRows } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";

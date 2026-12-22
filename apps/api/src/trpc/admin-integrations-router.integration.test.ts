@@ -10,7 +10,7 @@ import { createPrivateKey, X509Certificate } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createServer as createPlainServer, type AddressInfo } from "node:net";
 import { createServer, type Server } from "node:tls";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { shipTrail } from "../integrations/trail-shipping.js";
@@ -101,7 +101,7 @@ const ISSUER = `https://${HOST}/idp`;
 
 /** An authority, and a certificate it signed for `names`. */
 function certificates(names: string[], days?: number) {
-  const commonName = "AnyGridDB collector test";
+  const commonName = "TableurDB collector test";
   const authority = issueAuthority({ commonName, names });
   const leaf = issueServer({
     names,
@@ -275,7 +275,7 @@ describe("collectors and identity providers, in Administration", () => {
       expect(await admin.call().admin.syslog.get()).toEqual(shown);
       expect(saved.messages()).toEqual([
         expect.objectContaining({
-          source: "anygriddb",
+          source: "tableurdb",
           action: "settings_changed",
           actorId: adminId,
           detail: "syslog",
@@ -453,7 +453,7 @@ describe("collectors and identity providers, in Administration", () => {
       const [first] = posts.splice(0);
       expect(first?.path).toBe("/siem");
       expect(JSON.parse(first?.body ?? "{}")).toEqual({
-        source: "anygriddb",
+        source: "tableurdb",
         id: null,
         action: "settings_changed",
         userId: null,
@@ -546,7 +546,7 @@ describe("collectors and identity providers, in Administration", () => {
         expect(shown.batch).toBeGreaterThan(0);
         expect(
           operator.frames.some((frame) =>
-            frame.includes(" anygriddb - trail - "),
+            frame.includes(" tableurdb - trail - "),
           ),
         ).toBe(true);
         await admin.call().catalog.createBase({ name: "Waiting" });

@@ -3,7 +3,7 @@
  * the date of the last sign-in stays on the account.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "./key-ring.js";
 import { listUsers } from "../admin.js";

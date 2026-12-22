@@ -33,19 +33,23 @@ describe("a public link's proof", () => {
   it("is kept under the start of the link, and read again from the tab", () => {
     const store = memory();
     const key = shareProofKey("abcdefghijklmnop");
-    expect(key).toBe("ag_share_abcdefghijkl");
+    expect(key).toBe("tableurdb_share_abcdefghijkl");
     expect(readProof(key, store)).toBeUndefined();
     keepProof(key, "proof-of-the-password", store);
     expect(readProof(key, store)).toBe("proof-of-the-password");
     expect(store.dump()).toEqual({
-      ag_share_abcdefghijkl: "proof-of-the-password",
+      tableurdb_share_abcdefghijkl: "proof-of-the-password",
     });
   });
 
   it("reads nothing, and keeps nothing, when the tab's storage is blocked", () => {
-    expect(readProof("ag_share_abcdefghijkl", blocked)).toBeUndefined();
+    expect(readProof("tableurdb_share_abcdefghijkl", blocked)).toBeUndefined();
     expect(() =>
-      keepProof("ag_share_abcdefghijkl", "proof-of-the-password", blocked),
+      keepProof(
+        "tableurdb_share_abcdefghijkl",
+        "proof-of-the-password",
+        blocked,
+      ),
     ).not.toThrow();
   });
 });

@@ -1,4 +1,4 @@
-import { Button, Label, Loading, Select, SkeletonRows } from "@anygriddb/ui";
+import { Button, Label, Loading, Select, SkeletonRows } from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, UsersRound } from "lucide-react";
 import { useState } from "react";

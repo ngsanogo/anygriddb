@@ -1,7 +1,7 @@
-# AnyGridDB and PostgreSQL. AnyGridDB serves the app and its API on one
+# TableurDB and PostgreSQL. TableurDB serves the app and its API on one
 # address, over HTTPS only: https://localhost:3000. Without a certificate of
 # the operator's, it makes its own authority on the `tls` volume (ADR 0029).
-# Files live on the `files` volume. PostgreSQL is reachable from AnyGridDB
+# Files live on the `files` volume. PostgreSQL is reachable from TableurDB
 # alone, on the stack's own network, and over TLS only: the one-shot `certs`
 # service issues its certificate from the instance's internal authority
 # before it starts (ADR 0030).
@@ -9,16 +9,15 @@
 #   cp .env.example .env
 #   docker compose up -d --build
 #
-# To run AnyGridDB on the host against this PostgreSQL (development):
+# To run TableurDB on the host against this PostgreSQL (development):
 #
 #   docker compose -f compose.yml -f compose.dev.yml up -d db
 #
-# On a PostgreSQL of your own (managed): compose.managed.yml instead. From
-# a PostgreSQL 17 stack: scripts/upgrade-postgres.sh. Backups:
-# scripts/backup.sh and scripts/restore.sh. See docs/operations.md.
+# On a PostgreSQL of your own (managed): compose.managed.yml instead.
+# Backups: scripts/backup.sh and scripts/restore.sh. See docs/operations.md.
 #
 # In a checkout, this file builds the image. The same one in a release's
-# archive (anygriddb.tar.gz) runs the published image: nothing to build.
+# archive (tableurdb.tar.gz) runs the published image: nothing to build.
 #
 # Behind a reverse proxy on the same host (HTTPS on loopback only):
 #
@@ -28,17 +27,17 @@
 #
 #   docker compose -f compose.yml -f compose.s3.yml up -d --build
 
-name: anygriddb
+name: tableurdb
 
-x-anygriddb-image: &anygriddb-image
+x-tableurdb-image: &tableurdb-image
   build:
     context: ..
     dockerfile: docker/Dockerfile
     args:
-      ANYGRIDDB_VERSION: ${ANYGRIDDB_VERSION:-}
-      ANYGRIDDB_COMMIT: ${ANYGRIDDB_COMMIT:-}
-      ANYGRIDDB_CREATED: ${ANYGRIDDB_CREATED:-}
-  image: anygriddb:local
+      TABLEURDB_VERSION: ${TABLEURDB_VERSION:-}
+      TABLEURDB_COMMIT: ${TABLEURDB_COMMIT:-}
+      TABLEURDB_CREATED: ${TABLEURDB_CREATED:-}
+  image: tableurdb:local
 
 # A process that crashes leaves no copy of its memory on the host, where the
 # system may keep one: it holds the instance's keys and what it was reading.
@@ -56,10 +55,10 @@ x-logging: &default-logging
 services:
   # One-shot, before the services it serves: certificates for the stack's
   # services from the instance's internal authority (keys owned by each
-  # service's user), and the authority AnyGridDB trusts them by. It runs
+  # service's user), and the authority TableurDB trusts them by. It runs
   # as root only to give each key to its service, with no network.
   certs:
-    <<: *anygriddb-image
+    <<: *tableurdb-image
     user: "0:0"
     restart: "no"
     network_mode: none
@@ -80,7 +79,7 @@ services:
     logging: *default-logging
     command:
       [
-        "anygriddb",
+        "tableurdb",
         "tls",
         "services",
         "--out",
@@ -107,55 +106,33 @@ services:
       - service_certs:/certs
       - backup_secret:/backup-secret
 
-  # One-shot, before PostgreSQL: a stack that ran PostgreSQL 17 keeps its
-  # data in `postgres_data`, which PostgreSQL 18 does not open. Rather than
-  # start on an empty database, it stops and says how to move the data:
-  # scripts/upgrade-postgres.sh, which alone lets it through. It also stops
-  # a new cluster asked to make AnyGridDB's role under the superuser's name.
-  postgres-upgrade-check:
+  # One-shot, before PostgreSQL: it stops a new cluster asked to make
+  # TableurDB's role under the superuser's name.
+  role-check:
     image: docker.io/library/postgres:18
     restart: "no"
     network_mode: none
+    user: "65534:65534"
     security_opt:
       - no-new-privileges:true
     ulimits: *no-core-file
+    read_only: true
     cap_drop:
       - ALL
-    # A cluster's folder opens to its own account alone: to read the two
-    # files that say what the volumes hold, the check keeps the one
-    # capability that reads past that, and no other.
-    cap_add:
-      - DAC_READ_SEARCH
     logging: *default-logging
     environment:
-      ANYGRIDDB_PG_UPGRADE: ${ANYGRIDDB_PG_UPGRADE:-}
-      ANYGRIDDB_DB_USER: ${POSTGRES_USER:-}
+      TABLEURDB_DB_USER: ${POSTGRES_USER:-}
     entrypoint:
       - sh
       - -c
       - |
-        if [ -f /old/PG_VERSION ] && [ ! -f /new/18/docker/PG_VERSION ] && [ -z "$$ANYGRIDDB_PG_UPGRADE" ]; then
-          echo "This stack's data is in PostgreSQL $$(cat /old/PG_VERSION) format (volume postgres_data)." >&2
-          echo "Move it to PostgreSQL 18 first: scripts/upgrade-postgres.sh (docs/operations.md)." >&2
+        # `postgres` is the cluster's own superuser, and TableurDB would
+        # sign in as it.
+        if [ "$$TABLEURDB_DB_USER" = postgres ]; then
+          echo "POSTGRES_USER is postgres, the cluster's own superuser: TableurDB would run with every right on it." >&2
+          echo "Choose another name in docker/.env (tableurdb, for example), then start again. Nothing was created." >&2
           exit 1
         fi
-        # That script's mark, until the new cluster holds all of the old.
-        if [ -f /new/.ag-moving ] && [ -z "$$ANYGRIDDB_PG_UPGRADE" ]; then
-          echo "The move to PostgreSQL 18 stopped midway: volume postgres_18 holds part of the data, postgres_data all of it." >&2
-          echo "Run scripts/upgrade-postgres.sh again: it starts over (docs/operations.md)." >&2
-          exit 1
-        fi
-        # On a new cluster only: `postgres` is the cluster's own superuser,
-        # and AnyGridDB would sign in as it. A cluster that exists keeps
-        # the role it was made with, and is told so in Health.
-        if [ "$$ANYGRIDDB_DB_USER" = postgres ] && [ ! -f /new/18/docker/PG_VERSION ] && [ ! -f /old/PG_VERSION ]; then
-          echo "POSTGRES_USER is postgres, the cluster's own superuser: AnyGridDB would run with every right on it." >&2
-          echo "Choose another name in docker/.env (anygriddb, for example), then start again. Nothing was created." >&2
-          exit 1
-        fi
-    volumes:
-      - postgres_data:/old:ro
-      - postgres_18:/new:ro
 
   db:
     image: docker.io/library/postgres:18
@@ -176,23 +153,21 @@ services:
     logging: *default-logging
     environment:
       # The cluster's first role is `postgres`, the image's own: PostgreSQL
-      # keeps it a superuser whatever is asked. AnyGridDB signs in as
+      # keeps it a superuser whatever is asked. TableurDB signs in as
       # POSTGRES_USER, a role made beside it with no such power (ADR 0003).
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in docker/.env, or run scripts/compose.sh}
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in docker/.env}
-      ANYGRIDDB_DB_USER: ${POSTGRES_USER:?set POSTGRES_USER in docker/.env}
+      TABLEURDB_DB_USER: ${POSTGRES_USER:?set POSTGRES_USER in docker/.env}
       # What the cluster's own access file says, told to `initdb` rather
       # than left to its defaults, which it warns about at every new
       # install. PostgreSQL does not serve that file here but the one
       # `certs` writes (`hba_file` below), which says the same: the socket
       # inside the container is let in, the network asks for a password.
       POSTGRES_INITDB_ARGS: --auth-local=trust --auth-host=scram-sha-256
-    # Before PostgreSQL starts, the step that makes AnyGridDB's role is put
+    # Before PostgreSQL starts, the step that makes TableurDB's role is put
     # where the image runs it: once, on an empty volume, never on a
     # database that exists. It is written here rather than mounted from a
-    # file, so that this file alone installs a release. A volume made
-    # before this keeps POSTGRES_USER as its first role, a superuser:
-    # docs/operations.md says how to check, and how to change it.
+    # file, so that this file alone installs a release.
     entrypoint:
       - sh
       - -c
@@ -201,7 +176,7 @@ services:
         #!/bin/sh
         set -eu
         psql -v ON_ERROR_STOP=1 --username postgres --dbname "$$POSTGRES_DB" \
-          --set=role="$$ANYGRIDDB_DB_USER" --set=pass="$$POSTGRES_PASSWORD" \
+          --set=role="$$TABLEURDB_DB_USER" --set=pass="$$POSTGRES_PASSWORD" \
           --set=db="$$POSTGRES_DB" <<'SQL'
         SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') AS absent \gset
         \if :absent
@@ -219,8 +194,8 @@ services:
         # superuser, in one transaction, and out of the server's log.
         if [ -r /certs/db/app_password ]; then
           (
-            until pg_isready -q -h 127.0.0.1 -U "$$ANYGRIDDB_DB_USER" -d "$$POSTGRES_DB"; do sleep 1; done
-            admin="$$(psql -X -At -U "$$ANYGRIDDB_DB_USER" -d "$$POSTGRES_DB" -c "select rolname from pg_roles where rolsuper order by rolname = 'postgres' desc, oid limit 1")"
+            until pg_isready -q -h 127.0.0.1 -U "$$TABLEURDB_DB_USER" -d "$$POSTGRES_DB"; do sleep 1; done
+            admin="$$(psql -X -At -U "$$TABLEURDB_DB_USER" -d "$$POSTGRES_DB" -c "select rolname from pg_roles where rolsuper order by rolname = 'postgres' desc, oid limit 1")"
             # The role backups are read as, which reads everything and
             # changes nothing (ADR 0160, ADR 0197). First: the server is
             # healthy once the application's role is there.
@@ -230,27 +205,27 @@ services:
         SET log_min_duration_statement = -1;
         \set password `cat /certs/db/backup_password`
         BEGIN;
-        SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'anygriddb_backup') AS absent \gset
+        SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tableurdb_backup') AS absent \gset
         \if :absent
-          CREATE ROLE anygriddb_backup;
+          CREATE ROLE tableurdb_backup;
         \endif
-        ALTER ROLE anygriddb_backup LOGIN INHERIT BYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'password';
-        GRANT pg_read_all_data TO anygriddb_backup;
+        ALTER ROLE tableurdb_backup LOGIN INHERIT BYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'password';
+        GRANT pg_read_all_data TO tableurdb_backup;
         COMMIT;
         SQL
             fi
             psql -X -q -v ON_ERROR_STOP=1 -U "$$admin" -d "$$POSTGRES_DB" \
-              --set=owner="$$ANYGRIDDB_DB_USER" <<'SQL'
+              --set=owner="$$TABLEURDB_DB_USER" <<'SQL'
         SET log_statement = 'none';
         SET log_min_duration_statement = -1;
         \set password `cat /certs/db/app_password`
         BEGIN;
-        SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'anygriddb_app') AS absent \gset
+        SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tableurdb_app') AS absent \gset
         \if :absent
-          CREATE ROLE anygriddb_app LOGIN;
+          CREATE ROLE tableurdb_app LOGIN;
         \endif
-        ALTER ROLE anygriddb_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'password';
-        GRANT anygriddb_app TO :"owner" WITH INHERIT FALSE, SET TRUE;
+        ALTER ROLE tableurdb_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'password';
+        GRANT tableurdb_app TO :"owner" WITH INHERIT FALSE, SET TRUE;
         COMMIT;
         SQL
           ) &
@@ -300,19 +275,19 @@ services:
     depends_on:
       certs:
         condition: service_completed_successfully
-      postgres-upgrade-check:
+      role-check:
         condition: service_completed_successfully
-    # Healthy once the server answers on the network, where AnyGridDB
+    # Healthy once the server answers on the network, where TableurDB
     # reaches it. On an empty volume the image first runs a server on its
     # socket alone, to make the database and its role: asked through the
     # socket, that one answered for a database nothing could connect to
-    # yet, and AnyGridDB was started in front of it. A new cluster is given
+    # yet, and TableurDB was started in front of it. A new cluster is given
     # the time a slow disk takes.
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          'pg_isready -h 127.0.0.1 -U "$$ANYGRIDDB_DB_USER" -d "$$POSTGRES_DB" && { [ ! -r /certs/db/app_password ] || [ "$$(psql -X -At -U "$$ANYGRIDDB_DB_USER" -d "$$POSTGRES_DB" -c "select count(*) from pg_roles where rolname = ''anygriddb_app'' and rolcanlogin")" = 1 ]; }',
+          'pg_isready -h 127.0.0.1 -U "$$TABLEURDB_DB_USER" -d "$$POSTGRES_DB" && { [ ! -r /certs/db/app_password ] || [ "$$(psql -X -At -U "$$TABLEURDB_DB_USER" -d "$$POSTGRES_DB" -c "select count(*) from pg_roles where rolname = ''tableurdb_app'' and rolcanlogin")" = 1 ]; }',
         ]
       interval: 5s
       timeout: 5s
@@ -326,7 +301,7 @@ services:
   # migrations and gives the application's role its rights, at each start:
   # a restored database comes without them.
   prepare: &owner-step
-    <<: *anygriddb-image
+    <<: *tableurdb-image
     restart: "no"
     security_opt:
       - no-new-privileges:true
@@ -335,7 +310,7 @@ services:
     cap_drop:
       - ALL
     logging: *default-logging
-    command: ["anygriddb", "database", "prepare"]
+    command: ["tableurdb", "database", "prepare"]
     healthcheck:
       disable: true
     environment:
@@ -344,7 +319,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER}@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       # What an operator accepts of an upgrade that refused (ADR 0131).
-      ANYGRIDDB_ACCEPT_UPGRADE: ${ANYGRIDDB_ACCEPT_UPGRADE:-}
+      TABLEURDB_ACCEPT_UPGRADE: ${TABLEURDB_ACCEPT_UPGRADE:-}
     volumes:
       - service_certs:/certs:ro
     depends_on:
@@ -360,10 +335,10 @@ services:
   indexes:
     <<: *owner-step
     profiles: ["maintenance"]
-    command: ["anygriddb", "database", "indexes"]
+    command: ["tableurdb", "database", "indexes"]
 
   app:
-    <<: *anygriddb-image
+    <<: *tableurdb-image
     restart: unless-stopped
     # A stop lets the process end what it runs: it gives itself twenty
     # seconds, and the ten Docker gives by default would kill it first.
@@ -380,7 +355,7 @@ services:
     environment:
       # Verified TLS to PostgreSQL, by the internal authority (ADR 0030), as
       # a role that owns no table (ADR 0119), with the password `certs` made.
-      DATABASE_URL: postgres://anygriddb_app@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
+      DATABASE_URL: postgres://tableurdb_app@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
       # Its password is that file's alone.
       DATABASE_PASSWORD: ""
       DATABASE_PASSWORD_FILE: /certs/app/db_password
@@ -398,9 +373,9 @@ services:
       TLS_CERT_FILE: ${TLS_CERT_FILE:-}
       TLS_KEY_FILE: ${TLS_KEY_FILE:-}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
-      ANYGRIDDB_TRUSTED_PROXIES: ${ANYGRIDDB_TRUSTED_PROXIES:-}
-      ANYGRIDDB_PROXY_ALLOW_PLAINTEXT: ${ANYGRIDDB_PROXY_ALLOW_PLAINTEXT:-}
-      ANYGRIDDB_SOURCES_ALLOWED_HOSTS: ${ANYGRIDDB_SOURCES_ALLOWED_HOSTS:-}
+      TABLEURDB_TRUSTED_PROXIES: ${TABLEURDB_TRUSTED_PROXIES:-}
+      TABLEURDB_PROXY_ALLOW_PLAINTEXT: ${TABLEURDB_PROXY_ALLOW_PLAINTEXT:-}
+      TABLEURDB_SOURCES_ALLOWED_HOSTS: ${TABLEURDB_SOURCES_ALLOWED_HOSTS:-}
       ATTACHMENT_MAX_BYTES: ${ATTACHMENT_MAX_BYTES:-}
       # Connections requests share (10 by default); see docs/operations.md.
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
@@ -473,7 +448,7 @@ services:
       prepare:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "anygriddb", "health"]
+      test: ["CMD", "tableurdb", "health"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -489,7 +464,7 @@ services:
   # folder is relabelled for the container (`z`), as SELinux asks; a
   # volume is already, and Compose warns of one that says so.
   backup:
-    <<: *anygriddb-image
+    <<: *tableurdb-image
     restart: unless-stopped
     stop_grace_period: 30s
     security_opt:
@@ -501,7 +476,7 @@ services:
     logging: *default-logging
     group_add:
       - "10002"
-    command: ["anygriddb", "backups", "serve"]
+    command: ["tableurdb", "backups", "serve"]
     # Healthy while the instance hears from it, as Administration says: it
     # serves nothing to ask, and dates a file each time it was heard. A
     # service with no check fails `up --wait` with some versions of Compose.
@@ -517,7 +492,7 @@ services:
       BACKUP_HEARD_FILE: /tmp/heard
       # The database as the application signs in to it, for the schedule
       # and the reports; the dump is read as a role of its own.
-      DATABASE_URL: postgres://anygriddb_app@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
+      DATABASE_URL: postgres://tableurdb_app@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
       DATABASE_PASSWORD_FILE: /certs/app/db_password
       BACKUP_DATABASE_PASSWORD_FILE: /backup-secret/db_password
       # Each backup's folder starts with the stack's name.
@@ -545,12 +520,10 @@ services:
 
 networks:
   # Dedicated network. `internal: true` would block published ports, so the host
-  # could not reach Postgres or AnyGridDB.
+  # could not reach Postgres or TableurDB.
   internal: {}
 
 volumes:
-  # PostgreSQL 17's data, kept after an upgrade until the operator drops it.
-  postgres_data:
   postgres_18:
   files_data:
   tls_data:

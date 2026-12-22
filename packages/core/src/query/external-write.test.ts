@@ -481,7 +481,7 @@ describe("external statements", () => {
         { column: name, value: "Ada" },
       ]),
     ).toEqual({
-      text: `declare "ag_k0" "app"."lines"."id"%type; "ag_k1" "app"."lines"."code"%type; "ag_id" sys_refcursor; begin insert into "app"."lines" ("code", "name") values ($1, $2) returning "id", "code" into "ag_k0", "ag_k1"; open "ag_id" for select ('' || json_serialize(json_array("ag_k0", "ag_k1"))) as "id" from dual; dbms_sql.return_result("ag_id"); end;`,
+      text: `declare "tableurdb_k0" "app"."lines"."id"%type; "tableurdb_k1" "app"."lines"."code"%type; "tableurdb_id" sys_refcursor; begin insert into "app"."lines" ("code", "name") values ($1, $2) returning "id", "code" into "tableurdb_k0", "tableurdb_k1"; open "tableurdb_id" for select ('' || json_serialize(json_array("tableurdb_k0", "tableurdb_k1"))) as "id" from dual; dbms_sql.return_result("tableurdb_id"); end;`,
       values: ["A1", "Ada"],
     });
   });
@@ -493,7 +493,7 @@ describe("external statements", () => {
     });
   });
 
-  it("refuses a write of more than 500 fields, an update that sets none, and a table of AnyGridDB's own", () => {
+  it("refuses a write of more than 500 fields, an update that sets none, and a table of TableurDB's own", () => {
     const name = column("name", "text", "text");
     const lines = table("postgres", ["id"], [id, name]);
     const values = (count: number) =>
@@ -544,11 +544,11 @@ describe("external statements", () => {
     });
   });
 
-  it("marks AnyGridDB's writes where SQL Server's Change Tracking watches the table", () => {
+  it("marks TableurDB's writes where SQL Server's Change Tracking watches the table", () => {
     const label = column("label", "text", "nvarchar(20)");
     const watched = table("sqlserver", ["id"], [id, label]);
     const tracked = table("sqlserver", ["id"], [id, label], true);
-    const context = "with change_tracking_context (0x616e79677269646462) ";
+    const context = "with change_tracking_context (0x7461626c6575726462) ";
     const statements = (target: EngineTable) => [
       buildExternalUpdate(target, "1", [{ column: label, value: "a" }]).text,
       buildExternalDelete(target, "1").text,
@@ -662,7 +662,7 @@ describe("a value written in its client column's type", () => {
     }
   });
 
-  it("refuses to write a field its client's table computes or AnyGridDB keeps, naming it", () => {
+  it("refuses to write a field its client's table computes or TableurDB keeps, naming it", () => {
     for (const fieldType of [
       "duration",
       "multi_select",

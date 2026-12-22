@@ -10,14 +10,14 @@ import {
   indexName,
   physicalSqlType,
   WRITABLE_TYPES,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import { runRows, withAudit } from "./audit-context.js";
 
-const role = `ag_runtime_${randomBytes(5).toString("hex")}`;
+const role = `tableurdb_runtime_${randomBytes(5).toString("hex")}`;
 const password = randomBytes(18).toString("hex");
 const table = `t_${randomBytes(16).toString("hex")}`;
 const columns = [{ name: "amount", fieldType: "number" as const, config: {} }];
@@ -36,7 +36,7 @@ describe("the owner's functions on a table's structure", () => {
         `select p.oid::regprocedure::text as signature
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
           where n.nspname = 'public' and p.prosecdef
-            and p.proname not in ('ag_purge_audit_events', 'ag_erase_account')`,
+            and p.proname not in ('tableurdb_purge_audit_events', 'tableurdb_erase_account')`,
       )
     ).rows.map((row) => row.signature);
 
@@ -87,15 +87,15 @@ describe("the owner's functions on a table's structure", () => {
   it("types and names as the application does", async () => {
     for (const fieldType of WRITABLE_TYPES) {
       const { rows } = await owner.query<{ sql: string }>(
-        "select ag_field_sql_type($1) as sql",
+        "select tableurdb_field_sql_type($1) as sql",
         [fieldType],
       );
       expect(rows[0]?.sql).toBe(physicalSqlType(fieldType));
     }
-    for (const column of ["amount", "ag_seq", "a_much_longer_name_9"]) {
+    for (const column of ["amount", "tableurdb_seq", "a_much_longer_name_9"]) {
       for (const kind of ["uq", "ix", "gin"] as const) {
         const { rows } = await owner.query<{ name: string }>(
-          "select ag_index_name($1, $2, $3) as name",
+          "select tableurdb_index_name($1, $2, $3) as name",
           [table, column, kind],
         );
         expect(rows[0]?.name).toBe(indexName(table, column, kind));
@@ -104,37 +104,41 @@ describe("the owner's functions on a table's structure", () => {
   });
 
   it("changes a table of rows for a role that owns nothing", async () => {
-    await session.query("select ag_add_column($1, 'note', 'text', 'it''s')", [
-      table,
-    ]);
+    await session.query(
+      "select tableurdb_add_column($1, 'note', 'text', 'it''s')",
+      [table],
+    );
     const { rows } = await owner.query<{ note: string }>(
       `select note from "${table}" where id = $1`,
       [rowId],
     );
     expect(rows[0]?.note).toBe("it's");
-    await session.query("select ag_drop_column($1, 'note')", [table]);
+    await session.query("select tableurdb_drop_column($1, 'note')", [table]);
   });
 
   it.each([
-    ["the trail", "select ag_drop_table('audit_events')"],
-    ["the accounts", "select ag_add_column('users', 'x', 'text', null)"],
+    ["the trail", "select tableurdb_drop_table('audit_events')"],
+    ["the accounts", "select tableurdb_add_column('users', 'x', 'text', null)"],
     [
       "a name that is a statement",
-      `select ag_drop_table('t_x"; drop table users; --')`,
+      `select tableurdb_drop_table('t_x"; drop table users; --')`,
     ],
-    ["a system column", `select ag_drop_column('${table}', 'ag_status')`],
-    ["the rows' id", `select ag_drop_column('${table}', 'id')`],
+    [
+      "a system column",
+      `select tableurdb_drop_column('${table}', 'tableurdb_status')`,
+    ],
+    ["the rows' id", `select tableurdb_drop_column('${table}', 'id')`],
     [
       "a column that is a statement",
-      `select ag_drop_column('${table}', 'x" cascade; --')`,
+      `select tableurdb_drop_column('${table}', 'x" cascade; --')`,
     ],
     [
       "a type that is a statement",
-      `select ag_add_column('${table}', 'x', 'text; drop table users', null)`,
+      `select tableurdb_add_column('${table}', 'x', 'text; drop table users', null)`,
     ],
     [
       "a job that is a statement",
-      `select ag_conversion_guard('${table}', '1''); drop table users; --')`,
+      `select tableurdb_conversion_guard('${table}', '1''); drop table users; --')`,
     ],
   ])("refuses %s", async (_what, statement) => {
     await expect(session.query(statement)).rejects.toThrow(/^Invalid /);

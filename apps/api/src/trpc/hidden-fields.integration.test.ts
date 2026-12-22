@@ -4,7 +4,7 @@
  * field's own settings, and a public link.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { requestActor } from "../auth/access.js";
 import { keyRing } from "../auth/key-ring.js";

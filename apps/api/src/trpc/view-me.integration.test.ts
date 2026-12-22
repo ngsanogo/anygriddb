@@ -5,7 +5,7 @@
  * writes a link. Read as the text "me", "is me" kept every row out and "is
  * not me" let every row through.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { calendarFeedDocument } from "../data/calendar-feeds.js";
 import { adminBench } from "./admin-bench.test-helpers.js";

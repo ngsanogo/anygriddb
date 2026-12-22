@@ -1,4 +1,4 @@
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { FastifyInstance } from "fastify";
 import { actingOf } from "./auth/access.js";
 import { SESSION_COOKIE } from "./auth/session.js";

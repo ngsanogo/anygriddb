@@ -7,7 +7,7 @@ import {
   ERROR_CODES,
   maskPattern,
   takesApiWrites,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { publicColumns } from "../trpc/catalog-shared.js";
 import { z } from "zod";
 import { tableIdentifiers } from "./openapi-names.js";
@@ -56,7 +56,7 @@ export type TableWrites = {
   /** A client's table: a link is written where its key is held. */
   external?: boolean;
 };
-/** A table of AnyGridDB's own takes them all. */
+/** A table of TableurDB's own takes them all. */
 export const EVERY_WRITE: TableWrites = {
   adds: true,
   changes: true,
@@ -270,13 +270,13 @@ const SCHEMAS: Record<string, Schema> = {
   },
 };
 
-/** Ids of AnyGridDB's records: a comma list of them, or a JSON array. */
+/** Ids of TableurDB's records: a comma list of them, or a JSON array. */
 const RECORD_ID =
   "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 const RECORD_IDS = `^(?:${RECORD_ID}(?:,${RECORD_ID}){0,${String(MAX_RECORDS - 1)}}|\\[.+\\])$`;
 
 /**
- * Where AnyGridDB's own records and a client's differ: how one is named, in
+ * Where TableurDB's own records and a client's differ: how one is named, in
  * an answer, a link and a list of ids, and what a write meets.
  */
 const OWN = {
@@ -809,10 +809,10 @@ export function buildOpenApi(
   return {
     openapi: "3.1.0",
     info: {
-      title: `AnyGridDB · ${base.name}`,
+      title: `TableurDB · ${base.name}`,
       version: "1",
       description:
-        "Generated from the base schema. Authenticate with `Authorization: Bearer ag_…`.",
+        "Generated from the base schema. Authenticate with `Authorization: Bearer tdb_…`.",
     },
     servers: [{ url: `${serverUrl}/api/v1` }],
     security: [{ bearer: [] }],

@@ -3,7 +3,7 @@
  * a change undone, and a trail that no longer reaches the date.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
@@ -264,7 +264,7 @@ describe("rights at a date", () => {
 
   it("says the trail is gone when the person's roles remain and every event was purged", async () => {
     await ownerDb.transaction().execute(async (tx) => {
-      await sql`select set_config('anygrid.purge_audit', 'on', true)`.execute(
+      await sql`select set_config('tableurdb.purge_audit', 'on', true)`.execute(
         tx,
       );
       await sql`delete from audit_events where catalog_table = 'attributions'`.execute(

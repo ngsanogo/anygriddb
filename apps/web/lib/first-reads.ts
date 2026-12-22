@@ -1,4 +1,4 @@
-import { firstPageInputSchema } from "@anygriddb/core";
+import { firstPageInputSchema } from "@tableurdb/core";
 import type { QueryClient } from "@tanstack/react-query";
 import { sessionRead } from "./session";
 import type { reads, RouterOutputs } from "./trpc";

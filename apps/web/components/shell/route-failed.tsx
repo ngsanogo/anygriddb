@@ -1,4 +1,4 @@
-import { Button, Loading, SkeletonText } from "@anygriddb/ui";
+import { Button, Loading, SkeletonText } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { CloudOff, RotateCw } from "lucide-react";
 import { use, useEffect, useState } from "react";

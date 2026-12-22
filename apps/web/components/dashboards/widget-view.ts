@@ -5,7 +5,7 @@ import {
   type FilterKind,
   type Locale,
   ceilingOf,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { cellDisplay } from "../../lib/format";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
 

@@ -4,7 +4,7 @@
  * its links to itself pointing at the copied rows.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
@@ -132,7 +132,7 @@ describe("a table copied with its rows", () => {
       });
       // T3 is moved above T1: the copy keeps the order people gave.
       await runRows(tx, {
-        text: `update "${tasks.physicalName}" set "ag_position" = -1 where "title" = 'T3'`,
+        text: `update "${tasks.physicalName}" set "tableurdb_position" = -1 where "title" = 'T3'`,
         values: [],
       });
     });
@@ -220,7 +220,7 @@ describe("a table copied with its rows", () => {
     const state = async (physicalName: string) =>
       (
         await runRows(db as never, {
-          text: `select "title", "ag_status" as "status", "ag_created_at"::text as "created", "ag_updated_at"::text as "updated", "ag_created_by"::text as "by", "ag_updated_by"::text as "editor" from "${physicalName}" order by "ag_seq"`,
+          text: `select "title", "tableurdb_status" as "status", "tableurdb_created_at"::text as "created", "tableurdb_updated_at"::text as "updated", "tableurdb_created_by"::text as "by", "tableurdb_updated_by"::text as "editor" from "${physicalName}" order by "tableurdb_seq"`,
           values: [],
         })
       ).map((row) => ({ ...row }));
@@ -360,7 +360,7 @@ describe("a table copied with its rows", () => {
     const t1 = copied.get("T1");
     const teams = await byTitle(teamsId, ["Red", "Blue"]);
     // The same number, a new id.
-    expect(t1?.ag_seq).toBe(source.get("T1")?.ag_seq);
+    expect(t1?.tableurdb_seq).toBe(source.get("T1")?.tableurdb_seq);
     expect(t1?.id).not.toBe(source.get("T1")?.id);
     // Other tables' rows stay the ones linked; the table's own, their copies.
     expect(ids(t1?.team)).toEqual([String(teams.get("Red")?.id)]);
@@ -378,11 +378,11 @@ describe("a table copied with its rows", () => {
       { userId: owner, tableId: copy.id },
       (tx) =>
         runRows(tx, {
-          text: `insert into "${table.physicalName}" ("title") values ('New') returning "ag_seq"`,
+          text: `insert into "${table.physicalName}" ("title") values ('New') returning "tableurdb_seq"`,
           values: [],
         }),
     );
-    expect(Number(added?.ag_seq)).toBeGreaterThan(ROWS);
+    expect(Number(added?.tableurdb_seq)).toBeGreaterThan(ROWS);
 
     // The trail has each row written, and the links set after it.
     const trail = await db
@@ -482,18 +482,18 @@ describe("a table copied with its rows", () => {
     // half to places of more digits than a float holds, which a page must
     // start after exactly, or it reads a row again.
     await withAudit(db, { userId: owner, tableId: id, source: "test" }, (tx) =>
-      sql`update ${sql.table(physical)} set ag_position = case when ag_seq % 2 = 0 then -5 else -1 + ag_seq * 0.000000000000000001 + 0.000000000000000000001 end where code > 'B-2'`.execute(
+      sql`update ${sql.table(physical)} set tableurdb_position = case when tableurdb_seq % 2 = 0 then -5 else -1 + tableurdb_seq * 0.000000000000000001 + 0.000000000000000000001 end where code > 'B-2'`.execute(
         tx,
       ),
     );
     const order = await sql<{ code: string }>`select code from ${sql.table(
       physical,
-    )} order by ag_position, ag_seq`.execute(db);
+    )} order by tableurdb_position, tableurdb_seq`.execute(db);
     const read: string[] = [];
     let pages = 0;
     await readAll(db, engine, ["code"], (page) => {
       pages += 1;
-      expect(page.some((row) => "ag_place" in row)).toBe(false);
+      expect(page.some((row) => "tableurdb_place" in row)).toBe(false);
       read.push(...page.map((row) => String(row.code)));
     });
     expect(pages).toBe(3);

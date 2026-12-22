@@ -5,7 +5,7 @@
  * of every event.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -140,8 +140,10 @@ describe("the change trail, read through its indexes", () => {
   });
 
   it("reads one account's events from the index by account", async () => {
+    // A page of a fifth of Bob's: for all of them at once, sorting costs
+    // the same, and the plan would say nothing of the index's order.
     const nodes = await planOfRead(() =>
-      instanceAudit(db, { userId: bob, limit: 50 }),
+      instanceAudit(db, { userId: bob, limit: 10 }),
     );
     expect(trailAccess(nodes)).toEqual({
       indexes: ["audit_events_user_recent_idx"],

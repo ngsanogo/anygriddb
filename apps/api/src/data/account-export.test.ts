@@ -1,4 +1,4 @@
-import { accountExportJobInputSchema } from "@anygriddb/core";
+import { accountExportJobInputSchema } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { accountExportInputSchema, changedFields } from "./account-export.js";
 
@@ -29,7 +29,7 @@ describe("an account's data export, its input", () => {
 describe("changedFields", () => {
   const row = {
     id: "r1",
-    ag_updated_at: "t1",
+    tableurdb_updated_at: "t1",
     title: "A",
     count: 1,
     tags: ["x"],
@@ -37,14 +37,16 @@ describe("changedFields", () => {
 
   it("names the fields whose value differs, not every field of the row", () => {
     expect(
-      changedFields(row, { ...row, ag_updated_at: "t2", title: "B" }),
+      changedFields(row, { ...row, tableurdb_updated_at: "t2", title: "B" }),
     ).toEqual(["title"]);
     expect(changedFields(row, { ...row, tags: ["x", "y"], count: 2 })).toEqual([
       "count",
       "tags",
     ]);
     // The row's own clock moved, and nothing a person wrote.
-    expect(changedFields(row, { ...row, ag_updated_at: "t2" })).toEqual([]);
+    expect(changedFields(row, { ...row, tableurdb_updated_at: "t2" })).toEqual(
+      [],
+    );
   });
 
   it("names what a new row filled, and nothing for a row deleted", () => {

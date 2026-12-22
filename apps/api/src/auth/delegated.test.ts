@@ -1,4 +1,4 @@
-import { PERMISSIONS, rolePermissions } from "@anygriddb/core";
+import { PERMISSIONS, rolePermissions } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   accessEnd,
@@ -61,10 +61,10 @@ describe("what a token is entrusted", () => {
 
 describe("a secret and its end", () => {
   it("keeps a secret as its SHA-256, never itself", () => {
-    const hash = hashSecret("ag_example");
+    const hash = hashSecret("tdb_example");
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
     expect(hash).not.toContain("example");
-    expect(hashSecret("ag_example")).toBe(hash);
+    expect(hashSecret("tdb_example")).toBe(hash);
   });
 
   it("refuses a token with no end", () => {

@@ -6,7 +6,7 @@
  * out; support, an account manager and a person outside Administration
  * are refused.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminBench } from "./admin-bench.test-helpers.js";
 import {

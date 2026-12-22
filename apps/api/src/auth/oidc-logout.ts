@@ -4,8 +4,8 @@
  * who sent it, for which client, and that it is a logout and nothing else;
  * it ends the sessions that provider opened, and no other.
  */
-import { AppError, ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { jwtVerify, type JWTVerifyGetKey } from "jose";
 import { recordAuthEvent } from "./auth-events.js";
 import { encryptSecret } from "./crypto.js";

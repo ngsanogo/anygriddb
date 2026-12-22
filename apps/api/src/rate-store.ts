@@ -1,4 +1,4 @@
-import { answeredWithin, type Database } from "@anygriddb/db";
+import { answeredWithin, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 
 /** What a rate limit's store answers: the count so far, and when it ends. */

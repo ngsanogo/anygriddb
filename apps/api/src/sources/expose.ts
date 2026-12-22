@@ -13,9 +13,9 @@ import {
   OPTION_COLORS,
   PRIMARY_TYPES,
   type FieldType,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
 import { uniqueLabel } from "../data/relations.js";
@@ -118,7 +118,7 @@ function primaryColumn(
   );
 }
 
-/** AnyGridDB writes the column's type back exactly, and the account may update it. */
+/** TableurDB writes the column's type back exactly, and the account may update it. */
 function writable(column: SourceTable["columns"][number]): boolean {
   return column.canUpdate && !column.field.readOnly;
 }
@@ -376,7 +376,7 @@ export async function setTableWrites(
       .select(["id", "physicalName", "externalWritable", "externalInsertable"])
       .where("tableId", "=", table.id)
       .where("externalType", "is not", null)
-      // AnyGridDB's own fields are not the client's (ADR 0032).
+      // TableurDB's own fields are not the client's (ADR 0032).
       .where("externalSide", "=", false)
       .execute();
     for (const column of stored) {
@@ -486,7 +486,7 @@ export async function exposeTables(
               baseId: input.baseId,
               name: freeName(table.name, names),
               description: table.comment,
-              // Nothing of AnyGridDB is stored under this name: no DDL
+              // Nothing of TableurDB is stored under this name: no DDL
               // ever reaches the client, and this one names no table.
               physicalName: `x_${randomBytes(16).toString("hex")}`,
               storage: "external",
@@ -686,7 +686,7 @@ async function linkedWithout(
     .execute();
   const names = new Map<string, TableName & { sourceId: string }>();
   for (const field of fields) {
-    // Nobody but AnyGridDB changes the columns of a table it keeps there.
+    // Nobody but TableurDB changes the columns of a table it keeps there.
     if (isHomeTable({ storage: field.storage, physicalName: field.table })) {
       continue;
     }
@@ -798,7 +798,7 @@ async function refreshOne(
         ])
         .where("tableId", "=", table.id)
         .execute();
-      // The client's columns only: AnyGridDB's own fields live in the side
+      // The client's columns only: TableurDB's own fields live in the side
       // table (ADR 0032), not in the client's.
       const byPhysical = new Map(
         stored
@@ -844,7 +844,7 @@ async function refreshOne(
           continue;
         }
         // A table held in a source draws its own id, which nobody
-        // writes: that field stays as AnyGridDB made it.
+        // writes: that field stays as TableurDB made it.
         if (homeKey.has(column.name)) continue;
         // A field an administrator put in the trash stays there.
         if (field.deletedAt !== null) continue;

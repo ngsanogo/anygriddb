@@ -1,5 +1,5 @@
-import type { RelaxationKey } from "@anygriddb/core";
-import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
+import type { RelaxationKey } from "@tableurdb/core";
+import { Button, Loading, SkeletonRows } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

@@ -54,7 +54,7 @@ describe("table", () => {
 
 describe("main", () => {
   it("reads the totals each package wrote, and only those", async (t) => {
-    const root = await mkdtemp(join(tmpdir(), "ag-coverage-"));
+    const root = await mkdtemp(join(tmpdir(), "tableurdb-coverage-"));
     t.after(() => rm(root, { recursive: true, force: true }));
     const write = async (dir, name, summary) => {
       await mkdir(join(root, dir, "coverage/integration"), { recursive: true });

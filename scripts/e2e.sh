@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # An ephemeral Postgres for the Playwright parcours. The compose project
-# is anygriddb-e2e, so this does not stop the developer's anygriddb stack.
+# is tableurdb-e2e, so this does not stop the developer's tableurdb stack.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-export POSTGRES_USER=anygriddb
+export POSTGRES_USER=tableurdb
 # The database lasts one run, so its password does too.
 POSTGRES_PASSWORD="$(
   node -e "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))"
 )"
 export POSTGRES_PASSWORD
-export POSTGRES_DB=anygriddb
+export POSTGRES_DB=tableurdb
 AUTH_ENCRYPTION_KEY="$(
   node -e "process.stdout.write(Buffer.from('0123456789abcdef0123456789abcdef').toString('base64'))"
 )"
@@ -21,10 +21,10 @@ export DATABASE_URL="postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:
 export PUBLIC_URL="https://localhost:4010"
 # The browser is the TCP peer. Trusting loopback lets a journey set its
 # own X-Forwarded-For, so it does not share the rate-limit bucket of the
-# others. Production leaves ANYGRIDDB_TRUSTED_PROXIES empty.
-export ANYGRIDDB_TRUSTED_PROXIES="127.0.0.1,::1"
+# others. Production leaves TABLEURDB_TRUSTED_PROXIES empty.
+export TABLEURDB_TRUSTED_PROXIES="127.0.0.1,::1"
 
-compose=(docker compose -p anygriddb-e2e -f docker/compose.yml -f docker/compose.e2e.yml)
+compose=(docker compose -p tableurdb-e2e -f docker/compose.yml -f docker/compose.e2e.yml)
 
 # The journeys count the accounts they make by name: a database left by
 # the run before would hold theirs too. Each run starts on an empty one.
@@ -36,7 +36,7 @@ trap cleanup EXIT
 # The browser only, never its system packages: a CI runner already has
 # Chromium's libraries, and fetching packages ties every run to a mirror.
 # E2E_BROWSER (playwright.config.ts) runs the journeys in another one.
-pnpm --filter @anygriddb/web exec playwright install "${E2E_BROWSER:-chromium}"
+pnpm --filter @tableurdb/web exec playwright install "${E2E_BROWSER:-chromium}"
 
 "${compose[@]}" up -d db mail --wait
 
@@ -48,9 +48,9 @@ if [[ -n "${E2E_COVERAGE_DIR:-}" ]]; then
   export E2E_COVERAGE_DIR
   rm -rf "$E2E_COVERAGE_DIR"/{client-raw,server-raw,pages,client,server}
   status=0
-  pnpm --filter @anygriddb/web exec playwright test "$@" || status=$?
-  pnpm --filter @anygriddb/web exec node e2e/coverage-report.mts "$E2E_COVERAGE_DIR"
+  pnpm --filter @tableurdb/web exec playwright test "$@" || status=$?
+  pnpm --filter @tableurdb/web exec node e2e/coverage-report.mts "$E2E_COVERAGE_DIR"
   exit "$status"
 fi
 
-pnpm --filter @anygriddb/web exec playwright test
+pnpm --filter @tableurdb/web exec playwright test

@@ -5,10 +5,10 @@
  * in the sign-in trail: a guessing run over many accounts must not flood
  * anyone.
  */
-import { trimEndRun } from "@anygriddb/core";
+import { trimEndRun } from "@tableurdb/core";
 import { lockAlertRecipients } from "../alerts.js";
 import type { KeyRing } from "./key-ring.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { resolveSmtp } from "../integrations/smtp.js";
 import type { SmtpConfig } from "../mail.js";

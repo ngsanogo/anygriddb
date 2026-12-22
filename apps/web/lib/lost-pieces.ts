@@ -5,7 +5,7 @@ const ASK_AGAIN_MS = 3_000;
 /** A server that takes longer to say it is there is not there yet. */
 const ANSWER_WITHIN_MS = 5_000;
 
-const RELOADED_KEY = "ag_reloaded_for_update";
+const RELOADED_KEY = "tableurdb_reloaded_for_update";
 
 /** What this needs of the page: a test hands a stand-in. */
 export type Host = {

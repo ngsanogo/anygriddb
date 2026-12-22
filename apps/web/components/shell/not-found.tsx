@@ -1,4 +1,4 @@
-import { textLink } from "@anygriddb/ui";
+import { textLink } from "@tableurdb/ui";
 import { Link } from "@tanstack/react-router";
 import { useLingui } from "@lingui/react/macro";
 import { AuthFrame } from "../auth/auth-frame";

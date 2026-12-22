@@ -72,7 +72,7 @@ describe("a page whose words could not be loaded", () => {
     showLoadFailure(stand.root, "en", reload, stand.document);
     expect(stand.shown()).toHaveLength(1);
     expect(stand.shown()[0]?.children[0]?.textContent).toBe(
-      "AnyGridDB could not be loaded. Check your connection, then reload the page.",
+      "TableurDB could not be loaded. Check your connection, then reload the page.",
     );
     expect(reload).not.toHaveBeenCalled();
   });

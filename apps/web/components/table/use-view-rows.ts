@@ -1,4 +1,4 @@
-import { endField, rowsAcross, startField } from "@anygriddb/core";
+import { endField, rowsAcross, startField } from "@tableurdb/core";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { KeptMonths } from "../../lib/kept-places";

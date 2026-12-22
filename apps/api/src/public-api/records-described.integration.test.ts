@@ -3,7 +3,7 @@ import { keyRing } from "../auth/key-ring.js";
 /**
  * What the API answers of a record is what its OpenAPI document says: a
  * program generated from the document reads every record, a client
- * table's among them, whose rows AnyGridDB did not make.
+ * table's among them, whose rows TableurDB did not make.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -117,7 +117,7 @@ describe("a record of the API", () => {
 
   it("of a client's table", () => holds(source.tableId, 2));
 
-  it("of a table of AnyGridDB's own", async () => {
+  it("of a table of TableurDB's own", async () => {
     const table = await insertTable(source.db, source.actor, {
       baseId: source.baseId,
       name: "Own",

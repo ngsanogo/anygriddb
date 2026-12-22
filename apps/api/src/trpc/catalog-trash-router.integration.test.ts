@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { homeSchemaName } from "@anygriddb/core";
+import { homeSchemaName } from "@tableurdb/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
 import { jobRunners } from "../job-runners.js";
@@ -75,7 +75,7 @@ describe("the trash", () => {
 
   beforeAll(async () => {
     world = await baseWorld("catalog_trash", "Archive");
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     const browsers = plainBrowsers(() => world.db);
     const person = async (name: string, displayName: string) => {
       const browser = browsers();
@@ -279,7 +279,7 @@ describe("the trash", () => {
           }),
         ),
       ).toBe("access_denied");
-      // A base kept in AnyGridDB's own database owns no schema elsewhere.
+      // A base kept in TableurDB's own database owns no schema elsewhere.
       expect(
         await errorCode(
           world.owner.call().catalog.purgeTrash({

@@ -13,8 +13,8 @@ import {
   AppError,
   rewritePlaceholders,
   withExactFloats,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import mysql from "mysql2/promise";
 import pg from "pg";
 import { decryptSecret } from "../auth/crypto.js";
@@ -103,7 +103,7 @@ async function inWrite<T>(
 
 /** Unpacks a row a read returned as one JSON object (see dialect.ts). */
 function unpacked(row: Record<string, unknown>): Record<string, unknown> {
-  const packed: unknown = row.ag_row;
+  const packed: unknown = row.tableurdb_row;
   if (packed === undefined) return row;
   return withExactFloats(
     (typeof packed === "string"
@@ -137,7 +137,7 @@ type SourceRow = {
 
 /**
  * A failed connection as whoever reads the table is told of it, a visitor
- * of a shared view included: the address AnyGridDB calls from is for the
+ * of a shared view included: the address TableurDB calls from is for the
  * administrator who checks the source.
  */
 function forReader(mapped: AppError): AppError {
@@ -238,7 +238,7 @@ function postgresBackend(
     database: row.database,
     user: row.username,
     password: row.password,
-    application_name: "AnyGridDB",
+    application_name: "TableurDB",
     max: row.connectionLimit,
     idleTimeoutMillis: 60_000,
     // Both a new connection and the wait for a free one.
@@ -568,7 +568,7 @@ function transaction(
     if (step === "begin") {
       connection.beginTransaction(
         done,
-        "anygriddb",
+        "tableurdb",
         ISOLATION_LEVEL.READ_COMMITTED,
       );
     } else if (step === "commit") {

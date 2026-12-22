@@ -10,8 +10,8 @@
 import { isAdminOf, isAuditorOf, isSupportOf } from "./auth/instance-roles.js";
 import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
-import { API_SETTING_KEYS } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { API_SETTING_KEYS } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { sql } from "kysely";
 import { withAudit } from "./data/audit-context.js";
@@ -157,7 +157,7 @@ describe("the administration API", () => {
       scopes: ["settings", "accounts"],
       days: 7,
     });
-    expect(made.token).toMatch(/^aga_[A-Za-z0-9_-]{43}$/);
+    expect(made.token).toMatch(/^tdba_[A-Za-z0-9_-]{43}$/);
     expect(Date.parse(made.expiresAt)).toBeGreaterThan(
       Date.now() + 6 * 86_400_000,
     );
@@ -268,8 +268,8 @@ describe("the administration API", () => {
     const scimToken = (await createScimToken(db, adminId, "Okta")).token;
     for (const bearer of [
       null,
-      `aga_${"A".repeat(43)}`,
-      "aga_short",
+      `tdba_${"A".repeat(43)}`,
+      "tdba_short",
       dataToken,
       scimToken,
     ]) {
@@ -375,7 +375,7 @@ describe("the administration API", () => {
     expect(page.accounts[0]).toMatchObject({ isAdmin: true });
     // Never a secret: no hash, no token, nothing sealed.
     expect(JSON.stringify(page)).not.toMatch(
-      /hash|secret|ciphertext|nonce|aga_|ag_/i,
+      /hash|secret|ciphertext|nonce|tdba_|tdb_/i,
     );
     // Every order the document names answers, both ways. By last sign-in,
     // those who never signed in come first whichever way the dates go.

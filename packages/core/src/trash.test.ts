@@ -64,7 +64,7 @@ describe("trash purge job input", () => {
     expect(
       trashPurgeJobInputSchema.safeParse({
         baseId: id,
-        dropSchema: "ag01a1c9c490ed7f2cb364428dbe",
+        dropSchema: "tableurdb_01a1c9c490ed7f2cb364428dbe",
       }).success,
     ).toBe(true);
   });
@@ -76,7 +76,7 @@ describe("trash purge job input", () => {
     expect(
       trashPurgeJobInputSchema.safeParse({
         due: true,
-        dropSchema: "ag01a1c9c490ed7f2cb364428dbe",
+        dropSchema: "tableurdb_01a1c9c490ed7f2cb364428dbe",
       }).success,
     ).toBe(false);
     expect(trashPurgeJobInputSchema.safeParse({}).success).toBe(false);

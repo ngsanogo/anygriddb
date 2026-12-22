@@ -7,7 +7,7 @@
  */
 import { holdersOf } from "../data/attributions.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import { soleOwnerBases } from "../data/base-owners.js";

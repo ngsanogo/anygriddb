@@ -1,4 +1,4 @@
-import { isWritableType } from "@anygriddb/core";
+import { isWritableType } from "@tableurdb/core";
 import type { CatalogColumn } from "../../lib/types";
 
 /**

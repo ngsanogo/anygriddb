@@ -38,13 +38,13 @@ describe("working folders left by a process", () => {
 
   it("removes those of a process that is gone, whatever their age", async () => {
     const pid = await ended();
-    const gone = join(root, `anygriddb-import-${String(pid)}.0a1b2c3d-x1`);
+    const gone = join(root, `tableurdb-import-${String(pid)}.0a1b2c3d-x1`);
     // A version before this one left folders without a mark.
-    const unmarked = join(root, "anygriddb-parse-AbC123");
+    const unmarked = join(root, "tableurdb-parse-AbC123");
     // The process's id again, after a restart: another word.
     const restarted = join(
       root,
-      `anygriddb-export-${String(process.pid)}.ffffffff-x2`,
+      `tableurdb-export-${String(process.pid)}.ffffffff-x2`,
     );
     for (const path of [gone, unmarked, restarted]) {
       await mkdir(path);
@@ -60,7 +60,7 @@ describe("working folders left by a process", () => {
     // The test's runner is a process that runs.
     const beside = join(
       root,
-      `anygriddb-upload-${String(process.ppid)}.0a1b2c3d-x3`,
+      `tableurdb-upload-${String(process.ppid)}.0a1b2c3d-x3`,
     );
     const other = join(root, "someone-else");
     for (const path of [beside, other]) await mkdir(path);

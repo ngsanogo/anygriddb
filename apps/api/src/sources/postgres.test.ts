@@ -122,7 +122,7 @@ async function pooler(superuser: boolean) {
     host: "127.0.0.1",
     port: (listening.address() as AddressInfo).port,
     database: "erp",
-    username: "anygriddb",
+    username: "tableurdb",
     password: "made-up",
     tlsCa: null,
     allowPlaintext: true,

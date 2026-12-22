@@ -19,9 +19,9 @@ import {
   type ViewConfig,
   withRequiredFormFields,
   takingOut,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { granted } from "../access/declaration.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { reachOf } from "../auth/access.js";
 import { readerEngine } from "./acl.js";
 import { liveTable } from "./live.js";
@@ -147,7 +147,7 @@ type OpenedShare = Awaited<ReturnType<typeof openShare>>;
 
 /**
  * Whether a file may be sent to `field` through this link: a form of a
- * table AnyGridDB stores, open and within the time it takes answers,
+ * table TableurDB stores, open and within the time it takes answers,
  * showing that attachment field, which its creator may write.
  */
 export function acceptsFormFile(opened: OpenedShare, field: string): boolean {

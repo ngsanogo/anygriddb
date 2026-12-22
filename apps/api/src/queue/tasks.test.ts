@@ -1,4 +1,4 @@
-import type { RowEvent } from "@anygriddb/core";
+import type { RowEvent } from "@tableurdb/core";
 import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";

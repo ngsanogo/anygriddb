@@ -179,7 +179,7 @@ test("a wrong code of the authenticator is said wrong, and a sign-in left too lo
   expect(await accessibilityViolations(page)).toEqual([]);
 
   // The browser drops the second step's cookie when its time is up.
-  await page.context().clearCookies({ name: "__Host-ag_mfa" });
+  await page.context().clearCookies({ name: "__Host-tableurdb_mfa" });
   await code.fill(nextTotp(secret));
   await page.getByRole("button", { name: "Verify", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText(
@@ -409,7 +409,7 @@ test("a page left open asks on its own and keeps no session", async ({
     );
     const reread = page.waitForResponse(/\/trpc\/[^?]*rows\.read/);
     const added = await page.request.post("/trpc/rows.insertMany", {
-      headers: { "x-anygriddb-unattended": "1" },
+      headers: { "x-tableurdb-unattended": "1" },
       data: { tableId, rows: [{ name: "From elsewhere" }] },
     });
     expect(added.ok()).toBe(true);

@@ -4,7 +4,7 @@
  * and a reader's rules on C hold two links away as they do one.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
 import { createTestDatabase } from "../test-database.js";

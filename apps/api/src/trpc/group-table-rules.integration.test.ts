@@ -5,7 +5,7 @@
  * a rule that would narrow nothing is refused.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiToken } from "../auth/tokens.js";
 import { createMadeRole } from "../data/made-roles.js";

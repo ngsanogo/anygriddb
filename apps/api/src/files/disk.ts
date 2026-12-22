@@ -20,7 +20,7 @@ import {
   type KeyFolder,
   type StoredFile,
 } from "./store.js";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 
 const TYPE_SUFFIX = ".type";
 const TEMP_MARK = ".tmp-";
@@ -28,7 +28,7 @@ const TEMP_MARK = ".tmp-";
 /**
  * Keeps the folder from ever being empty. Podman gives an empty volume to
  * the user of whichever container mounts it next: one made by a backup or
- * a restore, which run as root, would leave AnyGridDB a folder it cannot
+ * a restore, which run as root, would leave TableurDB a folder it cannot
  * write to.
  */
 const KEPT = ".keep";

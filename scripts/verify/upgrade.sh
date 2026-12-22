@@ -10,19 +10,22 @@
 #
 #   scripts/verify/upgrade.sh 0.21.2 0.21.1 0.21.0
 #
-# VERIFY_IMAGE names the candidate (anygriddb:local), VERIFY_PROJECT the
-# prefix of the stacks' projects (anygriddb-verify), VERIFY_PORT their
+# VERIFY_IMAGE names the candidate (tableurdb:local), VERIFY_PROJECT the
+# prefix of the stacks' projects (tableurdb-verify), VERIFY_PORT their
 # port. VERIFY_VERSION is the version the candidate must report
 # (package.json's by default), VERIFY_COMMIT the commit, when it is set.
+# VERIFY_REPOSITORY is where the releases are (tableurdb/tableurdb).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 here="$root/scripts/verify"
-candidate="${VERIFY_IMAGE:-anygriddb:local}"
-prefix="${VERIFY_PROJECT:-anygriddb-verify}"
+candidate="${VERIFY_IMAGE:-tableurdb:local}"
+prefix="${VERIFY_PROJECT:-tableurdb-verify}"
 expected="${VERIFY_VERSION:-$(sed -n 's/^  "version": *"\([^"]*\)".*/\1/p' "$root/package.json" | head -n 1)}"
-repository="https://github.com/ngsanogo/anygriddb"
-files="https://raw.githubusercontent.com/ngsanogo/anygriddb"
+# The repository the releases are read from.
+slug="${VERIFY_REPOSITORY:-tableurdb/tableurdb}"
+repository="https://github.com/$slug"
+files="https://raw.githubusercontent.com/$slug"
 
 if [[ "$#" -eq 0 ]]; then
   echo "usage: scripts/verify/upgrade.sh <version>…" >&2
@@ -51,9 +54,9 @@ upgrade() {
   "${fetch[@]}" -o "$release/compose.s3.yml" "$files/v$version/docker/compose.s3.yml"
   "${fetch[@]}" -o "$release/image-pin.env" "$repository/releases/download/v$version/image-pin.env"
   local image digest
-  image="$(sed -n 's/^ANYGRIDDB_IMAGE=//p' "$release/image-pin.env")"
-  digest="$(sed -n 's/^ANYGRIDDB_DIGEST=//p' "$release/image-pin.env")"
-  if ! [[ "$image" == "ghcr.io/ngsanogo/anygriddb:$version" && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+  image="$(sed -n 's/^TABLEURDB_IMAGE=//p' "$release/image-pin.env")"
+  digest="$(sed -n 's/^TABLEURDB_DIGEST=//p' "$release/image-pin.env")"
+  if ! [[ "$image" == "ghcr.io/tableurdb/tableurdb:$version" && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     echo "The pin of $version names no image of this project." >&2
     return 1
   fi
@@ -62,7 +65,7 @@ upgrade() {
   VERIFY_IMAGE="$image@$digest" VERIFY_DOCKER="$release" "$here/stack.sh" up
   eval "$("$here/stack.sh" env)"
   local old_reported
-  old_reported="$(VERIFY_DOCKER="$release" "$here/stack.sh" compose exec -T app anygriddb version)"
+  old_reported="$(VERIFY_DOCKER="$release" "$here/stack.sh" cli version)"
   echo "$old_reported"
   NODE_EXTRA_CA_CERTS="$VERIFY_CA" node "$here/fixture.mjs" snapshot >"$dir/before.json"
   VERIFY_DOCKER="$release" "$here/stack.sh" stop
@@ -72,9 +75,9 @@ upgrade() {
   curl --fail --silent --show-error --cacert "$VERIFY_CA" "$VERIFY_URL/ready"
   echo
   local reported
-  reported="$("$here/stack.sh" compose exec -T app anygriddb version)"
+  reported="$("$here/stack.sh" cli version)"
   echo "$reported"
-  if ! grep -Fq "AnyGridDB $expected " <<<"$reported"; then
+  if ! grep -Fq "TableurDB $expected " <<<"$reported"; then
     echo "The candidate reports another version than $expected." >&2
     return 1
   fi

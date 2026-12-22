@@ -32,7 +32,7 @@ first.
   "Discard your changes?".
 - **A page opened while the server is away keeps the app.** During a restart
   or an upgrade, a link to a page not opened before put the browser's own
-  error page in place of AnyGridDB. The app stays, the page says that the
+  error page in place of TableurDB. The app stays, the page says that the
   server does not answer, and opens by itself once it is back; whoever went
   elsewhere meanwhile is left there.
 - **A page comes back with the server.** What could not be read during a
@@ -59,10 +59,39 @@ first.
   pressed lost its text without a word. It is saved, as it is by a click
   elsewhere.
 
-## 0.31.4 - 2026-12-22
+## 0.32.0 - 2026-12-22
 
-**Nothing to do before upgrading.** This release holds all of 0.31.3,
-which was never published: read its section below too.
+**AnyGridDB is now TableurDB, and this version begins anew.** Same product,
+same licence, another name, everywhere.
+
+**There is no upgrade from 0.31 or before.** This version refuses a database
+made by an earlier one, and changes nothing in it: that instance goes on with
+its own version. To move, install TableurDB beside it and
+[bring each base over in a file](docs/operations.md#update-tableurdb): its
+tables, rows, views, dashboards and files. Accounts, automations and the
+change trail are not carried over.
+
+**For whoever sets an instance up**, against 0.31:
+
+- **The image** is `ghcr.io/tableurdb/tableurdb`, the archive
+  `tableurdb.tar.gz`, the command `tableurdb`, and the Compose project
+  `tableurdb`. `image-pin.env` gives `TABLEURDB_VERSION`, `TABLEURDB_IMAGE`
+  and `TABLEURDB_DIGEST`.
+- **The settings** are `TABLEURDB_TRUSTED_PROXIES`,
+  `TABLEURDB_PROXY_ALLOW_PLAINTEXT`, `TABLEURDB_SOURCES_ALLOWED_HOSTS`,
+  `TABLEURDB_SOURCES_ALLOW_PLAINTEXT`, `TABLEURDB_ACCEPT_UPGRADE` and
+  `TABLEURDB_DEMO_PORT`.
+- **Metrics** begin with `tableurdb_`, and `source` is `tableurdb` in what the
+  collectors receive.
+- **Tokens** begin with `tdb_` (API), `tdba_` (administration API) and
+  `tdbscim_` (SCIM); `tdbcal_` and `tdbhook_` in the addresses of a calendar
+  and of an automation.
+- **The n8n node** is a package of the new name.
+- **In a client's database**, a base held in a source has a schema that begins
+  with `tableurdb_`: on MySQL and MariaDB, the
+  [grant](docs/sources.md#a-base-held-in-a-source) names it.
+
+This version also holds all of 0.31.3 below, which was never published.
 
 ### Added
 
@@ -100,6 +129,20 @@ which was never published: read its section below too.
   past that its run fails as `too_many_notified`, and its author is told.
   Where no row starts the run (a schedule, a webhook), such an action is
   refused outside a loop. In the API, the action's `columns`.
+
+### Changed
+
+- **A base's file** is `.tableurdb.json` or `.tableurdb.zip`, and its kind
+  `tableurdb.base`. One of 0.31 or before is read once its kind is renamed.
+- **An automation's calls** name it in `x-tableurdb-automation`.
+
+### Removed
+
+- **The headers of outbound calls from before 0.29.0**: `x-anygrid-signature`,
+  `x-anygriddb-signature`, `x-anygrid-event`, `x-anygrid-delivery` and
+  `x-anygrid-automation` (ADR 0207). Verify `webhook-signature`; the event and
+  the delivery are in the body, as `event` and `id`.
+- **`scripts/upgrade-postgres.sh`**: the stack starts on PostgreSQL 18.
 
 ### Fixed
 
@@ -166,7 +209,7 @@ which was never published: read its section below too.
 - **A restore in place says what it left.** When the restore script, run
   with `--in-place`, had replaced all the data and only the start failed
   after it, it said the data was partly replaced. It now says that the
-  data is the backup's, whole, and how to start AnyGridDB on it.
+  data is the backup's, whole, and how to start TableurDB on it.
 - **A base's members: each list of roles says whose it is.** A screen
   reader heard "Role" for every one of them; it now hears the person's
   name.
@@ -182,7 +225,7 @@ which was never published: read its section below too.
 ## 0.31.3 - 2026-12-22
 
 Tagged and never published: the trial of its image met a restore that gave
-up on a busy machine, corrected in 0.31.4, which holds everything below.
+up on a busy machine, corrected in 0.32.0, which holds everything below.
 
 ### Added
 

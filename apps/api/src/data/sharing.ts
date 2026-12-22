@@ -11,8 +11,8 @@ import {
   roleFor,
   storedEmbedOrigins,
   ceilingOf,
-} from "@anygriddb/core";
-import type { Database, TableRow, ViewRow } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, TableRow, ViewRow } from "@tableurdb/db";
 import { sql } from "kysely";
 import { hashPassword, verifyPassword } from "../auth/argon2.js";
 import { accessEnd } from "../auth/delegated.js";

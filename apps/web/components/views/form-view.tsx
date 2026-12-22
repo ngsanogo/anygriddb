@@ -5,7 +5,7 @@ import {
   misplacedConditionFields,
   visibleFormFields,
   withRequiredFormFields,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -21,7 +21,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import {
   ChevronDown,
   ChevronUp,

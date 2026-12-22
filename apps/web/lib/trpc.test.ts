@@ -1,4 +1,4 @@
-import { UNATTENDED_HEADER } from "@anygriddb/core";
+import { UNATTENDED_HEADER } from "@tableurdb/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { attendance } from "./attendance";
 import {

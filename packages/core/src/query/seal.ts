@@ -1,7 +1,7 @@
 /**
  * What locking a client's row seals (ADR 0033). It seals every field the
  * row stores: the client's columns, a link as the key it holds, and
- * AnyGridDB's own fields. Formulas, lookups, and rollups follow other
+ * TableurDB's own fields. Formulas, lookups, and rollups follow other
  * rows and stay out. The canonical form puts names in order and writes
  * numbers canonical, and its SHA-256 is the row's fingerprint.
  *
@@ -27,7 +27,7 @@ export type SealFormat = 1 | 2 | 3;
 function sealedText(value: string): unknown {
   return value.includes("\u0000")
     ? {
-        ag_hex: Array.from(new TextEncoder().encode(value), (byte) =>
+        tableurdb_hex: Array.from(new TextEncoder().encode(value), (byte) =>
           byte.toString(16).padStart(2, "0"),
         ).join(""),
       }
@@ -76,9 +76,9 @@ export function sealValue(
 /** A sealed value as a person reads it: the text or the error it stands for. */
 export function shownSealValue(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const { ag_error: error, ag_hex: hex } = value as {
-    ag_error?: unknown;
-    ag_hex?: unknown;
+  const { tableurdb_error: error, tableurdb_hex: hex } = value as {
+    tableurdb_error?: unknown;
+    tableurdb_hex?: unknown;
   };
   if (typeof error === "string") return error;
   if (typeof hex !== "string") return value;
@@ -107,7 +107,7 @@ export function sealRow(
     // A value its field cannot hold reads empty: what it says is sealed.
     const held =
       format >= 2 && value === null ? rowError(row, column.name) : null;
-    sealed[column.name] = held === null ? value : { ag_error: held };
+    sealed[column.name] = held === null ? value : { tableurdb_error: held };
   }
   return sealed;
 }
@@ -122,7 +122,7 @@ export function sealText(values: Readonly<Record<string, unknown>>): string {
 
 /**
  * The sealed fields whose value moved: compared on the fields both sides
- * know, as a field removed from AnyGridDB after the lock is not the row's.
+ * know, as a field removed from TableurDB after the lock is not the row's.
  */
 export function sealDrift(
   sealed: Readonly<Record<string, unknown>>,

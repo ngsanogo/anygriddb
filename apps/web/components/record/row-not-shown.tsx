@@ -1,5 +1,5 @@
-import { plainMentions } from "@anygriddb/core";
-import { Button, Loading } from "@anygriddb/ui";
+import { plainMentions } from "@tableurdb/core";
+import { Button, Loading } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useCopy } from "../../lib/clipboard";
 import type { RowApart } from "../grid/use-rows";

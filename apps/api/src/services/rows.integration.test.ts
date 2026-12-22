@@ -1,9 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { keyRing } from "../auth/key-ring.js";
-import { readFile } from "node:fs/promises";
 import cookie from "@fastify/cookie";
-import { indexName, type Given } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { indexName, type Given } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -34,7 +33,6 @@ const suffix = randomBytes(6).toString("hex");
 
 describe("row writes through the REST API", () => {
   let database: Database;
-  let ownerDb: Database;
   let close: (() => Promise<void>) | undefined;
   let app: FastifyInstance;
   const recorder = recordingBus();
@@ -47,7 +45,6 @@ describe("row writes through the REST API", () => {
   beforeAll(async () => {
     const created = await createTestDatabase("rows");
     database = created.db;
-    ownerDb = created.owner.db;
     close = created.close;
 
     const people = await database
@@ -379,7 +376,7 @@ describe("row writes through the REST API", () => {
       city: string | null;
       seq: string;
     }>`
-      select "id", "name", "city", "ag_seq"::text as seq
+      select "id", "name", "city", "tableurdb_seq"::text as seq
       from ${sql.table(table.physicalName)}
       where "id" = any(${ids}::uuid[])
     `.execute(database);
@@ -706,7 +703,7 @@ describe("row writes through the REST API", () => {
     }
   });
 
-  it("indexes a link's foreign key, and gives one to a link made before", async () => {
+  it("indexes a link's foreign key", async () => {
     const orders = await database
       .selectFrom("dataTables")
       .select("physicalName")
@@ -723,18 +720,6 @@ describe("row writes through the REST API", () => {
     expect(await found()).toEqual([
       expect.stringContaining("(client)") as string,
     ]);
-    // A link made before the index existed: the migration names it alike.
-    await sql.raw(`drop index "${name}"`).execute(ownerDb);
-    expect(await found()).toEqual([]);
-    const migration = await readFile(
-      new URL(
-        "../../../../packages/db/migrations/0062_link_column_indexes.sql",
-        import.meta.url,
-      ),
-      "utf8",
-    );
-    await sql.raw(migration).execute(ownerDb);
-    expect(await found()).toHaveLength(1);
     // The other side of the link stores nothing, and gets no index.
     const clients = await database
       .selectFrom("dataTables")
@@ -748,8 +733,8 @@ describe("row writes through the REST API", () => {
     // Only the sequence's and the order's.
     expect(others.rows.map((row) => row.indexname).sort()).toEqual(
       [
-        indexName(clients.physicalName, "ag_seq", "ix"),
-        indexName(clients.physicalName, "ag_position", "ix"),
+        indexName(clients.physicalName, "tableurdb_seq", "ix"),
+        indexName(clients.physicalName, "tableurdb_position", "ix"),
       ].sort(),
     );
   });

@@ -4,7 +4,7 @@
  * over verified TLS by default, or without TLS when that source opts in.
  * The password is written, never shown again.
  */
-import { ownValue } from "@anygriddb/core";
+import { ownValue } from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -23,7 +23,7 @@ import {
   SkeletonRows,
   Spinner,
   TableScroll,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {
@@ -151,7 +151,7 @@ export function SourcesTab() {
           className="flex items-center gap-2 rounded-md border border-danger/40 bg-danger/10 p-2 text-sm"
         >
           <ShieldAlert className="h-4 w-4 text-danger" aria-hidden />
-          {t`ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only.`}
+          {t`TABLEURDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only.`}
         </p>
       ) : null}
       {!settings.data.allowPlaintext && plaintextSources.length > 0 ? (
@@ -181,12 +181,12 @@ export function SourcesTab() {
             aria-hidden
           />
           <span>
-            {t`No host is allowed: the operator sets ANYGRIDDB_SOURCES_ALLOWED_HOSTS. New sources cannot be added. Live tables and bases held in a source cannot reach the client; synced tables keep their last copy until the host is allowed again.`}
+            {t`No host is allowed: the operator sets TABLEURDB_SOURCES_ALLOWED_HOSTS. New sources cannot be added. Live tables and bases held in a source cannot reach the client; synced tables keep their last copy until the host is allowed again.`}
           </span>
         </p>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {t`Allowed hosts, set by ANYGRIDDB_SOURCES_ALLOWED_HOSTS: ${{ hosts: allowed.join(", ") }}`}
+          {t`Allowed hosts, set by TABLEURDB_SOURCES_ALLOWED_HOSTS: ${{ hosts: allowed.join(", ") }}`}
         </p>
       )}
       {impact && impact.sources > 0 ? (
@@ -438,7 +438,7 @@ export function SourcesTab() {
         onOpenChange={(open) => !open && setRemoving(null)}
         danger
         title={t`Delete the source ${{ name: removing?.name ?? "" }}?`}
-        description={t`AnyGridDB forgets this source and its password. The client's database is not touched.`}
+        description={t`TableurDB forgets this source and its password. The client's database is not touched.`}
         confirmLabel={t`Delete`}
         onConfirm={async () => {
           if (!removing) return;
@@ -452,7 +452,7 @@ export function SourcesTab() {
 
 /**
  * Reads again where a source's tables stand once one changed, and the bases
- * they show in: from AnyGridDB's own database, so that a box ticked here
+ * they show in: from TableurDB's own database, so that a box ticked here
  * asks nothing more of the client's.
  */
 function useSourceReread(sourceId: string): () => Promise<unknown> {
@@ -850,7 +850,7 @@ const CHANGED = /(updated|modified|changed|modif|last_update|maj|edited)/i;
 
 /**
  * Where the table is read (ADR 0034): live in the client's database, or
- * from a copy in AnyGridDB refreshed every few minutes, for a DBA who
+ * from a copy in TableurDB refreshed every few minutes, for a DBA who
  * refuses live queries. What the last refresh did shows.
  */
 function TableSync(props: {
@@ -920,7 +920,7 @@ function TableSync(props: {
         }
       >
         <option value="live">{t`Live in the client's database`}</option>
-        <option value="copy">{t`Copy in AnyGridDB`}</option>
+        <option value="copy">{t`Copy in TableurDB`}</option>
       </Select>
       {sync ? (
         <>
@@ -1037,7 +1037,7 @@ function TableSync(props: {
               ? t`No column of this table tells when a row changes (a date and time set on every change, or a rowversion): keep the full copy.`
               : mode === "incremental"
                 ? t`Incremental upserts rows that moved since the last pass; a full reconcile (deletes included) runs every ${{ count: sync.fullEvery }} refreshes.`
-                : t`The table is read from its copy: it can no longer be changed in AnyGridDB, and its changes arrive with each refresh, deletes included.`}
+                : t`The table is read from its copy: it can no longer be changed in TableurDB, and its changes arrive with each refresh, deletes included.`}
           </p>
         </>
       ) : null}

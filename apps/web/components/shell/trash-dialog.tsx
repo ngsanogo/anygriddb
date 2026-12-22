@@ -6,7 +6,7 @@ import {
   Loading,
   SkeletonRows,
   Spinner,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { RotateCcw, Sheet, Table2, Trash2 } from "lucide-react";
 import { useState } from "react";

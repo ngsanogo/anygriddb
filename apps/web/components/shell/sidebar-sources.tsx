@@ -1,4 +1,4 @@
-import { cn, Tooltip } from "@anygriddb/ui";
+import { cn, Tooltip } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Link, useParams } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight, Table2 } from "lucide-react";

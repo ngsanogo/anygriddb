@@ -886,10 +886,10 @@ describe("snapshot job inputs", () => {
 describe("snapshotFilename", () => {
   it("keeps a readable ascii name", () => {
     expect(snapshotFilename("Clients & Prospects")).toBe(
-      "Clients_Prospects.anygriddb.json",
+      "Clients_Prospects.tableurdb.json",
     );
-    expect(snapshotFilename("!!!")).toBe("base.anygriddb.json");
-    expect(snapshotFilename("Clients", true)).toBe("Clients.anygriddb.zip");
+    expect(snapshotFilename("!!!")).toBe("base.tableurdb.json");
+    expect(snapshotFilename("Clients", true)).toBe("Clients.tableurdb.zip");
   });
 });
 
@@ -1199,10 +1199,10 @@ describe("an archive's entries and a copy's choices", () => {
   });
 
   it("writes a name's accented letters plain in a file's name", () => {
-    expect(snapshotFilename("Café Élan")).toBe("Cafe_Elan.anygriddb.json");
-    expect(snapshotFilename("Réunion")).toBe("Reunion.anygriddb.json");
+    expect(snapshotFilename("Café Élan")).toBe("Cafe_Elan.tableurdb.json");
+    expect(snapshotFilename("Réunion")).toBe("Reunion.tableurdb.json");
     expect(snapshotFilename("b".repeat(100))).toBe(
-      `${"b".repeat(80)}.anygriddb.json`,
+      `${"b".repeat(80)}.tableurdb.json`,
     );
   });
 });

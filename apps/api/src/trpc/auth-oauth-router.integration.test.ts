@@ -5,7 +5,7 @@
  * application no more than was consented.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
@@ -154,7 +154,7 @@ describe("an application's consent", () => {
 
   it("names no client unknown or revoked, and none to someone not signed in", async () => {
     expect(
-      await viewer.call().auth.oauthClient({ clientId: "agc_not_a_client" }),
+      await viewer.call().auth.oauthClient({ clientId: "tdbc_not_a_client" }),
     ).toBeNull();
     const old = await registerOauthClient(db, ownerId, {
       name: "Old bridge",
@@ -293,7 +293,7 @@ describe("an application's consent", () => {
     const before = await codesOf(viewerId);
     for (const wrong of [
       { redirectUri: "http://127.0.0.1:9999/elsewhere" },
-      { clientId: "agc_not_a_client" },
+      { clientId: "tdbc_not_a_client" },
       // Long enough for the schema, and no S256 challenge.
       { codeChallenge: "!".repeat(43) },
     ]) {

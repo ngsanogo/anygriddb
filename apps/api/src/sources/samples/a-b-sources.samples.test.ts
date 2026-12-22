@@ -2,7 +2,7 @@
  * Suites A–B: source connection, introspection, expose, FK links, types.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { loadEngine } from "../../data/engine.js";
 import { readPage } from "../../data/rows.js";
 import { createSource } from "../sources.js";
@@ -99,7 +99,7 @@ describe("samples A–B sources and introspection", () => {
     const endpoint = world.endpoints.find((e) => e.engine === "postgres");
     if (!endpoint) return;
     // Against the control Postgres admin when not using lab, or lab postgres user.
-    const adminUrl = process.env.ANYGRIDDB_LAB_HOST
+    const adminUrl = process.env.TABLEURDB_LAB_HOST
       ? null
       : // In Testcontainers mode the control admin is a superuser.
         endpoint;

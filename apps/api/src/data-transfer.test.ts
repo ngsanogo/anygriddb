@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { EngineColumn, ExportFormat } from "@anygriddb/core";
+import type { EngineColumn, ExportFormat } from "@tableurdb/core";
 import ExcelJS from "exceljs";
 import { afterAll, describe, expect, it } from "vitest";
 import {
@@ -128,7 +128,7 @@ describe("exportWriter", () => {
   ] as unknown as RowRecord[];
   const people = new Map([["u1", "Inès"]]);
   const columns = [name, when, owner, client];
-  const folder = mkdtemp(join(tmpdir(), "anygriddb-export-test-"));
+  const folder = mkdtemp(join(tmpdir(), "tableurdb-export-test-"));
   afterAll(async () => {
     await rm(await folder, { recursive: true, force: true });
   });

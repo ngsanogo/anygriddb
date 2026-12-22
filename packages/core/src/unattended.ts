@@ -3,4 +3,4 @@
  * read again by itself, or because someone else changed something. The
  * call is answered as any other, and the session's idle time runs on.
  */
-export const UNATTENDED_HEADER = "x-anygriddb-unattended";
+export const UNATTENDED_HEADER = "x-tableurdb-unattended";

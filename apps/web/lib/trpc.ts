@@ -1,4 +1,4 @@
-import { ceilingOf, UNATTENDED_HEADER } from "@anygriddb/core";
+import { ceilingOf, UNATTENDED_HEADER } from "@tableurdb/core";
 import { i18n } from "@lingui/core";
 import {
   createTRPCClient,
@@ -12,7 +12,7 @@ import {
   createTRPCContext,
   createTRPCOptionsProxy,
 } from "@trpc/tanstack-react-query";
-import type { AppRouter } from "@anygriddb/api/router";
+import type { AppRouter } from "@tableurdb/api/router";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { attendance } from "./attendance";
 import {

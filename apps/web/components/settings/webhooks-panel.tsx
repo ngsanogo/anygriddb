@@ -12,7 +12,7 @@ import {
   TableScroll,
   textLink,
   Tooltip,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";

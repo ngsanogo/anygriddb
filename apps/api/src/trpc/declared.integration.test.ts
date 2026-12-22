@@ -7,8 +7,8 @@
  * without what it declares.
  */
 import { randomBytes } from "node:crypto";
-import { JOB_KINDS } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { JOB_KINDS } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   declarationSchema,

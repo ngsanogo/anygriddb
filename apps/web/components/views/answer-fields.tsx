@@ -1,5 +1,5 @@
-import { ownValue } from "@anygriddb/core";
-import { Button } from "@anygriddb/ui";
+import { ownValue } from "@tableurdb/core";
+import { Button } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { CheckCircle2 } from "lucide-react";
 import type { ReactNode } from "react";

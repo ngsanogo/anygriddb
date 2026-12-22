@@ -12,8 +12,8 @@ import {
   roleGrants,
   type Binding,
   type Permission,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { otherAccount } from "../admin-control.js";
 import { tellOwners, type AccessNoticeDeps } from "./emergency-access.js";

@@ -1,4 +1,4 @@
-import { Avatar, Button, Select, Tooltip } from "@anygriddb/ui";
+import { Avatar, Button, Select, Tooltip } from "@tableurdb/ui";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";

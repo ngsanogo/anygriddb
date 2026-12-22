@@ -1,6 +1,6 @@
 # Accessibility
 
-AnyGridDB aims to be usable by everyone, including people who use a keyboard
+TableurDB aims to be usable by everyone, including people who use a keyboard
 only or assistive technology. Accessibility is part of how the interface is
 built ([ADR 0012](docs/adr/0012-react-aria-and-dom-grid.md)), not an optional
 layer.
@@ -73,7 +73,7 @@ Workarounds and fixes belong in issues labelled `accessibility`.
 
 ## Reporting a barrier
 
-1. Open an issue with the [accessibility template](https://github.com/ngsanogo/anygriddb/issues/new?template=accessibility.yml).
+1. Open an issue with the [accessibility template](https://github.com/tableurdb/tableurdb/issues/new?template=accessibility.yml).
 2. Include, when you can: what you tried to do, what happened, steps, OS,
    browser, assistive technology and versions, and how severe it felt
    (blocks a core task / hard with a workaround / annoying / minor).

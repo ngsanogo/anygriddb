@@ -1,5 +1,5 @@
 {
-  "name": "@anygriddb/web",
+  "name": "@tableurdb/web",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
@@ -19,9 +19,9 @@
     "test:e2e": "bash ../../scripts/e2e.sh"
   },
   "dependencies": {
-    "@anygriddb/api": "workspace:*",
-    "@anygriddb/core": "workspace:*",
-    "@anygriddb/ui": "workspace:*",
+    "@tableurdb/api": "workspace:*",
+    "@tableurdb/core": "workspace:*",
+    "@tableurdb/ui": "workspace:*",
     "@codemirror/autocomplete": "6.20.4",
     "@codemirror/commands": "6.11.2",
     "@codemirror/lang-javascript": "6.2.5",
@@ -48,7 +48,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@anygriddb/tsconfig": "workspace:*",
+    "@tableurdb/tsconfig": "workspace:*",
     "@axe-core/playwright": "4.14.1",
     "@babel/core": "8.1.7",
     "@bcoe/v8-coverage": "1.0.2",

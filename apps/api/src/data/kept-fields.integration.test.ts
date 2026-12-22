@@ -1,6 +1,6 @@
 /**
  * A field kept beside a client's rows (ADR 0046) is filtered as any other:
- * the same values written in one of AnyGridDB's own tables and kept as a
+ * the same values written in one of TableurDB's own tables and kept as a
  * client row's, every operator of every type must choose the same rows.
  */
 import {
@@ -11,8 +11,8 @@ import {
   type FilterOperator,
   type FilterValue,
   storedValueKind,
-} from "@anygriddb/core";
-import { runStatement } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { runStatement } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseWorld, type BaseWorld } from "../trpc/base-world.test-helpers.js";
 import { loadEngine } from "./engine.js";

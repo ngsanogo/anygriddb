@@ -5,8 +5,8 @@
  * one code a minute and five an hour at most.
  */
 import { randomInt, timingSafeEqual } from "node:crypto";
-import { AppError, ceilingOf } from "@anygriddb/core";
-import type { Database, EmailOtpPurpose } from "@anygriddb/db";
+import { AppError, ceilingOf } from "@tableurdb/core";
+import type { Database, EmailOtpPurpose } from "@tableurdb/db";
 import { sign, signatures, type KeyRing } from "./key-ring.js";
 
 export const EMAIL_OTP_TTL_MS = ceilingOf("protocol.email_code_ms");

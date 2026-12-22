@@ -33,5 +33,5 @@ export function backupCodesFile(
   instance: string,
   issuedOn: string,
 ): string {
-  return [`AnyGridDB — ${instance}`, issuedOn, "", ...codes, ""].join("\n");
+  return [`TableurDB — ${instance}`, issuedOn, "", ...codes, ""].join("\n");
 }

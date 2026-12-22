@@ -3,14 +3,14 @@ import {
   sameDocument,
   type FilterGroup,
   type OptionColor,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Button,
   Dialog,
   DialogContent,
   DialogDraft,
   DialogFooter,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useLingui } from "@lingui/react/macro";

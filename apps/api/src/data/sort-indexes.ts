@@ -1,11 +1,11 @@
 /**
- * The indexes a view's sort is read by (ADR 0195): for each AnyGridDB table,
+ * The indexes a view's sort is read by (ADR 0195): for each TableurDB table,
  * one per field and direction that one of its live views orders its rows by
  * first, so that a page of the view is read in the index's order instead of
  * sorting the whole table at every page. The task `sort_indexes` keeps them
  * in step with the views through the owner's functions, on tables small
  * enough to wait while one is built; the tables' owner builds the others
- * beside the writes, at the start or with `anygriddb database indexes`.
+ * beside the writes, at the start or with `tableurdb database indexes`.
  */
 import {
   buildDropIndexConcurrently,
@@ -22,14 +22,14 @@ import {
   sortIndexOf,
   type RowSort,
   type SortIndex,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   type Database,
   type Executor,
   KEEP_ALIVE,
   runStatement,
   SESSION_OPTIONS,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import { sql } from "kysely";
 import pg from "pg";
 import { addJob, TASKS, type SqlExecutor } from "../queue/jobs.js";
@@ -48,7 +48,7 @@ export const MAX_SORT_INDEXES = ceilingOf("view.sort_indexes");
 const INLINE_BYTES = 64 * 1024 * 1024;
 
 /** One run at a time, the owner's build included: neither drops what the other builds. */
-const LOCK = "anygriddb.sort_indexes";
+const LOCK = "tableurdb.sort_indexes";
 
 /** A burst of changes to a table's views makes one run, this long after the last. */
 const SETTLE_MS = 5_000;
@@ -374,7 +374,7 @@ export async function buildSortIndexes(
   if (plans.length === 0) return;
   const client = new pg.Client({
     connectionString,
-    application_name: "anygriddb-sort-indexes",
+    application_name: "tableurdb-sort-indexes",
     options: SESSION_OPTIONS,
     connectionTimeoutMillis: CONNECT_MS,
     statement_timeout: BUILD_MS,

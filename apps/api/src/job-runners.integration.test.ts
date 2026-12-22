@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { storeAttachment } from "./attachments.js";
 import { loadBindings } from "./auth/access.js";
@@ -78,7 +78,7 @@ describe("duplicating a base", () => {
         },
       ],
     });
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-dup-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-dup-")));
     const note = await storeAttachment(db, files, {
       tableId: table.id,
       userId: owner,
@@ -263,7 +263,7 @@ describe("an export job", () => {
         })),
       );
     }
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-export-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-export-")));
   });
 
   afterAll(async () => {
@@ -461,7 +461,7 @@ describe("the file of an export, against the rules of today", () => {
     runners = jobRunners({
       db,
       bus: { publish: async () => undefined } as never,
-      files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-file-"))),
+      files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-file-"))),
       log: () => undefined,
     });
   }, 120_000);

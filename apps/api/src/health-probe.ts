@@ -1,5 +1,5 @@
 /**
- * `anygriddb health`: whether the API on this machine answers, over HTTPS
+ * `tableurdb health`: whether the API on this machine answers, over HTTPS
  * with its certificate verified (ADR 0029). The probe reaches the loopback
  * but checks the certificate for the name people open (`PUBLIC_URL`),
  * which is the one an operator's certificate is sure to carry; a lapsed or

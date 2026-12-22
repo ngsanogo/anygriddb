@@ -12,8 +12,8 @@ import {
   type AutomationAction,
   type AutomationStep,
   type AutomationTrigger,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { TaskList } from "graphile-worker";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -108,7 +108,7 @@ describe("scripts in automations", () => {
       db,
       bus,
       env,
-      files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-"))),
+      files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-"))),
       log: () => undefined,
     });
     tasks = Object.assign(
@@ -359,7 +359,7 @@ describe("scripts in automations", () => {
     expect((await rowsOf(logId)).map((row) => row.note)).not.toContain("after");
     // The operator's metrics count scripts by how each ended.
     const counted = await registry.getSingleMetricAsString(
-      "anygriddb_automation_scripts_total",
+      "tableurdb_automation_scripts_total",
     );
     expect(counted).toMatch(/outcome="success"\} [1-9]/);
     expect(counted).toMatch(/outcome="error"\} 1\b/);

@@ -3,7 +3,7 @@
  * a search narrows it, and a table asked for by its name is read whatever
  * the list would have kept.
  */
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 import type { SourceTable, TableName } from "./types.js";
 
 /** Tables one list returns. */

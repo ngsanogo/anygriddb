@@ -1,4 +1,4 @@
-import { isRedirectAddress, redirectAddresses } from "@anygriddb/core";
+import { isRedirectAddress, redirectAddresses } from "@tableurdb/core";
 import {
   Button,
   Input,
@@ -7,7 +7,7 @@ import {
   SkeletonRows,
   TableScroll,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { Trash2 } from "lucide-react";

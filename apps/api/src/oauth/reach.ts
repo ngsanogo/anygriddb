@@ -2,7 +2,7 @@
  * What an application's token reaches of each base (ADR 0094): the consent
  * gives only bases it reaches something of, and its page says what.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { granted } from "../access/declaration.js";
 import { loadBindings } from "../auth/access.js";
 import { liveBase, liveTable } from "../data/live.js";

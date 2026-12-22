@@ -8,7 +8,7 @@ import {
   AppError,
   answerReviewLineInputSchema,
   reviewLinesInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   answerLine,
   findLine,

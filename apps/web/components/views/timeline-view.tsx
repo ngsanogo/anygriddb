@@ -1,5 +1,5 @@
-import { canDateBy, endField, ownValue, startField } from "@anygriddb/core";
-import { Button, cn, Loading, Select, SkeletonRows } from "@anygriddb/ui";
+import { canDateBy, endField, ownValue, startField } from "@tableurdb/core";
+import { Button, cn, Loading, Select, SkeletonRows } from "@tableurdb/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -94,7 +94,7 @@ export function TimelineView(
       (column) => column.kind === "date" || column.kind === "datetime",
     ) ? (
       <ViewSetupPrompt
-        title={t`A field kept in AnyGridDB cannot place the rows of a live client table on a timeline.`}
+        title={t`A field kept in TableurDB cannot place the rows of a live client table on a timeline.`}
         description={t`A timeline needs a date field that the client's database holds.`}
       />
     ) : (

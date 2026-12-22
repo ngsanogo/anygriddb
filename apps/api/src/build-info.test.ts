@@ -10,7 +10,7 @@ describe("build info", () => {
       builtAt: "2026-11-10T09:30:00.000Z",
     });
     expect(describeBuild(build)).toBe(
-      "AnyGridDB 0.1.0 (commit 0123456789ab, built 2026-11-10T09:30:00.000Z)",
+      "TableurDB 0.1.0 (commit 0123456789ab, built 2026-11-10T09:30:00.000Z)",
     );
   });
 
@@ -21,7 +21,7 @@ describe("build info", () => {
       builtAt: "2026-11-10T09:30:00.000Z",
     });
     expect(describeBuild(build)).toBe(
-      "AnyGridDB 1.2.3-rc.1 (commit not recorded, built 2026-11-10T09:30:00.000Z)",
+      "TableurDB 1.2.3-rc.1 (commit not recorded, built 2026-11-10T09:30:00.000Z)",
     );
   });
 
@@ -35,13 +35,13 @@ describe("build info", () => {
       builtAt: null,
     });
     expect(describeBuild(BUILD)).toBe(
-      `AnyGridDB ${root.version} (from sources)`,
+      `TableurDB ${root.version} (from sources)`,
     );
   });
 
   it("refuses a version that is not semantic", () => {
     expect(() => sourceBuild({ version: "v0.1" })).toThrow();
-    expect(() => sourceBuild({ name: "anygriddb-root" })).toThrow();
+    expect(() => sourceBuild({ name: "tableurdb-root" })).toThrow();
     expect(() =>
       parseBuild({ version: "0.1.0", commit: null, builtAt: null, extra: 1 }),
     ).toThrow();

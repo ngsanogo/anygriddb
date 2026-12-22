@@ -4,7 +4,7 @@
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { instanceAudit } from "../admin.js";
@@ -177,7 +177,7 @@ describe("the change trail kept for a time", () => {
       .execute();
     await expect(
       ownerDb.transaction().execute(async (tx) => {
-        await sql`select set_config('anygrid.purge_audit', 'on', true)`.execute(
+        await sql`select set_config('tableurdb.purge_audit', 'on', true)`.execute(
           tx,
         );
         await tx.deleteFrom("rowSignatures").execute();

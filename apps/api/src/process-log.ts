@@ -6,7 +6,7 @@
  * reads only the fields a line is allowed to show. It is empty after a
  * restart, and it is this process's copy alone.
  */
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 import { Writable } from "node:stream";
 import { serializeError } from "./logged-error.js";
 import { logUrl } from "./log-url.js";

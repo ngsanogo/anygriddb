@@ -4,8 +4,8 @@
  * on screen the same way the engine would.
  */
 import { randomBytes } from "node:crypto";
-import { roleFor } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { roleFor } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "./auth/key-ring.js";
 import { loadBindings } from "./auth/access.js";

@@ -19,8 +19,8 @@ import {
   type ScimPatchOperation,
   scimUserResource,
   type ScimUserState,
-} from "@anygriddb/core";
-import type { Database, UserRow } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, UserRow } from "@tableurdb/db";
 import { type Expression, type SqlBool, sql } from "kysely";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import {

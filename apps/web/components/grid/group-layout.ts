@@ -3,7 +3,7 @@ import {
   isDecimalString,
   MAX_GROUPS,
   toDecimalString,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { optionsOf } from "../fields/cell-value";
 import type { Groups } from "./use-rows";

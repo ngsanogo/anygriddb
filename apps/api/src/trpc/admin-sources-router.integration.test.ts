@@ -7,8 +7,8 @@
  * there.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import type { SourceInput } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { SourceInput } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { TRPCError } from "@trpc/server";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { sql } from "kysely";
@@ -292,7 +292,7 @@ describe("a client database, as Administration declares it", () => {
       ],
     };
     expect(await exposures()).toEqual(shown);
-    // From AnyGridDB's own database: an auditor reads it as well.
+    // From TableurDB's own database: an auditor reads it as well.
     expect(
       await callIn(auditor).admin.sources.exposures({ id: sourceId }),
     ).toEqual(shown);

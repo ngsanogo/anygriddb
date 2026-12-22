@@ -104,7 +104,7 @@ export function buildICalendar(input: {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//AnyGridDB//Calendar feed//EN",
+    "PRODID:-//TableurDB//Calendar feed//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${escapeICalText(input.name)}`,

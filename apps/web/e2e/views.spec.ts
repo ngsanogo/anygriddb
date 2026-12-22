@@ -869,7 +869,7 @@ test.describe("the place kept in a view", () => {
       .toBe(true);
 
     // Away from the table and back, then drawn again.
-    await page.getByRole("link", { name: "AnyGridDB" }).first().click();
+    await page.getByRole("link", { name: "TableurDB" }).first().click();
     await expect(cards).toHaveCount(0);
     await page.goBack();
     await expect.poll(inView).toContain(seen);
@@ -1855,7 +1855,7 @@ test.describe("a calendar of hours, and a list of many tables", () => {
     await expect(next).toBeFocused();
     await page.unrouteAll({ behavior: "wait" });
     // Gone elsewhere and back, the calendar is on the same month.
-    await page.getByRole("link", { name: "AnyGridDB" }).first().click();
+    await page.getByRole("link", { name: "TableurDB" }).first().click();
     await expect(next).toHaveCount(0);
     await page.goBack();
     await expect(page.getByText(later, { exact: true })).toBeVisible();

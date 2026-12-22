@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database, DB } from "@anygriddb/db";
+import type { Database, DB } from "@tableurdb/db";
 import {
   Kysely,
   PostgresDialect,
@@ -79,7 +79,7 @@ describe("the files a table's cells hold", () => {
     url = created.url;
     close = created.close;
     const files = new DiskStore(
-      await mkdtemp(join(tmpdir(), "anygriddb-table-files-")),
+      await mkdtemp(join(tmpdir(), "tableurdb-table-files-")),
     );
     owner = (
       await db

@@ -4,7 +4,7 @@ import {
   type FormatRule,
   type FormatStyle,
   type OptionColor,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -13,7 +13,7 @@ import {
   DialogDraft,
   DialogFooter,
   Select,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useLingui } from "@lingui/react/macro";

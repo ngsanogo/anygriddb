@@ -4,7 +4,7 @@ import type { RowPlace } from "../../lib/row-place";
 /**
  * How a new row starts. A client's table checks a new row as a whole, and
  * a table with a required field refuses an empty one: there the row is
- * filled first, in a dialog. Any other row of AnyGridDB's own starts
+ * filled first, in a dialog. Any other row of TableurDB's own starts
  * empty, and is filled where it lands.
  */
 export function useNewRow(input: {

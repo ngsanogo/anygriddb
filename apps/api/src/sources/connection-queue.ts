@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 
 /** How a queue opens, checks, and closes one engine's connections. */
 type ConnectionHooks<C> = {

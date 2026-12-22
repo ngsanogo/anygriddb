@@ -5,8 +5,8 @@
  * tables was used in the window (`lastActivity`): each table's newest
  * event is read by the trails' indexes, never by scanning a trail.
  */
-import { ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { ERASED_USER_ID } from "./data/erasure.js";
 import { lastActivity } from "./data/table-activity.js";

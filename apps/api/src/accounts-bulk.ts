@@ -11,8 +11,8 @@ import {
   type PeopleFileProblem,
   type Role,
   ceilingOf,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { helpdeskReach } from "./admin-control.js";

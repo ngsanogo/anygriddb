@@ -1,5 +1,5 @@
 /**
- * What a field can do for a view beyond being shown. A field AnyGridDB
+ * What a field can do for a view beyond being shown. A field TableurDB
  * keeps in its own database beside the rows of a live client table
  * (ADR 0046) is read once the client's database has chosen and ordered
  * the rows of a page: it cannot order them, group them, stack them, or

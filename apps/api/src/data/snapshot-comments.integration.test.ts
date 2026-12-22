@@ -5,8 +5,8 @@
  * none, and a file from elsewhere could not bring any.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import { madeNames } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { madeNames } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtemp } from "node:fs/promises";
@@ -75,7 +75,7 @@ describe("the comments of a base's rows in its copies", () => {
       deletedAt: string | null;
       resolvedAt: string | null;
       resolvedBy: string | null;
-    }>`select t."ag_seq"::text as "row", c.body, c.author_id::text as "author",
+    }>`select t."tableurdb_seq"::text as "row", c.body, c.author_id::text as "author",
         p.body as "answers", ${at("c.created_at")} as "createdAt",
         ${at("c.updated_at")} as "updatedAt", ${at("c.deleted_at")} as "deletedAt",
         ${at("c.resolved_at")} as "resolvedAt", c.resolved_by::text as "resolvedBy"
@@ -83,7 +83,7 @@ describe("the comments of a base's rows in its copies", () => {
       join ${sql.table(physicalName)} t on t.id::text = c.row_id
       left join comments p on p.id = c.parent_id
       where c.table_id = ${tableId}
-      order by t."ag_seq", c.created_at, c.body`.execute(db);
+      order by t."tableurdb_seq", c.created_at, c.body`.execute(db);
     return rows;
   }
 
@@ -91,7 +91,7 @@ describe("the comments of a base's rows in its copies", () => {
     const created = await createTestDatabase("snapshot_comments");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     [owner, ada, bob] = (
       await db
         .insertInto("users")

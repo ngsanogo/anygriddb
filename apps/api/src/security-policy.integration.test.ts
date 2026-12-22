@@ -7,8 +7,8 @@
 import { isAdminOf } from "./auth/instance-roles.js";
 import { giveInstanceRole } from "./auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import type { InstanceSettingsPatch } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { InstanceSettingsPatch } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import {
   afterAll,
@@ -534,7 +534,7 @@ describe("the security policy", () => {
         (await signIn(person.email, "a brand new passphrase")).result,
       ).toBe("ok");
       expect(mailText(await smtp.next(person.email))).toContain(
-        "password of your AnyGridDB account was just changed",
+        "password of your TableurDB account was just changed",
       );
       expect((await trail(person.id)).map((event) => event.action)).toContain(
         "password_changed",

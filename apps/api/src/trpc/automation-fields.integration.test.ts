@@ -5,8 +5,8 @@
  * automation held never holds back the table's others.
  */
 import { tmpdir } from "node:os";
-import type { AutomationAction, AutomationTrigger } from "@anygriddb/core";
-import type { AutomationRow, Database } from "@anygriddb/db";
+import type { AutomationAction, AutomationTrigger } from "@tableurdb/core";
+import type { AutomationRow, Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -252,7 +252,7 @@ describe("an automation whose field went", () => {
     // Its settings say why, to whoever may change it.
     expect((await listed(id, flow.id))?.fieldsGone).toBe(true);
     expect(JSON.stringify((await stored(flow.id)).actions)).toContain(
-      "ag_removed",
+      "tableurdb_removed",
     );
     // Saved without the condition, it runs again, and keeps the row.
     await owner.call().automations.update({
@@ -302,7 +302,7 @@ describe("an automation whose field went", () => {
     );
     expect(held.error).toBe("Field gone");
     expect((await stored(flow.id)).actions).toEqual([
-      expect.objectContaining({ to: "{{ag_removed}}" }),
+      expect.objectContaining({ to: "{{tableurdb_removed}}" }),
     ]);
     // Saved again still naming it, it is refused until it names a field.
     expect(
@@ -358,7 +358,9 @@ describe("an automation whose field went", () => {
       error: "Field gone",
     });
     expect([await told(keeperId), await told(ownerId)]).toEqual([1, 0]);
-    expect((await stored(flow.id)).actions).toEqual(tells(["ag_removed"]));
+    expect((await stored(flow.id)).actions).toEqual(
+      tells(["tableurdb_removed"]),
+    );
     // Saved again still naming it, it is refused; naming the new field, it
     // tells whoever that one holds.
     const save = (actions: AutomationAction[]) =>
@@ -369,7 +371,7 @@ describe("an automation whose field went", () => {
         trigger: { type: "row_updated" },
         actions,
       });
-    expect(await errorCode(save(tells(["ag_removed"])))).toBe(
+    expect(await errorCode(save(tells(["tableurdb_removed"])))).toBe(
       "invalid_automation",
     );
     await save(tells(["reviewer"]));
@@ -447,7 +449,7 @@ describe("an automation whose field went", () => {
     const counted = async () =>
       (
         await registry
-          .getSingleMetric("anygriddb_automation_fields_gone_total")
+          .getSingleMetric("tableurdb_automation_fields_gone_total")
           ?.get()
       )?.values[0]?.value ?? 0;
     const before = await counted();

@@ -2,15 +2,15 @@
  * An operator's way back in (ADR 0082). When no administrator can sign in
  * (a password forgotten where no mail goes out, a second factor lost, an
  * identity provider out of reach, a list of sign-in addresses that leaves
- * everyone out), whoever runs the instance runs `anygriddb admin recover`
+ * everyone out), whoever runs the instance runs `tableurdb admin recover`
  * where it runs. One account becomes an active administrator and gets a
  * link that sets its password, once, within the hour. What the command
  * changed is on the sign-in trail as done from the command line, under no
  * account's name: nobody was signed in.
  */
 import { giveOwnInstanceRole, isAdminOf } from "./instance-roles.js";
-import { labelSchema } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { labelSchema } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { hasAccounts } from "../admin.js";
 import { ERASED_USER_ID } from "../data/erasure.js";

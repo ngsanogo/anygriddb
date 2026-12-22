@@ -1,4 +1,4 @@
-import { cellValueSchema, MAX_LINKS_WRITTEN } from "@anygriddb/core";
+import { cellValueSchema, MAX_LINKS_WRITTEN } from "@tableurdb/core";
 import { isLinkArray, type LinkValue, toWriteValue } from "../../lib/format";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { isLinkField } from "../fields/field-meta";

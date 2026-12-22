@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { EngineCatalog, EngineTable } from "@anygriddb/core";
-import { AppError } from "@anygriddb/core";
+import type { EngineCatalog, EngineTable } from "@tableurdb/core";
+import { AppError } from "@tableurdb/core";
 import { readFilter } from "./filter.js";
 
 function engine(hidden: boolean): EngineCatalog {

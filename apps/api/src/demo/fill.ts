@@ -1,9 +1,9 @@
 /**
  * Fills an instance that has no account yet for someone trying it
- * (`anygriddb demo`, docker/compose.demo.yml): the people who sign in,
- * and bases whose rows went through what AnyGridDB records of them.
+ * (`tableurdb demo`, docker/compose.demo.yml): the people who sign in,
+ * and bases whose rows went through what TableurDB records of them.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { hasAccounts } from "../admin.js";
 import { hashPassword } from "../auth/argon2.js";
 import { assertPasswordPolicy } from "../auth/password-policy.js";

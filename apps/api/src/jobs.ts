@@ -22,11 +22,11 @@ import {
   publicError,
   roleFor,
   takingOut,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { granted, runDeclared } from "./access/declaration.js";
 import { JOB_ASKS } from "./job-runners.js";
 import { z } from "zod";
-import type { Database, JobRow, Tx } from "@anygriddb/db";
+import type { Database, JobRow, Tx } from "@tableurdb/db";
 import type { KeyRing } from "./auth/key-ring.js";
 import type { TokenScope } from "./auth/tokens.js";
 import { sql as sqlTag } from "kysely";
@@ -451,7 +451,7 @@ export class JobStoppedAfter extends Error {
 
 /**
  * A failure as its author may read it: a stable code, never internals.
- * What AnyGridDB's database did to the run is said as a request says it.
+ * What TableurDB's database did to the run is said as a request says it.
  */
 export function jobError(error: unknown): PublicError {
   return publicError(
@@ -895,7 +895,7 @@ export function jobMakesBase(job: Pick<JobRow, "kind">): boolean {
 /**
  * Whether its author may put this job back on the queue. An import may,
  * once its runner noted that it can be taken up again (ADR 0149): one by
- * key from its start, one that only adds rows to AnyGridDB's table after
+ * key from its start, one that only adds rows to TableurDB's table after
  * the lines it had kept. One into a client's table that only adds rows,
  * or one from before, may have written rows it cannot tell.
  */

@@ -1,4 +1,4 @@
-import { buttonVariants, Loading, Skeleton, SkeletonText } from "@anygriddb/ui";
+import { buttonVariants, Loading, Skeleton, SkeletonText } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";

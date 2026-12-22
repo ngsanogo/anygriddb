@@ -13,14 +13,14 @@ Prometheus reads the HTTPS port:
 
 ```yaml
 scrape_configs:
-  - job_name: anygriddb
+  - job_name: tableurdb
     scheme: https
     authorization:
       credentials: "<METRICS_TOKEN>"
     tls_config:
-      ca_file: /etc/prometheus/anygriddb-authority.crt
+      ca_file: /etc/prometheus/tableurdb-authority.crt
     static_configs:
-      - targets: ["anygriddb.example.net:3000"]
+      - targets: ["tableurdb.example.net:3000"]
 ```
 
 `ca_file` is the authority that signed the instance's certificate:
@@ -30,12 +30,12 @@ of a public authority, leave `tls_config` out.
 The series already described in [operations](../operations.md#metrics-and-traces)
 stay as they are. Four more are added there:
 
-- `anygriddb_db_query_duration_seconds` is how long one query on
-  AnyGridDB's own database took. The statement is not a label.
-- `anygriddb_database_size_bytes` is `pg_database_size` of that database.
-- `anygriddb_database_reachable` is 1 while that database answers the
+- `tableurdb_db_query_duration_seconds` is how long one query on
+  TableurDB's own database took. The statement is not a label.
+- `tableurdb_database_size_bytes` is `pg_database_size` of that database.
+- `tableurdb_database_reachable` is 1 while that database answers the
   scrapes' reads, even slowly, and 0 when it does not.
-- `anygriddb_websocket_connections` is how many browser sockets this
+- `tableurdb_websocket_connections` is how many browser sockets this
   process has open.
 
 `/metrics` keeps answering while the database is down, within about four

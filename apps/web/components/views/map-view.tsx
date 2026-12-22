@@ -1,6 +1,6 @@
-import { decimalToNumber, parsePlace } from "@anygriddb/core";
+import { decimalToNumber, parsePlace } from "@tableurdb/core";
 
-import { Button, cn, textLink, Tooltip } from "@anygriddb/ui";
+import { Button, cn, textLink, Tooltip } from "@tableurdb/ui";
 import {
   ArrowDown,
   ArrowLeft,
@@ -347,7 +347,7 @@ export function MapView(props: ViewProps) {
             "relative m-4 flex-1 cursor-grab touch-none overflow-hidden rounded-sm border border-border select-none max-md:m-2 max-md:h-64 max-md:flex-none max-md:low:h-40",
             tileUrl
               ? "bg-muted"
-              : "bg-[linear-gradient(transparent_49.5%,var(--ag-border)_50%,transparent_50.5%),linear-gradient(90deg,transparent_49.5%,var(--ag-border)_50%,transparent_50.5%)] bg-[size:12.5%_16.66%]",
+              : "bg-[linear-gradient(transparent_49.5%,var(--tdb-border)_50%,transparent_50.5%),linear-gradient(90deg,transparent_49.5%,var(--tdb-border)_50%,transparent_50.5%)] bg-[size:12.5%_16.66%]",
           )}
           onPointerDown={(event) => {
             if (event.button !== 0) return;

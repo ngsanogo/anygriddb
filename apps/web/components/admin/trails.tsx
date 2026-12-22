@@ -1,5 +1,5 @@
 import { plural } from "@lingui/core/macro";
-import { CHANGE_ACTIONS } from "@anygriddb/core";
+import { CHANGE_ACTIONS } from "@tableurdb/core";
 import {
   Button,
   Input,
@@ -7,7 +7,7 @@ import {
   Loading,
   Select,
   SkeletonRows,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState } from "react";
@@ -159,7 +159,7 @@ export function ChangesTrail({
         to: search.to,
         direction: search.dir ?? "desc",
       });
-      downloadCsv(datedName("anygriddb-audit", "csv"), file.csv);
+      downloadCsv(datedName("tableurdb-audit", "csv"), file.csv);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -308,9 +308,9 @@ export function ChangesTrail({
                               )
                             : event.fields
                                 .map((name) =>
-                                  name === "ag_position"
+                                  name === "tableurdb_position"
                                     ? t`the row's place`
-                                    : name === "ag_status"
+                                    : name === "tableurdb_status"
                                       ? t`the row's status`
                                       : name,
                                 )

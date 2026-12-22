@@ -12,8 +12,8 @@ import {
   copiedState,
   definitionOf,
   openedCircuit,
-} from "@anygriddb/core";
-import type { Database, Tx } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, Tx } from "@tableurdb/db";
 import { sql } from "kysely";
 import { runRows, withAudit } from "./audit-context.js";
 import { listCircuitTemplates, loadTableCircuit } from "./status-circuits.js";
@@ -79,7 +79,7 @@ async function save(
   const { userId, tableId, source } = copy;
   await withAudit(db, { userId, tableId, source }, async (tx) => {
     await sql`
-      select ag_save_status_circuit(
+      select tableurdb_save_status_circuit(
         ${tableId}::uuid,
         ${JSON.stringify(circuit)}::jsonb,
         '{}'::jsonb

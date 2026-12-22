@@ -1,5 +1,5 @@
 /**
- * Background work runs on graphile-worker, in AnyGridDB's PostgreSQL
+ * Background work runs on graphile-worker, in TableurDB's PostgreSQL
  * (ADR 0008). A job is added with SQL, so it can join the transaction of
  * the write that causes it: the job exists if and only if the write
  * committed.
@@ -9,8 +9,8 @@ import {
   rowEventSchema,
   type RowEvent,
   zonedInstantSchema,
-} from "@anygriddb/core";
-import type { Executor } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Executor } from "@tableurdb/db";
 import { sql } from "kysely";
 import { z } from "zod";
 

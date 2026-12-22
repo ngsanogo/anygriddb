@@ -5,8 +5,8 @@
  * begun, and the passkeys an account lists and takes off.
  */
 import { randomBytes } from "node:crypto";
-import { UNATTENDED_HEADER } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { UNATTENDED_HEADER } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MFA_ATTEMPT_LIMIT } from "../auth/challenge.js";
 import { encryptSecret } from "../auth/crypto.js";

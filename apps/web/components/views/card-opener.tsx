@@ -1,4 +1,4 @@
-import { cn } from "@anygriddb/ui";
+import { cn } from "@tableurdb/ui";
 
 /**
  * What opens a row drawn as a card: a button that holds the row's name

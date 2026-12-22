@@ -19,7 +19,7 @@ describe("row order", () => {
   it("holds one table's order at a time", () => {
     expect(buildOrderLock("t_orders")).toEqual({
       text: `select pg_advisory_xact_lock(hashtext($1))`,
-      values: ["ag_order:t_orders"],
+      values: ["tableurdb_order:t_orders"],
     });
     expect(() => buildOrderLock(`t"x`)).toThrow();
   });
@@ -31,7 +31,7 @@ describe("row order", () => {
       count: 2,
     });
     expect(before.text).toBe(
-      `select ag_row_positions((select n."ag_position" from "t_orders" n where (n."ag_position", n."ag_seq") < (x."ag_position", x."ag_seq") order by n."ag_position" desc, n."ag_seq" desc limit 1), x."ag_position", $2::int)::text[] as "positions" from "t_orders" x where x."id" = $1::uuid`,
+      `select tableurdb_row_positions((select n."tableurdb_position" from "t_orders" n where (n."tableurdb_position", n."tableurdb_seq") < (x."tableurdb_position", x."tableurdb_seq") order by n."tableurdb_position" desc, n."tableurdb_seq" desc limit 1), x."tableurdb_position", $2::int)::text[] as "positions" from "t_orders" x where x."id" = $1::uuid`,
     );
     expect(before.values).toEqual([A, 2]);
     const after = buildRowPlaces({
@@ -40,7 +40,7 @@ describe("row order", () => {
       count: 1,
     });
     expect(after.text).toContain(
-      `ag_row_positions(x."ag_position", (select n."ag_position" from "t_orders" n where (n."ag_position", n."ag_seq") > (x."ag_position", x."ag_seq") order by n."ag_position" asc, n."ag_seq" asc limit 1), $2::int)`,
+      `tableurdb_row_positions(x."tableurdb_position", (select n."tableurdb_position" from "t_orders" n where (n."tableurdb_position", n."tableurdb_seq") > (x."tableurdb_position", x."tableurdb_seq") order by n."tableurdb_position" asc, n."tableurdb_seq" asc limit 1), $2::int)`,
     );
   });
 
@@ -66,7 +66,7 @@ describe("row order", () => {
       positions: ["2.5", "2.75"],
     });
     expect(move.text).toBe(
-      `update "t_orders" t set "ag_position" = p."position" from (select m."id", row_number() over (order by m."ag_position", m."ag_seq") as "n" from "t_orders" m where m."id" = any(array(select jsonb_array_elements_text($1::text::jsonb))::uuid[])) o join (values (1, $2::numeric), (2, $3::numeric)) as p ("n", "position") on p."n" = o."n" where t."id" = o."id" returning t."id"`,
+      `update "t_orders" t set "tableurdb_position" = p."position" from (select m."id", row_number() over (order by m."tableurdb_position", m."tableurdb_seq") as "n" from "t_orders" m where m."id" = any(array(select jsonb_array_elements_text($1::text::jsonb))::uuid[])) o join (values (1, $2::numeric), (2, $3::numeric)) as p ("n", "position") on p."n" = o."n" where t."id" = o."id" returning t."id"`,
     );
     expect(move.values).toEqual([JSON.stringify([B, A]), "2.5", "2.75"]);
   });

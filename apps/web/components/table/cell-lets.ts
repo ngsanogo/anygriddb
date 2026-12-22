@@ -1,4 +1,4 @@
-import { rowHidden } from "@anygriddb/core";
+import { rowHidden } from "@tableurdb/core";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { isEditableColumn } from "../grid/grid-clipboard";
 import { isEditableLink } from "../grid/grid-links";
@@ -8,7 +8,7 @@ import type { TableContextValue } from "./table-context";
 /**
  * Whether a field takes changes on some row of its table. The server says so
  * field by field (`access`): what its rules let the reader change, what an
- * administrator enabled on a client's table, what AnyGridDB keeps beside it.
+ * administrator enabled on a client's table, what TableurDB keeps beside it.
  */
 export function fieldTakesChanges(column: CatalogColumn): boolean {
   return isEditableColumn(column) || isEditableLink(column);

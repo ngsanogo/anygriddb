@@ -18,7 +18,7 @@
  * server answering a call of the page brings the next try forward. After
  * `downAfterMs` without an open link, the page says so.
  */
-import type { JobKind, JobStatus } from "@anygriddb/core";
+import type { JobKind, JobStatus } from "@tableurdb/core";
 
 export type ServerMessage =
   | {

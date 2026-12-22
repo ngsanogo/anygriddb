@@ -5,13 +5,13 @@ import {
   Select,
   SkeletonText,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import {
   ALERT_CHOICES,
   type AlertChoice,
   type AlertKind,
   type InstanceSettingsPatch,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -66,9 +66,9 @@ export function useAlertText(): (
         });
       case "indexes_waiting":
         return plural(Number(detail.count ?? 0), {
-          one: "# index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).",
+          one: "# index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. Run tableurdb database indexes as that role (under Compose: docker compose run --rm indexes).",
           other:
-            "# indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).",
+            "# indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. Run tableurdb database indexes as that role (under Compose: docker compose run --rm indexes).",
         });
     }
   };

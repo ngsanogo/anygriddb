@@ -4,7 +4,7 @@
  */
 import { giveInstanceRole } from "./auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   alertOptOuts,
@@ -129,7 +129,7 @@ describe("alerts for administrators", () => {
     db
       .insertInto("backupRuns")
       .values({
-        name: `anygriddb-${String(hoursBefore)}`,
+        name: `tableurdb-${String(hoursBefore)}`,
         startedAt: later(-hoursBefore - 1),
         finishedAt: later(-hoursBefore),
         succeeded,
@@ -165,7 +165,7 @@ describe("alerts for administrators", () => {
 
     // A backup succeeds: the alert closes by itself, without a mail.
     await recordBackup(db, {
-      name: "anygriddb-new",
+      name: "tableurdb-new",
       startedAt: later(25),
       succeeded: true,
       bytes: 2_097_152,
@@ -175,7 +175,7 @@ describe("alerts for administrators", () => {
     expect(await kinds()).toEqual([]);
     expect(mailed()).toEqual([]);
     expect((await listBackups(db, 1))[0]).toMatchObject({
-      name: "anygriddb-new",
+      name: "tableurdb-new",
       succeeded: true,
       bytes: 2_097_152,
       encrypted: true,

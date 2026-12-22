@@ -14,8 +14,8 @@ import {
   roleFor,
   roleGrants,
   tableRules,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { liveAttribution, withViews } from "./data/attributions.js";
 import { ERASED_USER_ID } from "./data/erasure.js";
