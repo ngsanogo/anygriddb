@@ -52,6 +52,11 @@ which was never published: read its section below too.
 
 ### Fixed
 
+- **A page no longer stops working for the order its files came in.** The
+  app's code is several files, which a browser runs as the network brings
+  them. In some orders one ran before another it needs: opening the
+  notifications then ended the page ("This page stopped working"), on a
+  slow connection above all. Each part now runs once what it needs has.
 - **A restore starts again the database it has just stopped.** On a busy
   machine, `scripts/restore.sh` could ask Compose for the stack while the
   engine still listed the database as running: Compose left it stopped, and

@@ -1848,5 +1848,22 @@ test("an automation tells whoever its row names, where a row starts it", async (
   await page
     .getByRole("button", { name: /^Notifications, \d+ unread$/ })
     .click({ timeout: 30_000 });
-  await expect(page.getByText(/Bravo is yours/)).toBeVisible();
+  const told = page.getByText(/Bravo is yours/);
+  await expect(told).toBeVisible();
+
+  // A network brings the app's files in any order. Whichever runs first,
+  // what one draws is there for the others: a page whose own code came
+  // before the shell's lost the icons of this list, and ended with it.
+  let held = 0;
+  await page.route(/\/assets\/app-shell-[^/]+\.js$/, async (route) => {
+    held += 1;
+    // Long enough for every other file to have come, and run.
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
+  const base = /^\/b\/[^/]+/.exec(new URL(page.url()).pathname)?.[0] ?? "";
+  await page.goto(`${base}/settings`);
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  await expect(told).toBeVisible();
+  expect(held).toBe(1);
 });
