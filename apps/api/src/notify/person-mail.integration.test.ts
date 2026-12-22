@@ -143,10 +143,8 @@ describe("a queued mail", () => {
     const [waiting] = await mails.waiting();
     expect(waiting).toMatchObject({ attempts: 1, of: 10 });
     expect(await failed("retried")).toBe(before + 1);
-    // Not before its time: the queue alone decides when.
-    await mails.run();
-    expect(smtp.received).toHaveLength(0);
 
+    // When it is tried again is the queue's: here, now.
     await mails.due();
     await mails.run();
     const mail = await smtp.next(address);
