@@ -40,7 +40,7 @@
     "@trpc/server": "11.36.15",
     "@trpc/tanstack-react-query": "11.36.15",
     "echarts": "6.1.0",
-    "lucide-react": "1.91.0",
+    "lucide-react": "1.92.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sonner": "2.0.8",
@@ -50,7 +50,7 @@
   "devDependencies": {
     "@tableurdb/tsconfig": "workspace:*",
     "@axe-core/playwright": "4.14.1",
-    "@babel/core": "8.1.7",
+    "@babel/core": "8.1.8",
     "@bcoe/v8-coverage": "1.0.2",
     "@lingui/babel-plugin-lingui-macro": "6.13.0",
     "@lingui/cli": "6.13.0",
@@ -74,7 +74,7 @@
     "pg": "8.23.1",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
-    "vite": "8.4.3",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   }
 }
