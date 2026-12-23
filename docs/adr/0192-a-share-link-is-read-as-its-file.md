@@ -1,6 +1,6 @@
 # 0192 — A share link is read as its file, a workbook from a link
 
-- Status: Accepted; amended by 0226
+- Status: Accepted; amended by 0226, 0227
 - Date: 2026-12-06
 - Amends: [0188](0188-an-import-reads-a-file-from-a-link.md) (an import
   reads a file from a link), [0078](0078-workbook-as-a-base.md) (a

@@ -1,0 +1,188 @@
+/**
+ * An automation's import of a file at an address (ADR 0227): the file is
+ * read again at each run, its columns found by the names they had, and its
+ * rows written into the automation's table as an import by key writes them.
+ */
+import { join } from "node:path";
+import {
+  AppError,
+  carriesGuard,
+  effectiveTableRole,
+  type ImportFileAction,
+  type ImportCommitInput,
+  madeNames,
+  roleGrants,
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
+import { sql } from "kysely";
+import { granted } from "./access/declaration.js";
+import { announceRows } from "./data/announce.js";
+import { importIntoTable } from "./data/import-commit.js";
+import type { ImportCounts } from "./data/import-report.js";
+import { IMPORT_BATCH } from "./data/import-request.js";
+import { localFolder } from "./files/local-folder.js";
+import {
+  detectImportFormat,
+  IMPORT_LIMITS,
+  maxImportBytes,
+} from "./import-file.js";
+import {
+  readImportFileIsolated,
+  scanImportFileIsolated,
+} from "./import-isolated.js";
+import { readLink } from "./import-link.js";
+import type { Bus } from "./realtime/bus.js";
+import { importCeiling, type RowsFixed } from "./row-ceilings.js";
+import type { RowScope } from "./services/rows.js";
+import { madeNamesFor } from "./settings.js";
+
+/** The refused lines a run keeps, the first of them. */
+const REFUSALS_KEPT = 20;
+
+/** What a run keeps of an import: counts, and lines without their values. */
+export type FollowedReport = Pick<
+  ImportCounts,
+  "inserted" | "updated" | "unchanged" | "failed"
+> & {
+  errors: Array<Omit<ImportCounts["errors"][number], "value">>;
+};
+
+export type FollowDeps = {
+  db: Database;
+  bus: Bus;
+  log: (error: unknown, message: string) => void;
+  /** The rows of a file the environment fixes: they win when set. */
+  rowsFixed?: RowsFixed;
+};
+
+/** Where each column of the file goes, found by the name it has in it. */
+export function mappingByHeader(
+  action: Pick<ImportFileAction, "fields" | "key">,
+  headers: readonly string[],
+): { mapping: ImportCommitInput["mapping"]; upsertSource: number } {
+  const mapping = action.fields.map(({ header, column }) => {
+    const source = headers.indexOf(header);
+    // Read without it, a field would silently stop being brought up to date.
+    if (source === -1) throw new AppError("import_column_gone", header);
+    return { source, column };
+  });
+  const upsertSource = mapping.find(
+    ({ column }) => column === action.key,
+  )?.source;
+  if (upsertSource === undefined) throw new AppError("invalid_automation");
+  return { mapping, upsertSource };
+}
+
+/** One import of an automation at a time: the next run finds the next file. */
+async function alone<Result>(
+  db: Database,
+  automationId: string,
+  work: () => Promise<Result>,
+): Promise<Result> {
+  const key = `tableurdb_automation_import:${automationId}`;
+  return db.connection().execute(async (conn) => {
+    const { rows } = await sql<{ locked: boolean }>`
+      select pg_try_advisory_lock(hashtext(${key})) as "locked"
+    `.execute(conn);
+    if (!rows[0]?.locked) throw new AppError("import_still_running");
+    try {
+      return await work();
+    } finally {
+      await sql`select pg_advisory_unlock(hashtext(${key}))`.execute(conn);
+    }
+  });
+}
+
+/**
+ * Reads the file and writes its rows, as `userId` and with the rights they
+ * have now. A trial reads it too, finds its columns, and writes nothing.
+ */
+export async function importFollowed(
+  deps: FollowDeps,
+  input: {
+    automationId: string;
+    userId: string;
+    scope: RowScope;
+    action: ImportFileAction;
+    reason: string;
+    resolveUser: (text: string) => string | undefined;
+    trial: boolean;
+  },
+): Promise<FollowedReport | undefined> {
+  const { action, scope, userId } = input;
+  const { table } = scope;
+  const role = effectiveTableRole(scope.bindings, table.id, table.baseId);
+  if (!granted(role, "data.import")) throw new AppError("access_denied");
+  return alone(deps.db, input.automationId, async () => {
+    const folder = await localFolder("import");
+    const written = { any: false };
+    try {
+      const path = join(folder.path, "upload");
+      const file = await readLink(undefined, {
+        url: action.url,
+        want: "sheet",
+        path,
+        maxBytes: IMPORT_LIMITS.maxTextBytes,
+      });
+      if (file.size === 0) throw new AppError("import_file_empty");
+      const format = detectImportFormat(file.filename);
+      if (file.size > maxImportBytes(format)) {
+        throw new AppError("download_too_large");
+      }
+      const maxRows = await importCeiling(deps.db, deps.rowsFixed);
+      const { shape } = await scanImportFileIsolated(
+        format,
+        path,
+        maxRows,
+        // Named as they were when the person chose where each one goes.
+        action.locale ? madeNames(action.locale) : await madeNamesFor(deps.db),
+        undefined,
+        action.sheet === undefined ? {} : { sheet: action.sheet },
+      );
+      const { mapping, upsertSource } = mappingByHeader(action, shape.headers);
+      if (input.trial) return undefined;
+      const result = await importIntoTable(deps.db, {
+        userId,
+        table,
+        source: {
+          headers: shape.headers,
+          total: shape.total,
+          batches: () =>
+            readImportFileIsolated(shape, path, IMPORT_BATCH, maxRows),
+          guarded: carriesGuard(shape.format),
+        },
+        mapping,
+        upsertSource,
+        // Read again and again, a line without a key would be added each time.
+        keyRequired: true,
+        addOptions: action.addOptions,
+        canManage: roleGrants(role, "schema.manage"),
+        reason: input.reason,
+        origin: `automation:${input.automationId}`,
+        ...(action.decimalMark ? { decimalMark: action.decimalMark } : {}),
+        ...(action.dayOrder ? { dayOrder: action.dayOrder } : {}),
+        ...(action.timeZone ? { timeZone: action.timeZone } : {}),
+        ...(action.stripTextGuard ? { stripTextGuard: true } : {}),
+        resolveUser: input.resolveUser,
+        onWritten: () => {
+          written.any = true;
+        },
+        eventKey: `automation:${input.automationId}:${String(Date.now())}`,
+        rowScope: scope.engine,
+        bindings: scope.bindings,
+      });
+      return {
+        inserted: result.inserted,
+        updated: result.updated,
+        unchanged: result.unchanged,
+        failed: result.failed,
+        errors: result.errors
+          .slice(0, REFUSALS_KEPT)
+          .map(({ value: _value, ...refusal }) => refusal),
+      };
+    } finally {
+      await folder.remove();
+      if (written.any) await announceRows(deps, table.id, "refresh", []);
+    }
+  });
+}

@@ -1938,6 +1938,10 @@ msgstr "Un archivo de esa versión ya no está guardado"
 msgid "A file in a cell"
 msgstr "Un archivo en una celda"
 
+#: components/table/automations-page.tsx
+msgid "A file is imported on a schedule, or when the automation's address is called: choose one of these triggers, or another action."
+msgstr "Un archivo se importa según un horario o cuando se llama a la dirección de la automatización: elija uno de estos desencadenantes u otra acción."
+
 #: components/record/record-panel.tsx
 msgid "a file no longer kept"
 msgstr "un archivo que ya no se conserva"
@@ -2164,8 +2168,8 @@ msgid "A provider's logout token, its age"
 msgstr "Antigüedad de un token de cierre de sesión de un proveedor"
 
 #: components/table/import-page.tsx
-msgid "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it."
-msgstr "Una dirección HTTPS pública que descargue el archivo. También sirve un enlace para compartir de Google Sheets (la hoja que muestra), Google Drive, Dropbox, SharePoint, GitHub o GitLab, una vez que el archivo esté compartido con cualquiera que tenga el enlace. Se lee una sola vez: la tabla no lo sigue."
+msgid "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read now; once its rows are in, the table can follow it."
+msgstr "Una dirección HTTPS pública que descargue el archivo. También sirve un enlace para compartir de Google Sheets (la hoja que muestra), Google Drive, Dropbox, SharePoint, GitHub o GitLab, una vez que el archivo esté compartido con cualquiera que tenga el enlace. Se lee ahora; una vez importadas sus filas, la tabla puede seguirlo."
 
 #: lib/errors.ts
 msgid "A quotation mark is opened in this file and never closed"
@@ -3104,6 +3108,7 @@ msgstr "Añadir desde un archivo"
 msgid "Add integration"
 msgstr "Añadir una integración"
 
+#: components/table/automations-page.tsx
 #: components/table/import-page.tsx
 msgid "Add missing select options"
 msgstr "Añadir las opciones de selección que faltan"
@@ -3172,6 +3177,10 @@ msgstr "Dirección copiada"
 #: components/admin/api-tokens-tab.tsx
 msgid "Address of the API"
 msgstr "Dirección de la API"
+
+#: components/table/automations-page.tsx
+msgid "Address of the file"
+msgstr "Dirección del archivo"
 
 #: components/admin/auth-labels.ts
 msgid "Address outside the sign-up domains"
@@ -4739,12 +4748,17 @@ msgid "choices carried over as text: none, more than 200, or one longer than 80 
 msgstr "opciones importadas como texto: no hay ninguna, hay más de 200 o alguna supera los 80 caracteres"
 
 #: components/admin/sources-tab.tsx
+#: components/table/follow-address.tsx
 msgid "Choose a column"
 msgstr "Elegir una columna"
 
 #: lib/errors.ts
 msgid "Choose a day to come"
 msgstr "Elija un día futuro"
+
+#: components/table/automations-page.tsx
+msgid "Choose a field"
+msgstr "Elegir un campo"
 
 #: components/table/automations-page.tsx
 msgid "Choose a field to fill."
@@ -4802,6 +4816,10 @@ msgstr "Elija las bases que abarca, o todas las bases."
 #: components/fields/field-link-settings.tsx
 msgid "Choose the field it reads."
 msgstr "Elija el campo que lee."
+
+#: components/table/automations-page.tsx
+msgid "Choose the field that finds each row again: it must be one of the fields filled."
+msgstr "Elija el campo que permite encontrar de nuevo cada fila: debe ser uno de los campos rellenados."
 
 #: components/views/map-view.tsx
 msgid "Choose the fields that hold the latitude and the longitude."
@@ -5070,6 +5088,10 @@ msgstr "Columna {column}"
 #: components/admin/sources-tab.tsx
 msgid "Column {column} (suggested)"
 msgstr "Columna {column} (sugerida)"
+
+#: components/table/automations-page.tsx
+msgid "Column of the file for {field}"
+msgstr "Columna del archivo para {field}"
 
 #: components/admin/sources-tab.tsx
 #: components/dashboards/widget-form.tsx
@@ -6853,6 +6875,7 @@ msgstr "Todas las columnas están vacías."
 
 #: components/admin/backups-section.tsx
 #: components/table/automations-page.tsx
+#: components/table/follow-address.tsx
 msgid "Every day"
 msgstr "Todos los días"
 
@@ -6862,12 +6885,17 @@ msgstr "Todos los campos"
 
 #: components/admin/notify-common.tsx
 #: components/table/automations-page.tsx
+#: components/table/follow-address.tsx
 msgid "Every hour"
 msgstr "Cada hora"
 
 #: components/admin/limits-tab.tsx
 msgid "Every limit the instance keeps to, where it is set, and what is used of it where the instance counts it. What is used is a count: it names no address and no account."
 msgstr "Todos los límites que aplica la instancia, dónde se define cada uno y cuánto se usa de él cuando la instancia lo cuenta. Lo usado es un recuento: no nombra ninguna dirección ni ninguna cuenta."
+
+#: lib/errors.ts
+msgid "Every line of the file was refused"
+msgstr "Se rechazaron todas las líneas del archivo"
 
 #: components/admin/emergency-section.tsx
 msgid "Every link to a view or a form stops opening at once, password or not. Nothing is deleted: they open again when the policy allows them."
@@ -6924,6 +6952,7 @@ msgstr "Todos los tokens de la instancia"
 
 #: components/admin/backups-section.tsx
 #: components/table/automations-page.tsx
+#: components/table/follow-address.tsx
 msgid "Every week"
 msgstr "Todas las semanas"
 
@@ -7472,6 +7501,11 @@ msgstr "Buscar y reemplazar"
 msgid "Find and replace…"
 msgstr "Buscar y reemplazar…"
 
+#: components/table/automations-page.tsx
+#: components/table/follow-address.tsx
+msgid "Find each row by"
+msgstr "Encontrar cada fila por"
+
 #: components/shell/product-tour.tsx
 msgid "Finish"
 msgstr "Terminar"
@@ -7523,6 +7557,14 @@ msgstr "Carpeta no encontrada"
 #: components/admin/limits-tab.tsx
 msgid "Folders of a snapshot"
 msgstr "Carpetas de una instantánea"
+
+#: components/table/follow-address.tsx
+msgid "Follow {host}"
+msgstr "Seguir {host}"
+
+#: components/table/follow-address.tsx
+msgid "Follow this address"
+msgstr "Seguir esta dirección"
 
 #: components/admin/security-tab.tsx
 msgid "For"
@@ -7660,6 +7702,7 @@ msgid "Freeze up to here"
 msgstr "Fijar hasta aquí"
 
 #: components/table/automations-page.tsx
+#: components/table/follow-address.tsx
 msgid "Frequency"
 msgstr "Frecuencia"
 
@@ -7857,6 +7900,10 @@ msgstr "Indique el nombre de la base de datos."
 #: components/admin/api-tokens-tab.tsx
 msgid "Give the days it lives, a whole number from 1 to 365."
 msgstr "Indique los días de validez, un número entero de 1 a 365."
+
+#: components/table/automations-page.tsx
+msgid "Give the file's address: it starts with https://."
+msgstr "Indique la dirección del archivo: empieza por https://."
 
 #: components/admin/group-page.tsx
 #: components/admin/groups-tab.tsx
@@ -8329,6 +8376,10 @@ msgstr "Importar {name}"
 #: components/table/view-toolbar.tsx
 msgid "Import a file"
 msgstr "Importar un archivo"
+
+#: components/table/automations-page.tsx
+msgid "Import a file from an address"
+msgstr "Importar un archivo desde una dirección"
 
 #: components/table/import-page.tsx
 #: components/table/table-pages.tsx
@@ -9086,6 +9137,10 @@ msgstr "Conservar la cabecera HTTP que tiene"
 #: components/reviews/review-lines.tsx
 msgid "Keep the role of {whose} on {where}"
 msgstr "Conservar el rol de {whose} en {where}"
+
+#: components/table/follow-address.tsx
+msgid "Keep the table up to date with this address"
+msgstr "Mantener la tabla al día con esta dirección"
 
 #: components/reviews/review-lines.tsx
 msgid "Kept by {by} on {day}"
@@ -10196,6 +10251,10 @@ msgstr "Nombre y contenido"
 #: components/admin/admin-sections.ts
 msgid "Name and logo"
 msgstr "Nombre y logotipo"
+
+#: components/table/automations-page.tsx
+msgid "Name each column of the file once, as its first row does, and the field it fills."
+msgstr "Nombre cada columna del archivo una sola vez, como lo hace su primera fila, y el campo que rellena."
 
 #: components/table/circuit-editor.tsx
 msgid "Name of state {n}"
@@ -12475,6 +12534,10 @@ msgstr "lectura"
 msgid "Read a row (GET)"
 msgstr "Leer una fila (GET)"
 
+#: components/table/automations-page.tsx
+msgid "Read again at each run. A row found by its key is updated, another is added, and a row gone from the file stays in the table."
+msgstr "Se vuelve a leer en cada ejecución. Una fila encontrada por su clave se actualiza, otra se añade, y una fila que desaparece del archivo se queda en la tabla."
+
 #: components/settings/table-rules-panel.tsx
 msgid "Read and write"
 msgstr "Lectura y escritura"
@@ -13512,6 +13575,10 @@ msgstr "Fila"
 #: components/table/import-report.tsx
 msgid "Row {line}, {field}: “{value}”. {problem}"
 msgstr "Fila {line}, {field}: «{value}». {problem}"
+
+#: components/table/import-report.tsx
+msgid "Row {line}, {field}. {problem}"
+msgstr "Fila {line}, {field}. {problem}"
 
 #: components/grid/grid-rows.tsx
 #: components/record/record-panel.tsx
@@ -16213,6 +16280,18 @@ msgstr "Los campos ya estaban actualizados"
 msgid "The file at this address is too large to import (256 MB, 64 MB for Excel, 20 MB for JSON)."
 msgstr "El archivo de esta dirección es demasiado grande para importarlo (256 MB, 64 MB para Excel, 20 MB para JSON)."
 
+#: components/table/follow-address.tsx
+msgid "The file is read again on its own. A row found by its key is updated, another is added, and a row gone from the file stays in the table."
+msgstr "El archivo se vuelve a leer solo. Una fila encontrada por su clave se actualiza, otra se añade, y una fila que desaparece del archivo se queda en la tabla."
+
+#: lib/errors.ts
+msgid "The file no longer has a column named “{detail}”. Name it as the file does now, in the automation."
+msgstr "El archivo ya no tiene ninguna columna llamada «{detail}». En la automatización, déle el nombre que tiene ahora en el archivo."
+
+#: lib/errors.ts
+msgid "The file no longer has a column the automation reads"
+msgstr "El archivo ya no tiene una columna que lee la automatización"
+
 #: lib/errors.ts
 msgid "The file of this import is no longer kept. Drop it again, without the lines this import had already added, if any"
 msgstr "El archivo de esta importación ya no se conserva. Suéltelo de nuevo, sin las líneas que esta importación ya hubiera añadido, si las hay"
@@ -16369,6 +16448,10 @@ msgstr "El proveedor de identidad se identifica con otra dirección. Escriba el 
 #: components/admin/scim-tab.tsx
 msgid "The identity provider will no longer be able to provision anything with this token."
 msgstr "El proveedor de identidad ya no podrá aprovisionar nada con este token."
+
+#: lib/errors.ts
+msgid "The import before this one is not finished"
+msgstr "La importación anterior no ha terminado"
 
 #: components/admin/limits-tab.tsx
 msgid "The installation token"
@@ -16931,6 +17014,10 @@ msgstr "Las autoridades del sistema y una proporcionada con la instancia"
 #: components/admin/sources-tab.tsx
 msgid "The table is read from its copy: it can no longer be changed in TableurDB, and its changes arrive with each refresh, deletes included."
 msgstr "La tabla se lee desde su copia: ya no se puede modificar en TableurDB, y sus cambios llegan con cada actualización, eliminaciones incluidas."
+
+#: components/table/follow-address.tsx
+msgid "The table now follows this address. Its automations show each reading, and let you change or stop it."
+msgstr "La tabla sigue ahora esta dirección. Sus automatizaciones muestran cada lectura, y permiten cambiarla o detenerla."
 
 #: components/shell/sidebar.tsx
 msgid "The table, its views, and the links to it go to the base's trash for {days} days."

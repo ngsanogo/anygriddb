@@ -25,6 +25,7 @@ import {
   effectiveTableRole,
   type EngineCatalog,
   hasScript,
+  type ImportFileAction,
   isEmail,
   isWritableType,
   MAX_EVENT_DEPTH,
@@ -65,10 +66,12 @@ import { reachOf } from "./auth/access.js";
 import { decryptSecret, encryptSecret } from "./auth/crypto.js";
 import type { KeyRing } from "./auth/key-ring.js";
 import { type ScriptSecret, scriptHost } from "./automation-scripts/host.js";
+import { type FollowedReport, importFollowed } from "./automation-import.js";
 import { ScriptFailure, ScriptRunner } from "./automation-scripts/sandbox.js";
 import { hiddenFrom, readerEngine } from "./data/acl.js";
 import { withAudit, type AuditTx } from "./data/audit-context.js";
 import { loadEngine, type TableRow } from "./data/engine.js";
+import { importableColumns } from "./data/import-columns.js";
 import { rowAddress } from "./data/row-address.js";
 import { loadTableCircuit } from "./data/status-circuits.js";
 import {
@@ -82,6 +85,8 @@ import { type MessageStyle, messageValues, worded } from "./message-values.js";
 import { notify, type NotifyDeps } from "./notifications.js";
 import { withPulse } from "./notify/pulse.js";
 import { postOutbound, type requestOutbound } from "./outbound/index.js";
+import type { RowsFixed } from "./row-ceilings.js";
+import { shareFileAddress } from "./share-address.js";
 import { assertPublicHttps, failureText } from "./webhooks.js";
 import { type Actor, presentRecord } from "./public-api/index.js";
 import { madeNamesFor, readGateSettings, readMailVoice } from "./settings.js";
@@ -125,6 +130,8 @@ export type AutomationDeps = {
   key?: KeyRing;
   /** How a script's call leaves the instance, when a test says otherwise. */
   request?: typeof requestOutbound;
+  /** The rows of a file the environment fixes: they win when set. */
+  rowsFixed?: RowsFixed;
   /** The time the limit of runs is held on, when a test says otherwise. */
   clock?: () => Date;
 };
@@ -352,6 +359,15 @@ export async function assertAutomation(
       const loaded = await loadEngine(db, other.id, () => true);
       if (action.filter) assertFilter(loaded.engine, action.filter);
       await assertSteps(action.actions, loaded.engine);
+    } else if (action.type === "import_file") {
+      const fillable = importableColumns(engine, table.storage === "external");
+      if (
+        action.fields.some(
+          ({ column }) => !own.has(column) || !fillable.has(column),
+        )
+      ) {
+        throw new AppError("invalid_automation");
+      }
     } else {
       await assertSteps([action], engine);
     }
@@ -641,7 +657,7 @@ export function writtenTables(actions: readonly AutomationAction[]): string[] {
     else if (action.type === "for_each") {
       ids.add(action.tableId);
       visit(action.actions);
-    } else visit([action]);
+    } else if (action.type !== "import_file") visit([action]);
   }
   return [...ids];
 }
@@ -734,6 +750,15 @@ export async function queueWebhookRun(
   return true;
 }
 
+/** What an import's address says once it leads to no public HTTPS file. */
+async function assertFollowable(action: ImportFileAction): Promise<void> {
+  try {
+    await assertPublicHttps(shareFileAddress(action.url, "sheet"));
+  } catch (error) {
+    throw new AppError("download_address_refused", { cause: error });
+  }
+}
+
 async function assertPublicWebhookActions(
   actions: readonly (AutomationAction | AutomationStep)[],
 ): Promise<void> {
@@ -744,6 +769,10 @@ async function assertPublicWebhookActions(
       action.type === "send_teams"
     ) {
       await assertPublicHttps(action.url);
+      continue;
+    }
+    if (action.type === "import_file") {
+      await assertFollowable(action);
       continue;
     }
     if (action.type === "branch") {
@@ -1223,6 +1252,8 @@ type Step = {
   error?: string;
   /** What a script wrote with `console.log`. */
   log?: string[];
+  /** What an import wrote and refused. */
+  report?: FollowedReport;
 };
 
 /** Short, displayable reason for a failed step. */
@@ -1785,7 +1816,9 @@ async function runActions(run: Run): Promise<string | null> {
         ? await runBranch(run, action, top, path)
         : action.type === "for_each"
           ? await runForEach(run, action, path)
-          : await runSteps(run, [action], top, "", index);
+          : action.type === "import_file"
+            ? await runImportFile(run, action, path)
+            : await runSteps(run, [action], top, "", index);
     if (failed !== null) return failed;
   }
   return null;
@@ -1901,6 +1934,45 @@ async function runForEach(
     if (failed !== null) return failed;
   }
   return null;
+}
+
+/** An import of the file at an address into the automation's own table. */
+async function runImportFile(
+  run: Run,
+  action: ImportFileAction,
+  path: string,
+): Promise<string | null> {
+  const { deps, own } = run;
+  const type = `${path}.import_file`;
+  try {
+    const report = await importFollowed(deps, {
+      automationId: run.automation.id,
+      userId: run.creatorId,
+      scope: own,
+      action,
+      reason: run.origin.fixedReason,
+      resolveUser: run.resolveUser,
+      trial: run.request.trial === true,
+    });
+    const said = report ? { report } : {};
+    // Some lines refused are said beside the others; all of them is a
+    // failure, which its author is told of.
+    const none =
+      report !== undefined &&
+      report.failed > 0 &&
+      report.inserted + report.updated + report.unchanged === 0;
+    if (!none) {
+      run.steps.push({ type, ok: true, ...said });
+      return null;
+    }
+    const error = stepError(new AppError("import_all_refused"));
+    run.steps.push({ type, ok: false, error, ...said });
+    return error;
+  } catch (cause) {
+    const error = stepError(cause);
+    run.steps.push({ type, ok: false, error });
+    return error;
+  }
 }
 
 /** A list of steps, each logged; the first that fails stops it, and says why. */

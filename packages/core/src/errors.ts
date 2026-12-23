@@ -375,6 +375,12 @@ export const ERRORS = {
   download_address_refused: [BAD, "Only a public HTTPS address can be read"],
   /** The address answered with a web page, often a sign-in, not a file. */
   download_is_a_page: [BAD, "This address gives a web page, not a file"],
+  /** A followed file no longer has a column its automation reads. */
+  import_column_gone: [BAD, "The file no longer has this column"],
+  /** Not one line of a followed file could be written. */
+  import_all_refused: [BAD, "Every line of the file was refused"],
+  /** An automation's import still at work when its next run comes. */
+  import_still_running: [BAD, "The import before this one is not finished"],
   too_many_jobs: [BAD, "Too many jobs"],
   unknown_job: [BAD, "Unknown job"],
   invalid_job: [BAD, "Invalid job"],

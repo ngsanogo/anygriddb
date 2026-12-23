@@ -34,6 +34,27 @@ describe("automationProblems", () => {
     expect(automationProblems({ name: "Done", actions }, true)).toEqual([]);
   });
 
+  it("names what an import of a file lacks, or the trigger it cannot take", () => {
+    const file = (patch: object = {}): AutomationAction => ({
+      type: "import_file",
+      url: "webcal://calendar.example.org/team.ics",
+      fields: [{ header: "Ref", column: "ref" }],
+      key: "ref",
+      addOptions: true,
+      ...patch,
+    });
+    const lacks = (action: AutomationAction, type: "webhook" | "row_created") =>
+      automationProblems(
+        { name: "Follow", trigger: { type }, actions: [action] },
+        true,
+      ).map((problem) => problem.part);
+    expect(lacks(file(), "webhook")).toEqual([]);
+    expect(lacks(file(), "row_created")).toEqual(["clock"]);
+    expect(
+      lacks(file({ url: "https://", fields: [], key: "" }), "webhook"),
+    ).toEqual(["fileUrl", "columns", "key"]);
+  });
+
   it("names each missing part where the editor shows it, nested steps included", () => {
     const actions: AutomationAction[] = [
       { type: "update_record", values: {} },

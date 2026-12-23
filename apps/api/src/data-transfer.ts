@@ -7,7 +7,6 @@ import { pipeline } from "node:stream/promises";
 import {
   AppError,
   type Binding,
-  ceilingOf,
   cellText,
   type ColumnConfig,
   listText,
@@ -65,12 +64,10 @@ import {
   detectImportFormat,
   IMPORT_LIMITS,
   isFileRefusal,
-  linkedFilename,
   maxImportBytes,
   type ReadChoice,
 } from "./import-file.js";
-import { downloadOutbound, type OutboundReach } from "./outbound/index.js";
-import { type LinkWant, shareFileAddress } from "./share-address.js";
+import { type LinkReach, readLink } from "./import-link.js";
 import {
   scanImportFileIsolated,
   scanWorkbookIsolated,
@@ -98,10 +95,8 @@ type Deps = {
   /** The rows of a file the environment fixes: they win when set (ADR 0083). */
   rowsFixed?: RowsFixed;
   /** How a file read from a link reaches its host: tests pin their own. */
-  linkReach?: Omit<OutboundReach, "allowPrivate">;
+  linkReach?: LinkReach;
 };
-
-const DOWNLOAD_TIMEOUT_MS = ceilingOf("timeout.download_ms");
 
 /** What reading a link may answer a person, by the status it is sent with. */
 const LINK_REFUSALS: Partial<Record<ErrorCode, 400 | 413>> = {
@@ -809,35 +804,6 @@ async function answerWorkbook(
   }
 }
 
-/**
- * Reads the file at an address a person gives into `link.path` (ADR
- * 0188), or the file a known service's share link shows (ADR 0192), and
- * names it. What it fails with is said by `denyLink`.
- */
-async function readLink(
-  deps: Deps,
-  link: { url: string; want: LinkWant; path: string; maxBytes: number },
-): Promise<{ filename: string; size: number }> {
-  try {
-    const read = await downloadOutbound({
-      ...deps.linkReach,
-      allowPrivate: false,
-      url: shareFileAddress(link.url, link.want),
-      path: link.path,
-      maxBytes: link.maxBytes,
-      timeoutMs: DOWNLOAD_TIMEOUT_MS,
-    });
-    return { filename: cleanFilename(linkedFilename(read)), size: read.size };
-  } catch (error) {
-    // The service's word for a refused address names a relaxation an
-    // administrator may grant: none is, for a link.
-    if (error instanceof AppError && error.code === "invalid_outbound_target") {
-      throw new AppError("download_address_refused", { cause: error });
-    }
-    throw error;
-  }
-}
-
 /** Answers a link that gave no file: what a person may be told, else 500. */
 function denyLink(
   request: FastifyRequest,
@@ -944,7 +910,7 @@ export function registerDataTransferRoutes(
         const path = join(folder.path, "upload");
         let file: { filename: string; size: number };
         try {
-          file = await readLink(deps, {
+          file = await readLink(deps.linkReach, {
             url: body.data.url,
             want: "sheet",
             path,
@@ -1088,7 +1054,7 @@ export function registerDataTransferRoutes(
         const path = join(folder.path, "upload");
         let file: { filename: string; size: number };
         try {
-          file = await readLink(deps, {
+          file = await readLink(deps.linkReach, {
             url: body.data.url,
             want: "workbook",
             path,

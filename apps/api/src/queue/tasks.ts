@@ -341,6 +341,7 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
       webOrigin: deps.env.PUBLIC_URL,
       log: deps.log,
       key: deps.env.AUTH_ENCRYPTION_KEY,
+      rowsFixed: deps.env,
     };
   }
   const pulseDeps = {
@@ -816,7 +817,7 @@ export const TASK_ASKS: Record<TaskName, Declaration> = {
   automations_event: { exception: "instance", also: ["rows.write"] },
   automation_run: {
     asks: ["rows.write"],
-    also: ["rows.read", "rows.delete", "data.export"],
+    also: ["rows.read", "rows.delete", "data.import", "data.export"],
   },
   product_job: { exception: "instance" },
   automation_schedules: { exception: "instance" },
