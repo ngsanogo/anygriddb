@@ -1915,6 +1915,11 @@ test("an automation keeps its actions, says what they lack, and tells its author
   await expect(main.getByRole("textbox", { name: "Name" })).toHaveValue(
     "Name as a number",
   );
+  await main.getByRole("link", { name: "Runs" }).click();
+  const steps = main.getByRole("list", { name: "Steps of this run" });
+  await expect(steps.getByText(/Update the row/)).toBeVisible();
+  await expect(steps.getByText(/Failed/)).toBeVisible();
+  await expect(steps.getByText(/Invalid value.*amount/)).toBeVisible();
 });
 
 test("a trial of an automation that would write leaves the grid as it is", async ({
@@ -1950,8 +1955,10 @@ test("a trial of an automation that would write leaves the grid as it is", async
   const trial = main
     .getByRole("status")
     .filter({ hasText: "Trial of Raise the amount" });
-  await expect(trial).toContainText("Trial of Raise the amount");
-  await expect(trial).toContainText("Succeeded");
+  await expect(trial).toContainText("Trial of Raise the amount: Succeeded");
+  await expect(trial.getByRole("listitem")).toHaveText([
+    "1. Update the row · Succeeded",
+  ]);
   await page
     .getByRole("navigation", { name: "Bases" })
     .getByRole("link", { name: "Samples" })
