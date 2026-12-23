@@ -1,5 +1,5 @@
-import { ceilingOf } from "@anygriddb/core";
-import { Button, cn, Loading, SkeletonRows } from "@anygriddb/ui";
+import { ceilingOf } from "@tableurdb/core";
+import { Button, cn, Loading, SkeletonRows } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";

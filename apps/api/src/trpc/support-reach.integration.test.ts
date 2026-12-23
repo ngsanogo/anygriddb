@@ -3,7 +3,7 @@
  * an account that holds no role of Administration. On an administrator, an
  * auditor or another support they would hand support that account.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminBench } from "./admin-bench.test-helpers.js";
 import {

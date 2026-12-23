@@ -1,4 +1,4 @@
-import type { FilterGroup } from "@anygriddb/core";
+import type { FilterGroup } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   draftHeaders,

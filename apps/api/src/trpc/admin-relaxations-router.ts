@@ -9,7 +9,7 @@ import {
   relaxationKeySchema,
   relaxationSchema,
   type RelaxationTarget,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import { withAudit } from "../data/audit-context.js";
 import { listRelaxations, setRelaxation } from "../relaxations.js";

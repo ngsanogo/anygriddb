@@ -18,7 +18,7 @@ import {
   PERMISSIONS,
   type Permission,
   roleGrants,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import { undeclaredPermissionCounted } from "../observability.js";
 

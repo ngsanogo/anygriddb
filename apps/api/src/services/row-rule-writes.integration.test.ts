@@ -9,7 +9,7 @@ import { withAudit } from "../data/audit-context.js";
 import { setMemberRole } from "../data/members.js";
 import { setTableRole } from "../data/sharing.js";
 import { randomBytes } from "node:crypto";
-import { runStatement, type Database } from "@anygriddb/db";
+import { runStatement, type Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { narrowOn } from "../data/rules.test-helpers.js";
 import { importIntoTable } from "../data/import-commit.js";

@@ -1,5 +1,5 @@
-import { ceilingOf } from "@anygriddb/core";
-import type { InstanceRole } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
+import type { InstanceRole } from "@tableurdb/core";
 import {
   Avatar,
   Button,
@@ -18,7 +18,7 @@ import {
   Select,
   SkeletonRows,
   SkeletonText,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";

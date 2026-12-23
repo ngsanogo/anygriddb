@@ -7,8 +7,8 @@
  */
 import { isAdminOf } from "../auth/instance-roles.js";
 import { holdersOf, holdsOnBase } from "./attributions.js";
-import { AppError, type Binding, trimEndRun, ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type Binding, trimEndRun, ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import type { KeyRing } from "../auth/key-ring.js";
 import {

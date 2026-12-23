@@ -10,8 +10,8 @@ import type {
   AutomationAction,
   AutomationTrigger,
   Permission,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";

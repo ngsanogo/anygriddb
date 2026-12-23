@@ -1,5 +1,5 @@
-import { AppError, ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { factorMethods } from "./access.js";
 import { verifyPassword } from "./argon2.js";
 import { consumeBackupCode } from "./backup-store.js";

@@ -3,7 +3,7 @@ import {
   isRelationType,
   isSystemType,
   WRITABLE_TYPES,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { CatalogColumn } from "../../lib/types";
 
 /** Where one column of a file goes. */

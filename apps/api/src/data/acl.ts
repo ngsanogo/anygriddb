@@ -18,8 +18,8 @@ import {
   type FilterGroup,
   type TableAcl,
   type TableRules,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { reachOf } from "../auth/access.js";
 import { sqlArray } from "../auth/delegated.js";

@@ -1,10 +1,11 @@
-import type { EarlierChange } from "@anygriddb/core";
-import { Button, Loading, SkeletonText } from "@anygriddb/ui";
+import type { EarlierChange } from "@tableurdb/core";
+import { Button, Loading, SkeletonText } from "@tableurdb/ui";
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { LoadFailed } from "../shell/load-failed";
 import { useLocale } from "../../lib/i18n";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -77,8 +78,8 @@ function EarlierList(props: {
           <p className="text-xs">
             <span className="font-medium">
               {event.actingName
-                ? t`${event.displayName ?? "AnyGridDB"}, acting as ${event.actingName}`
-                : (event.displayName ?? "AnyGridDB")}
+                ? t`${event.displayName ?? "TableurDB"}, acting as ${event.actingName}`
+                : (event.displayName ?? "TableurDB")}
             </span>{" "}
             {event.verb === "created"
               ? t({ message: "created", context: "what someone did" })
@@ -263,7 +264,7 @@ export function Earlier(props: {
       </Loading>
     );
   }
-  if (earlier.isError) {
+  if (unreadable(earlier)) {
     return <LoadFailed error={earlier.error} />;
   }
   return (

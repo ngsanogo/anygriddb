@@ -3,7 +3,7 @@
  * Empty means any client address. Uses the request IP after trusted proxies.
  */
 import { BlockList, isIP } from "node:net";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 
 /** One IPv4/IPv6 address or CIDR range. */
 export function parseSignInCidr(entry: string): {

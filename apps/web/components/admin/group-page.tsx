@@ -11,7 +11,7 @@ import {
   SkeletonSections,
   SkeletonText,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,6 +19,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { useAct } from "../../lib/act";
+import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -74,7 +75,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
 
   const back = <BackLink to="/admin/people/groups">{t`Groups`}</BackLink>;
 
-  if (detail.isError) {
+  if (unreadable(detail)) {
     return (
       <div className="flex flex-col gap-4">
         {back}

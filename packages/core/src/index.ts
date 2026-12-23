@@ -1257,3 +1257,4 @@ export {
   type LimitValues,
   type SettableLimitId,
 } from "./limits";
+export { UNATTENDED_HEADER } from "./unattended";

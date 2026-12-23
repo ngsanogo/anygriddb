@@ -1,4 +1,4 @@
-import { createDb, DatabaseUnreachable } from "@anygriddb/db";
+import { createDb, DatabaseUnreachable } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it, vi } from "vitest";
 import { loggedError } from "../logged-error.js";

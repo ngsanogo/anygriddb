@@ -9,7 +9,7 @@ import {
   Label,
   parseAbsolute,
   toCalendarDate,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useNeeds } from "../../lib/form-needs";

@@ -69,7 +69,7 @@ describe("people, where they are shown", () => {
     }
     const plan = await storeAttachment(
       world.db,
-      new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-"))),
+      new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-"))),
       {
         tableId: stages,
         userId: ownerId,
@@ -155,7 +155,7 @@ describe("people, where they are shown", () => {
       .where("id", "=", tasks)
       .executeTakeFirstOrThrow();
     const path = join(
-      await mkdtemp(join(tmpdir(), "anygriddb-people-")),
+      await mkdtemp(join(tmpdir(), "tableurdb-people-")),
       "tasks.csv",
     );
     await exportTable(
@@ -188,7 +188,7 @@ describe("people, where they are shown", () => {
       .where("id", "=", tasks)
       .executeTakeFirstOrThrow();
     const path = join(
-      await mkdtemp(join(tmpdir(), "anygriddb-plans-")),
+      await mkdtemp(join(tmpdir(), "tableurdb-plans-")),
       "tasks.csv",
     );
     await exportTable(
@@ -214,7 +214,7 @@ describe("people, where they are shown", () => {
     const { owner, db, ownerId } = world;
     const gone = await storeAttachment(
       db,
-      new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-"))),
+      new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-"))),
       {
         tableId: stages,
         userId: ownerId,

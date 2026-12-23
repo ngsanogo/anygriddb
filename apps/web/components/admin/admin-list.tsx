@@ -1,4 +1,4 @@
-import { Button, cn, Select, TableScroll } from "@anygriddb/ui";
+import { Button, cn, Select, TableScroll } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
 import { ADMIN_PAGE_SIZES, type AdminPageSize } from "./admin-page-size";

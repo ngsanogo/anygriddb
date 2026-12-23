@@ -1,4 +1,4 @@
-import { ANSWER_MS, createDb, POOL_WAIT_MS } from "@anygriddb/db";
+import { ANSWER_MS, createDb, POOL_WAIT_MS } from "@tableurdb/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { postgresStandIn } from "../data/postgres-stand-in.test-helpers.js";
 import { PgBus } from "./bus.js";

@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import type { Agent } from "node:https";
 import type { IncomingMessage } from "node:http";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "./auth/key-ring.js";
 import {
@@ -129,12 +129,6 @@ describe("a table's webhook, as its receiver gets it", () => {
     });
     expect(call.headers["content-type"]).toBe("application/json");
     expect(call.headers["x-team"]).toBe("ops");
-    // What receivers read before 0.29.0, sent until 1.0.0.
-    expect(call.headers).toMatchObject({
-      "x-anygrid-event": "test",
-      "x-anygrid-delivery": body.id,
-      "x-anygrid-signature": expect.stringMatching(/^sha256=[0-9a-f]{64}$/),
-    });
   });
 
   it("moves to another address, and asks for its headers again on another host", async () => {

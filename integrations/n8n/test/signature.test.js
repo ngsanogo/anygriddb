@@ -10,7 +10,7 @@ const SECRET = `whsec_${KEY.toString("base64")}`;
 const BODY = Buffer.from('{"id":"d1","event":"insert","row":null}');
 const NOW = 1_797_000_000_000;
 
-/** A delivery signed as AnyGridDB signs one. */
+/** A delivery signed as TableurDB signs one. */
 function signed(overrides = {}) {
   const id = overrides.id ?? "d1";
   const timestamp = overrides.timestamp ?? String(NOW / 1000);

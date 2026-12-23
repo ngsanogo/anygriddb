@@ -23,12 +23,24 @@ export function isTypedField(type: string, searches: boolean): boolean {
 }
 
 /**
- * What a dialog's fields held when the person came to each: what they hold
- * now says whether something was typed there and not sent. Text taken back,
- * or emptied by a form that was sent, leaves nothing to lose.
+ * What a dialog holds that closing it would lose. Its text fields are
+ * watched: what each held when the person came to it, beside what it holds
+ * now, says whether something was typed there and not sent. Text taken
+ * back, or emptied by a form that was sent, leaves nothing to lose. What no
+ * text field shows, choices or a formula, its content says it holds.
  */
-export class TypedText {
+export class DialogWork {
   private readonly met = new Map<TypedField, string>();
+  private readonly drafts = new Set<symbol>();
+
+  /** Something is composed and not sent, until the function given is called. */
+  hold(): () => void {
+    const draft = Symbol("draft");
+    this.drafts.add(draft);
+    return () => {
+      this.drafts.delete(draft);
+    };
+  }
 
   /** A field the person comes to, before they change it. */
   meet(field: TypedField): void {
@@ -40,8 +52,9 @@ export class TypedText {
     if (this.met.has(field)) this.met.set(field, field.value);
   }
 
-  /** Whether a field still there holds other text than it did. */
+  /** Whether a draft is held, or a field still there holds other text. */
   held(): boolean {
+    if (this.drafts.size > 0) return true;
     for (const [field, before] of this.met) {
       if (!field.isConnected) this.met.delete(field);
       else if (field.value !== before) return true;

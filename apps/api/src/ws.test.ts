@@ -1,6 +1,6 @@
 import websocket from "@fastify/websocket";
 import Fastify from "fastify";
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RIGHTS_CHANNEL } from "./realtime/channels.js";
 import {

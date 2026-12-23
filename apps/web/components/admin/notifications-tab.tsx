@@ -2,7 +2,7 @@
  * Notification channels (ADR 0092). The form is the provider's fields:
  * a secret is written and never shown again.
  */
-import { Checkbox, Loading, SkeletonRows } from "@anygriddb/ui";
+import { Checkbox, Loading, SkeletonRows } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";

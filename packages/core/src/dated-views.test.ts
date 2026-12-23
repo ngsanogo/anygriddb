@@ -11,7 +11,7 @@ import {
 const name = { name: "name", kind: "text" };
 const day = { name: "day", kind: "date" };
 const moment = { name: "moment", kind: "datetime" };
-// Kept in AnyGridDB beside a client's rows.
+// Kept in TableurDB beside a client's rows.
 const keptDay = { name: "kept_day", kind: "date", controlPlane: true };
 
 describe("canDateBy", () => {

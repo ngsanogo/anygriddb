@@ -4,8 +4,8 @@
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import { roleFor } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { roleFor } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
@@ -112,7 +112,7 @@ describe("SCIM 2.0", () => {
       "urn:ietf:params:scim:api:messages:2.0:Error",
     ]);
     expect(
-      (await call("GET", "/Users", undefined, `agscim_${"x".repeat(43)}`))
+      (await call("GET", "/Users", undefined, `tdbscim_${"x".repeat(43)}`))
         .status,
     ).toBe(401);
     const config = await call("GET", "/ServiceProviderConfig");

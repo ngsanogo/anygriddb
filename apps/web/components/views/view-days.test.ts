@@ -17,7 +17,7 @@ import {
   rowsByDay,
   undrawnOnDay,
 } from "./view-days";
-import { MAX_GROUPS, shownDaysSchema } from "@anygriddb/core";
+import { MAX_GROUPS, shownDaysSchema } from "@tableurdb/core";
 
 describe("isoDay", () => {
   it("writes the day where the reader is, not the day in UTC", () => {

@@ -5,8 +5,8 @@
  * lock the link but not who already gave the password.
  */
 import { randomBytes } from "node:crypto";
-import { ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import { withAudit } from "../data/audit-context.js";

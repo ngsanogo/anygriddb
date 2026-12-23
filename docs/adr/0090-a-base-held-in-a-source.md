@@ -1,6 +1,6 @@
 # 0090 — A base held in a SQL source
 
-- Status: Accepted
+- Status: Accepted; amended by 0222
 - Date: 2026-11-15
 - Relates to: 0006 (client databases), 0026 (declaring a source), 0088
   (a store that speaks no SQL is read from a copy)

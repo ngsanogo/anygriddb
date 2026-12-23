@@ -8,7 +8,7 @@ import {
   roleFor,
   roleGrants,
   tokenMay,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   demand,
   demandAll,

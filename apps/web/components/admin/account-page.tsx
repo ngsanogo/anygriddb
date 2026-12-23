@@ -14,12 +14,13 @@ import {
   SkeletonSections,
   Textarea,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LockKeyhole, MoreHorizontal } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
 import { useChangedIdentity } from "../../lib/identity";
 import { useSession } from "../../lib/session";
@@ -72,7 +73,7 @@ export function AccountAdminPage({ userId }: { userId: string }) {
     },
   });
   const back = <BackLink to="/admin/people/accounts">{t`Accounts`}</BackLink>;
-  if (detail.isError) {
+  if (unreadable(detail)) {
     return (
       <div className="flex flex-col gap-4">
         {back}

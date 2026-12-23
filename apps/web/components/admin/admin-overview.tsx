@@ -1,4 +1,4 @@
-import { Button, Loading, notice, SkeletonText, textLink } from "@anygriddb/ui";
+import { Button, Loading, notice, SkeletonText, textLink } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +7,7 @@ import { CheckCircle2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { AccountsSearch } from "./accounts-search";
@@ -224,7 +225,7 @@ export function AdminOverview() {
     cards.push(
       <li key="release" className={notice("flex flex-col gap-1 px-4 py-3")}>
         <span className="text-sm font-medium">
-          {t`AnyGridDB ${{ latest: newer.latest }} is available`}
+          {t`TableurDB ${{ latest: newer.latest }} is available`}
         </span>
         <span className="text-xs text-muted-foreground">
           {t`Read the release notes before you upgrade.`}
@@ -254,7 +255,7 @@ export function AdminOverview() {
     );
   // A read that failed is no count of zero: nothing below may then say
   // that all is well.
-  const failed = queries.find((query) => query.isError);
+  const failed = queries.find((query) => unreadable(query));
   if (failed) {
     return <LoadFailed error={failed.error} />;
   }

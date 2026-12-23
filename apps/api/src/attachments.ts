@@ -24,8 +24,8 @@ import {
   keysIn,
   resolveAttachmentMaxBytes,
   ownValue,
-} from "@anygriddb/core";
-import { type Database, runStatement } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { type Database, runStatement } from "@tableurdb/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import sharp from "sharp";
 import { z } from "zod";

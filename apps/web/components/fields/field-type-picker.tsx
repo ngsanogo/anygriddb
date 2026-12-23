@@ -5,7 +5,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   type PickerOption,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";

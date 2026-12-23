@@ -1,4 +1,4 @@
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Bus } from "../realtime/bus.js";
 import type { TokenScope } from "../auth/tokens.js";

@@ -6,7 +6,7 @@ import {
   DialogFooter,
   Input,
   Label,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useState, type SubmitEvent, type ReactNode } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { TRPCClientError } from "@trpc/client";

@@ -1,4 +1,4 @@
-import { cn } from "@anygriddb/ui";
+import { cn } from "@tableurdb/ui";
 
 /** Placeholder rows/columns while the first page of the grid loads. */
 export function GridSkeleton({

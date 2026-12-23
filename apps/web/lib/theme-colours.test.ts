@@ -91,7 +91,7 @@ describe("unknownVariables", () => {
   it("lets through the theme's variables", () => {
     expect(
       unknownVariables(
-        "shadow-[0_1px_0_0_var(--color-border)] accent-[var(--ag-primary)]",
+        "shadow-[0_1px_0_0_var(--color-border)] accent-[var(--tdb-primary)]",
       ),
     ).toEqual([]);
   });

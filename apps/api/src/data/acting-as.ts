@@ -4,8 +4,8 @@
  * person is told, and so are the owners of every base that person can
  * reach (ADR 0189).
  */
-import { AppError, ceilingOf, type Binding } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, ceilingOf, type Binding } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { KeyRing } from "../auth/key-ring.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import {

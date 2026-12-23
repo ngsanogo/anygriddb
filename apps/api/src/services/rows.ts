@@ -28,9 +28,9 @@ import {
   transitionKeyForStatus,
   type RowPlace,
   ownValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { demand } from "../access/declaration.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import {
   assertAttachmentKeys,
   type FileCell,
@@ -165,12 +165,12 @@ type RowUpdate = RowInput & {
   /**
    * What the writer saw in the fields they change. The row is compared
    * with it under lock, and the write refused when a value moved: on a
-   * client's table (ADR 0028) and on AnyGridDB's own (ADR 0103). A write
+   * client's table (ADR 0028) and on TableurDB's own (ADR 0103). A write
    * that does not say what it saw is not compared.
    */
   expected?: Readonly<Record<string, CellValue>> | undefined;
   /**
-   * What the row must still hold for an AnyGridDB table, compared under
+   * What the row must still hold for a TableurDB table, compared under
    * lock (ADR 0089). Only the server sets it, from fields it already
    * checked the writer may see: it is in no request's schema, since a
    * comparison the caller chose would answer whether a hidden field holds
@@ -609,7 +609,7 @@ async function linksShown(
     asked.map((column) => column.name),
   );
   const byId = new Map(read.map((row) => [row.id, row]));
-  // An id of AnyGridDB's own may be written in capitals.
+  // An id of TableurDB's own may be written in capitals.
   return new Map(
     existing.flatMap((id) => {
       const row = byId.get(id) ?? byId.get(id.toLowerCase());
@@ -934,7 +934,7 @@ async function writeInverseLinks(
 
 /**
  * The row a new or moved row is put beside must be one the writer sees,
- * in a table of AnyGridDB's own: a client's table keeps the order its
+ * in a table of TableurDB's own: a client's table keeps the order its
  * database gives it.
  */
 async function assertPlace(
@@ -1763,7 +1763,7 @@ export async function changeStatus(
   if (!external && !UUID.test(rowId)) throw new AppError("invalid_row_id");
   await assertRowsInScope(deps.db, scope.engine, [rowId], "rows.transition");
   if (external) {
-    // Kept by AnyGridDB beside the row, sealed by a fingerprint (ADR 0137).
+    // Kept by TableurDB beside the row, sealed by a fingerprint (ADR 0137).
     await transitionExternalRow(deps.db, {
       userId: scope.actorId,
       role: scope.role,

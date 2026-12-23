@@ -101,7 +101,7 @@ describe("a base's restore points", () => {
 
   beforeAll(async () => {
     world = await baseWorld("catalog_restore_points", "Ventes");
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     stranger = plainBrowsers(() => world.db)();
     await signUpProved(stranger, world.db, {
       email: `stranger-${randomBytes(6).toString("hex")}@example.org`,

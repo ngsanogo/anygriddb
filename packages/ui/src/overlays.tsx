@@ -7,7 +7,7 @@
 import { asksForMenu } from "./menu-key";
 import { needsTabStop } from "./scroll-stop";
 import { useUiText } from "./text";
-import { isTypedField, TypedText } from "./typed";
+import { DialogWork, isTypedField } from "./typed";
 import { Button } from "./button";
 import { GripVertical, X } from "lucide-react";
 import {
@@ -87,6 +87,20 @@ const DialogState = createContext<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
 } | null>(null);
+
+const WorkOfDialog = createContext<DialogWork | null>(null);
+
+/**
+ * Drawn in a dialog whose draft is more than its text fields, such as
+ * choices or a formula: while it is `changed`, the dialog is kept, or asks
+ * before it goes, as it does for what is typed in it.
+ */
+export function DialogDraft(props: { changed: boolean }) {
+  const work = use(WorkOfDialog);
+  const { changed } = props;
+  useEffect(() => (changed ? work?.hold() : undefined), [work, changed]);
+  return null;
+}
 
 /** A modal dialog, open while `open` is true. */
 export function Dialog(props: {
@@ -178,10 +192,11 @@ function typedIn(target: EventTarget): TextElement | undefined {
 
 /**
  * The dialog's frame. Its content mounts on open and unmounts on close.
- * While a field holds what was typed and not sent, a click beside the
- * dialog leaves it open, and Escape or its cross ask first. `disposable`
- * is for one whose text is no work to lose, such as a name to confirm;
- * `savedAsLeft` for one that saves each field when the person leaves it.
+ * While a field holds what was typed and not sent, or a `DialogDraft` says
+ * that something was changed, a click beside the dialog leaves it open, and
+ * Escape or its cross ask first. `disposable` is for one whose text is no
+ * work to lose, such as a name to confirm; `savedAsLeft` for one that saves
+ * each field when the person leaves it.
  */
 export function DialogContent({
   className,
@@ -205,10 +220,10 @@ export function DialogContent({
   const state = use(DialogState);
   const text = useUiText();
   const descriptionId = useId();
-  const [typed] = useState(() => new TypedText());
+  const [work] = useState(() => new DialogWork());
   const [asking, setAsking] = useState(false);
   if (!state) throw new Error("DialogContent must be inside a Dialog");
-  const holds = () => !disposable && typed.held();
+  const holds = () => !disposable && work.held();
   return (
     <>
       <ModalOverlay
@@ -265,14 +280,14 @@ export function DialogContent({
               label={title}
               onFocus={(target) => {
                 const field = typedIn(target);
-                if (field) typed.meet(field);
+                if (field) work.meet(field);
               }}
               onBlur={(target) => {
                 const field = savedAsLeft && typedIn(target);
-                if (field) typed.settle(field);
+                if (field) work.settle(field);
               }}
             >
-              {children}
+              <WorkOfDialog value={work}>{children}</WorkOfDialog>
             </DialogBody>
           </AriaDialog>
         </Modal>

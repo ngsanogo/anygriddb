@@ -18,7 +18,7 @@ describe("qrPath", () => {
 
   it("draws an authenticator address as a square code", () => {
     const qr = encode(
-      "otpauth://totp/AnyGridDB:ada%40example.org?secret=JBSWY3DPEHPK3PXP&issuer=AnyGridDB",
+      "otpauth://totp/TableurDB:ada%40example.org?secret=JBSWY3DPEHPK3PXP&issuer=TableurDB",
       { ecc: "M", border: 0 },
     );
     expect(qr.data).toHaveLength(qr.size);

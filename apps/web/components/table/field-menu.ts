@@ -3,7 +3,7 @@ import {
   MAX_FROZEN_COLUMNS,
   MAX_VIEW_GROUPS,
   MAX_VIEW_SORTS,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { CatalogColumn, ViewConfig } from "../../lib/types";
 import { newCondition } from "./filter-builder";
 import { upsertFirstLevel } from "./view-levels";

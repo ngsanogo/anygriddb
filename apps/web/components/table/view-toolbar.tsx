@@ -3,8 +3,8 @@ import {
   canSortBy,
   MAX_VIEW_GROUPS,
   MAX_VIEW_SORTS,
-} from "@anygriddb/core";
-import { cn, Input, Tooltip } from "@anygriddb/ui";
+} from "@tableurdb/core";
+import { cn, Input, Tooltip } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {

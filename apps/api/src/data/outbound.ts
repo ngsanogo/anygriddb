@@ -5,8 +5,8 @@
  * cell value, a secret, or a password. The delegated accesses themselves
  * are listed in `accesses.ts`.
  */
-import type { AdminListSort } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { AdminListSort } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { type RawBuilder, sql } from "kysely";
 import { hostSql, listOrder, sortText } from "./list-order.js";
 import { liveBase, liveTable, liveView } from "./live.js";
@@ -203,7 +203,7 @@ type BaseOverview = {
   hasLiveOwner: boolean;
   members: number;
   tables: number;
-  /** AnyGridDB's own tables, from PostgreSQL's statistics: an estimate. */
+  /** TableurDB's own tables, from PostgreSQL's statistics: an estimate. */
   estimatedRows: number;
   /** The base's files, in bytes. */
   fileBytes: number;
@@ -427,9 +427,9 @@ export async function countOwnerlessBases(db: Database): Promise<number> {
 type BaseTableOverview = {
   id: string;
   name: string;
-  /** Where its rows live: AnyGridDB's database, or a client's. */
+  /** Where its rows live: TableurDB's database, or a client's. */
   external: boolean;
-  /** AnyGridDB's own tables only; a client's database counts its own. */
+  /** TableurDB's own tables only; a client's database counts its own. */
   estimatedRows: number | null;
   fileBytes: number;
   /** When it was last used, by what the trails hold. */

@@ -1,4 +1,4 @@
-import { MAX_READ_LIMIT, type ReadSpec } from "@anygriddb/core";
+import { MAX_READ_LIMIT, type ReadSpec } from "@tableurdb/core";
 
 // A client's live rows read whole, where a page cannot simply start after
 // the key of the last row given: each page is a statement of its own, and

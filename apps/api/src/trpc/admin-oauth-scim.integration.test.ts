@@ -6,7 +6,7 @@
  * instance's settings does it; an auditor reads; support, an account
  * manager and a person outside Administration are refused.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findApiToken } from "../auth/tokens.js";
 import { withAudit } from "../data/audit-context.js";
@@ -90,8 +90,8 @@ describe("what lets another system in, from Administration", () => {
         name: "Notebook bridge",
         redirectUris: ["https://app.example.org/callback", CALLBACK, CALLBACK],
       });
-      expect(client.clientId).toMatch(/^agc_/u);
-      expect(client.clientSecret).toMatch(/^ags_/u);
+      expect(client.clientId).toMatch(/^tdbc_/u);
+      expect(client.clientSecret).toMatch(/^tdbs_/u);
       const listed = await admin.call().admin.oauthClients.list();
       expect(listed).toEqual([
         {
@@ -237,7 +237,7 @@ describe("what lets another system in, from Administration", () => {
 
     it("makes a token shown once, which provisions as the administrator who made it", async () => {
       made = await admin.call().admin.scim.createToken({ name: "Directory" });
-      expect(made.token).toMatch(/^agscim_/u);
+      expect(made.token).toMatch(/^tdbscim_/u);
       const { tokens } = await admin.call().admin.scim.settings();
       expect(tokens).toEqual([
         {

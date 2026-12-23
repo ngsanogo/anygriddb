@@ -1,10 +1,10 @@
-import { ownValue } from "@anygriddb/core";
-import type { AggregateFn } from "@anygriddb/core";
+import { ownValue } from "@tableurdb/core";
+import type { AggregateFn } from "@tableurdb/core";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import type { Presence } from "../../lib/realtime";
+import { useKeptPlace } from "../../lib/kept-places";
 import { placeBetween, type RowPlace } from "../../lib/row-place";
 import { useSubmitGuard } from "../../lib/submit-guard";
 import { useTRPC } from "../../lib/trpc";
@@ -52,6 +53,8 @@ import {
   hasStarts,
   positionOf,
   readPrefix,
+  lineOfRow,
+  rowFrom,
   viewItems,
 } from "./group-layout";
 import { ADD_FIELD_WIDTH, gutterWidth } from "./margin-column";
@@ -78,6 +81,8 @@ const FOOTER = 32;
 
 type GridProps = {
   rows: RowsState;
+  /** The view drawn, which keeps its place in the tab. */
+  viewId: string | undefined;
   columns: readonly CatalogColumn[];
   widths: Readonly<Record<string, number>>;
   frozen: number;
@@ -290,7 +295,7 @@ export function GridView(props: GridProps) {
   const padStart =
     (virtualColumns[0]?.start ?? gutter + frozenWidth) - gutter - frozenWidth;
   // Comments on the rows on screen, for the badge in the row header. A
-  // client's rows carry comments too: they are kept in AnyGridDB.
+  // client's rows carry comments too: they are kept in TableurDB.
   const shownIds = virtualRows.flatMap((virtual) => {
     const item = items[virtual.index];
     const row = item?.type === "row" ? rows.rowAt(item.index) : undefined;
@@ -359,6 +364,43 @@ export function GridView(props: GridProps) {
       : rows.waitFor(first, last);
   };
 
+  // Each view keeps its place and the cell the keyboard was on, while they
+  // hold the same row: another view drawn here starts from its own.
+  const { noteCell } = useKeptPlace({
+    at: props.viewId
+      ? { view: props.viewId, reading: rows.reading }
+      : undefined,
+    scroller,
+    topLine: () =>
+      rowFrom(
+        items,
+        rowVirtualizer.getVirtualItemForOffset(scroller.current?.scrollTop ?? 0)
+          ?.index ?? 0,
+      ),
+    goTo: (row) => {
+      if (rows.loading) return false;
+      if (row > 0) {
+        rowVirtualizer.scrollToIndex(lineOfRow(items, row), { align: "start" });
+      } else rowVirtualizer.scrollToOffset(0);
+      return true;
+    },
+    onBack: (place, sameView) => {
+      const cell = place?.cell;
+      if (selection.getState().active && (cell || !sameView)) {
+        selection.update({ active: null, anchor: null });
+      }
+      if (!cell) return;
+      void rows.waitFor(cell.line, cell.line).then(() => {
+        const r = positionOfRow(cell.line);
+        const c = columns.findIndex((column) => column.name === cell.column);
+        if (r < 0 || c < 0 || selection.getState().active) return;
+        if (rows.rowAt(cell.line)?.id === cell.rowId) {
+          selection.update({ active: { r, c }, anchor: null });
+        }
+      });
+    },
+  });
+
   // Presence and the screen reader's active cell follow the selection
   // without re-rendering the grid.
   const { onActiveCell } = props;
@@ -373,6 +415,12 @@ export function GridView(props: GridProps) {
         announced.current = key;
         onActiveCell(row?.id, column?.name);
       }
+      const line = active ? visibleRowIndexes[active.r] : undefined;
+      noteCell(
+        row && column && line !== undefined
+          ? { line, rowId: row.id, column: column.name }
+          : undefined,
+      );
       const grid = scroller.current;
       if (!grid) return;
       // A cell whose row or field went is named no more.

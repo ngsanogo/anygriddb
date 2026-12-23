@@ -92,7 +92,7 @@ export type Typed =
       digits?: Digits;
       /**
        * A number known to be small: a literal, a blank, or a cell of
-       * AnyGridDB's own, which holds 60 digits at most. A product takes it
+       * TableurDB's own, which holds 60 digits at most. A product takes it
        * as it is (`withinReach`).
        */
       small?: true;
@@ -138,7 +138,7 @@ export type ExprContext = {
     alias: string,
   ) => string | null;
   /**
-   * What the engine computes differently from AnyGridDB's semantics, met
+   * What the engine computes differently from TableurDB's semantics, met
    * while compiling: the field shows it (ADR 0005).
    */
   limits?: Map<string, SourceLimit>;
@@ -163,7 +163,7 @@ export type ExprContext = {
  * of a lateral subquery of the page's rows, one a layer, and a field
  * reads those of the layers before its own (`ownLayersSql`).
  *
- * Only on PostgreSQL, on AnyGridDB's own tables. A page computes them
+ * Only on PostgreSQL, on TableurDB's own tables. A page computes them
  * for the fields it shows on its rows once found, and for the filters,
  * search and sorts that find them; a count, a group or a footer, for the
  * rows it reads.
@@ -195,7 +195,7 @@ type OwnValue = {
 
 /** A layer's subquery, which its values are read from. */
 function ownLayer(layer: number): string {
-  return `ag_own_${String(layer)}`;
+  return `tableurdb_own_${String(layer)}`;
 }
 
 /** A value as the fields after it read it. */
@@ -203,8 +203,8 @@ function ownRef(value: OwnValue): string {
   return `${quoteIdent(ownLayer(value.layer))}.${quoteIdent(value.name)}`;
 }
 
-/** What reads a value names: `"ag_own_<layer>"."ag_own_<kind><n>"`. */
-const OWN_REF = /"ag_own_\d+"\."ag_own_[ve]\d+"/g;
+/** What reads a value names: `"tableurdb_own_<layer>"."tableurdb_own_<kind><n>"`. */
+const OWN_REF = /"tableurdb_own_\d+"\."tableurdb_own_[ve]\d+"/g;
 
 /** The registry where `table`, read as `alias`, is the page's own. */
 function ownOf(
@@ -257,7 +257,7 @@ function makeOwn(
   if (!typed || deepest === undefined) return undefined;
   own.made += 1;
   return {
-    name: `ag_own_${prefix}${String(own.made)}`,
+    name: `tableurdb_own_${prefix}${String(own.made)}`,
     layer: deepest + 1,
     sql: typed.sql,
     typed,
@@ -415,7 +415,7 @@ export function ownLayersSql(own: OwnValues, sql: string): string {
  * CTE of the rows the page itself links to, computed there once each
  * (`read.ts` writes it, after the CTE of the page's ids).
  *
- * Only on PostgreSQL, between AnyGridDB's own tables, through a link to
+ * Only on PostgreSQL, between TableurDB's own tables, through a link to
  * one row or to rows of a junction, which rows of the page may share: a
  * link from the other side (a row's own lines) shares none, and keeps
  * its index.
@@ -588,7 +588,7 @@ function linkedRead(
   if (!set) {
     linked.stamp += 1;
     set = {
-      name: `ag_linked_${String(linked.sets.length)}`,
+      name: `tableurdb_linked_${String(linked.sets.length)}`,
       alias: nextAlias(ctx),
       link,
       target,
@@ -927,7 +927,7 @@ function linkSource(
         : `${storedColumnSql(target, alias, relation.fkColumn)} = ${keySql(own, ownAlias)}`;
     return { from: targetTable(where), where };
   }
-  // Junction tables hold AnyGridDB's own many-to-many links only.
+  // Junction tables hold TableurDB's own many-to-many links only.
   if (!relation.junction || own.external || target.external) {
     throw new AppError("invalid_relation");
   }
@@ -953,7 +953,7 @@ function linkedTable(
   }
   const target = ctx.catalog.tables.get(relation.targetTableId);
   // One query joins one database: a link to a table read elsewhere (another
-  // source, a copy in AnyGridDB, ADR 0034) reads empty.
+  // source, a copy in TableurDB, ADR 0034) reads empty.
   if (!target || storeOf(target) !== storeOf(ctx.catalog.table)) {
     return undefined;
   }
@@ -1216,7 +1216,7 @@ function compileVisibleColumn(
   if (stack.length >= MAX_STACK) {
     throw new AppError("formula_too_large");
   }
-  // Read by a formula, a lookup, or a rollup: a field kept in AnyGridDB's
+  // Read by a formula, a lookup, or a rollup: a field kept in TableurDB's
   // database is not in the query the engine runs (ADR 0046).
   if (stack.length > 0 && column.physical?.controlPlane) {
     throw new AppError("control_plane_formula", column.label);
@@ -1243,7 +1243,7 @@ function compileVisibleColumn(
       // A button holds no value: it acts on the row when clicked.
       return nullOf("text", ctx.d);
     case "row_id":
-      // The id the API, webhooks and links name the row by: AnyGridDB's
+      // The id the API, webhooks and links name the row by: TableurDB's
       // uuid, or a client table's key (ADR 0063).
       // A client table's id is text already.
       return {
@@ -4236,7 +4236,7 @@ function compileCall(
         INT_DIGITS,
       );
     }
-    // Text read as a date and time: by AnyGridDB's grammar, or by a format
+    // Text read as a date and time: by TableurDB's grammar, or by a format
     // of fixed-width fields. A time is in the reader's zone; a format
     // without one gives a date. What does not read is blank.
     case "datetime_parse": {
@@ -4321,17 +4321,17 @@ function compileCall(
     case "autonumber":
       return number(
         d.name === "postgres"
-          ? `${systemSql(table, alias, "ag_seq")}::numeric`
-          : systemSql(table, alias, "ag_seq"),
+          ? `${systemSql(table, alias, "tableurdb_seq")}::numeric`
+          : systemSql(table, alias, "tableurdb_seq"),
       );
     case "created_time":
       return {
-        sql: systemSql(table, alias, "ag_created_at"),
+        sql: systemSql(table, alias, "tableurdb_created_at"),
         kind: "datetime",
       };
     case "last_modified_time":
       return {
-        sql: systemSql(table, alias, "ag_updated_at"),
+        sql: systemSql(table, alias, "tableurdb_updated_at"),
         kind: "datetime",
       };
     case "array_join": {

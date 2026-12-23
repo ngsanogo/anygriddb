@@ -30,9 +30,15 @@ const states = [
 describe("cellLets", () => {
   it("changes a field that takes changes, on a row whose state lets it", () => {
     expect(cellLets(row(), field({}), states)).toBe(true);
-    expect(cellLets(row({ ag_status: "open" }), field({}), states)).toBe(true);
+    expect(cellLets(row({ tableurdb_status: "open" }), field({}), states)).toBe(
+      true,
+    );
     expect(
-      cellLets(row({ ag_status: "review" }), field({ name: "notes" }), states),
+      cellLets(
+        row({ tableurdb_status: "review" }),
+        field({ name: "notes" }),
+        states,
+      ),
     ).toBe(true);
   });
 
@@ -46,12 +52,12 @@ describe("cellLets", () => {
   });
 
   it("leaves what a state holds: the row, or every field but some", () => {
-    expect(cellLets(row({ ag_status: "closed" }), field({}), states)).toBe(
-      false,
-    );
-    expect(cellLets(row({ ag_status: "review" }), field({}), states)).toBe(
-      false,
-    );
+    expect(
+      cellLets(row({ tableurdb_status: "closed" }), field({}), states),
+    ).toBe(false);
+    expect(
+      cellLets(row({ tableurdb_status: "review" }), field({}), states),
+    ).toBe(false);
   });
 
   it("leaves a field the reader may only read, or that is worked out", () => {
@@ -61,7 +67,7 @@ describe("cellLets", () => {
   });
 
   it("leaves a field hidden on this row", () => {
-    const hidden = row({ ag_hidden: { due: "hidden" } });
+    const hidden = row({ tableurdb_hidden: { due: "hidden" } });
     expect(cellLets(hidden, field({}), states)).toBe(false);
     expect(cellLets(hidden, field({ name: "notes" }), states)).toBe(true);
   });

@@ -4,9 +4,9 @@
  * rows; it never reads the in-memory Prometheus counters, which are lost
  * at restart and partial with several processes.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 
 const DAY_MS = 86_400_000;
 /** Keep minute buckets this long; Health shows up to the same window. */

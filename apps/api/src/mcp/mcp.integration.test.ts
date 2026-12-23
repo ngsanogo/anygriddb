@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { keyRing } from "../auth/key-ring.js";
 import cookie from "@fastify/cookie";
-import { filterNote, MCP_TOOLS } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { filterNote, MCP_TOOLS } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiToken } from "../auth/tokens.js";
@@ -142,7 +142,7 @@ describe("the MCP server", () => {
     });
     expect(init.status).toBe(200);
     expect(init.body.result).toMatchObject({
-      serverInfo: { name: "anygriddb" },
+      serverInfo: { name: "tableurdb" },
     });
     const listed = await rpc(writer, "tools/list");
     const tools = listed.body.result?.tools ?? [];
@@ -578,12 +578,18 @@ describe("the MCP server", () => {
       anonymous.status,
       anonymous.headers.get("www-authenticate"),
       anonymous.body.code,
-    ]).toEqual([401, 'Bearer realm="anygriddb"', "unauthenticated"]);
+    ]).toEqual([401, 'Bearer realm="tableurdb"', "unauthenticated"]);
     expect(
-      (await rpc(null, "tools/list", {}, { cookie: "__Host-ag_session=x" }))
-        .status,
+      (
+        await rpc(
+          null,
+          "tools/list",
+          {},
+          { cookie: "__Host-tableurdb_session=x" },
+        )
+      ).status,
     ).toBe(401);
-    expect((await rpc("ag_unknown", "tools/list")).status).toBe(401);
+    expect((await rpc("tdb_unknown", "tools/list")).status).toBe(401);
     const foreign = await rpc(
       writer,
       "tools/list",

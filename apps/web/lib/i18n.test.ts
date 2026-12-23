@@ -1,4 +1,4 @@
-import { LOCALES } from "@anygriddb/core";
+import { LOCALES } from "@tableurdb/core";
 import { i18n } from "@lingui/core";
 import { msg, plural } from "@lingui/core/macro";
 import { readFileSync } from "node:fs";

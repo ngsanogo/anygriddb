@@ -1,4 +1,4 @@
-import { type AggregateFn, aggregatesOfField, ownValue } from "@anygriddb/core";
+import { type AggregateFn, aggregatesOfField, ownValue } from "@tableurdb/core";
 import {
   cn,
   DropdownMenu,
@@ -6,7 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Tooltip,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { marginColumn } from "./margin-column";
 import { AGGREGATE_LABELS } from "../../lib/aggregate-labels";
 import { formatAggregate } from "../../lib/format";

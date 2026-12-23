@@ -1,7 +1,7 @@
 /**
  * SCIM 2.0 (RFC 7643, RFC 7644), the part an identity provider needs to
  * keep accounts and groups (ADR 0038): parsing what it sends, and the
- * resources AnyGridDB answers with. No database here.
+ * resources TableurDB answers with. No database here.
  */
 import { ceilingOf } from "./limits";
 import { z } from "zod";
@@ -215,7 +215,7 @@ const userBodySchema = z
   })
   .loose();
 
-/** An account as SCIM sees it; `email` is how AnyGridDB knows it. */
+/** An account as SCIM sees it; `email` is how TableurDB knows it. */
 export type ScimUserState = {
   userName: string;
   email: string;
@@ -280,7 +280,7 @@ function heldParts(state: ScimUserState): {
 }
 
 /**
- * A display name AnyGridDB accepts, from the provider's words, then from
+ * A display name TableurDB accepts, from the provider's words, then from
  * the address; `unnamed` when neither gives one.
  */
 export function scimDisplayName(
@@ -398,7 +398,7 @@ const textValue = (value: unknown, path: string): string => {
 };
 
 /**
- * The paths of the address AnyGridDB keeps: the work one or the main one, as
+ * The paths of the address TableurDB keeps: the work one or the main one, as
  * a client chooses to say it (RFC 7644, section 3.5.2), whole or its value.
  */
 const MAIN_EMAIL =
@@ -442,7 +442,7 @@ export function patchScimUser(
       const field = SCIM_ENTERPRISE_FIELDS.find(
         (name) => name.toLowerCase() === path.slice(enterprise.length + 1),
       );
-      // A field AnyGridDB does not keep (a manager, a number) is let go.
+      // A field TableurDB does not keep (a manager, a number) is let go.
       if (field) {
         next.enterprise = {
           ...next.enterprise,
@@ -465,7 +465,7 @@ export function patchScimUser(
       const emails = patchedEmails(value);
       const main = mainEmail(emails);
       // An address added beside the account's own, another of its kinds:
-      // AnyGridDB keeps one, and it stays. One the path chose is the one.
+      // TableurDB keeps one, and it stays. One the path chose is the one.
       const chosen = path.includes("[");
       if (op === "add" && !chosen && !main && emails[0]?.type !== undefined) {
         return;
@@ -509,7 +509,7 @@ export function patchScimUser(
         return;
       }
       default:
-        // Attributes AnyGridDB does not keep (title, phone numbers, …) are
+        // Attributes TableurDB does not keep (title, phone numbers, …) are
         // let go, as providers expect.
         return;
     }
@@ -768,7 +768,7 @@ export function scimServiceProviderConfig(baseUrl: string) {
       {
         type: "oauthbearertoken",
         name: "Bearer token",
-        description: "A provisioning token made in AnyGridDB's administration",
+        description: "A provisioning token made in TableurDB's administration",
         primary: true,
       },
     ],

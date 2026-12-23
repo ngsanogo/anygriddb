@@ -10,7 +10,7 @@ import {
   CalendarDateTime,
   toZoned,
   type DateValue,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 
 /** One editable part of the field: its kind, and its value when it has one. */
 export type TypedSegment = { type: string; value: number | null };

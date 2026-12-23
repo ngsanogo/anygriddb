@@ -4,8 +4,8 @@
  * purge itself is written on the trail under the name of who chose.
  * Nothing else deletes from the trail.
  */
-import type { InstanceSettings } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { InstanceSettings } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 
 /** Events one statement deletes: far inside the pool's time for one. */
@@ -48,7 +48,7 @@ export async function purgeAuditEvents(
     // The trail's owner deletes, within the instance's retention, and
     // writes what went on the trail itself (ADR 0119).
     const { rows } = await sql<{ gone: number }>`
-      select ag_purge_audit_events(${days}::int, ${now}::timestamptz, ${BATCH}::int) as gone
+      select tableurdb_purge_audit_events(${days}::int, ${now}::timestamptz, ${BATCH}::int) as gone
     `.execute(db);
     const deleted = rows[0]?.gone ?? 0;
     events += deleted;

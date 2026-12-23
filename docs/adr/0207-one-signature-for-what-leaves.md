@@ -1,6 +1,6 @@
 # 0207 — One signature for what the instance sends
 
-- Status: Accepted
+- Status: Accepted; amended by 0222
 - Date: 2026-12-14
 - Amends: 0056 (the collector's header)
 - Relates to: 0092 (notification channels), 0125 (one outbound service), 0200

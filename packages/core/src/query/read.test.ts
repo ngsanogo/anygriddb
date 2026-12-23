@@ -54,12 +54,12 @@ describe("buildReadRows", () => {
       /where \(\(lower\(q\."status"\) = lower\(\$\d+::text\)\) or \(q\."total" > \$\d+::numeric\)\)/,
     );
     // Rows the sorts tie on keep the order people gave them.
-    expect(sql.text).toContain(`r."ag_position" as "ag_order_0"`);
+    expect(sql.text).toContain(`r."tableurdb_position" as "tableurdb_order_0"`);
     // The page's rows are found first, then written out in the same
     // order: no row the page skips is turned to JSON.
     expect(sql.text).toMatch(/^select q\."id".* from \(select q\.\* from \(/);
     expect(sql.text).toMatch(
-      /order by q\."total" desc nulls last, q\."ag_order_0" asc, q\."ag_seq" asc limit \$\d+ offset \$\d+\) q order by q\."total" desc nulls last, q\."ag_order_0" asc, q\."ag_seq" asc$/,
+      /order by q\."total" desc nulls last, q\."tableurdb_order_0" asc, q\."tableurdb_seq" asc limit \$\d+ offset \$\d+\) q order by q\."total" desc nulls last, q\."tableurdb_order_0" asc, q\."tableurdb_seq" asc$/,
     );
     expect(sql.values).not.toContain("Europe/Paris");
     expect(sql.values).toContain("Open");
@@ -67,22 +67,24 @@ describe("buildReadRows", () => {
     expect(sql.text).not.toMatch(/'Open'/);
   });
 
-  it("reads AnyGridDB's rows after one, by its place then its number", () => {
+  it("reads TableurDB's rows after one, by its place then its number", () => {
     const sql = buildReadRows(catalogFor(), {
       limit: 1000,
       fields: ["status"],
       place: true,
-      after: rowAfter({ ag_place: "12.5", ag_seq: 40 }),
+      after: rowAfter({ tableurdb_place: "12.5", tableurdb_seq: 40 }),
     });
-    expect(sql.text).toContain(`to_jsonb(q."ag_order_0"::text) as "ag_place"`);
+    expect(sql.text).toContain(
+      `to_jsonb(q."tableurdb_order_0"::text) as "tableurdb_place"`,
+    );
     expect(sql.text).toMatch(
-      /where \(q\."ag_order_0", q\."ag_seq"\) > \(\$\d+::numeric, \$\d+::bigint\)/,
+      /where \(q\."tableurdb_order_0", q\."tableurdb_seq"\) > \(\$\d+::numeric, \$\d+::bigint\)/,
     );
     expect(sql.values).toEqual(expect.arrayContaining(["12.5", "40"]));
     // A read answers without the place unless a whole read asks for it.
     expect(
       buildReadRows(catalogFor(), { limit: 10, fields: ["status"] }).text,
-    ).not.toContain(`"ag_place"`);
+    ).not.toContain(`"tableurdb_place"`);
   });
 
   it("refuses to read after a row in another order, or after nothing it wrote", () => {
@@ -212,7 +214,7 @@ describe("buildReadRows", () => {
     expect(
       buildReadRows(catalogFor(), { ...spec, newestFirst: true }).text,
     ).toMatch(
-      /order by q\."total" desc nulls last, q\."ag_order_0" desc, q\."ag_seq" desc$/,
+      /order by q\."total" desc nulls last, q\."tableurdb_order_0" desc, q\."tableurdb_seq" desc$/,
     );
     // A client's rows come in the order of their key: the greatest first.
     const table = {
@@ -235,8 +237,8 @@ describe("buildReadRows", () => {
         { ...catalogFor(), table, tables: new Map([[table.id, table]]) },
         { limit: 1, newestFirst },
       ).text;
-    expect(read(false)).toMatch(/order by q\."ag_order_0" asc /);
-    expect(read(true)).toMatch(/order by q\."ag_order_0" desc /);
+    expect(read(false)).toMatch(/order by q\."tableurdb_order_0" asc /);
+    expect(read(true)).toMatch(/order by q\."tableurdb_order_0" desc /);
   });
 
   it("hides an unreadable link target and degrades a broken formula", () => {
@@ -412,20 +414,21 @@ describe("the rows a page links to, computed once", () => {
       ]),
       { limit: 20 },
     );
-    expect(statement.text).toMatch(/^with "ag_page" as materialized \(/);
+    expect(statement.text).toMatch(/^with "tableurdb_page" as materialized \(/);
     expect(statement.text).toMatch(
-      /"ag_linked_0" as materialized \(select (t\d+)\."id", \1\."ag_seq", .* from "t_clients" \1 where \1\."id" in \(select (t\d+)\."id" from "t_orders" (t\d+), "t_clients" \2 where \2\."id" = \3\."client" and \3\."id" in \(select "id" from "ag_page"\)\)\)/,
+      /"tableurdb_linked_0" as materialized \(select (t\d+)\."id", \1\."tableurdb_seq", .* from "t_clients" \1 where \1\."id" in \(select (t\d+)\."id" from "t_orders" (t\d+), "t_clients" \2 where \2\."id" = \3\."client" and \3\."id" in \(select "id" from "tableurdb_page"\)\)\)/,
     );
     // Read beside the formula that reads the first, in their layer.
-    const again = /"ag_own_0"\."(ag_own_v\d+)" as "client_tag_again"/.exec(
-      statement.text,
-    )?.[1];
+    const again =
+      /"tableurdb_own_0"\."(tableurdb_own_v\d+)" as "client_tag_again"/.exec(
+        statement.text,
+      )?.[1];
     expect(statement.text).toMatch(
       new RegExp(
-        `array\\(select (t\\d+)\\."ag_linked_0_v0" from "ag_linked_0" \\1 where \\1\\."id" = r\\."client" order by \\1\\."ag_seq"\\) as "${String(again)}"`,
+        `array\\(select (t\\d+)\\."tableurdb_linked_0_v0" from "tableurdb_linked_0" \\1 where \\1\\."id" = r\\."client" order by \\1\\."tableurdb_seq"\\) as "${String(again)}"`,
       ),
     );
-    expect(statement.text).not.toMatch(/ag_linked_1/);
+    expect(statement.text).not.toMatch(/tableurdb_linked_1/);
     // Four fields read it: computed once.
     expect(bound(statement.values)).toBe(1);
     // A stored field of the same rows is read as before, by its index.
@@ -468,7 +471,7 @@ describe("the rows a page links to, computed once", () => {
     const one = buildReadRows(catalog, { limit: 20, fields: ["client_tag"] });
     expect(one.values).not.toContain("-y");
     expect(bound(one.values)).toBe(1);
-    expect(one.text).not.toMatch(/ag_linked_0_v1/);
+    expect(one.text).not.toMatch(/tableurdb_linked_0_v1/);
   });
 
   it("reads rows linked through a junction once, and only the links the page shows", () => {
@@ -504,13 +507,15 @@ describe("the rows a page links to, computed once", () => {
     const catalog = { ...base, readable: () => true };
     const both = buildReadRows(catalog, { limit: 20 });
     expect(both.text).toMatch(
-      /"ag_linked_1" as materialized \(select (t\d+)\."id", \1\."ag_seq", .* from "t_secret" \1 where \1\."id" in \(select (t\d+)\."id" from "t_orders" (t\d+), "j_codes" \2j join "t_secret" \2 on \2\."id" = \2j\."right_id" where \2j\."left_id" = \3\."id" and \3\."id" in \(select "id" from "ag_page"\)\)\)/,
+      /"tableurdb_linked_1" as materialized \(select (t\d+)\."id", \1\."tableurdb_seq", .* from "t_secret" \1 where \1\."id" in \(select (t\d+)\."id" from "t_orders" (t\d+), "j_codes" \2j join "t_secret" \2 on \2\."id" = \2j\."right_id" where \2j\."left_id" = \3\."id" and \3\."id" in \(select "id" from "tableurdb_page"\)\)\)/,
     );
     expect(both.text).toMatch(
-      /array\(select (t\d+)\."ag_linked_1_v0" from "j_codes" \1j join "ag_linked_1" \1 on \1\."id" = \1j\."right_id" where \1j\."left_id" = r\."id" order by \1\."ag_seq"\)/,
+      /array\(select (t\d+)\."tableurdb_linked_1_v0" from "j_codes" \1j join "tableurdb_linked_1" \1 on \1\."id" = \1j\."right_id" where \1j\."left_id" = r\."id" order by \1\."tableurdb_seq"\)/,
     );
     const one = buildReadRows(catalog, { limit: 20, fields: ["client_tag"] });
-    expect(one.text.match(/"ag_linked_\d+" as materialized/g)).toHaveLength(1);
+    expect(
+      one.text.match(/"tableurdb_linked_\d+" as materialized/g),
+    ).toHaveLength(1);
     expect(one.values).not.toContain("-z");
   });
 
@@ -528,15 +533,15 @@ describe("the rows a page links to, computed once", () => {
     };
     const catalog = pageOf([lookup("client_tag", "Client tag"), kept]);
     const both = buildReadRows(catalog, { limit: 20 });
-    expect(both.text).toMatch(/\) is true as "ag_linked_0_k0"/);
+    expect(both.text).toMatch(/\) is true as "tableurdb_linked_0_k0"/);
     expect(both.text).toMatch(
-      /array\(select (t\d+)\."ag_linked_0_v0" from "ag_linked_0" \1 where \1\."id" = r\."client" and \1\."ag_linked_0_k0" order by/,
+      /array\(select (t\d+)\."tableurdb_linked_0_v0" from "tableurdb_linked_0" \1 where \1\."id" = r\."client" and \1\."tableurdb_linked_0_k0" order by/,
     );
     expect(both.values).toContain("Lyon");
     // The same value, for both: computed once.
     expect(bound(both.values)).toBe(1);
     const one = buildReadRows(catalog, { limit: 20, fields: ["client_tag"] });
-    expect(one.text).not.toMatch(/ag_linked_0_k0/);
+    expect(one.text).not.toMatch(/tableurdb_linked_0_k0/);
     expect(one.values).not.toContain("Lyon");
   });
 
@@ -554,17 +559,17 @@ describe("the rows a page links to, computed once", () => {
     );
     const page = statement.text.slice(
       0,
-      statement.text.indexOf('"ag_linked_0" as'),
+      statement.text.indexOf('"tableurdb_linked_0" as'),
     );
     expect(page).toMatch(
-      /^with "ag_page" as materialized \(select q\."id" from \(select /,
+      /^with "tableurdb_page" as materialized \(select q\."id" from \(select /,
     );
-    expect(page).not.toMatch(/ag_linked/);
+    expect(page).not.toMatch(/tableurdb_linked/);
     expect(page).toMatch(
       /from "t_clients" (t\d+) where \1\."id" = r\."client"/,
     );
     expect(statement.text.slice(page.length)).toMatch(
-      /from "ag_linked_0" (t\d+) where \1\."id" = r\."client"/,
+      /from "tableurdb_linked_0" (t\d+) where \1\."id" = r\."client"/,
     );
     // Once to find the page, once for the page.
     expect(bound(statement.values)).toBe(2);
@@ -583,14 +588,14 @@ describe("the rows a page links to, computed once", () => {
         },
       },
     );
-    expect(filtered.text).not.toMatch(/ag_linked|ag_page/);
+    expect(filtered.text).not.toMatch(/tableurdb_linked|tableurdb_page/);
     expect(filtered.text).toMatch(
       /from "t_clients" (t\d+) where \1\."id" = r\."client"/,
     );
     // A stored field read through the link, a count, a link from the
     // other side: nothing to share, and an index to find it.
     const plain = buildReadRows(catalogFor(), { limit: 20 });
-    expect(plain.text).not.toMatch(/ag_linked|ag_page/);
+    expect(plain.text).not.toMatch(/tableurdb_linked|tableurdb_page/);
     const counted = buildCountRows(
       pageOf([lookup("client_tag", "Client tag")]),
       {
@@ -600,7 +605,7 @@ describe("the rows a page links to, computed once", () => {
         },
       },
     );
-    expect(counted.text).not.toMatch(/ag_linked|ag_page/);
+    expect(counted.text).not.toMatch(/tableurdb_linked|tableurdb_page/);
     const back: EngineTable = {
       ...clients,
       columns: [
@@ -631,7 +636,7 @@ describe("the rows a page links to, computed once", () => {
       { ...catalogFor(), table: back, tables: new Map([[orders.id, orders]]) },
       { limit: 20 },
     );
-    expect(inverse.text).not.toMatch(/ag_linked|ag_page/);
+    expect(inverse.text).not.toMatch(/tableurdb_linked|tableurdb_page/);
   });
 
   it("compiles again the linked value of a field that failed after it", () => {
@@ -648,7 +653,7 @@ describe("the rows a page links to, computed once", () => {
       statement.columns.find((column) => column.name === "bad")?.cause?.code,
     ).toBe("circular_formula");
     expect(bound(statement.values)).toBe(1);
-    expect(statement.text).toMatch(/"ag_linked_0_v0"/);
+    expect(statement.text).toMatch(/"tableurdb_linked_0_v0"/);
   });
 });
 
@@ -692,7 +697,7 @@ describe("a row's own computed fields, computed once", () => {
     values.filter((value) => value === "-own").length;
   /** What the lateral subquery of a layer computes. */
   const layerOf = (text: string, layer: number) => {
-    const end = text.indexOf(`offset 0) "ag_own_${String(layer)}"`);
+    const end = text.indexOf(`offset 0) "tableurdb_own_${String(layer)}"`);
     return end < 0
       ? ""
       : text.slice(text.lastIndexOf("cross join lateral (select ", end), end);
@@ -707,30 +712,38 @@ describe("a row's own computed fields, computed once", () => {
     expect(bound(statement.values)).toBe(1);
     expect(times(statement.text, TOTAL)).toBe(1);
     // The page's rows are found first, then their layers computed.
-    expect(statement.text).toMatch(/^with "ag_page" as materialized \(/);
+    expect(statement.text).toMatch(/^with "tableurdb_page" as materialized \(/);
     expect(statement.text).toContain(
-      'from (select r.* from "t_orders" r where r."id" in (select "id" from "ag_page") offset 0) r cross join lateral (select ',
+      'from (select r.* from "t_orders" r where r."id" in (select "id" from "tableurdb_page") offset 0) r cross join lateral (select ',
     );
     for (const layer of [0, 1, 2, 3, 4]) {
-      expect(statement.text).toContain(`offset 0) "ag_own_${String(layer)}"`);
+      expect(statement.text).toContain(
+        `offset 0) "tableurdb_own_${String(layer)}"`,
+      );
     }
-    expect(statement.text).not.toContain('"ag_own_5"');
+    expect(statement.text).not.toContain('"tableurdb_own_5"');
     // A field reads the one it names from that one's layer.
     expect(layerOf(statement.text, 0)).toContain(TOTAL);
-    expect(layerOf(statement.text, 1)).toMatch(/"ag_own_0"\."ag_own_v\d+"/);
+    expect(layerOf(statement.text, 1)).toMatch(
+      /"tableurdb_own_0"\."tableurdb_own_v\d+"/,
+    );
     expect(layerOf(statement.text, 1)).not.toContain(TOTAL);
     expect(layerOf(statement.text, 4)).toMatch(
-      /^cross join lateral \(select concat\("ag_own_3"\."ag_own_v(\d+)", "ag_own_3"\."ag_own_v\1"\) as "ag_own_v\d+" $/,
+      /^cross join lateral \(select concat\("tableurdb_own_3"\."tableurdb_own_v(\d+)", "tableurdb_own_3"\."tableurdb_own_v\1"\) as "tableurdb_own_v\d+" $/,
     );
-    expect(statement.text).toMatch(/"ag_own_4"\."ag_own_v\d+" as "twice"/);
+    expect(statement.text).toMatch(
+      /"tableurdb_own_4"\."tableurdb_own_v\d+" as "twice"/,
+    );
     // The fields the page shows only: none of the layers it does not read.
     const one = buildReadRows(catalogOf(chain), {
       limit: 20,
       fields: ["title", "double"],
     });
     expect(bound(one.values)).toBe(0);
-    expect(one.text).not.toContain('"ag_own_2"');
-    expect(one.text).toMatch(/"ag_own_1"\."ag_own_v\d+" as "double"/);
+    expect(one.text).not.toContain('"tableurdb_own_2"');
+    expect(one.text).toMatch(
+      /"tableurdb_own_1"\."tableurdb_own_v\d+" as "double"/,
+    );
   });
 
   it("reads a page whose formulas read no computed field as one statement", () => {
@@ -738,14 +751,14 @@ describe("a row's own computed fields, computed once", () => {
       catalogOf([formula("double", "{Price} * 2")]),
       { limit: 20 },
     );
-    expect(statement.text).not.toContain("ag_own");
-    expect(statement.text).not.toContain('"ag_page"');
+    expect(statement.text).not.toContain("tableurdb_own");
+    expect(statement.text).not.toContain('"tableurdb_page"');
     // Read once, by the one field that reads it: shared by nothing.
     const alone = buildReadRows(catalogOf([formula("double", "{Total} * 2")]), {
       limit: 20,
       fields: ["double"],
     });
-    expect(alone.text).toContain("ag_own");
+    expect(alone.text).toContain("tableurdb_own");
     // `total` shown and filtered: read once by each, by nothing else.
     const filter = {
       conjunction: "and" as const,
@@ -760,8 +773,8 @@ describe("a row's own computed fields, computed once", () => {
         fields,
         filter,
       });
-      expect(none.text).not.toContain("ag_own");
-      expect(none.text).not.toContain('"ag_page"');
+      expect(none.text).not.toContain("tableurdb_own");
+      expect(none.text).not.toContain('"tableurdb_page"');
     }
   });
 
@@ -777,7 +790,7 @@ describe("a row's own computed fields, computed once", () => {
     });
     const page = statement.text.slice(0, statement.text.indexOf(") select "));
     expect(page).toMatch(
-      /^with "ag_page" as materialized \(select q\."id" from \(select /,
+      /^with "tableurdb_page" as materialized \(select q\."id" from \(select /,
     );
     expect(page).toContain(' from "t_orders" r cross join lateral (select ');
     expect(page).toMatch(
@@ -798,7 +811,7 @@ describe("a row's own computed fields, computed once", () => {
     const hidden = buildReadRows(catalogOf(chain, access), { limit: 20 });
     expect(hidden.text).not.toContain(TOTAL);
     expect(hidden.text).toMatch(
-      /\(null::numeric \* \$\d+::numeric\) as "ag_own_v\d+"/,
+      /\(null::numeric \* \$\d+::numeric\) as "tableurdb_own_v\d+"/,
     );
     const shownOn = buildReadRows(
       catalogOf(chain, {
@@ -818,7 +831,7 @@ describe("a row's own computed fields, computed once", () => {
     expect(times(shownOn.text, TOTAL)).toBe(1);
     // Each read of it says where it is shown, as the field itself does.
     const shownRead =
-      /\(case when r\."id" in \(select q\."id" from .+? then "ag_own_0"\."ag_own_v\d+" else null::numeric end\)/;
+      /\(case when r\."id" in \(select q\."id" from .+? then "tableurdb_own_0"\."tableurdb_own_v\d+" else null::numeric end\)/;
     expect(shownOn.text).toMatch(new RegExp(`${shownRead.source} as "total"`));
     expect(layerOf(shownOn.text, 1)).toMatch(shownRead);
     expect(layerOf(shownOn.text, 2)).toMatch(shownRead);
@@ -840,13 +853,13 @@ describe("a row's own computed fields, computed once", () => {
     // The error is a value of its own layer; each field's value is blank
     // where its error is not.
     expect(layerOf(statement.text, 1)).toMatch(
-      /then coalesce\(\$\d+::text, ''\) else null::text end\) as "ag_own_e\d+"/,
+      /then coalesce\(\$\d+::text, ''\) else null::text end\) as "tableurdb_own_e\d+"/,
     );
     expect(layerOf(statement.text, 3)).toMatch(
-      /^cross join lateral \(select coalesce\("ag_own_1"\."ag_own_e\d+", "ag_own_2"\."ag_own_e\d+"\) as "ag_own_e\d+", /,
+      /^cross join lateral \(select coalesce\("tableurdb_own_1"\."tableurdb_own_e\d+", "tableurdb_own_2"\."tableurdb_own_e\d+"\) as "tableurdb_own_e\d+", /,
     );
     expect(statement.text).toMatch(
-      /\(case when "ag_own_\d+"\."ag_own_e\d+" is null then "ag_own_\d+"\."ag_own_v\d+" end\) as "other"/,
+      /\(case when "tableurdb_own_\d+"\."tableurdb_own_e\d+" is null then "tableurdb_own_\d+"\."tableurdb_own_v\d+" end\) as "other"/,
     );
   });
 
@@ -877,7 +890,7 @@ describe("a row's own computed fields, computed once", () => {
         conditions: [{ column: "total", op: "gt", value: 1 }],
       },
     });
-    expect(plain.text).not.toContain("ag_own");
+    expect(plain.text).not.toContain("tableurdb_own");
     expect(times(plain.text, TOTAL)).toBe(1);
   });
 
@@ -971,14 +984,14 @@ describe("a row's own computed fields, computed once", () => {
       };
       const statement = buildReadRows(catalog, { limit: 20 });
       expect(statement.columns.filter((column) => column.error)).toEqual([]);
-      expect(statement.text).not.toContain("ag_own");
+      expect(statement.text).not.toContain("tableurdb_own");
       const count = buildCountRows(catalog, {
         filter: {
           conjunction: "and",
           conditions: [{ column: "again", op: "gt", value: 1 }],
         },
       });
-      expect(count.text).not.toContain("ag_own");
+      expect(count.text).not.toContain("tableurdb_own");
     }
   });
 });
@@ -1018,7 +1031,7 @@ describe("formula errors (ADR 0036)", () => {
     expect(errors.get("checked")).toMatch(/then coalesce\(\$\d+::text, ''\)/);
     expect(errors.get("doubled")).toMatch(/then coalesce\(\$\d+::text, ''\)/);
     expect(errors.get("caught")).toBeDefined();
-    expect(sql.text).toMatch(/as "ag_errors"/);
+    expect(sql.text).toMatch(/as "tableurdb_errors"/);
     expect(sql.text).toContain("jsonb_strip_nulls(jsonb_build_object(");
   });
 
@@ -1592,7 +1605,7 @@ describe("count, groups, aggregates", () => {
     const page = buildReadRows(catalogFor(), { limit: 100, groupBy });
     // Values a sort calls equal but grouping keeps apart follow each other.
     expect(page.text).toMatch(
-      / order by array_position\(.*q\."status"\) asc nulls last, to_jsonb\(q\."status"\), q\."due" desc nulls last, to_jsonb\(q\."due"\), q\."ag_order_0" asc, q\."ag_seq" asc limit /,
+      / order by array_position\(.*q\."status"\) asc nulls last, to_jsonb\(q\."status"\), q\."due" desc nulls last, to_jsonb\(q\."due"\), q\."tableurdb_order_0" asc, q\."tableurdb_seq" asc limit /,
     );
     const placed = buildGroupCounts(
       catalogFor(),
@@ -1601,7 +1614,7 @@ describe("count, groups, aggregates", () => {
     );
     // Every row numbered in that same order.
     expect(placed?.text).toMatch(
-      /row_number\(\) over \(order by array_position\(.*q\."status"\) asc nulls last, to_jsonb\(q\."status"\), q\."due" desc nulls last, to_jsonb\(q\."due"\), q\."ag_order_0" asc, q\."ag_seq" asc\) as "rn" from /,
+      /row_number\(\) over \(order by array_position\(.*q\."status"\) asc nulls last, to_jsonb\(q\."status"\), q\."due" desc nulls last, to_jsonb\(q\."due"\), q\."tableurdb_order_0" asc, q\."tableurdb_seq" asc\) as "rn" from /,
     );
     expect(placed?.text).toContain(
       `(min("rn") - 1)::int as "start", (max("rn") - min("rn") + 1)::int as "span"`,
@@ -1823,10 +1836,10 @@ describe("count, groups, aggregates", () => {
     });
     // Computed once, for the clients the page links to, and read there.
     expect(text).toMatch(
-      /"ag_linked_0" as materialized \(select (t\d+)\."id", \1\."ag_seq", string_to_array\(\(case when coalesce\(\(\(case when \1\."city" ~ '[^']*\\s\*\$' then trim\(\1\."city"\)::numeric end\)/,
+      /"tableurdb_linked_0" as materialized \(select (t\d+)\."id", \1\."tableurdb_seq", string_to_array\(\(case when coalesce\(\(\(case when \1\."city" ~ '[^']*\\s\*\$' then trim\(\1\."city"\)::numeric end\)/,
     );
     expect(text).toMatch(
-      /array\(select v from "ag_linked_0" (t\d+) cross join unnest\(\1\."ag_linked_0_v0"\) v where \1\."id" = r\."client"/,
+      /array\(select v from "tableurdb_linked_0" (t\d+) cross join unnest\(\1\."tableurdb_linked_0_v0"\) v where \1\."id" = r\."client"/,
     );
   });
 
@@ -2389,13 +2402,13 @@ describe("sortIndexOf", () => {
     const order = (column: string, direction: "asc" | "desc") =>
       buildReadRows(own, { limit: 1, sort: [{ column, direction }] }).text;
     expect(order("name", "asc")).toMatch(
-      /order by lower\(nullif\(q\."name", ''\)\) asc nulls last, q\."ag_order_0" asc, q\."ag_seq" asc limit/,
+      /order by lower\(nullif\(q\."name", ''\)\) asc nulls last, q\."tableurdb_order_0" asc, q\."tableurdb_seq" asc limit/,
     );
     expect(order("paid", "desc")).toMatch(
-      /order by \(case when q\."paid" then 1 else 0 end\) desc nulls last, q\."ag_order_0" asc, q\."ag_seq" asc limit/,
+      /order by \(case when q\."paid" then 1 else 0 end\) desc nulls last, q\."tableurdb_order_0" asc, q\."tableurdb_seq" asc limit/,
     );
     expect(order("seen", "asc")).toMatch(
-      /order by q\."seen" asc nulls last, q\."ag_order_0" asc, q\."ag_seq" asc limit/,
+      /order by q\."seen" asc nulls last, q\."tableurdb_order_0" asc, q\."tableurdb_seq" asc limit/,
     );
   });
 
@@ -2420,7 +2433,7 @@ describe("sortIndexOf", () => {
     }
   });
 
-  it("names none on a client's table, which AnyGridDB does not index", () => {
+  it("names none on a client's table, which TableurDB does not index", () => {
     const client: EngineTable = {
       ...table,
       storage: "external" as const,

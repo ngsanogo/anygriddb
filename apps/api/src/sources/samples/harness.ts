@@ -7,7 +7,7 @@ import type { KeyRing } from "../../auth/key-ring.js";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { insertBase } from "../../data/schema-ops.js";
 import { createTestDatabase } from "../../test-database.js";
 import { exposeTables } from "../expose.js";
@@ -19,10 +19,10 @@ import type { SampleEndpoint, SampleEngine } from "./types.js";
 
 /** Lab compose speaks TLS; Testcontainers samples keep plaintext. */
 function labCa(): string | null {
-  const fromEnv = process.env.ANYGRIDDB_LAB_TLS_CA?.trim();
+  const fromEnv = process.env.TABLEURDB_LAB_TLS_CA?.trim();
   if (fromEnv && existsSync(fromEnv)) return readFileSync(fromEnv, "utf8");
   const candidate = join(seedsRoot(), "../certs/ca.crt");
-  if (process.env.ANYGRIDDB_LAB_HOST && existsSync(candidate)) {
+  if (process.env.TABLEURDB_LAB_HOST && existsSync(candidate)) {
     return readFileSync(candidate, "utf8");
   }
   return null;

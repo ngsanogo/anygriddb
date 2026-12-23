@@ -6,7 +6,7 @@
  */
 import { createReadStream, createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { deleteFiles, type FileStore } from "../files/index.js";
 import { newStagedKey } from "../storage.js";

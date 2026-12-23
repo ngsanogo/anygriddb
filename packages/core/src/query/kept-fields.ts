@@ -1,5 +1,5 @@
 /**
- * Fields AnyGridDB keeps for a client's rows in its own database (ADR 0046):
+ * Fields TableurDB keeps for a client's rows in its own database (ADR 0046):
  * one JSON document a row, by field id, beside rows no query of it reads.
  */
 import { AppError } from "../errors";

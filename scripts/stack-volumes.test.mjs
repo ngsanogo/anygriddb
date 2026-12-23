@@ -18,9 +18,6 @@ const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const KEPT_ANOTHER_WAY = {
   // The database: the backup holds its dump, which the restore reads.
   postgres_18: "dumped",
-  // The cluster of the PostgreSQL before, read once to say so: an
-  // operator drops it after the upgrade, and nothing writes to it.
-  postgres_data: "left by an upgrade",
   // The services' certificates and the password of the role the
   // application signs in as, made again at each start; the authority
   // that signs the certificates is in `tls_data`.

@@ -116,7 +116,7 @@ test("menus, submenus, a context menu, and a popover work from the keyboard", as
   };
   for (const [language, name] of Object.entries(addRow)) {
     await page.evaluate(
-      (spoken) => window.localStorage.setItem("ag_locale", spoken),
+      (spoken) => window.localStorage.setItem("tableurdb_locale", spoken),
       language,
     );
     await page.reload();
@@ -136,7 +136,7 @@ test("a dialog left with text in it asks before it loses it", async ({
   await signUpWithTable(page, "Careful User");
   const dialog = page.getByRole("dialog", { name: "New field" });
   const question = page.getByRole("alertdialog", {
-    name: "Discard what you typed?",
+    name: "Discard your changes?",
   });
   const open = () =>
     page.getByRole("button", { name: "Add a field", exact: true }).click();
@@ -180,6 +180,77 @@ test("a dialog left with text in it asks before it loses it", async ({
   await palette.getByRole("combobox").fill("Careful");
   await page.keyboard.press("Escape");
   await expect(palette).toBeHidden();
+});
+
+// A formula is written in an editor of its own, and a rule or a chart is made
+// of lists: none of it shows in a text field, and all of it is work.
+test("a dialog left with a formula or rules in it asks before it loses them", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Careful Maker");
+  const tableId = /\/t\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
+  const added = await page.request.post("/trpc/catalog.addColumn", {
+    data: {
+      tableId,
+      name: "twice",
+      label: "Twice",
+      fieldType: "formula",
+      formulaSource: "LEN({Name}) * 2",
+    },
+  });
+  expect(added.ok()).toBe(true);
+  await page.reload();
+  const question = page.getByRole("alertdialog", {
+    name: "Discard your changes?",
+  });
+  /** Left as it opened, it closes; changed by `change`, it is kept. */
+  const kept = async (
+    dialog: Locator,
+    open: () => Promise<void>,
+    change: () => Promise<void>,
+  ) => {
+    await open();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    await open();
+    await change();
+    await page.mouse.click(4, 4);
+    await expect(dialog).toBeVisible();
+    await expect(question).toBeHidden();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await question.getByRole("button", { name: "Discard" }).click();
+    await expect(question).toBeHidden();
+    await expect(dialog).toBeHidden();
+  };
+
+  const field = page.getByRole("dialog", { name: "Edit field" });
+  const formula = field.getByRole("textbox", { name: "Formula" });
+  await kept(
+    field,
+    async () => {
+      await page.getByRole("button", { name: "Twice field menu" }).click();
+      await page.getByRole("menuitem", { name: "Edit field" }).click();
+      await expect(formula).toHaveText("LEN({Name}) * 2");
+    },
+    async () => {
+      await formula.click();
+      await page.keyboard.press("ControlOrMeta+End");
+      await page.keyboard.type(" + 1000");
+      await expect(formula).toHaveText("LEN({Name}) * 2 + 1000");
+    },
+  );
+
+  const rules = page.getByRole("dialog", { name: "Colour rules" });
+  await kept(
+    rules,
+    async () => {
+      await page.getByRole("button", { name: "Colour", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Edit colour rules" }).click();
+    },
+    () => rules.getByRole("button", { name: "Add a colour rule" }).click(),
+  );
 });
 
 // A page read at 400 % is a window of 320 by 256 (WCAG 1.4.10): nothing a
@@ -384,7 +455,7 @@ test.describe("a narrow screen", () => {
     };
     for (const [language, names] of Object.entries(longer)) {
       await page.evaluate(
-        (spoken) => window.localStorage.setItem("ag_locale", spoken),
+        (spoken) => window.localStorage.setItem("tableurdb_locale", spoken),
         language,
       );
       await page.reload();
@@ -399,7 +470,9 @@ test.describe("a narrow screen", () => {
         language,
       ).toBeLessThanOrEqual(390);
     }
-    await page.evaluate(() => window.localStorage.removeItem("ag_locale"));
+    await page.evaluate(() =>
+      window.localStorage.removeItem("tableurdb_locale"),
+    );
     await page.reload();
     await expect(cards).toBeVisible();
 
@@ -500,7 +573,7 @@ test.describe("a narrow screen", () => {
                 showIf: {
                   conjunction: "and",
                   conditions: [
-                    { column: "ag_removed", op: "is", value: "other" },
+                    { column: "tableurdb_removed", op: "is", value: "other" },
                   ],
                 },
               },
@@ -548,7 +621,7 @@ test.describe("a narrow screen", () => {
     await button.fill("Send it now");
     await page.keyboard.press("Escape");
     const question = page.getByRole("alertdialog", {
-      name: "Discard what you typed?",
+      name: "Discard your changes?",
     });
     await question.getByRole("button", { name: "Discard" }).click();
     await expect(fields).toHaveCount(0);
@@ -557,7 +630,7 @@ test.describe("a narrow screen", () => {
     await open.click();
     await expect(navigation).toBeInViewport();
     await expect(
-      navigation.getByRole("link", { name: "AnyGridDB" }),
+      navigation.getByRole("link", { name: "TableurDB" }),
     ).toBeFocused();
     expect(await accessibilityViolations(page)).toEqual([]);
 
@@ -567,7 +640,7 @@ test.describe("a narrow screen", () => {
 
     // Going to another page closes it too.
     await open.click();
-    await navigation.getByRole("link", { name: "AnyGridDB" }).click();
+    await navigation.getByRole("link", { name: "TableurDB" }).click();
     await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
     await expect(navigation).not.toBeInViewport();
 
@@ -689,7 +762,7 @@ test.describe("a page whose scripts do not arrive", () => {
     page,
     browser,
   }) => {
-    const late = page.getByText("AnyGridDB is taking a while to load");
+    const late = page.getByText("TableurDB is taking a while to load");
     await page.route("**/assets/*.js", (route) => route.abort());
     await page.goto("/login");
     // Nothing at first: an app that draws in time shows no such word.
@@ -713,10 +786,10 @@ test.describe("a page whose scripts do not arrive", () => {
     await other.route("**/assets/*.js", (route) => route.abort());
     await other.goto("/login");
     await expect(
-      other.getByText("AnyGridDB met du temps à se charger"),
+      other.getByText("TableurDB met du temps à se charger"),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      other.getByText("AnyGridDB is taking a while to load"),
+      other.getByText("TableurDB is taking a while to load"),
     ).toBeHidden();
     await french.close();
   });

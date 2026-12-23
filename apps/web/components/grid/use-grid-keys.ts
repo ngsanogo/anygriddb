@@ -1,4 +1,4 @@
-import { rowHidden } from "@anygriddb/core";
+import { rowHidden } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 import type { KeyboardEvent, RefObject } from "react";
 import { toast } from "sonner";

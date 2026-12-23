@@ -45,7 +45,7 @@ export type FormulaTypeColumn = {
   fieldType: FieldType;
   config: ColumnConfig;
   relation?: EngineRelation;
-  /** Kept in AnyGridDB's database for a client's table (ADR 0046). */
+  /** Kept in TableurDB's database for a client's table (ADR 0046). */
   controlPlane?: boolean;
 };
 

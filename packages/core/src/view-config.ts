@@ -551,12 +551,12 @@ export function viewFilter(config: ViewConfig): FilterGroup | undefined {
 
 /**
  * What a condition names once its field is deleted for good: a name no
- * field can take (`ag_`), so that a field made later under the old name
+ * field can take (`tableurdb_`), so that a field made later under the old name
  * never takes the condition up. The condition keeps its place: the filter
  * goes on keeping rows out until it is saved without it, and keeps every
  * row out meanwhile, as a field it cannot read does.
  */
-export const REMOVED_FIELD = "ag_removed";
+export const REMOVED_FIELD = "tableurdb_removed";
 
 /** Whether a filter names a field outside `known`, at any depth. */
 export function filterNamesGone(

@@ -4,7 +4,7 @@
  * the table's circuit's order, follows a step, and takes no write.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import { enrollTotp, errorCode, plainBrowsers } from "./caller.test-helpers.js";

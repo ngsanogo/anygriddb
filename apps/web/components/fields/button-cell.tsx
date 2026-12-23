@@ -1,5 +1,5 @@
-import { renderTemplate, type ButtonConfig } from "@anygriddb/core";
-import { cn } from "@anygriddb/ui";
+import { renderTemplate, type ButtonConfig } from "@tableurdb/core";
+import { cn } from "@tableurdb/ui";
 import { toast } from "sonner";
 import { cellDisplay } from "../../lib/format";
 import { trpc } from "../../lib/trpc";

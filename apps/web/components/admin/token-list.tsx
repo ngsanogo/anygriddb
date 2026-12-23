@@ -1,4 +1,4 @@
-import { Button, Input } from "@anygriddb/ui";
+import { Button, Input } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Copy, Trash2 } from "lucide-react";
 import { useCopy } from "../../lib/clipboard";

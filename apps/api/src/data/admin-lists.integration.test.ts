@@ -4,9 +4,9 @@
  * that of what the page shows, what is empty last.
  */
 import { randomBytes } from "node:crypto";
-import type { AdminList, AdminListSort } from "@anygriddb/core";
-import { ADMIN_LIST_SORTS } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { AdminList, AdminListSort } from "@tableurdb/core";
+import { ADMIN_LIST_SORTS } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listFailedDeliveries, listSessions } from "../admin-control.js";

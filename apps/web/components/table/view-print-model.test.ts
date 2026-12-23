@@ -1,4 +1,4 @@
-import { type FilterGroup, MAX_GROUPS } from "@anygriddb/core";
+import { type FilterGroup, MAX_GROUPS } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   filterSentence,

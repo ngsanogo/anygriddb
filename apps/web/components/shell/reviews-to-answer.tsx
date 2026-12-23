@@ -1,4 +1,4 @@
-import { buttonVariants, getLocalTimeZone, listHeading } from "@anygriddb/ui";
+import { buttonVariants, getLocalTimeZone, listHeading } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";

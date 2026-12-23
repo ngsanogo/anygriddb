@@ -44,7 +44,7 @@ afterEach(async () => {
 async function settings(
   patch: Partial<TlsSettings> = {},
 ): Promise<TlsSettings> {
-  const dir = await mkdtemp(join(tmpdir(), "anygriddb-tls-"));
+  const dir = await mkdtemp(join(tmpdir(), "tableurdb-tls-"));
   dirs.push(dir);
   return {
     PUBLIC_URL: "https://grid.lan:3000",
@@ -91,7 +91,7 @@ async function handshake(
   }
 }
 
-describe("the certificate AnyGridDB serves", () => {
+describe("the certificate TableurDB serves", () => {
   it("names the public host, this machine, and the operator's extra names", async () => {
     expect(
       serverNames(
@@ -440,7 +440,7 @@ describe("a private key no key given opens", () => {
     expect((refused as Error).message).toContain(
       "AUTH_ENCRYPTION_PREVIOUS_KEYS",
     );
-    expect((refused as Error).message).toContain("anygriddb tls reset --yes");
+    expect((refused as Error).message).toContain("tableurdb tls reset --yes");
   });
 
   it.each(["authority.key.enc", "internal-authority.key.enc"])(
@@ -705,7 +705,7 @@ describe("the password of the application's role", () => {
   }
 
   it("is made once, the same for both, and each copy is its service's", async () => {
-    const out = await mkdtemp(join(tmpdir(), "anygriddb-role-"));
+    const out = await mkdtemp(join(tmpdir(), "tableurdb-role-"));
     dirs.push(out);
     const forDatabase = join(out, "db", "app_password");
     const forApplication = join(out, "app", "db_password");
@@ -720,7 +720,7 @@ describe("the password of the application's role", () => {
   });
 
   it("comes back from the one copy left", async () => {
-    const out = await mkdtemp(join(tmpdir(), "anygriddb-role-"));
+    const out = await mkdtemp(join(tmpdir(), "tableurdb-role-"));
     dirs.push(out);
     await issueApplicationPassword(out, db, app);
     const forDatabase = join(out, "db", "app_password");
@@ -737,8 +737,8 @@ describe("what the backup service is given (ADR 0197)", () => {
   const modeOf = async (path: string) => (await stat(path)).mode & 0o777;
 
   it("is a password of its own, the application's folder without it", async () => {
-    const out = await mkdtemp(join(tmpdir(), "anygriddb-role-"));
-    const secret = await mkdtemp(join(tmpdir(), "anygriddb-role-"));
+    const out = await mkdtemp(join(tmpdir(), "tableurdb-role-"));
+    const secret = await mkdtemp(join(tmpdir(), "tableurdb-role-"));
     dirs.push(out, secret);
     const [db, app] = [{ name: "db" }, { name: "app" }];
     await issueApplicationPassword(out, db, app);
@@ -758,8 +758,8 @@ describe("what the backup service is given (ADR 0197)", () => {
   });
 
   it("reads by its group what is not the application's, and follows nothing put there", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "anygriddb-tls-"));
-    const elsewhere = await mkdtemp(join(tmpdir(), "anygriddb-tls-"));
+    const dir = await mkdtemp(join(tmpdir(), "tableurdb-tls-"));
+    const elsewhere = await mkdtemp(join(tmpdir(), "tableurdb-tls-"));
     dirs.push(dir, elsewhere);
     const sealed = join(dir, "authority.key.enc");
     const outside = join(elsewhere, "outside");

@@ -1,4 +1,4 @@
-import { Button, Spinner, Textarea, Label } from "@anygriddb/ui";
+import { Button, Spinner, Textarea, Label } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Check, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";

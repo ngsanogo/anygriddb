@@ -1,6 +1,6 @@
 /**
  * The Kysely types in packages/db match what the migrations build: a
- * migration added without `pnpm --filter @anygriddb/db db:types` fails here.
+ * migration added without `pnpm --filter @tableurdb/db db:types` fails here.
  * The committed file is formatted by Prettier, so the comparison is too.
  */
 import { execFile } from "node:child_process";
@@ -19,7 +19,7 @@ const committed = join(dbPackage, "src/types.generated.ts");
 
 /** What `db:types` writes for the database at `url`. */
 async function generatedTypes(url: string): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), "anygriddb-types-"));
+  const folder = await mkdtemp(join(tmpdir(), "tableurdb-types-"));
   const file = join(folder, "types.generated.ts");
   try {
     await run(

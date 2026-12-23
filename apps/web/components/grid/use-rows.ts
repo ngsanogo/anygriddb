@@ -4,7 +4,7 @@ import { useChannel } from "../../lib/realtime";
 import type { ServerMessage } from "../../lib/realtime-connection";
 import { trpc, type RouterInputs } from "../../lib/trpc";
 import type { RowItem } from "../../lib/types";
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 
 const PAGE_SIZE = 100;
 /** A page that failed is asked again no sooner than this. */

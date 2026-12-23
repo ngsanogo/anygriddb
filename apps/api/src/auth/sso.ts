@@ -1,6 +1,6 @@
 import { giveOwnInstanceRole } from "./instance-roles.js";
-import { AppError, labelSchema, madeNames } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, labelSchema, madeNames } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { signupDecision } from "../admin.js";
 import { factorState } from "./access.js";
 import { readGateSettings } from "../settings.js";

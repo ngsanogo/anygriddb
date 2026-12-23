@@ -1,5 +1,5 @@
-import { MAX_CELL_FILES } from "@anygriddb/core";
-import { Button, Spinner } from "@anygriddb/ui";
+import { MAX_CELL_FILES } from "@tableurdb/core";
+import { Button, Spinner } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Paperclip, Plus, X } from "lucide-react";

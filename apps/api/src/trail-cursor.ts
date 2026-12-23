@@ -4,7 +4,7 @@
  * transaction writes shares its instant: a cursor of the instant alone
  * skipped those the end of a page split.
  */
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 import { sql } from "kysely";
 import { z } from "zod";
 

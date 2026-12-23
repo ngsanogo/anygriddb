@@ -9,7 +9,7 @@ import {
   DatabaseUnreachable,
   runStatement,
   statementsWithin,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import type pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";

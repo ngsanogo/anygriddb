@@ -1,6 +1,6 @@
-import { ownValue } from "@anygriddb/core";
-import type { RowEvent } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { ownValue } from "@tableurdb/core";
+import type { RowEvent } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { isLinkMarker } from "../data/row-links.js";
 
@@ -32,7 +32,7 @@ type AuditEntry = {
 
 /** Bookkeeping columns that change with every write. */
 function isBookkeeping(name: string): boolean {
-  return name.startsWith("ag_") && name !== "ag_status";
+  return name.startsWith("tableurdb_") && name !== "tableurdb_status";
 }
 
 /** Fields whose value differs between two versions of a row. */
@@ -55,8 +55,8 @@ export function changedColumns(
 
 /** The states a step moved a row between, as the trail kept the row. */
 function stepOf(entry: AuditEntry): Pick<RowEvent, "status"> {
-  const from = entry.old_value?.["ag_status"];
-  const to = entry.new_value?.["ag_status"];
+  const from = entry.old_value?.["tableurdb_status"];
+  const to = entry.new_value?.["tableurdb_status"];
   return typeof from === "string" && typeof to === "string"
     ? { status: { from: from.slice(0, 64), to: to.slice(0, 64) } }
     : {};

@@ -5,9 +5,9 @@
  * happened is queued and never throws; a link or a code someone waits for
  * is sent at once, and a failed send throws: the caller decides.
  */
-import { trimEndRun } from "@anygriddb/core";
+import { trimEndRun } from "@tableurdb/core";
 import type { KeyRing } from "./key-ring.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { resolveSmtp } from "../integrations/smtp.js";
 import { sendMail, smtpReady, type SmtpConfig } from "../mail.js";
 import {

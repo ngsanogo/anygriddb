@@ -1,6 +1,6 @@
 /**
  * What the collectors hold of the trails, compared with the database (ADRs
- * 0120, 0174): `anygriddb trail verify < <file>`. The file is what a collector
+ * 0120, 0174): `tableurdb trail verify < <file>`. The file is what a collector
  * kept, one batch a line, as the HTTPS collector got it or as a syslog
  * line. A batch lost or changed, an event changed, deleted outside a
  * purge, given another author, or never sent, is said.
@@ -9,8 +9,8 @@
  * few bytes a batch for its chain, 24 an event to find what was never
  * sent. A month of a busy instance's trail is millions of events.
  */
-import { POLICY_BOUNDS } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { POLICY_BOUNDS } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { keyOf, type KeyRing } from "../auth/key-ring.js";
 import { ERASED_SIGNER, ERASED_USER_ID } from "../data/erasure.js";

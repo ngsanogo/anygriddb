@@ -5,12 +5,12 @@
  * (ADR 0119); `owner` is for what a test does in a migration's place.
  */
 import { randomBytes } from "node:crypto";
-import { createDb, SESSION_OPTIONS } from "@anygriddb/db";
+import { createDb, SESSION_OPTIONS } from "@tableurdb/db";
 import pg from "pg";
 import { inject } from "vitest";
 
 /** The role integration tests sign in as, made by `postgres-global.ts`. */
-export const RUNTIME_ROLE = "anygriddb_app";
+export const RUNTIME_ROLE = "tableurdb_app";
 
 export async function createTestDatabase(prefix: string) {
   const adminUrl = inject("adminUrl");
@@ -45,7 +45,7 @@ export async function createTestDatabase(prefix: string) {
 /**
  * A pool of a test's own on its database, for the queue's runner, signed
  * in as the application signs in: the test server's defaults are not
- * AnyGridDB's (`postgres-global.ts`).
+ * TableurDB's (`postgres-global.ts`).
  */
 export function applicationPool(url: string, max: number): pg.Pool {
   const pool = new pg.Pool({

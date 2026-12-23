@@ -1,10 +1,11 @@
-import { Button, Loading, partHeading, SkeletonText } from "@anygriddb/ui";
+import { Button, Loading, partHeading, SkeletonText } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { useJobErrorText, useJobs } from "../../lib/jobs";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -64,7 +65,7 @@ export function AccountExport({ userId }: { userId: string }) {
     }
   }
 
-  if (summary.isError) {
+  if (unreadable(summary)) {
     return (
       <section className="flex flex-col gap-1.5 text-sm">
         <h3 className={partHeading()}>{t`Account data`}</h3>

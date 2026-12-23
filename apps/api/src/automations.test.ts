@@ -1,4 +1,4 @@
-import { AppError, type EngineCatalog } from "@anygriddb/core";
+import { AppError, type EngineCatalog } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { saveAutomation, stepError, templateValues } from "./automations.js";
 import { unaskedDatabase } from "./unasked-database.test-helpers.js";

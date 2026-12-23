@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import {
   currentKey,
   keyOf,

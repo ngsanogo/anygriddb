@@ -9,9 +9,9 @@ import {
   takingOut,
   tokenGiven,
   roleFor,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { granted } from "../access/declaration.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { readGateSettings } from "../settings.js";
 import type { Acting } from "../data/acting-context.js";
 import {

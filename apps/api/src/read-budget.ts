@@ -1,5 +1,5 @@
 import { getHeapStatistics } from "node:v8";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 
 /**
  * What one request may hold of the rows it reads. A page of the grid, 100

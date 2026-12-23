@@ -9,7 +9,7 @@ import {
   canGroupBy,
   DEFAULT_HISTOGRAM_BINS,
   MAX_CHART_CATEGORIES,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { CatalogColumn } from "../../lib/types";
 import { groupsDates } from "./span-label";
 import {

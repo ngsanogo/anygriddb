@@ -1,4 +1,4 @@
-import { DatePicker, getLocalTimeZone, Label } from "@anygriddb/ui";
+import { DatePicker, getLocalTimeZone, Label } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { fromDateValue, toDateValue } from "../../lib/dates";
 import { intlLocale } from "../../lib/format";

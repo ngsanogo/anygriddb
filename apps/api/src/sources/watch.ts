@@ -4,15 +4,15 @@
  * An administrator chooses how a table is watched: a column the client's
  * database sets on every change, or SQL Server's Change Tracking. A job
  * checks each watched table on its interval, from a cursor kept in
- * AnyGridDB's database, and tells what changed:
+ * TableurDB's database, and tells what changed:
  *
  * - open grids, which read those rows again with their own rights;
- * - webhooks and automations, through the same row events as AnyGridDB's
+ * - webhooks and automations, through the same row events as TableurDB's
  *   own writes, from the source `external`.
  *
  * A check moves its cursor and queues its events in one transaction of
- * AnyGridDB's database, guarded by a version: two checks of one table
- * never both count. A row AnyGridDB itself wrote meanwhile already sent
+ * TableurDB's database, guarded by a version: two checks of one table
+ * never both count. A row TableurDB itself wrote meanwhile already sent
  * its events, and is left out: its write read the row's column again
  * before it committed, or left its mark in Change Tracking. A change made
  * after it is told.
@@ -30,8 +30,8 @@ import {
   type RowEvent,
   watchKind,
   type WatchColumn,
-} from "@anygriddb/core";
-import type { Database, ExternalWatchMethod } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, ExternalWatchMethod } from "@tableurdb/db";
 import { withAudit } from "../data/audit-context.js";
 import { announceRows } from "../data/announce.js";
 import { loadEngine, sourceDialect } from "../data/engine.js";
@@ -56,7 +56,7 @@ export const FUTURE_LIMIT = 2_000;
 const EVENT_LIMIT = 200;
 /** A check that left rows behind runs again after this. */
 const CATCH_UP_SECONDS = 1;
-/** Rows AnyGridDB wrote this long before a check's start are its own. */
+/** Rows TableurDB wrote this long before a check's start are its own. */
 const OWN_WRITES_MARGIN_MS = 10_000;
 
 type WatchMethod = ExternalWatchMethod;
@@ -73,7 +73,7 @@ type Change = {
   id: string;
   /** The column's value the check read, for a column's check. */
   mark?: string;
-  /** Change Tracking says AnyGridDB made the row's last change. */
+  /** Change Tracking says TableurDB made the row's last change. */
   own?: boolean;
 };
 
@@ -574,7 +574,7 @@ export async function runWatch(
     return Math.min(interval * 4, 600);
   }
 
-  // Rows AnyGridDB wrote meanwhile already sent their own events.
+  // Rows TableurDB wrote meanwhile already sent their own events.
   const since = new Date(
     (watch.checkedAt ?? started).getTime() - OWN_WRITES_MARGIN_MS,
   );
@@ -645,7 +645,7 @@ export async function runWatch(
 }
 
 /**
- * What AnyGridDB's writes since `since` left on these rows: the column's
+ * What TableurDB's writes since `since` left on these rows: the column's
  * value each read again, or null where it kept none (a write still under
  * way, or one from before the marks were kept).
  */
@@ -682,7 +682,7 @@ async function writtenMarks(
   return found;
 }
 
-/** A change AnyGridDB made: by Change Tracking's word, or by the mark its write read. */
+/** A change TableurDB made: by Change Tracking's word, or by the mark its write read. */
 function isOwn(
   change: Change,
   marks: ReadonlyMap<string, ReadonlySet<string | null>>,

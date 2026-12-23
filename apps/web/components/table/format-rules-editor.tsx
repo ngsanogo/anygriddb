@@ -1,17 +1,19 @@
 import {
   MAX_FORMAT_RULES,
+  sameDocument,
   type FormatRule,
   type FormatStyle,
   type OptionColor,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Button,
   Checkbox,
   Dialog,
   DialogContent,
+  DialogDraft,
   DialogFooter,
   Select,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useLingui } from "@lingui/react/macro";
@@ -39,13 +41,17 @@ export function FormatRulesEditor(props: {
   onSave: (rules: FormatRule[]) => void;
 }) {
   const { t } = useLingui();
+  const [opened, setOpened] = useState(props.rules);
   const [draft, setDraft] = useState<FormatRule[]>(() => [...props.rules]);
   // Opened from a menu, as the colour rules are: each opening starts from
   // the rules as they are, never from a draft a cancel left.
   const [shown, setShown] = useState(props.open);
   if (shown !== props.open) {
     setShown(props.open);
-    if (props.open) setDraft([...props.rules]);
+    if (props.open) {
+      setOpened(props.rules);
+      setDraft([...props.rules]);
+    }
   }
   const first = props.columns[0];
 
@@ -70,6 +76,7 @@ export function FormatRulesEditor(props: {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent title={t`Format rules`} wide>
+        <DialogDraft changed={!sameDocument(draft, opened)} />
         <p className="mb-3 text-sm text-muted-foreground">
           {t`The first rule that matches sets each part of the style.`}
         </p>

@@ -11,8 +11,8 @@ import { join } from "node:path";
 import {
   MAX_SNAPSHOT_INFLATED_BYTES,
   type SnapshotLine,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
@@ -86,7 +86,7 @@ describe("snapshots read and written line by line", () => {
       team: string | null;
       parent: string | null;
       blocks: string[] | null;
-    }>`select r."ag_seq"::text as "seq", r."title", g."name" as "team", p."title" as "parent", (select array_agg(b."title" order by b."title") from ${sql.table(junction)} j join ${sql.table(t.physical)} b on b."id" = j."right_id" where j."left_id" = r."id") as "blocks" from ${sql.table(t.physical)} r left join ${sql.table(m.physical)} g on g."id" = r.${sql.ref(team)} left join ${sql.table(t.physical)} p on p."id" = r.${sql.ref(parent)} order by r."ag_position", r."ag_seq"`.execute(
+    }>`select r."tableurdb_seq"::text as "seq", r."title", g."name" as "team", p."title" as "parent", (select array_agg(b."title" order by b."title") from ${sql.table(junction)} j join ${sql.table(t.physical)} b on b."id" = j."right_id" where j."left_id" = r."id") as "blocks" from ${sql.table(t.physical)} r left join ${sql.table(m.physical)} g on g."id" = r.${sql.ref(team)} left join ${sql.table(t.physical)} p on p."id" = r.${sql.ref(parent)} order by r."tableurdb_position", r."tableurdb_seq"`.execute(
       db,
     );
     return result.rows;
@@ -96,7 +96,7 @@ describe("snapshots read and written line by line", () => {
     const created = await createTestDatabase("snapshot-lines");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     owner = (
       await db
         .insertInto("users")
@@ -179,20 +179,20 @@ describe("snapshots read and written line by line", () => {
     await withAudit(db, { userId: owner, tableId: tasks }, async (tx) => {
       // Each task in a team, a parent for one in ten, two tasks blocked by
       // each: more pairs than one statement links.
-      await sql`update ${sql.table(t.physical)} r set ${sql.ref(team)} = g."id" from ${sql.table(m.physical)} g where g."ag_seq" = 1 + r."ag_seq" % 3`.execute(
+      await sql`update ${sql.table(t.physical)} r set ${sql.ref(team)} = g."id" from ${sql.table(m.physical)} g where g."tableurdb_seq" = 1 + r."tableurdb_seq" % 3`.execute(
         tx,
       );
-      await sql`update ${sql.table(t.physical)} r set ${sql.ref(parent)} = p."id" from ${sql.table(t.physical)} p where p."ag_seq" = r."ag_seq" - 1 and r."ag_seq" % 10 = 0`.execute(
+      await sql`update ${sql.table(t.physical)} r set ${sql.ref(parent)} = p."id" from ${sql.table(t.physical)} p where p."tableurdb_seq" = r."tableurdb_seq" - 1 and r."tableurdb_seq" % 10 = 0`.execute(
         tx,
       );
-      await sql`insert into ${sql.table(junction)} ("left_id", "right_id") select r."id", b."id" from ${sql.table(t.physical)} r join ${sql.table(t.physical)} b on b."ag_seq" in (r."ag_seq" + 1, r."ag_seq" + 2)`.execute(
+      await sql`insert into ${sql.table(junction)} ("left_id", "right_id") select r."id", b."id" from ${sql.table(t.physical)} r join ${sql.table(t.physical)} b on b."tableurdb_seq" in (r."tableurdb_seq" + 1, r."tableurdb_seq" + 2)`.execute(
         tx,
       );
       // Holes in the numbers, and rows put in another order by hand.
-      await sql`delete from ${sql.table(t.physical)} where "ag_seq" in (7, 1500, 2499)`.execute(
+      await sql`delete from ${sql.table(t.physical)} where "tableurdb_seq" in (7, 1500, 2499)`.execute(
         tx,
       );
-      await sql`update ${sql.table(t.physical)} set "ag_position" = -1.5 where "ag_seq" = 2000`.execute(
+      await sql`update ${sql.table(t.physical)} set "tableurdb_position" = -1.5 where "tableurdb_seq" = 2000`.execute(
         tx,
       );
     });
@@ -411,7 +411,7 @@ describe("snapshots read and written line by line", () => {
         tx,
       );
       // Row 1 leads to all of them, row 2 to 501, row 3 to 2.
-      await sql`insert into ${sql.table(junction)} ("left_id", "right_id") select r."id", b."id" from ${sql.table(t.physical)} r join ${sql.table(t.physical)} b on b."ag_seq" <= case r."ag_seq" when 1 then ${sql.lit(ROWS)} when 2 then 501 else 2 end where r."ag_seq" <= 3`.execute(
+      await sql`insert into ${sql.table(junction)} ("left_id", "right_id") select r."id", b."id" from ${sql.table(t.physical)} r join ${sql.table(t.physical)} b on b."tableurdb_seq" <= case r."tableurdb_seq" when 1 then ${sql.lit(ROWS)} when 2 then 501 else 2 end where r."tableurdb_seq" <= 3`.execute(
         tx,
       );
     });
@@ -421,7 +421,7 @@ describe("snapshots read and written line by line", () => {
         seq: string;
         count: number;
         far: string;
-      }>`select r."ag_seq"::text as "seq", count(*)::int as "count", max(b."ag_seq")::text as "far" from ${sql.table(s.relation("blocks").junction ?? "")} j join ${sql.table(s.physical)} r on r."id" = j."left_id" join ${sql.table(s.physical)} b on b."id" = j."right_id" group by r."ag_seq" order by r."ag_seq"`.execute(
+      }>`select r."tableurdb_seq"::text as "seq", count(*)::int as "count", max(b."tableurdb_seq")::text as "far" from ${sql.table(s.relation("blocks").junction ?? "")} j join ${sql.table(s.physical)} r on r."id" = j."left_id" join ${sql.table(s.physical)} b on b."id" = j."right_id" group by r."tableurdb_seq" order by r."tableurdb_seq"`.execute(
         db,
       );
       return held.rows;
@@ -504,7 +504,7 @@ describe("snapshots read and written line by line", () => {
           userId: owner,
           path,
           size,
-          filename: "big.anygriddb.zip",
+          filename: "big.tableurdb.zip",
           maxRows,
         });
       await expect(
@@ -571,7 +571,7 @@ describe("snapshots read and written line by line", () => {
         userId: owner,
         path,
         size,
-        filename: "one-task.anygriddb.zip",
+        filename: "one-task.tableurdb.zip",
         maxRows: IMPORT_ROWS,
       });
       const opened = await openStagedSnapshot(
@@ -602,7 +602,7 @@ describe("snapshots read and written line by line", () => {
   it("reads every table at one instant, whatever is written meanwhile", async () => {
     const { tasks } = await tablesOf(baseId);
     const t = await storage(tasks);
-    const folder = await mkdtemp(join(tmpdir(), "anygriddb-instant-"));
+    const folder = await mkdtemp(join(tmpdir(), "tableurdb-instant-"));
     let added: string[] = [];
     try {
       const written = await writeBaseSnapshot(db, files, baseId, {

@@ -4,9 +4,9 @@
  * that a restore finds them. Run only by the operator's command: it adds
  * to the trail of every table it finds such rows in.
  */
-import { buildExistingIds } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
-import { runStatement } from "@anygriddb/db";
+import { buildExistingIds } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
+import { runStatement } from "@tableurdb/db";
 import { sql } from "kysely";
 import { exactInstant } from "../trail-cursor.js";
 import {
@@ -237,7 +237,7 @@ async function alreadyKept(
       "in",
       deletions.map((item) => item.recordId),
     )
-    .where(sql<boolean>`jsonb_exists(old_value, '__ag_fk')`)
+    .where(sql<boolean>`jsonb_exists(old_value, '__tableurdb_fk')`)
     .execute();
   const done = new Set<string>();
   for (const marker of markers) {

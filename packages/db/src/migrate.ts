@@ -14,10 +14,8 @@
  *   first of them runs: an upgrade that is refused changes nothing, and
  *   the version before starts again on the same data (ADR 0106). An
  *   operator who has read what a check refuses accepts it by naming the
- *   migration (`accept`, from ANYGRIDDB_ACCEPT_UPGRADE): the checks read
- *   the names as the setting `anygriddb.accept_upgrade` (ADR 0131).
- * - A database Drizzle migrated is adopted: its applied files are recorded
- *   without running them again.
+ *   migration (`accept`, from TABLEURDB_ACCEPT_UPGRADE): the checks read
+ *   the names as the setting `tableurdb.accept_upgrade` (ADR 0131).
  */
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
@@ -28,46 +26,18 @@ import type pg from "pg";
  * Set by the API's production build, which copies the migrations next to
  * the bundle. From sources (tsx, Vitest) the constant does not exist.
  */
-declare const __ANYGRID_MIGRATIONS__: string | undefined;
+declare const __TABLEURDB_MIGRATIONS__: string | undefined;
 
-const LOCK = "anygriddb.migrations";
+const LOCK = "tableurdb.migrations";
 const FILE = /^\d{4}_[a-z0-9_]+\.sql$/;
 const CHECK = ".check.sql";
 /** The oldest server every migration runs on, as `server_version_num`. */
 const OLDEST_POSTGRES = 160_000;
 
-/**
- * When Drizzle recorded each file it applied (its journal's `when`), for
- * the files that existed under Drizzle. Adoption matches by checksum
- * first, and falls back on this for a file edited since.
- */
-const DRIZZLE_WHEN: Readonly<Record<string, number>> = {
-  "0000_identity_catalog": 1794001140131,
-  "0001_webauthn": 1794003954331,
-  "0002_relation_constraints": 1794005872996,
-  "0003_audit_trail": 1794007681248,
-  "0004_product_views": 1794010491296,
-  "0005_catalog_v2": 1794016712635,
-  "0006_attachments": 1794019635497,
-  "0007_sharing": 1794019893351,
-  "0008_token_scopes": 1794020280035,
-  "0009_webhooks_v2": 1794022072703,
-  "0010_notifications": 1794022682073,
-  "0011_automations": 1794023114697,
-  "0012_admin": 1794024042177,
-  "0013_jobs": 1794038701475,
-  "0014_trash": 1794039585513,
-  "0015_snapshots": 1794048000000,
-  "0016_dashboards": 1794050000000,
-  "0017_acl": 1794052000000,
-  "0018_acl_audit": 1794054000000,
-  "0019_row_events": 1794056000000,
-};
-
 function migrationsFolder(): string {
   const bundled =
-    typeof __ANYGRID_MIGRATIONS__ === "string"
-      ? __ANYGRID_MIGRATIONS__
+    typeof __TABLEURDB_MIGRATIONS__ === "string"
+      ? __TABLEURDB_MIGRATIONS__
       : undefined;
   return fileURLToPath(new URL(bundled ?? "../migrations", import.meta.url));
 }
@@ -144,7 +114,7 @@ export class PostgresTooOld extends Error {
       ? `PostgreSQL ${String(Math.floor(number / 10_000))}.${String(number % 10_000)}`
       : "a PostgreSQL of unknown version";
     super(
-      `This server is ${found}, and AnyGridDB needs PostgreSQL 16 or later. Nothing was changed: upgrade the server, then start again.`,
+      `This server is ${found}, and TableurDB needs PostgreSQL 16 or later. Nothing was changed: upgrade the server, then start again.`,
     );
     this.name = "PostgresTooOld";
   }
@@ -154,21 +124,42 @@ export class PostgresTooOld extends Error {
 export class DatabaseNewer extends Error {
   constructor(readonly unknown: readonly string[]) {
     super(
-      `The database has migrations this version does not know: ${unknown.join(", ")}. A newer version of AnyGridDB was started on it, and nothing was changed: start that version again, or restore the backup taken before it.`,
+      `The database has migrations this version does not know: ${unknown.join(", ")}. A newer version of TableurDB was started on it, and nothing was changed: start that version again, or restore the backup taken before it.`,
     );
     this.name = "DatabaseNewer";
   }
 }
 
+/** What every database of 0.32.0 and later has run first. */
+const FIRST = "0000_schema";
+/** What every database made before 0.32.0 had run first. */
+const FIRST_BEFORE = "0000_identity_catalog";
+
+/**
+ * A database made before 0.32.0, under the product's former name: that
+ * version began its schema anew (ADR 0222), and takes nothing over.
+ */
+export class DatabaseFromBefore extends Error {
+  constructor() {
+    super(
+      "This database was made by a version before 0.32.0, which TableurDB does not upgrade. Nothing was changed: start that version again on it, or give TableurDB an empty database.",
+    );
+    this.name = "DatabaseFromBefore";
+  }
+}
+
 /**
  * Refuses a database whose recorded migrations this version cannot stand
- * on, whoever signs in: one a newer version brought further, or one whose
- * migration changed after it ran. `applied` maps each name to its checksum.
+ * on, whoever signs in: one made before 0.32.0, one a newer version brought
+ * further, or one whose migration changed after it ran. `applied` maps each name to its checksum.
  */
 export function assertKnownMigrations(
   known: ReadonlyArray<Pick<Migration, "name" | "checksum">>,
   applied: ReadonlyMap<string, string>,
 ): void {
+  if (applied.has(FIRST_BEFORE) && !applied.has(FIRST)) {
+    throw new DatabaseFromBefore();
+  }
   const names = new Set(known.map((migration) => migration.name));
   const unknown = [...applied.keys()].filter((name) => !names.has(name));
   if (unknown.length > 0) throw new DatabaseNewer(unknown);
@@ -201,7 +192,7 @@ export function acceptedUpgrades(value: string | undefined): string {
   if (said === "") return "";
   if (said.length > 400 || !ACCEPTED.test(said)) {
     throw new Error(
-      "ANYGRIDDB_ACCEPT_UPGRADE names the migrations whose check is accepted, by number and commas: 0150, or 0150,0151",
+      "TABLEURDB_ACCEPT_UPGRADE names the migrations whose check is accepted, by number and commas: 0150, or 0150,0151",
     );
   }
   return said;
@@ -221,7 +212,7 @@ async function askChecks(
     await client.query("begin transaction read only");
     try {
       await client.query(
-        "select set_config('anygriddb.accept_upgrade', $1, true)",
+        "select set_config('tableurdb.accept_upgrade', $1, true)",
         [accept],
       );
       await client.query(migration.check);
@@ -230,42 +221,6 @@ async function askChecks(
     } finally {
       await client.query("rollback");
     }
-  }
-}
-
-/** Records the files a Drizzle-migrated database already ran. */
-async function adoptDrizzle(
-  client: pg.PoolClient,
-  migrations: readonly Migration[],
-): Promise<void> {
-  const exists = await client.query<{ found: string | null }>(
-    `select to_regclass('drizzle.__drizzle_migrations')::text as found`,
-  );
-  if (!exists.rows[0]?.found) return;
-  const recorded = await client.query<{ count: number }>(
-    `select count(*)::int as count from schema_migrations`,
-  );
-  if ((recorded.rows[0]?.count ?? 0) > 0) return;
-  const applied = await client.query<{ hash: string; created_at: string }>(
-    `select hash, created_at::text from drizzle.__drizzle_migrations`,
-  );
-  const hashes = new Set(applied.rows.map((row) => row.hash));
-  const times = new Set(applied.rows.map((row) => Number(row.created_at)));
-  const adopted = migrations.filter(
-    (migration) =>
-      hashes.has(migration.checksum) ||
-      times.has(DRIZZLE_WHEN[migration.name] ?? -1),
-  );
-  if (adopted.length !== applied.rows.length) {
-    throw new Error(
-      `Cannot adopt the Drizzle migrations: ${String(applied.rows.length)} applied, ${String(adopted.length)} recognized`,
-    );
-  }
-  for (const migration of adopted) {
-    await client.query(
-      `insert into schema_migrations (name, checksum) values ($1, $2)`,
-      [migration.name, migration.checksum],
-    );
   }
 }
 
@@ -311,7 +266,6 @@ export async function migrateDb(
         applied_at timestamptz not null default now()
       )
     `);
-    await adoptDrizzle(client, migrations);
     const applied = new Map(
       (
         await client.query<{ name: string; checksum: string }>(

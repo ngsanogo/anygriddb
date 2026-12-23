@@ -1,11 +1,11 @@
-import { Button, Input, Loading, Select, SkeletonText } from "@anygriddb/ui";
+import { Button, Input, Loading, Select, SkeletonText } from "@tableurdb/ui";
 import {
   type BackupFailure,
   type BackupSchedule,
   type InstanceSettings,
   type InstanceSettingsPatch,
   isAgeRecipient,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, XCircle } from "lucide-react";

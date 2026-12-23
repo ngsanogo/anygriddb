@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_EVENTS } from "@anygriddb/core";
+import { DEFAULT_CHANNEL_EVENTS } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   chooseProvider,

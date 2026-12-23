@@ -127,7 +127,7 @@ jobs:
 
       # The runner has Chromium's libraries, not every other browser's.
       - name: The browser and its system libraries
-        run: pnpm --filter @anygriddb/web exec playwright install --with-deps "$E2E_BROWSER"
+        run: pnpm --filter @tableurdb/web exec playwright install --with-deps "$E2E_BROWSER"
 
       # Repeated by the config (playwright.config.ts), each project of the
       # chain included, one journey at a time.
@@ -249,12 +249,12 @@ jobs:
           file: docker/Dockerfile
           platforms: linux/${{ matrix.arch }}
           build-args: |
-            ANYGRIDDB_VERSION=${{ steps.version.outputs.version }}
-            ANYGRIDDB_COMMIT=${{ github.sha }}
-            ANYGRIDDB_CREATED=${{ steps.version.outputs.created }}
+            TABLEURDB_VERSION=${{ steps.version.outputs.version }}
+            TABLEURDB_COMMIT=${{ github.sha }}
+            TABLEURDB_CREATED=${{ steps.version.outputs.created }}
           provenance: false
           load: true
-          tags: anygriddb:local
+          tags: tableurdb:local
 
       - name: Start it as an operator would
         env:

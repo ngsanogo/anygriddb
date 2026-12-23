@@ -1,12 +1,12 @@
 /**
- * A client's database may end AnyGridDB's connections at any moment: it
+ * A client's database may end TableurDB's connections at any moment: it
  * restarts, a DBA terminates them, the database is dropped. The read or
  * write in flight fails; the process goes on.
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
-import { AppError } from "@anygriddb/core";
+import type { Database } from "@tableurdb/db";
+import { AppError } from "@tableurdb/core";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";

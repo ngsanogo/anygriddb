@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { encryptSecret } from "../auth/crypto.js";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";

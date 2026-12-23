@@ -10,7 +10,7 @@ type Relay = {
 };
 
 /**
- * A relay between AnyGridDB and a client's database that can stop passing
+ * A relay between TableurDB and a client's database that can stop passing
  * anything on while its connections stay open: a server, or the network to
  * it, that stops answering without closing anything.
  */

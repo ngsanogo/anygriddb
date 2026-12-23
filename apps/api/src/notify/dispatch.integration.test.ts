@@ -4,7 +4,7 @@
  * task, a private address refused until an administrator allows it.
  */
 import { randomBytes } from "node:crypto";
-import { MigrationFailed, type Database } from "@anygriddb/db";
+import { MigrationFailed, type Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { decryptSecret } from "../auth/crypto.js";
 import { keyRing } from "../auth/key-ring.js";

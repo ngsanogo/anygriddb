@@ -25,7 +25,7 @@ const COMPOSE = [
 ];
 
 /** The scripts it carries that start containers themselves. */
-const SCRIPTS = ["backup.sh", "restore.sh", "upgrade-postgres.sh"];
+const SCRIPTS = ["backup.sh", "restore.sh"];
 
 /** The mounts of a file or a folder of the host, or of one `.env` may name. */
 function hostMounts(text) {
@@ -43,7 +43,7 @@ function options(mount) {
 function composeImages(text) {
   return [...text.matchAll(/^ +image: (\S+)$/gm)]
     .map((match) => match[1])
-    .filter((image) => image !== "anygriddb:local");
+    .filter((image) => image !== "tableurdb:local");
 }
 
 /** The PostgreSQL images a script runs, as it names them. */

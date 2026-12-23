@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { describe, expect, it, vi } from "vitest";
 import {
   RELEASE_FEED_URL,
@@ -38,7 +38,8 @@ describe("checkLatestRelease", () => {
         status: 200,
         json: async () => ({
           tag_name: "v0.2.0",
-          html_url: "https://github.com/ngsanogo/anygriddb/releases/tag/v0.2.0",
+          html_url:
+            "https://github.com/tableurdb/tableurdb/releases/tag/v0.2.0",
           prerelease: false,
           draft: false,
         }),
@@ -48,7 +49,7 @@ describe("checkLatestRelease", () => {
       current: "0.1.0",
       latest: "0.2.0",
       newer: true,
-      url: "https://github.com/ngsanogo/anygriddb/releases/tag/v0.2.0",
+      url: "https://github.com/tableurdb/tableurdb/releases/tag/v0.2.0",
     });
   });
 
@@ -58,7 +59,7 @@ describe("checkLatestRelease", () => {
       status: 200,
       json: async () => ({
         tag_name: "v0.1.0",
-        html_url: "https://github.com/ngsanogo/anygriddb/releases/tag/v0.1.0",
+        html_url: "https://github.com/tableurdb/tableurdb/releases/tag/v0.1.0",
         prerelease: false,
         draft: false,
       }),

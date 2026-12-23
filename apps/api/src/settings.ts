@@ -10,8 +10,8 @@ import {
   madeNames,
   type MadeNames,
   parseInstanceSettings,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { recordAuthEvent } from "./auth/auth-events.js";
 import { mailVoice, type MailLocale, type MailVoice } from "./mail-i18n.js";
 
@@ -96,7 +96,7 @@ export function readGateSettings(db: Database): Promise<InstanceSettings> {
 }
 
 /**
- * The names AnyGridDB makes up for a request (a new table's grid, a copy):
+ * The names TableurDB makes up for a request (a new table's grid, a copy):
  * in the language the app sends, else the instance's default. Background
  * work, which has no request, passes no header.
  */

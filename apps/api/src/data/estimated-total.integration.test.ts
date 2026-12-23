@@ -6,7 +6,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { keyRing } from "../auth/key-ring.js";
-import { runStatement, type Database } from "@anygriddb/db";
+import { runStatement, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

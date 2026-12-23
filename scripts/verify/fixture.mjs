@@ -4,7 +4,7 @@
  *
  *   node scripts/verify/fixture.mjs bootstrap > accounts.env
  *     The first administrator (VERIFY_INSTALL_TOKEN, the token
- *     `anygriddb install-token` gave), a base whose tables hold fields of
+ *     `tableurdb install-token` gave), a base whose tables hold fields of
  *     most types with rows, a link between two of them, a view, a link
  *     that shares it and a file, then a public API token for that base, an
  *     administration API token, and a table for load. Prints its

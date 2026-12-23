@@ -4,7 +4,7 @@
  * person reads, a base reached through one of its tables included.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";

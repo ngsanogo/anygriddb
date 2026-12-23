@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { rootCertificates } from "node:tls";
 import { authoritiesWith, outboundFetch } from "./fetch.js";

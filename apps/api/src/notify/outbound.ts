@@ -1,4 +1,4 @@
-import { AppError, OUTBOUND_FAILURES } from "@anygriddb/core";
+import { AppError, OUTBOUND_FAILURES } from "@tableurdb/core";
 import { outboundFailureText, requestOutbound } from "../outbound/index.js";
 
 /** The most of a provider's answer kept: enough to say why it failed. */

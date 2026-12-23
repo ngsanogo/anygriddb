@@ -6,8 +6,8 @@
  * Every action on an account names its actor in the sign-in trail.
  */
 import { dropAccountTokens, revokeAccesses } from "./auth/tokens.js";
-import type { AuditAction, AuthAction, Database } from "@anygriddb/db";
-import { type AdminListSort, AppError } from "@anygriddb/core";
+import type { AuditAction, AuthAction, Database } from "@tableurdb/db";
+import { type AdminListSort, AppError } from "@tableurdb/core";
 import { type ExpressionBuilder, sql as sqlTag } from "kysely";
 import { z } from "zod";
 import {

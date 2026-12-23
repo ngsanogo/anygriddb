@@ -1,4 +1,4 @@
-import { NAME_CHARS } from "@anygriddb/core";
+import { NAME_CHARS } from "@tableurdb/core";
 import {
   Button,
   Input,
@@ -6,7 +6,7 @@ import {
   Loading,
   SkeletonText,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";

@@ -1,4 +1,4 @@
-import type { EngineCatalog, FormatRule } from "@anygriddb/core";
+import type { EngineCatalog, FormatRule } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { paintedShareRows } from "./share-format.js";
 
@@ -38,7 +38,7 @@ const rows = [
 
 const painted = (rules: FormatRule[], fields = ["name", "tension"]) =>
   paintedShareRows(rows, engine, fields, rules, "UTC").map(
-    (row) => (row as Record<string, unknown>).ag_format,
+    (row) => (row as Record<string, unknown>).tableurdb_format,
   );
 
 describe("the rows a public link is given", () => {

@@ -1,4 +1,4 @@
-import { MAX_LINKS_WRITTEN } from "@anygriddb/core";
+import { MAX_LINKS_WRITTEN } from "@tableurdb/core";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useRef, type ClipboardEvent } from "react";

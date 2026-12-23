@@ -13,8 +13,8 @@ import {
   MAX_WORKBOOK_SHEETS,
   OPTION_COLORS,
   ceilingOf,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { join } from "node:path";
 import type { FileStore } from "../files/index.js";

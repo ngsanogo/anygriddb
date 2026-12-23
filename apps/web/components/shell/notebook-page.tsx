@@ -5,7 +5,7 @@ import {
   Skeleton,
   SkeletonRows,
   SkeletonText,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import type { LucideIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode } from "react";
 import { usePageTab } from "../../lib/page-tab";

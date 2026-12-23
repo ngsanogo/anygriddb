@@ -1,4 +1,4 @@
-import { Button, textLink } from "@anygriddb/ui";
+import { Button, textLink } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";

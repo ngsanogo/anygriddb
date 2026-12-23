@@ -7,8 +7,8 @@ import {
   effectiveTableRole,
   roleGrants,
   trimEndRun,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { loadBindings } from "../auth/access.js";
 import type { KeyRing } from "../auth/key-ring.js";
 import { liveBase, liveTable } from "../data/live.js";

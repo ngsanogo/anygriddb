@@ -1,4 +1,4 @@
-import type { Permission } from "@anygriddb/core";
+import type { Permission } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 
 /**

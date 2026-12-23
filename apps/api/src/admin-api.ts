@@ -1,7 +1,7 @@
 /**
  * The administration API (ADR 0086), under /api/v1/admin: what an
  * operator's script asks of Administration, with a token made for it
- * (`aga_…`) and for the scopes that token names. A token gives no proof,
+ * (`tdba_…`) and for the scopes that token names. A token gives no proof,
  * so it does nothing the proof guards on screen: it makes no
  * administrator, gives no role on a base, and changes none of the settings
  * that decide who gets in. What it does goes through the functions
@@ -18,8 +18,8 @@ import {
   publicError,
   type PublicError,
   trimEndRun,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { createAccount, listUsers } from "./admin.js";
@@ -374,10 +374,10 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
   return {
     openapi: "3.1.0",
     info: {
-      title: "AnyGridDB administration API",
+      title: "TableurDB administration API",
       version: "1",
       description: [
-        "What an operator's script asks of Administration. A request carries a token made in Administration (`Authorization: Bearer aga_…`), for the scopes chosen when it was made:",
+        "What an operator's script asks of Administration. A request carries a token made in Administration (`Authorization: Bearer tdba_…`), for the scopes chosen when it was made:",
         ...ADMIN_SCOPES.map((scope) => `- \`${scope}\``),
         "A token works while the administrator who made it is one, and what it does is on the trails under their name. It makes no administrator, gives no role on a base, and changes none of the settings that decide who gets in: those are done on screen.",
       ].join("\n"),

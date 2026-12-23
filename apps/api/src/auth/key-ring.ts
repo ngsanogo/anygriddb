@@ -107,7 +107,7 @@ export function mintKey(id: string): string {
 
 function derive(master: Buffer, use: KeyUse): Buffer {
   return Buffer.from(
-    hkdfSync("sha256", master, Buffer.alloc(0), `anygriddb:${use}`, KEY_BYTES),
+    hkdfSync("sha256", master, Buffer.alloc(0), `tableurdb:${use}`, KEY_BYTES),
   );
 }
 

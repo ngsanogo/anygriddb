@@ -12,7 +12,7 @@ import {
   type AirtableTable,
   MAX_SNAPSHOT_ROWS,
   ceilingOf,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 
 const API = "https://api.airtable.com/v0";

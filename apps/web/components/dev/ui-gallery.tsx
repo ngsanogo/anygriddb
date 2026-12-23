@@ -66,7 +66,7 @@ import {
   Textarea,
   textLink,
   Tooltip,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { Copy, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTheme } from "../../lib/theme";
@@ -100,26 +100,26 @@ const TYPE_CLASS: Record<(typeof TYPE)[number][0], string> = {
 };
 
 const TOKENS = [
-  "--ag-background",
-  "--ag-card",
-  "--ag-head",
-  "--ag-muted",
-  "--ag-foreground",
-  "--ag-muted-foreground",
-  "--ag-border",
-  "--ag-rule",
-  "--ag-strong-border",
-  "--ag-primary",
-  "--ag-accent",
-  "--ag-danger",
-  "--ag-warning",
-  "--ag-warning-surface",
-  "--ag-success",
-  "--ag-success-surface",
-  "--ag-selection",
-  "--ag-highlight",
-  "--ag-margin",
-  "--ag-ring",
+  "--tdb-background",
+  "--tdb-card",
+  "--tdb-head",
+  "--tdb-muted",
+  "--tdb-foreground",
+  "--tdb-muted-foreground",
+  "--tdb-border",
+  "--tdb-rule",
+  "--tdb-strong-border",
+  "--tdb-primary",
+  "--tdb-accent",
+  "--tdb-danger",
+  "--tdb-warning",
+  "--tdb-warning-surface",
+  "--tdb-success",
+  "--tdb-success-surface",
+  "--tdb-selection",
+  "--tdb-highlight",
+  "--tdb-margin",
+  "--tdb-ring",
 ] as const;
 
 const COLOURS = [

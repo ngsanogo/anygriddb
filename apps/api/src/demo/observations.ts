@@ -3,7 +3,7 @@
  * that does not exist. Every code, year, and word is made up, and the same
  * at each start; only the days are counted from the one the demo is made.
  */
-import type { BaseTemplate } from "@anygriddb/core";
+import type { BaseTemplate } from "@tableurdb/core";
 import type { SampleStep } from "./content.js";
 
 export const PERSON_COUNT = 16;

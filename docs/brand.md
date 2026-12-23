@@ -1,6 +1,6 @@
 # Brand
 
-AnyGridDB's mark is a rounded square of the primary colour with a grid of
+TableurDB's mark is a rounded square of the primary colour with a grid of
 four cells. The source is [`apps/web/public/icon.svg`](../apps/web/public/icon.svg);
 in the app, `BrandMark` (`apps/web/components/brand/brand-mark.tsx`) draws
 it in the theme's primary colour, its cells in the colour written on the
@@ -25,25 +25,25 @@ is white, ink, and one blue for actions. Tokens live in
 `packages/ui/src/styles.css`; `tokens.test.ts` holds every text token at
 WCAG AA on each surface it is written on.
 
-| Token                | Light     | Dark      | Role                                  |
-| -------------------- | --------- | --------- | ------------------------------------- |
-| `--ag-background`    | `#f3f4f7` | `#141822` | The desk: sidebar, page backgrounds   |
-| `--ag-card`          | `#ffffff` | `#1b2030` | The sheet: grid, panels, dialogs      |
-| `--ag-head`          | `#f7f8fb` | `#1f2537` | A sheet's header, gutter, and summary |
-| `--ag-foreground`    | `#15213a` | `#e7eaf3` | Ink                                   |
-| `--ag-border`        | `#dde1ea` | `#283046` | Lines of the chrome                   |
-| `--ag-rule`          | `#ccd3ee` | `#2f3852` | The sheet's rules                     |
-| `--ag-strong-border` | `#b3bde8` | `#414c72` | The rule under a header               |
-| `--ag-primary`       | `#1f3fae` | `#93a7ff` | Actions, focus, and the mark          |
-| `--ag-margin`        | `#d9626a` | `#e38a90` | The margin where frozen columns end   |
-| `--ag-warning`       | `#8f4f08` | `#e2a84b` | Notices, on `--ag-warning-surface`    |
-| `--ag-success`       | `#1a6b34` | `#7ad49a` | Done, on `--ag-success-surface`       |
+| Token                 | Light     | Dark      | Role                                  |
+| --------------------- | --------- | --------- | ------------------------------------- |
+| `--tdb-background`    | `#f3f4f7` | `#141822` | The desk: sidebar, page backgrounds   |
+| `--tdb-card`          | `#ffffff` | `#1b2030` | The sheet: grid, panels, dialogs      |
+| `--tdb-head`          | `#f7f8fb` | `#1f2537` | A sheet's header, gutter, and summary |
+| `--tdb-foreground`    | `#15213a` | `#e7eaf3` | Ink                                   |
+| `--tdb-border`        | `#dde1ea` | `#283046` | Lines of the chrome                   |
+| `--tdb-rule`          | `#ccd3ee` | `#2f3852` | The sheet's rules                     |
+| `--tdb-strong-border` | `#b3bde8` | `#414c72` | The rule under a header               |
+| `--tdb-primary`       | `#1f3fae` | `#93a7ff` | Actions, focus, and the mark          |
+| `--tdb-margin`        | `#d9626a` | `#e38a90` | The margin where frozen columns end   |
+| `--tdb-warning`       | `#8f4f08` | `#e2a84b` | Notices, on `--tdb-warning-surface`   |
+| `--tdb-success`       | `#1a6b34` | `#7ad49a` | Done, on `--tdb-success-surface`      |
 
 `theme-color` and the static icons take the light primary, `#1f3fae`.
 
-A colour rule marks a row with a band at its edge, `--ag-tint-<colour>`,
+A colour rule marks a row with a band at its edge, `--tdb-tint-<colour>`,
 each at 3:1 on the sheet in both themes; a toast that says something
-went through takes `--ag-success` on `--ag-success-surface`.
+went through takes `--tdb-success` on `--tdb-success-surface`.
 
 Under a contrast theme of the system, the colours are its reader's. A fill
 that says something by itself (`bg-primary`, `bg-accent`, `bg-danger`,
@@ -107,7 +107,7 @@ that heads a page or a panel is 44 px, a line of a list at least 40 px:
 those are layout, not controls.
 
 Motion is short and named: 120 ms for what answers a hover or a press
-(`--ag-motion-hover`, every `transition-*` by default), 180 ms for a
+(`--tdb-motion-hover`, every `transition-*` by default), 180 ms for a
 panel that slides in (`duration-panel`), on one curve
 (`--ease-standard`). With reduced motion asked for, nothing moves.
 

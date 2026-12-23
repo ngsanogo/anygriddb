@@ -1,4 +1,4 @@
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { recordTableOpen } from "./table-open-audit.js";
 
 /** Tables a person's home lists as opened last. */

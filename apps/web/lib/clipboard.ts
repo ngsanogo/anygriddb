@@ -1,5 +1,5 @@
 /**
- * Copying text, wherever AnyGridDB is opened. Browsers give the clipboard
+ * Copying text, wherever TableurDB is opened. Browsers give the clipboard
  * API to HTTPS and localhost only: on a plain-HTTP address of the local
  * network, a copy button falls back to a selected, hidden text area.
  */

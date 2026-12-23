@@ -83,7 +83,7 @@ jobs:
           overwrite: true
 
       - name: Translation catalogs match the sources
-        run: pnpm --filter @anygriddb/web i18n:verify
+        run: pnpm --filter @tableurdb/web i18n:verify
 
   integration:
     name: integration
@@ -261,7 +261,7 @@ jobs:
           context: .
           file: docker/Dockerfile
           load: true
-          tags: anygriddb:local
+          tags: tableurdb:local
           cache-from: type=gha,scope=image
           cache-to: type=gha,scope=image,mode=max
           provenance: false

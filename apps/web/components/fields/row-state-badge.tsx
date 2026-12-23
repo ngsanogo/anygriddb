@@ -1,4 +1,4 @@
-import { OptionBadge } from "@anygriddb/ui";
+import { OptionBadge } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react";
 import { rowStateWord, useRowStates } from "./use-row-states";
 

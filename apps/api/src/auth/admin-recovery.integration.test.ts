@@ -8,7 +8,7 @@
 import { giveInstanceRole } from "./instance-roles.test-helpers.js";
 import { isAdminOf } from "./instance-roles.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ERASED_USER_ID } from "../data/erasure.js";
 import { readSettings, writeSettings } from "../settings.js";

@@ -1,4 +1,4 @@
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import type { LinkValue } from "../../lib/format";
 import type { CellUpdate, HeldValue } from "../table/row-writes";

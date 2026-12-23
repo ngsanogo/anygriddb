@@ -23,7 +23,7 @@ import {
   SINGLE_SELECT_APPEARANCES,
   TEXT_APPEARANCES,
   toDecimalString,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { RouterInputs } from "../../lib/trpc";
 import type { CatalogColumn, CatalogTable } from "../../lib/types";
 import { countConditions } from "../table/filter-builder";
@@ -114,7 +114,7 @@ const COMPUTED_ON_CLIENT = new Set([
   "row_id",
 ]);
 /**
- * Fields AnyGridDB keeps beside a client's table, in its side table, when
+ * Fields TableurDB keeps beside a client's table, in its side table, when
  * the source has a side schema (ADR 0032).
  */
 export const SIDE_TYPES = new Set(SIDE_FIELD_TYPES as readonly string[]);
@@ -209,7 +209,7 @@ export function draftOf(
 }
 
 /**
- * The types the dialog offers. A new field takes any type on AnyGridDB's
+ * The types the dialog offers. A new field takes any type on TableurDB's
  * own table; on a client's, a computed one, or one kept beside it when the
  * source allows (`enrichable`). A field being changed keeps its type, or
  * takes another its values can be converted to.

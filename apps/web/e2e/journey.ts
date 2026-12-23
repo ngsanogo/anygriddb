@@ -17,7 +17,7 @@ export * from "@playwright/test";
 
 /**
  * The e2e server takes this header for the client's address
- * (`ANYGRIDDB_TRUSTED_PROXIES`), and counts sign-ups and sign-ins by it.
+ * (`TABLEURDB_TRUSTED_PROXIES`), and counts sign-ups and sign-ins by it.
  * Every context of a journey is of its own address, another at each play:
  * no journey spends another's sign-ins, however many accounts it makes and
  * however fast it is played again. A file, a journey or a context that

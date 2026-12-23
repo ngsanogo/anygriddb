@@ -9,7 +9,7 @@ import {
   type SelectOption,
   unguarded,
   type WriteColumn,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { ImportSource } from "./import-request.js";
 
 const MAX_OPTIONS = ceilingOf("import.options_added");

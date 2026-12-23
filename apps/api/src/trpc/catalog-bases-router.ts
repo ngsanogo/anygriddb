@@ -4,7 +4,7 @@
  */
 import { holds } from "../access/declaration.js";
 import { sourceReachable } from "../sources/impact.js";
-import { isHomeDialect, isHomeTable } from "@anygriddb/core";
+import { isHomeDialect, isHomeTable } from "@tableurdb/core";
 import {
   airtableBaseId,
   startAirtableImportInputSchema,
@@ -30,7 +30,7 @@ import {
   roleFor,
   tableActivityInputSchema,
   updateBaseInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import {
   keyColumnNames,
@@ -337,7 +337,7 @@ export const catalogBaseProcedures = {
   /**
    * What the home page says of the tables a person opened: how many rows
    * they see, and when each last changed and by whom. Only the tables they
-   * can read, and only AnyGridDB's own: a client's rows live in its
+   * can read, and only TableurDB's own: a client's rows live in its
    * database. A table whose rows are filtered for them has no last change:
    * it could tell of rows they cannot see.
    */
@@ -522,7 +522,7 @@ export const catalogBaseProcedures = {
         if (input.sourceId && !holds(user, "bases.create")) {
           throw new AppError("access_denied");
         }
-        // A template's sample rows and links are written as AnyGridDB's
+        // A template's sample rows and links are written as TableurDB's
         // own tables. A base held in a source starts empty instead.
         if (input.sourceId && input.template) {
           throw new AppError("source_home_template");

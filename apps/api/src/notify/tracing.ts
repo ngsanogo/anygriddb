@@ -1,6 +1,6 @@
 import { isIP, type LookupFunction } from "node:net";
-import { otlpConfigSchema, otlpSecretsSchema } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { otlpConfigSchema, otlpSecretsSchema } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { KeyRing } from "../auth/key-ring.js";
 import { decryptSecret } from "../auth/crypto.js";
 import { startTracing } from "../observability.js";

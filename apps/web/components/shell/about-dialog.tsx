@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, textLink, Tooltip } from "@anygriddb/ui";
+import { Dialog, DialogContent, textLink, Tooltip } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { ExternalLink, Info } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -6,7 +6,7 @@ import { SOURCE_URL } from "../../lib/source-address";
 
 /** Opens the notice from anywhere, e.g. a menu item. */
 export function openAbout(): void {
-  window.dispatchEvent(new Event("ag:about"));
+  window.dispatchEvent(new Event("tdb:about"));
 }
 
 /**
@@ -21,8 +21,8 @@ export function AboutDialog() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const onOpen = () => setOpen(true);
-    window.addEventListener("ag:about", onOpen);
-    return () => window.removeEventListener("ag:about", onOpen);
+    window.addEventListener("tdb:about", onOpen);
+    return () => window.removeEventListener("tdb:about", onOpen);
   }, []);
   const links: Array<[string, string]> = [
     [SOURCE_URL, t`Source code`],
@@ -31,14 +31,14 @@ export function AboutDialog() {
   ];
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent title={t`About AnyGridDB`}>
+      <DialogContent title={t`About TableurDB`}>
         <div className="flex flex-col gap-3 text-sm">
           <p>
-            {t`AnyGridDB is free software: you may use it, study it, share it, and change it under the MIT License.`}
+            {t`TableurDB is free software: you may use it, study it, share it, and change it under the MIT License.`}
           </p>
           <p>{t`It comes with no warranty, to the extent the law allows.`}</p>
           <p className="text-muted-foreground">
-            {t`Copyright © Issa Sanogo and the AnyGridDB contributors, and the authors of the libraries it is built with.`}
+            {t`Copyright © Issa Sanogo and the TableurDB contributors, and the authors of the libraries it is built with.`}
           </p>
           <ul className="flex flex-col gap-1.5">
             {links.map(([href, label]) => (
@@ -69,10 +69,10 @@ export function AboutButton() {
   const { t } = useLingui();
   return (
     <>
-      <Tooltip content={t`About AnyGridDB`} side="bottom">
+      <Tooltip content={t`About TableurDB`} side="bottom">
         <button
           type="button"
-          aria-label={t`About AnyGridDB`}
+          aria-label={t`About TableurDB`}
           className="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
           onClick={openAbout}
         >

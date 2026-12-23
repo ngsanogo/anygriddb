@@ -1,4 +1,4 @@
-import { type BooleanAppearance, isBlankCell } from "@anygriddb/core";
+import { type BooleanAppearance, isBlankCell } from "@tableurdb/core";
 
 /**
  * How a row's panel draws a field's value:

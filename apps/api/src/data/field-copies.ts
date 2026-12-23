@@ -12,8 +12,8 @@ import {
   formulaReferences,
   type LinkSelection,
   REMOVED_FIELD,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { withAudit } from "./audit-context.js";
 import { lockColumnPositions } from "./column-lock.js";

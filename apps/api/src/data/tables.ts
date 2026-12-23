@@ -4,8 +4,8 @@ import {
   buildDropTable,
   buildNonNullValues,
   MAX_READ_LIMIT,
-} from "@anygriddb/core";
-import { runStatement, type Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { runStatement, type Database } from "@tableurdb/db";
 import { deleteFiles, type FileStore } from "../files/index.js";
 import { runRows, withAudit } from "./audit-context.js";
 
@@ -110,7 +110,7 @@ export async function removeTable(
       if (link.sourceTableId === table.id) {
         continue;
       }
-      // A client's table has no column of AnyGridDB's to drop.
+      // A client's table has no column of TableurDB's to drop.
       if (link.kind === "one_to_many" && link.sourceStorage === "native") {
         await runRows(
           tx,

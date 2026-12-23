@@ -1,1 +1,0 @@
-ALTER TYPE "public"."source_engine" ADD VALUE 'sqlite';

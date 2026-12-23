@@ -17,8 +17,8 @@ import {
   type EngineAccess,
   roleGrants,
   ownValue,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { type RawBuilder, sql } from "kysely";
 import { keyColumnNames, readerAccess, readerEngine } from "./acl.js";
 import { changedKeys } from "./audit-keys.js";
@@ -143,7 +143,7 @@ function describe(
       return { ...base, kind: "row_changed", rowId: event.recordId, fields };
     }
     // Moved by hand (ADR 0060): its place changed, and nothing else seen.
-    return keys.includes("ag_position")
+    return keys.includes("tableurdb_position")
       ? { ...base, kind: "row_moved", rowId: event.recordId }
       : null;
   }
@@ -284,7 +284,7 @@ async function minuteEvents(
           select 1 from unnest(s.names) as field(name)
           where ${changed(sql`field.name`)}
         ) then 'changed'
-        when ${changed(sql`'ag_position'`)} then 'moved'
+        when ${changed(sql`'tableurdb_position'`)} then 'moved'
       end as kind
       offset 0
     ) k`;

@@ -162,7 +162,7 @@ const API_VALUES = {
   created_by: { reads: () => ACCOUNT },
   last_modified_by: { reads: () => ACCOUNT },
   autonumber: { reads: () => NUMBER },
-  // AnyGridDB's uuid, or a client table's key as text.
+  // TableurDB's uuid, or a client table's key as text.
   row_id: { reads: () => STRING },
   // The key of the row's state in its table's circuit, read only.
   row_state: { reads: () => STRING },

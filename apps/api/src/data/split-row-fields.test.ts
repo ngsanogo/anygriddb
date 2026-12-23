@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppError, type EngineCatalog } from "@anygriddb/core";
+import { AppError, type EngineCatalog } from "@tableurdb/core";
 import { splitRowFields } from "./split-row-fields.js";
 
 const engine = {

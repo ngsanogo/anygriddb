@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create least-privilege anygriddb login + side schema on each running lab engine.
+# Create least-privilege tableurdb login + side schema on each running lab engine.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -12,12 +12,12 @@ if [[ -z "${LAB_PASSWORD:-}" ]]; then
 fi
 PASSWORD="${LAB_PASSWORD:-Lab!Admin-2026}"
 # The compose lab's containers, or the ones a sample suite started.
-PG="${LAB_PG_CONTAINER:-aglab-pg}"
-MYSQL="${LAB_MYSQL_CONTAINER:-aglab-mysql}"
-MARIADB="${LAB_MARIADB_CONTAINER:-aglab-mariadb}"
-MSSQL="${LAB_MSSQL_CONTAINER:-aglab-mssql}"
-ORACLE="${LAB_ORACLE_CONTAINER:-aglab-oracle}"
-READER=anygriddb
+PG="${LAB_PG_CONTAINER:-tableurdb-lab-pg}"
+MYSQL="${LAB_MYSQL_CONTAINER:-tableurdb-lab-mysql}"
+MARIADB="${LAB_MARIADB_CONTAINER:-tableurdb-lab-mariadb}"
+MSSQL="${LAB_MSSQL_CONTAINER:-tableurdb-lab-mssql}"
+ORACLE="${LAB_ORACLE_CONTAINER:-tableurdb-lab-oracle}"
+READER=tableurdb
 
 # --- PostgreSQL ---
 if docker inspect -f '{{.State.Running}}' "$PG" 2>/dev/null | grep true >/dev/null; then
@@ -44,8 +44,8 @@ GRANT USAGE ON SCHEMA public TO ${READER};
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${READER};
 GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO ${READER};
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO ${READER};
-CREATE SCHEMA IF NOT EXISTS anygriddb_side;
-GRANT USAGE, CREATE ON SCHEMA anygriddb_side TO ${READER};
+CREATE SCHEMA IF NOT EXISTS tableurdb_side;
+GRANT USAGE, CREATE ON SCHEMA tableurdb_side TO ${READER};
 -- Sandbox writes for samples suites (safe Chinook playlist tables).
 DO \$\$
 BEGIN
@@ -68,8 +68,8 @@ if docker inspect -f '{{.State.Running}}' "$MYSQL" 2>/dev/null | grep true >/dev
   docker exec -i "$MYSQL" mysql -uroot -p"$PASSWORD" <<SQL
 CREATE USER IF NOT EXISTS '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
 ALTER USER '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
-CREATE DATABASE IF NOT EXISTS ag_side;
-GRANT CREATE, ALTER, SELECT, INSERT, UPDATE, DELETE ON ag_side.* TO '${READER}'@'%';
+CREATE DATABASE IF NOT EXISTS tableurdb_side;
+GRANT CREATE, ALTER, SELECT, INSERT, UPDATE, DELETE ON tableurdb_side.* TO '${READER}'@'%';
 GRANT SELECT ON Chinook.* TO '${READER}'@'%';
 GRANT SELECT ON northwind.* TO '${READER}'@'%';
 GRANT SELECT ON sakila.* TO '${READER}'@'%';
@@ -88,8 +88,8 @@ if docker inspect -f '{{.State.Running}}' "$MARIADB" 2>/dev/null | grep true >/d
   docker exec -i "$MARIADB" mariadb -uroot -p"$PASSWORD" <<SQL
 CREATE USER IF NOT EXISTS '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
 ALTER USER '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
-CREATE DATABASE IF NOT EXISTS ag_side;
-GRANT CREATE, ALTER, SELECT, INSERT, UPDATE, DELETE ON ag_side.* TO '${READER}'@'%';
+CREATE DATABASE IF NOT EXISTS tableurdb_side;
+GRANT CREATE, ALTER, SELECT, INSERT, UPDATE, DELETE ON tableurdb_side.* TO '${READER}'@'%';
 GRANT SELECT ON Chinook.* TO '${READER}'@'%';
 GRANT SELECT ON northwind.* TO '${READER}'@'%';
 GRANT SELECT ON sakila.* TO '${READER}'@'%';
@@ -106,54 +106,54 @@ fi
 # --- SQL Server ---
 if docker inspect -f '{{.State.Running}}' "$MSSQL" 2>/dev/null | grep true >/dev/null; then
   docker exec -i "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C <<SQL
-IF NOT EXISTS (SELECT name FROM sys.server_principals WHERE name = N'anygriddb')
-  CREATE LOGIN [anygriddb] WITH PASSWORD = N'${PASSWORD}';
+IF NOT EXISTS (SELECT name FROM sys.server_principals WHERE name = N'tableurdb')
+  CREATE LOGIN [tableurdb] WITH PASSWORD = N'${PASSWORD}';
 ELSE
-  ALTER LOGIN [anygriddb] WITH PASSWORD = N'${PASSWORD}';
+  ALTER LOGIN [tableurdb] WITH PASSWORD = N'${PASSWORD}';
 SQL
   for db in Chinook northwind; do
     docker exec -i "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -d "$db" <<SQL
-IF NOT EXISTS (SELECT name FROM sys.database_principals WHERE name = N'anygriddb')
-  CREATE USER [anygriddb] FOR LOGIN [anygriddb];
-GRANT SELECT ON SCHEMA::dbo TO [anygriddb];
-IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = N'anygriddb_side')
-  EXEC('CREATE SCHEMA anygriddb_side');
-GRANT CREATE TABLE TO [anygriddb];
-GRANT ALTER, SELECT, INSERT, UPDATE, DELETE ON SCHEMA::anygriddb_side TO [anygriddb];
+IF NOT EXISTS (SELECT name FROM sys.database_principals WHERE name = N'tableurdb')
+  CREATE USER [tableurdb] FOR LOGIN [tableurdb];
+GRANT SELECT ON SCHEMA::dbo TO [tableurdb];
+IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = N'tableurdb_side')
+  EXEC('CREATE SCHEMA tableurdb_side');
+GRANT CREATE TABLE TO [tableurdb];
+GRANT ALTER, SELECT, INSERT, UPDATE, DELETE ON SCHEMA::tableurdb_side TO [tableurdb];
 IF OBJECT_ID(N'dbo.Playlist', N'U') IS NOT NULL
 BEGIN
-  GRANT INSERT, UPDATE, DELETE ON dbo.Playlist TO [anygriddb];
-  GRANT INSERT, UPDATE, DELETE ON dbo.PlaylistTrack TO [anygriddb];
+  GRANT INSERT, UPDATE, DELETE ON dbo.Playlist TO [tableurdb];
+  GRANT INSERT, UPDATE, DELETE ON dbo.PlaylistTrack TO [tableurdb];
 END
 IF OBJECT_ID(N'dbo.Genre', N'U') IS NOT NULL
-  GRANT UPDATE ON dbo.Genre (Name) TO [anygriddb];
+  GRANT UPDATE ON dbo.Genre (Name) TO [tableurdb];
 SQL
   done
   if docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -h -1 -Q "SET NOCOUNT ON; SELECT name FROM sys.databases WHERE name=N'AdventureWorks2022';" 2>/dev/null | grep AdventureWorks2022 >/dev/null; then
     docker exec -i "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -d AdventureWorks2022 <<SQL
-IF NOT EXISTS (SELECT name FROM sys.database_principals WHERE name = N'anygriddb')
-  CREATE USER [anygriddb] FOR LOGIN [anygriddb];
-GRANT SELECT ON SCHEMA::Person TO [anygriddb];
-GRANT SELECT ON SCHEMA::Production TO [anygriddb];
-GRANT SELECT ON SCHEMA::Sales TO [anygriddb];
-GRANT SELECT ON SCHEMA::HumanResources TO [anygriddb];
-GRANT SELECT ON SCHEMA::Purchasing TO [anygriddb];
-IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = N'anygriddb_side')
-  EXEC('CREATE SCHEMA anygriddb_side');
-GRANT CREATE TABLE TO [anygriddb];
-GRANT ALTER, SELECT, INSERT, UPDATE, DELETE ON SCHEMA::anygriddb_side TO [anygriddb];
+IF NOT EXISTS (SELECT name FROM sys.database_principals WHERE name = N'tableurdb')
+  CREATE USER [tableurdb] FOR LOGIN [tableurdb];
+GRANT SELECT ON SCHEMA::Person TO [tableurdb];
+GRANT SELECT ON SCHEMA::Production TO [tableurdb];
+GRANT SELECT ON SCHEMA::Sales TO [tableurdb];
+GRANT SELECT ON SCHEMA::HumanResources TO [tableurdb];
+GRANT SELECT ON SCHEMA::Purchasing TO [tableurdb];
+IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = N'tableurdb_side')
+  EXEC('CREATE SCHEMA tableurdb_side');
+GRANT CREATE TABLE TO [tableurdb];
+GRANT ALTER, SELECT, INSERT, UPDATE, DELETE ON SCHEMA::tableurdb_side TO [tableurdb];
 SQL
   fi
   for wwi in WideWorldImporters WideWorldImportersDW; do
     if docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -h -1 -Q "SET NOCOUNT ON; SELECT name FROM sys.databases WHERE name=N'$wwi';" 2>/dev/null | grep "$wwi" >/dev/null; then
       docker exec -i "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -d "$wwi" <<SQL
-IF NOT EXISTS (SELECT name FROM sys.database_principals WHERE name = N'anygriddb')
-  CREATE USER [anygriddb] FOR LOGIN [anygriddb];
-GRANT SELECT TO [anygriddb];
-IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = N'anygriddb_side')
-  EXEC('CREATE SCHEMA anygriddb_side');
-GRANT CREATE TABLE TO [anygriddb];
-GRANT ALTER, SELECT, INSERT, UPDATE, DELETE ON SCHEMA::anygriddb_side TO [anygriddb];
+IF NOT EXISTS (SELECT name FROM sys.database_principals WHERE name = N'tableurdb')
+  CREATE USER [tableurdb] FOR LOGIN [tableurdb];
+GRANT SELECT TO [tableurdb];
+IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = N'tableurdb_side')
+  EXEC('CREATE SCHEMA tableurdb_side');
+GRANT CREATE TABLE TO [tableurdb];
+GRANT ALTER, SELECT, INSERT, UPDATE, DELETE ON SCHEMA::tableurdb_side TO [tableurdb];
 SQL
     fi
   done

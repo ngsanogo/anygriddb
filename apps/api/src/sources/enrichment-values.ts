@@ -1,9 +1,9 @@
 /**
- * Control-plane enrichment values (ADR 0046): fields AnyGridDB adds when
+ * Control-plane enrichment values (ADR 0046): fields TableurDB adds when
  * the source has no side schema. One JSON bag per client row.
  */
-import type { EngineColumn } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { EngineColumn } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 
 /** Values keyed by field id for the given row ids. */

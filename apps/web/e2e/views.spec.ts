@@ -1,4 +1,10 @@
-import { expect, test, type Locator, type Page } from "./journey";
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type WebSocketRoute,
+} from "./journey";
 import {
   accessibilityViolations,
   signUpWithTable,
@@ -737,6 +743,228 @@ test.describe("a chart with nothing to draw", () => {
       expect(gone.ok(), await gone.text()).toBe(true);
       await expect(nothing).toBeVisible();
     }
+  });
+});
+
+// What failed to be read while the server was away is read once it is back,
+// by itself: the page waited for "Try again", its connection long restored.
+test.describe("a page read while the server is away", () => {
+  test("is read once it is back", async ({ page }) => {
+    await signUpWithTable(page, "Reed Again");
+    let away = false;
+    const links: WebSocketRoute[] = [];
+    await page.routeWebSocket(/\/ws$/, (route) => {
+      if (away) {
+        void route.close({ code: 1000 });
+        return;
+      }
+      links.push(route);
+      route.connectToServer();
+    });
+    await page.route("**/trpc/**", (route) =>
+      away ? route.abort("connectionrefused") : route.continue(),
+    );
+    await page.goto(page.url().replace(/\/t\/.*$/, ""));
+    const activity = page
+      .getByRole("main")
+      .getByRole("link", { name: "Activity" });
+    await expect(activity).toBeVisible();
+
+    away = true;
+    for (const link of links.splice(0)) await link.close({ code: 1000 });
+    await activity.click();
+    const failed = page
+      .getByRole("alert")
+      .filter({ hasText: "This page could not be loaded" });
+    await expect(failed).toBeVisible();
+
+    away = false;
+    await expect(failed).toBeHidden({ timeout: 20_000 });
+    await expect(
+      page.getByRole("main").getByText("Reed Again").first(),
+    ).toBeVisible();
+  });
+});
+
+// Each view keeps its place in the tab, as each sheet of a workbook does:
+// another view opens at its own top, and one comes back to the same rows and
+// the same cell, by the browser's button, after a search, or once the page
+// is drawn again.
+test.describe("the place kept in a view", () => {
+  test("is found again, whichever way one comes back", async ({ page }) => {
+    await signUpWithTable(page, "Placed Reader");
+    const tableId = tableIdOf(page);
+    await send(page, "rows.insertMany", {
+      tableId,
+      rows: Array.from({ length: 400 }, (_, index) => ({
+        name: `Row ${String(index + 1)}`,
+      })),
+    });
+    for (const viewType of ["grid", "gallery"]) {
+      await send(page, "catalog.createView", {
+        tableId,
+        name: `Another ${viewType}`,
+        viewType,
+        config: {},
+      });
+    }
+    await page.reload();
+    const grid = page.getByRole("grid");
+    const row = (number: number) =>
+      page.getByRole("main").getByText(`Row ${String(number)}`, {
+        exact: true,
+      });
+    await expect(row(1)).toBeVisible();
+    await grid.hover();
+    await page.mouse.wheel(0, 32 * 250);
+    await row(256).click();
+    const isThere = async () => {
+      await expect(row(256)).toBeInViewport();
+      await expect(
+        grid.locator('[role="gridcell"][aria-selected="true"]'),
+      ).toHaveText("Row 256");
+    };
+    await isThere();
+
+    // Another grid starts at its first row, with no cell chosen in it.
+    await page.getByRole("link", { name: "Another grid" }).click();
+    await expect(row(1)).toBeInViewport();
+    await expect(grid).not.toHaveAttribute("aria-activedescendant", /./);
+    await page.goBack();
+    await isThere();
+
+    // What a search finds is shown from its first row; cleared, one is back.
+    const search = page.getByLabel("Search this view");
+    await search.fill("Row 1");
+    await expect(
+      grid.getByRole("gridcell", { name: "Name: Row 1", exact: true }),
+    ).toBeInViewport();
+    await search.fill("");
+    await isThere();
+
+    // Cards, as many to a line as the window takes.
+    await page.getByRole("link", { name: "Another gallery" }).click();
+    await expect(row(1)).toBeInViewport();
+    await row(1).hover();
+    await page.mouse.wheel(0, 6_000);
+    await expect(row(1)).toHaveCount(0);
+    const cards = page.getByRole("main").getByText(/^Row \d+$/);
+    const inView = () =>
+      cards.evaluateAll((all) =>
+        all
+          .filter((card) => {
+            const { top, bottom } = card.getBoundingClientRect();
+            return top > 300 && bottom < window.innerHeight;
+          })
+          .map((card) => card.textContent),
+      );
+    // Read once the wheel has run its course: some browsers glide.
+    let seen = "";
+    await expect
+      .poll(async () => {
+        const before = seen;
+        [seen = ""] = await inView();
+        return seen !== "" && seen === before;
+      })
+      .toBe(true);
+
+    // Away from the table and back, then drawn again.
+    await page.getByRole("link", { name: "TableurDB" }).first().click();
+    await expect(cards).toHaveCount(0);
+    await page.goBack();
+    await expect.poll(inView).toContain(seen);
+    await page.goBack();
+    await isThere();
+    await page.reload();
+    await isThere();
+  });
+});
+
+// The row's panel is one step from its table: the browser's button closes it,
+// where it covers a phone's whole screen too, and never leaves the table for
+// it. Whatever rows it showed in turn, one step is all it adds.
+test.describe("the row's panel and the browser's buttons", () => {
+  test("is closed by Back, and opened again by Forward or by its address", async ({
+    page,
+  }) => {
+    await signUpWithTable(page, "Stella Step");
+    const tableId = tableIdOf(page);
+    await send(page, "rows.insertMany", {
+      tableId,
+      rows: ["Alpha", "Bravo", "Charlie"].map((name) => ({ name })),
+    });
+    // Come to from the base's page, which one more step back leads to.
+    const table = new URL(page.url()).pathname;
+    const base = table.replace(/\/t\/.*$/, "");
+    await page.goto(base);
+    // Named twice there once it has been opened: among the last ones, too.
+    await page
+      .getByRole("main")
+      .locator(`a[href^="${base}/t/"]`)
+      .first()
+      .click();
+    const panel = page.getByLabel("Row details");
+    const title = (name: string) => panel.getByRole("heading", { name });
+    const names = page.locator('[role="gridcell"][data-column="name"]');
+    await expect(names).toHaveText(["Alpha", "Bravo", "Charlie"]);
+
+    await page
+      .getByRole("button", { name: /^Expand row/ })
+      .first()
+      .click();
+    await expect(title("Alpha")).toBeVisible();
+    for (const next of ["Bravo", "Charlie"]) {
+      await panel.getByRole("button", { name: "Next row" }).click();
+      await expect(title(next)).toBeVisible();
+    }
+    // Beside another view, it stays open.
+    await send(page, "catalog.createView", {
+      tableId,
+      name: "Beside",
+      viewType: "gallery",
+      config: {},
+    });
+    await expect(page).toHaveURL(/\?row=/);
+    await page.goBack();
+    await expect(panel).toHaveCount(0);
+    await expect(names).toHaveText(["Alpha", "Bravo", "Charlie"]);
+    await page.goForward();
+    await expect(title("Charlie")).toBeVisible();
+    await page.reload();
+    await expect(title("Charlie")).toBeVisible();
+    await page.getByRole("link", { name: "Beside" }).click();
+    await expect(names).toHaveCount(0);
+    await expect(title("Charlie")).toBeVisible();
+    await page.goBack();
+    await expect(names).toHaveCount(3);
+    // Closed by its button after a reload, it still leaves no step behind.
+    await panel.getByRole("button", { name: "Close" }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`${table}$`));
+
+    // On a phone it covers the table. What was being typed in it is saved as
+    // one goes back, as it is by its button.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const card = (name: string) =>
+      page.getByRole("main").getByRole("button", { name });
+    await card("Bravo").click();
+    await expect(title("Bravo")).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await panel.getByRole("button", { name: "Edit Name" }).click();
+    await panel.getByRole("textbox", { name: "Name" }).fill("Bravissimo");
+    await page.goBack();
+    await expect(panel).toHaveCount(0);
+    await expect(card("Bravissimo")).toBeVisible();
+
+    // A cell of the grid too, when one leaves the table; and no step is left
+    // of the rows opened: this one leaves it.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await names.nth(2).dblclick();
+    await page.getByRole("textbox", { name: "Name" }).fill("Carlotta");
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${base}$`));
+    await page.goForward();
+    await expect(names).toHaveText(["Alpha", "Bravissimo", "Carlotta"]);
   });
 });
 
@@ -1626,6 +1854,11 @@ test.describe("a calendar of hours, and a list of many tables", () => {
     await expect(page.getByText(later, { exact: true })).toBeVisible();
     await expect(next).toBeFocused();
     await page.unrouteAll({ behavior: "wait" });
+    // Gone elsewhere and back, the calendar is on the same month.
+    await page.getByRole("link", { name: "TableurDB" }).first().click();
+    await expect(next).toHaveCount(0);
+    await page.goBack();
+    await expect(page.getByText(later, { exact: true })).toBeVisible();
 
     // A table opened by its address, far down the list, is shown in it.
     const baseId = /\/b\/([^/]+)\//.exec(page.url())?.[1] ?? "";

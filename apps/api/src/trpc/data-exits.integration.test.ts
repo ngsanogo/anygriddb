@@ -5,7 +5,7 @@
  * neither when something is made (a link, a webhook, an automation, a
  * copy) nor when it is used later, by the roles its maker holds then.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { requestActor } from "../auth/access.js";
 import { createApiToken } from "../auth/tokens.js";

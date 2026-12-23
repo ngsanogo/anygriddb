@@ -1,4 +1,4 @@
-import type { PickerOption } from "@anygriddb/ui";
+import type { PickerOption } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useErrorText } from "../../lib/errors";

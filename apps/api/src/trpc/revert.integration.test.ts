@@ -4,7 +4,7 @@
  * is hidden, and when a field's type has changed.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
@@ -255,7 +255,7 @@ describe("putting a value back", () => {
       ),
     ).toBe("access_denied");
 
-    // An ordinary write's `expected` is not read on AnyGridDB's own
+    // An ordinary write's `expected` is not read on TableurDB's own
     // tables: compared with a field the editor cannot see, the answer
     // would tell whether a guess at it is right.
     for (const guess of ["hidden", "a wrong guess"]) {

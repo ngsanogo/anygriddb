@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn";
 
 /** Marks an option found elsewhere than in its own text (`found`). */
-const FOUND = "ag:found";
+const FOUND = "tdb:found";
 
 /** Case and accents set aside, so "ines" finds "Inès". */
 function folded(text: string): string {

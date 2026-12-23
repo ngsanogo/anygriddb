@@ -21,7 +21,7 @@ const OTHER = "files.example.net";
 let folder = "";
 
 beforeEach(async () => {
-  folder = await mkdtemp(join(tmpdir(), "anygriddb-download-"));
+  folder = await mkdtemp(join(tmpdir(), "tableurdb-download-"));
 });
 
 afterEach(async () => {

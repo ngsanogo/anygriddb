@@ -17,7 +17,6 @@ const FORBIDDEN_HEADERS = new Set([
   "webhook-id",
   "webhook-signature",
   "webhook-timestamp",
-  "x-anygrid-signature",
 ]);
 
 const headersSchema = z

@@ -3,7 +3,7 @@ import {
   isWritableType,
   prettyJson,
   readCellValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   blankAnswer,

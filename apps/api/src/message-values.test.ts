@@ -1,4 +1,4 @@
-import { type EngineCatalog, slackEscaped } from "@anygriddb/core";
+import { type EngineCatalog, slackEscaped } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { messageValues, worded } from "./message-values.js";
 

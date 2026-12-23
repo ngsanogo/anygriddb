@@ -6,8 +6,8 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
@@ -42,7 +42,9 @@ describe("a purge and a restore of one item", () => {
     const created = await createTestDatabase("purge_race");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "ag-purge-race-")));
+    files = new DiskStore(
+      await mkdtemp(join(tmpdir(), "tableurdb-purge-race-")),
+    );
     const [person] = await db
       .insertInto("users")
       .values([{ email: `owner-${suffix}@example.com`, displayName: "Owner" }])
@@ -190,7 +192,7 @@ describe("a purge and a restore of one item", () => {
         id: item.id,
         actorId: owner,
       });
-      await blocked("ag_drop_table");
+      await blocked("tableurdb_drop_table");
       expect(await code(restoreTable(db, owner, item.id))).toBe("no_row");
       await held.release();
       expect(await purge).toBe(true);
@@ -203,7 +205,7 @@ describe("a purge and a restore of one item", () => {
       const id = await columnId(item.id, "extra");
       const held = await hold(item.physicalName);
       const purge = purgeItem(deps(), { kind: "column", id, actorId: owner });
-      await blocked("ag_drop_column");
+      await blocked("tableurdb_drop_column");
       expect(await code(restoreColumn(db, owner, id))).toBe("no_row");
       await held.release();
       expect(await purge).toBe(true);
@@ -232,7 +234,7 @@ describe("a purge and a restore of one item", () => {
         const { rows } = await sql<{ waiting: string }>`
           select count(*)::text as waiting from pg_stat_activity
           where datname = current_database()
-            and wait_event_type = 'Lock' and query ilike '%ag_drop_table%'
+            and wait_event_type = 'Lock' and query ilike '%tableurdb_drop_table%'
         `.execute(db);
         if (rows[0]?.waiting !== "0") break;
         if (Date.now() > deadline) throw new Error("no drop reached");

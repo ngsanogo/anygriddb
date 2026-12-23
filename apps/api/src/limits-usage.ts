@@ -13,8 +13,8 @@ import {
   type LimitId,
   type LimitSetBy,
   type SettableLimitId,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import type { Env } from "./env.js";
 import { BUCKET_LIMITS } from "./rate-limit.js";

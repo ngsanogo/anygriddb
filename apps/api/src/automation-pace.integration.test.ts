@@ -11,8 +11,8 @@ import {
   type AutomationAction,
   type AutomationTrigger,
   MAX_EVENT_DEPTH,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { TaskList } from "graphile-worker";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -101,7 +101,7 @@ describe("an automation past its limit of runs", () => {
       db,
       bus,
       env,
-      files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-"))),
+      files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-"))),
       log: () => undefined,
     });
     tasks = {

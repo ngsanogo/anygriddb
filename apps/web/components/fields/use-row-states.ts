@@ -1,4 +1,4 @@
-import type { StatusState } from "@anygriddb/core";
+import type { StatusState } from "@tableurdb/core";
 import type { I18n } from "@lingui/core";
 import { useLingui } from "@lingui/react";
 import { useContext } from "react";

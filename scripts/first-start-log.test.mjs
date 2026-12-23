@@ -27,7 +27,7 @@ describe("PostgreSQL's log of a first start", () => {
 
   it("says any other warning or error, a fatal one included", () => {
     for (const line of [
-      '2026-11-28 19:43:13.962 UTC [124] FATAL:  password authentication failed for user "anygriddb"',
+      '2026-11-28 19:43:13.962 UTC [124] FATAL:  password authentication failed for user "tableurdb"',
       '2026-11-28 19:43:13.962 UTC [124] ERROR:  relation "users" does not exist',
       "2026-11-28 19:43:13.962 UTC [1] WARNING:  could not open statistics file",
       'initdb: warning: enabling "trust" authentication for local connections',

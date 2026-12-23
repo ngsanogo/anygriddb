@@ -4,7 +4,7 @@
  * is left. Each one hides or shows its series.
  */
 import { useLingui } from "@lingui/react/macro";
-import { Tooltip, cn } from "@anygriddb/ui";
+import { Tooltip, cn } from "@tableurdb/ui";
 import { seriesColour } from "./series-colours";
 
 export function ChartLegend(props: {

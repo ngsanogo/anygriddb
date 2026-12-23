@@ -14,8 +14,8 @@ import {
   type ReadSpec,
   type ViewConfig,
   withPageSettings,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { rulesOwner } from "./acting-context.js";
 import { safeTimeZone } from "./rows.js";
 import { appliedViewFilter, viewScope } from "./stored-filter.js";

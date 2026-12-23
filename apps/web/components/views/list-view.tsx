@@ -1,4 +1,4 @@
-import { cn } from "@anygriddb/ui";
+import { cn } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -12,6 +12,7 @@ import {
 } from "react";
 import { formatNumber } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
+import { useKeptPlace } from "../../lib/kept-places";
 import type { RowItem } from "../../lib/types";
 import { drawnFields } from "./card-fields";
 import { CellValueView } from "../fields/cell-value";
@@ -89,6 +90,21 @@ export function ListView(props: ViewProps) {
     getScrollElement: () => scrollRef.current,
     estimateSize: () => LINE_ESTIMATE,
     overscan: 12,
+  });
+
+  useKeptPlace({
+    at: props.placeOf,
+    scroller: scrollRef,
+    topLine: () =>
+      virtualizer.getVirtualItemForOffset(scrollRef.current?.scrollTop ?? 0)
+        ?.index ?? 0,
+    goTo: (line) => {
+      // Its rows come page after page, each placed among those read.
+      if (line >= lines.length && props.rows.length < read) return false;
+      if (line > 0) virtualizer.scrollToIndex(line, { align: "start" });
+      else virtualizer.scrollToOffset(0);
+      return true;
+    },
   });
 
   // One line takes the Tab key; the arrows move from it, as in a tree.
