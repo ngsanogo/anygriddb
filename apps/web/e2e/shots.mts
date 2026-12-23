@@ -675,8 +675,8 @@ async function seed(
     })) as { id: string };
     made8[key] = { tableId: of.id, viewId: created.id };
   };
-  const statusColumn = column(tasks, "single_select") ?? "statut";
-  const dueColumn = column(tasks, "date") ?? "echeance";
+  const statusColumn = column(tasks, "single_select") ?? "status";
+  const dueColumn = column(tasks, "date") ?? "due_date";
   const estimateColumn = column(tasks, "number") ?? "estimation";
   await ensureView("grid", tasks, "grid", "Grid");
   await ensureView("form", tasks, "form", "Request a task");
@@ -748,7 +748,7 @@ async function seed(
     for (const [index, task] of work.entries()) {
       const due = new Date(today.getTime() + (index - 6) * 86_400_000);
       const values: Record<string, unknown> = {
-        [tasks.columns[0]?.name ?? "tache"]: task,
+        [tasks.columns[0]?.name ?? "task"]: task,
         [dueColumn]: due.toISOString().slice(0, 10),
         [estimateColumn]: (index % 7) + 1,
       };

@@ -72,14 +72,14 @@ describe("BASE_TEMPLATES", () => {
       findTemplate(template)
         ?.tables.find((item) => item.key === table)
         ?.columns.find((item) => item.name === column)?.config;
-    expect(money("crm", "deals", "pondere")).toMatchObject({
+    expect(money("crm", "deals", "weighted_amount")).toMatchObject({
       number: { style: "currency", currency: "EUR" },
     });
-    expect(money("inventory", "products", "valeur")).toMatchObject({
+    expect(money("inventory", "products", "stock_value")).toMatchObject({
       number: { style: "currency", currency: "EUR" },
     });
     // A yes/no formula keeps no number format.
-    expect(money("inventory", "products", "a_commander")).toBeUndefined();
+    expect(money("inventory", "products", "to_reorder")).toBeUndefined();
   });
 
   it("finds templates by id and nothing else", () => {
@@ -126,7 +126,7 @@ describe("a template's sample dates", () => {
   it("become dates and instants of that day's calendar", () => {
     // The end of a February in a leap year, and of a year.
     const deals = rowsOf("crm", "deals", new Date("2028-02-27T22:00:00Z"));
-    expect(deals.map((row) => row.cloture)).toEqual([
+    expect(deals.map((row) => row.expected_close)).toEqual([
       "2028-03-02",
       "2028-04-02",
       "2028-02-07",
@@ -136,15 +136,15 @@ describe("a template's sample dates", () => {
       "sessions",
       new Date("2026-12-30T10:00:00Z"),
     );
-    expect(sessions.map((row) => [row.debut, row.fin])).toEqual([
+    expect(sessions.map((row) => [row.start, row.end])).toEqual([
       ["2026-12-31T08:30:00.000Z", "2026-12-31T09:30:00.000Z"],
       ["2026-12-31T13:00:00.000Z", "2026-12-31T16:00:00.000Z"],
       ["2027-01-01T15:00:00.000Z", "2027-01-01T16:00:00.000Z"],
     ]);
     // What is not a day stays as written.
     expect(deals[0]).toMatchObject({
-      titre: "Production line",
-      montant: 48000,
+      title: "Production line",
+      amount: 48000,
     });
   });
 
@@ -159,8 +159,8 @@ describe("a template's sample dates", () => {
             typeof value === "object" && value !== null && "day" in value,
         )
         .some((value) => value.day >= 0 && value.day <= 5);
-    expect(shown("events", "sessions", "debut")).toBe(true);
-    expect(shown("crm", "deals", "cloture")).toBe(true);
+    expect(shown("events", "sessions", "start")).toBe(true);
+    expect(shown("crm", "deals", "expected_close")).toBe(true);
   });
 
   it("keep an empty value, a list and a text as written", () => {
@@ -187,7 +187,7 @@ describe("a template's sample dates", () => {
 
   it("leave a project under way and a task late, as a team finds them", () => {
     const [redesign] = rowsOf("projects", "projects", new Date("2026-06-15"));
-    expect(redesign).toMatchObject({ debut: "2026-05-28", fin: "2026-07-13" });
+    expect(redesign).toMatchObject({ start: "2026-05-28", end: "2026-07-13" });
   });
 });
 
