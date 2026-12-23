@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { madeNames } from "@tableurdb/core";
 import { build } from "esbuild";
 import ExcelJS from "exceljs";
 import {
@@ -127,7 +128,7 @@ describe("a parser's temporary files", () => {
             "xlsx",
             path,
             1_000,
-            "Column",
+            madeNames(),
             BUNDLED,
           );
           expect(await leftovers()).toEqual([]);
@@ -161,7 +162,7 @@ describe("isolated import reading", () => {
             "csv",
             path,
             100,
-            "Field",
+            madeNames(),
             BUNDLED,
           );
           const batches: SheetRow[][] = [];
@@ -186,7 +187,8 @@ describe("isolated import reading", () => {
           ["Name", "Amount"],
           ["Initech", "12"],
         ]),
-        (path) => scanImportFileIsolated("xlsx", path, 100, "Field", BUNDLED),
+        (path) =>
+          scanImportFileIsolated("xlsx", path, 100, madeNames(), BUNDLED),
       );
       expect(xlsx.preview.headers).toEqual(["Name", "Amount"]);
       expect(xlsx.preview.sample).toEqual([["Initech", "12"]]);
@@ -203,7 +205,7 @@ describe("isolated import reading", () => {
         assertZipFileWithinLimits(path, PARSE_LIMITS.zip),
       ).rejects.toThrow("Invalid import");
       await expect(
-        scanImportFileIsolated("xlsx", path, 100, "Field"),
+        scanImportFileIsolated("xlsx", path, 100, madeNames()),
       ).rejects.toThrow("Invalid import");
     });
     expect(() =>
@@ -229,14 +231,14 @@ describe("isolated import reading", () => {
         // Its directory passes: only what it inflates to can stop it.
         await assertZipFileWithinLimits(path, small.zip);
         await expect(
-          scanImportFileIsolated("xlsx", path, 10_000, "Field", small),
+          scanImportFileIsolated("xlsx", path, 10_000, madeNames(), small),
         ).rejects.toThrow("Invalid import");
         // Within what it may inflate to, the same file reads.
         const read = await scanImportFileIsolated(
           "xlsx",
           path,
           10_000,
-          "Field",
+          madeNames(),
           BUNDLED,
         );
         expect(read.shape.total).toBe(1999);
@@ -244,10 +246,78 @@ describe("isolated import reading", () => {
     },
   );
 
+  it("reads a calendar twice as the same rows", async () => {
+    const bytes = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:a",
+      "SUMMARY:=Point",
+      "DTSTART;VALUE=DATE:20200106",
+      "RRULE:FREQ=WEEKLY;COUNT=3",
+      "END:VEVENT",
+      "BEGIN:VEVENT",
+      "UID:b",
+      "SUMMARY:Sans date",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    await onDisk(bytes, async (path) => {
+      const { shape, preview } = await scanImportFileIsolated(
+        "ics",
+        path,
+        100,
+        madeNames("fr"),
+        BUNDLED,
+      );
+      expect(shape.headers.slice(0, 4)).toEqual([
+        "Titre",
+        "Début",
+        "Fin",
+        "Journée entière",
+      ]);
+      expect(shape.total).toBe(4);
+      expect(shape.until).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
+        "text",
+        "date",
+        "date",
+        "boolean",
+        "text",
+        "long_text",
+        "text",
+        "text",
+        "long_text",
+        "text",
+        "text",
+        "text",
+      ]);
+      const rows: SheetRow[] = [];
+      for await (const batch of readImportFileIsolated(
+        shape,
+        path,
+        bytes.length,
+        100,
+        BUNDLED,
+      )) {
+        rows.push(...batch);
+      }
+      expect(rows.map(({ cells }) => cells.slice(0, 2))).toEqual([
+        ["=Point", "2020-01-06"],
+        ["=Point", "2020-01-13"],
+        ["=Point", "2020-01-20"],
+        ["Sans date", ""],
+      ]);
+      expect(rows.at(-1)).toMatchObject({ line: 5, unreadable: [1, 2] });
+      await expect(
+        scanImportFileIsolated("ics", path, 3, madeNames(), BUNDLED),
+      ).rejects.toMatchObject({ code: "import_too_large" });
+    });
+  });
+
   it("says why a file is refused, and which line is at fault", async () => {
     const read = (format: "csv" | "xlsx", bytes: string | Buffer) =>
       onDisk(bytes, (path) =>
-        scanImportFileIsolated(format, path, 100, "Field", BUNDLED),
+        scanImportFileIsolated(format, path, 100, madeNames(), BUNDLED),
       );
     await expect(read("csv", "a,b\n1,2\n1,2,3\n")).rejects.toMatchObject({
       code: "import_line_too_long",
@@ -265,7 +335,7 @@ describe("isolated import reading", () => {
     const big = "a,b\n" + "x,y\n".repeat(400_000);
     await onDisk(big, async (path) => {
       await expect(
-        scanImportFileIsolated("csv", path, 1_000_000, "Field", {
+        scanImportFileIsolated("csv", path, 1_000_000, madeNames(), {
           heapMb: 512,
           timeMs: 1,
         }),
@@ -282,7 +352,7 @@ describe("isolated import reading", () => {
       );
       await onDisk(records, async (path) => {
         await expect(
-          scanImportFileIsolated("json", path, 1_000, "Field", BUNDLED),
+          scanImportFileIsolated("json", path, 1_000, madeNames(), BUNDLED),
         ).rejects.toThrow("Too many rows to import");
       });
     },
@@ -302,7 +372,7 @@ describe("the process a file is read in", () => {
         const items = [];
         for (;;) items.push(items.length + 0.5);`);
       await onDisk("Name\nInitech\n", async (path) => {
-        const read = scanImportFileIsolated("csv", path, 100, "Field", {
+        const read = scanImportFileIsolated("csv", path, 100, madeNames(), {
           ...BUNDLED,
           heapMb: 64,
           entry,
@@ -316,7 +386,7 @@ describe("the process a file is read in", () => {
           "csv",
           path,
           100,
-          "Field",
+          madeNames(),
           BUNDLED,
         );
         expect(next.shape.total).toBe(1);
@@ -390,7 +460,7 @@ describe("the process a file is read in", () => {
     vi.stubEnv("READER_PROBE_SECRET", "secret");
     try {
       const { shape } = await onDisk("Name\n", (path) =>
-        scanImportFileIsolated("csv", path, 100, "Field", {
+        scanImportFileIsolated("csv", path, 100, madeNames(), {
           ...BUNDLED,
           entry,
         }),
@@ -585,7 +655,7 @@ describe("a reader that answers twice", () => {
       `);
       await onDisk("Name\nInitech\n", async (path) => {
         await expect(
-          scanImportFileIsolated("csv", path, 100, "Field", {
+          scanImportFileIsolated("csv", path, 100, madeNames(), {
             ...BUNDLED,
             entry,
           }),
@@ -655,7 +725,7 @@ describe("files read at once", () => {
           "csv",
           path,
           100,
-          "Field",
+          madeNames(),
           BUNDLED,
         );
         const held: Array<() => void> = [];
@@ -665,7 +735,7 @@ describe("files read at once", () => {
         }
         try {
           await expect(
-            scanImportFileIsolated("csv", path, 100, "Field", BUNDLED),
+            scanImportFileIsolated("csv", path, 100, madeNames(), BUNDLED),
           ).rejects.toThrow("Too many files read at once");
           let read: SheetRow[] | undefined;
           const reading = (async () => {

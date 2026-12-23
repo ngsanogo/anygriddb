@@ -53,6 +53,7 @@ what comes next is in the [roadmap](ROADMAP.md#next).
 | Rate limits      | `@fastify/rate-limit`, counted in PostgreSQL (ADR 0132)                                                              | MIT                |
 | Compression      | `@fastify/compress`: answers in Brotli or gzip; built files compressed at build time                                 | MIT                |
 | Spreadsheets     | `exceljs`: XLSX import (streamed) and export                                                                         | MIT                |
+| Calendars        | `ical.js`: `.ics` import                                                                                             | MPL-2.0            |
 | Formula editor   | CodeMirror 6 on the shared parser: completion, inline errors; loaded with a formula                                  | MIT                |
 | Script editor    | CodeMirror 6 with its JavaScript grammar: colours, line numbers, indentation; loaded with a script                   | MIT                |
 | Charts           | Apache ECharts 6, SVG renderer, loaded with the dashboards only (ADR 0035)                                           | Apache-2.0         |

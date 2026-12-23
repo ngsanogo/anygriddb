@@ -2019,8 +2019,8 @@ msgid "A JSON document's value at a path, such as $.client.name or $.lines[0]."
 msgstr "El valor de un documento JSON en una ruta, como $.client.name o $.lines[0]."
 
 #: components/admin/limits-tab.tsx
-msgid "A JSON file imported"
-msgstr "Un archivo JSON importado"
+msgid "A JSON or calendar file imported"
+msgstr "Un archivo JSON o un calendario importado"
 
 #: components/views/kanban-view.tsx
 msgid "A kanban needs a single select field that the client's database holds."
@@ -5615,8 +5615,8 @@ msgid "CRM"
 msgstr "CRM"
 
 #: components/table/import-page.tsx
-msgid "CSV, TSV, JSON, or Excel (.xlsx). The first row names the columns."
-msgstr "CSV, TSV, JSON o Excel (.xlsx). La primera fila nombra las columnas."
+msgid "CSV, TSV, JSON, or Excel (.xlsx), whose first row names the columns, or a calendar (.ics), read as one row per date."
+msgstr "CSV, TSV, JSON o Excel (.xlsx), cuya primera fila nombra las columnas, o un calendario (.ics), leído con una fila por fecha."
 
 #: lib/key-names.ts
 msgctxt "keyboard key"
@@ -5737,6 +5737,10 @@ msgstr "Fechas"
 msgid "Dates grouped by"
 msgstr "Fechas agrupadas por"
 
+#: components/admin/limits-tab.tsx
+msgid "Dates of an event that repeats"
+msgstr "Fechas de un evento que se repite"
+
 #: components/dashboards/widget-form.tsx
 msgid "Dates of the columns grouped by"
 msgstr "Fechas de las columnas agrupadas por"
@@ -5779,6 +5783,10 @@ msgstr "Los días se leen en esta zona horaria: {zone}."
 #: components/admin/api-tokens-tab.tsx
 msgid "Days it lives"
 msgstr "Días de validez"
+
+#: components/admin/limits-tab.tsx
+msgid "Days of a calendar imported ahead"
+msgstr "Días de un calendario importados por adelantado"
 
 #: components/admin/limits-tab.tsx
 msgid "Days of usage Health shows"
@@ -7306,8 +7314,8 @@ msgid "File too large (2 GiB at most, 32 GiB once unpacked)"
 msgstr "Archivo demasiado grande (2 GiB como máximo, 32 GiB descomprimido)"
 
 #: components/table/import-page.tsx
-msgid "File too large (256 MB, 64 MB for Excel, 20 MB for JSON)."
-msgstr "Archivo demasiado grande (256 MB, 64 MB para Excel, 20 MB para JSON)."
+msgid "File too large (256 MB, 64 MB for Excel, 20 MB for JSON or a calendar)."
+msgstr "Archivo demasiado grande (256 MB, 64 MB para Excel, 20 MB para JSON o un calendario)."
 
 #: components/shell/new-base-page.tsx
 msgid "File too large: a spreadsheet takes 64 MB at most."
@@ -17643,8 +17651,8 @@ msgid "This kind of field is not a column of a table that lives in an external s
 msgstr "Este tipo de campo no es una columna de una tabla que reside en una fuente externa. Quedan fuera la selección múltiple, la duración, el colaborador, el adjunto, los vínculos, las búsquedas, las agregaciones y las fechas, los autores y el número propios de la fila."
 
 #: lib/errors.ts
-msgid "This kind of file is not imported: use a CSV, TSV, JSON, or Excel (.xlsx) file"
-msgstr "Este tipo de archivo no se importa: use un archivo CSV, TSV, JSON o Excel (.xlsx)"
+msgid "This kind of file is not imported: use a CSV, TSV, JSON, Excel (.xlsx), or calendar (.ics) file"
+msgstr "Este tipo de archivo no se importa: use un archivo CSV, TSV, JSON, Excel (.xlsx) o de calendario (.ics)"
 
 #: components/public/share-access.tsx
 msgid "This link does not exist, has expired, or was revoked."

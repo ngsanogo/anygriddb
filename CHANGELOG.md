@@ -17,6 +17,12 @@ first.
   only read, and a value its field would refuse stay as they are, and are
   counted too. It is undone in one step, and reads 10,000 rows at most.
 
+- **A calendar can be imported.** An `.ics` file, sent or read from its
+  address (`webcal:` included), gives one row per date: an event that repeats
+  is a row for each of its dates, up to a year ahead, those moved or taken out
+  as the calendar has them. Imported again with its identifier as the key, it
+  updates the rows already there (ADR 0226).
+
 ### Changed
 
 - **A mail's signature and invitation note follow its language.** An

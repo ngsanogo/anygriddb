@@ -702,7 +702,7 @@ async function scanFor(
     file.format,
     file.path,
     await importCeiling(deps.db, deps.rowsFixed),
-    (await madeNamesFor(deps.db, request.headers["accept-language"])).field,
+    await madeNamesFor(deps.db, request.headers["accept-language"]),
     undefined,
     choice,
   );
