@@ -679,7 +679,7 @@ describe("a row rule on what is written", () => {
         ],
         0,
       );
-      expect(result).toMatchObject({ inserted: 0, updated: 1, failed: 1 });
+      expect(result).toMatchObject({ inserted: 0, unchanged: 1, failed: 1 });
       expect(result.errors).toEqual([
         expect.objectContaining({ line: 3, code: "access_denied" }),
       ]);

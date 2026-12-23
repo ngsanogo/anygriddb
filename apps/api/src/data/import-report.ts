@@ -43,6 +43,8 @@ export type KeyedLine = {
 export type ImportCounts = {
   inserted: number;
   updated: number;
+  /** Rows found by their key that held what their line says already. */
+  unchanged: number;
   failed: number;
   errors: ImportError[];
   /** Lines replaced by a later one with the same key: the last one wins. */
@@ -65,6 +67,7 @@ function reportedText(text: string): string {
 export class ImportReport {
   inserted: number;
   updated = 0;
+  unchanged = 0;
   private readonly errors: ImportError[];
   private replaced = 0;
   private readonly replacedLines: ReplacedLine[] = [];
@@ -153,6 +156,7 @@ export class ImportReport {
     return {
       inserted: this.inserted,
       updated: this.updated,
+      unchanged: this.unchanged,
       ...this.countsTo(Infinity),
       errors: this.errors,
       replaced: this.replaced,

@@ -646,6 +646,43 @@ describe("an import read as it is written", () => {
     expect(qty("B")).toBe("5");
   });
 
+  it("leaves alone the rows that hold what the file says", async () => {
+    const target = await table("Unchanged");
+    const history = async () => {
+      const { count } = await db
+        .selectFrom("auditEvents")
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .where("tableId", "=", target.id)
+        .where("recordId", "is not", null)
+        .executeTakeFirstOrThrow();
+      return Number(count);
+    };
+    const mapping = [...CODE_QTY, { source: 2, column: "stage" }];
+    const bring = (...lines: string[]) =>
+      importFile(target, "csv", `Code,Qty,Stage\n${lines.join("\n")}\n`, {
+        mapping,
+        upsertSource: 0,
+        batch: 2,
+      });
+    await bring("A,1,Open", "B,2.50,", "C,3,Open", "D,,");
+    const before = await history();
+    // The same numbers written otherwise, an empty cell, an option's case.
+    expect(
+      await bring("A,1.0,open", "B,2.5,", "C,4,Open", "D,,"),
+    ).toMatchObject({ inserted: 0, updated: 1, unchanged: 3, failed: 0 });
+    expect(await history()).toBe(before + 1);
+    // Emptying a cell is a change; bringing the file again is none.
+    expect(await bring("A,,Open", "B,2.5,")).toMatchObject({
+      updated: 1,
+      unchanged: 1,
+    });
+    expect(await bring("A,,Open", "B,2.5,")).toMatchObject({
+      updated: 0,
+      unchanged: 2,
+    });
+    expect(await history()).toBe(before + 2);
+  });
+
   it("reports nothing replaced when no key repeats", async () => {
     const target = await table("NoRepeat");
     const result = await importFile(target, "csv", "Code,Qty\nA,1\nB,2\n", {

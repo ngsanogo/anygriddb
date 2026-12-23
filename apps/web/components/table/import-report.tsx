@@ -11,6 +11,8 @@ import type { Job } from "../../lib/jobs";
 export type ImportReport = {
   inserted: number;
   updated: number;
+  /** Rows that already held what their line says. */
+  unchanged: number;
   failed: number;
   errors: Array<{
     line: number;
@@ -43,6 +45,7 @@ export function importReport(
   return {
     inserted: number("inserted"),
     updated: number("updated"),
+    unchanged: number("unchanged"),
     failed: number("failed"),
     errors,
     replaced: number("replaced"),
@@ -65,6 +68,7 @@ export function importSentence({
 
 /** What an import left out without refusing it, when it did. */
 export function importNotes({
+  unchanged,
   replaced,
   replacedLines,
   emptyFormulas,
@@ -74,6 +78,13 @@ export function importNotes({
   const unlistedErrors = Math.max(0, failed - errors.length);
   const unlistedReplaced = Math.max(0, replaced - replacedLines.length);
   return [
+    unchanged > 0
+      ? plural(unchanged, {
+          one: "# row already held what the file says: it was left as it is.",
+          other:
+            "# rows already held what the file says: they were left as they are.",
+        })
+      : "",
     replaced > 0
       ? plural(replaced, {
           one: "# line was replaced by a later line with the same key.",
