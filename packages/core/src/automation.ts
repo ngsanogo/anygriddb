@@ -150,6 +150,8 @@ const importFileSchema = z
       .max(200),
     /** The field its rows are found by: one of `fields`. */
     key: columnNameSchema,
+    /** What becomes of a row whose key left the file; it stays when absent. */
+    gone: z.literal("trash").optional(),
     /** A workbook's worksheet; the first one shown when absent. */
     sheet: z.string().min(1).max(200).optional(),
     /**
@@ -566,6 +568,13 @@ export function webhookTemplateValues(body: unknown): Record<string, string> {
 /** Whether an automation imports a file into its table. */
 export function importsFile(actions: readonly AutomationAction[]): boolean {
   return actions.some((action) => action.type === "import_file");
+}
+
+/** Whether one of these actions deletes the rows gone from a file. */
+export function trashesGoneRows(actions: readonly AutomationAction[]): boolean {
+  return actions.some(
+    (action) => action.type === "import_file" && action.gone === "trash",
+  );
 }
 
 /** Whether an automation runs a script, at the top or inside a branch or a loop. */

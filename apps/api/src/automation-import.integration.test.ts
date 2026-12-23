@@ -5,7 +5,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { writeFile } from "node:fs/promises";
-import type { ImportFileAction } from "@tableurdb/core";
+import type { ImportFileAction, Permission } from "@tableurdb/core";
 import type { AutomationRow, Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -19,11 +19,12 @@ import {
   tryAutomation,
 } from "./automations.js";
 import { mappingByHeader } from "./automation-import.js";
+import { withAudit } from "./data/audit-context.js";
 import { setMemberRole } from "./data/members.js";
 import { readPage } from "./data/rows.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
-import { findLiveTable, loadRowScope } from "./services/rows.js";
+import { createRows, findLiveTable, loadRowScope } from "./services/rows.js";
 import { createTestDatabase } from "./test-database.js";
 
 /** What the address answers: its host's name is public, and made up. */
@@ -268,6 +269,96 @@ describe("an automation that follows a file at an address", () => {
     });
     expect(await rows()).toContainEqual(["fair", "Fair", null]);
     served.name = "stock.csv";
+  });
+
+  describe("rows gone from the file", () => {
+    const refs = async () => (await rows()).map(([ref]) => ref);
+
+    it("puts them in the trash when asked, and only them", async () => {
+      served.file = "Ref,Name,Left\nG1,One,1\nG2,Two,2\nG3,Three,3\n";
+      const kept = await follow();
+      const trashing = await follow({ gone: "trash" });
+      expect(await run(kept)).toEqual({ status: "success" });
+      const table = await findLiveTable(db, tableId);
+      if (!table) throw new Error("no table");
+      const scope = await loadRowScope(
+        db,
+        { userId: owner, bindings: await loadBindings(db, owner) },
+        table,
+      );
+      await createRows(deps, scope, [{ values: { name: "By hand" } }], {
+        source: "web",
+      });
+      const before = await refs();
+
+      // G3's line is refused for another cell: it has not left the file.
+      served.file = "Ref,Name,Left\nG1,One,1\nG3,Three,many\n";
+      expect(await run(kept)).toEqual({ status: "success" });
+      expect(await refs()).toEqual(before);
+      expect(await run(trashing)).toEqual({ status: "success" });
+      expect(await refs()).toEqual(["G1", "G3", null]);
+      const { report } = (await lastStep(trashing)) as {
+        report: Record<string, unknown>;
+      };
+      expect(report).toMatchObject({ failed: 1, kept: 0 });
+      expect(report.trashed).toBe(before.length - 3);
+      const trashed = await db
+        .selectFrom("auditEvents")
+        .select(["source"])
+        .where("tableId", "=", tableId)
+        .where("action", "=", "delete")
+        .execute();
+      expect(new Set(trashed.map((event) => event.source))).toEqual(
+        new Set([`automation:${trashing.id}`]),
+      );
+    });
+
+    it("takes nothing out for an empty file or a key it cannot read", async () => {
+      const trashing = await follow({ gone: "trash" });
+      const before = await refs();
+      served.file = "Ref,Name,Left\n";
+      expect(await run(trashing)).toMatchObject({ status: "failed" });
+      expect(await refs()).toEqual(before);
+      // Whose row the second line is cannot be told: no row has left.
+      const byCount = await follow({ gone: "trash", key: "left_over" });
+      served.file = "Ref,Name,Left\nG1,One,1\nG3,Three,many\n";
+      expect(await run(byCount)).toEqual({ status: "success" });
+      expect(await lastStep(byCount)).toMatchObject({
+        report: { failed: 1, trashed: 0, kept: 0 },
+      });
+      expect(await refs()).toEqual(before);
+    });
+
+    it("asks the right to delete at each run, before it writes", async () => {
+      const permissions: Permission[] = [
+        "rows.read",
+        "rows.write",
+        "data.import",
+      ];
+      const made = await withAudit(db, { userId: owner, source: "web" }, (tx) =>
+        tx
+          .insertInto("madeRoles")
+          .values({ name: "Imports only", permissions })
+          .returning(["id", "name"])
+          .executeTakeFirstOrThrow(),
+      );
+      await setMemberRole(db, owner, {
+        baseId,
+        userId: editor,
+        role: { ...made, permissions },
+      });
+      served.file = "Ref,Name,Left\nG9,Nine,9\n";
+      const before = await refs();
+      expect(await run(await follow({ gone: "trash" }, editor))).toEqual({
+        status: "failed",
+        error: "Access denied",
+      });
+      expect(await refs()).toEqual(before);
+      // The same person's import that takes nothing out goes on.
+      expect(await run(await follow({}, editor))).toEqual({
+        status: "success",
+      });
+    });
   });
 
   it("waits with the imports, not with the other automations", async () => {

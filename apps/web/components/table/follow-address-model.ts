@@ -27,6 +27,8 @@ export function followedAutomation(input: {
     ImportFileAction,
     "addOptions" | "decimalMark" | "dayOrder" | "locale" | "stripTextGuard"
   >;
+  /** What becomes of a row gone from the file. */
+  gone: "stay" | "trash";
   every: Every;
   now: Date;
   timeZone: string;
@@ -50,6 +52,7 @@ export function followedAutomation(input: {
         fields: input.fields,
         key: input.key,
         ...(address.sheet === undefined ? {} : { sheet: address.sheet }),
+        ...(input.gone === "trash" ? { gone: "trash" as const } : {}),
         ...input.reading,
         timeZone,
       },

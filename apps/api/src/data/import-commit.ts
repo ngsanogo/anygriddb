@@ -6,6 +6,7 @@ import { type ImportCounts, ImportReport } from "./import-report.js";
 import type { ImportRequest } from "./import-request.js";
 import {
   allowedRows,
+  FileKeys,
   type KnownRow,
   matchKeys,
   readLines,
@@ -19,6 +20,8 @@ type ImportResult = ImportCounts & {
   createdColumns: number;
   /** The field each source of the mapping went to, in its order. */
   columns: string[];
+  /** The rows whose key left the file, for whoever asked (`findGone`). */
+  gone?: string[];
 };
 
 /** A client table's rows in a state that takes no change (ADR 0137). */
@@ -99,6 +102,9 @@ export async function importIntoTable(
   const resume = keyName || external ? undefined : input.resume;
   const report = new ImportReport(resume);
   const write = external ? writeToClientTable : writeToTable;
+  const keyColumn = keyName ? columns.importable.get(keyName) : undefined;
+  const keys =
+    input.findGone && keyColumn ? new FileKeys(input, keyColumn) : undefined;
   let unkeyed = false;
   let read = 0;
   await input.onProgress?.(0, source.total);
@@ -108,6 +114,7 @@ export async function importIntoTable(
       ? lines.filter((row) => row.line > resume.line)
       : lines;
     report.startBatch(batch);
+    keys?.read(batch);
     const valid = readLines(input, columns, batch, report);
     const rows = await allowedRows(
       db,
@@ -143,5 +150,6 @@ export async function importIntoTable(
       ({ source: from }) => columns.targets.get(from) ?? [],
     ),
     ...report.counts(),
+    ...(keys ? { gone: keys.gone(known) } : {}),
   };
 }

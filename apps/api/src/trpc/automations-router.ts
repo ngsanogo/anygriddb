@@ -5,6 +5,7 @@ import {
   createAutomationInputSchema,
   updateAutomationInputSchema,
   importsFile,
+  trashesGoneRows,
   tablesTakenOut,
 } from "@tableurdb/core";
 import { z } from "zod";
@@ -73,8 +74,8 @@ async function assertFormView(ctx: Context, tableId: string, viewId?: string) {
  * What saving an automation asks of whoever saves it, who becomes its
  * author, beyond managing automations: its names read as they see the
  * table, its form a form of the table, a write of each table it writes, an
- * import into its own when it brings a file in,
- * and an export of each table its values leave (into another table, or
+ * import into its own when it brings a file in, a deletion there when it
+ * takes out what left the file, and an export of each table its values leave (into another table, or
  * out of the instance). Wherever it is saved from: an earlier version put
  * back is the same change (ADR 0198).
  */
@@ -93,6 +94,9 @@ export async function assertSaving(
   }
   if (importsFile(input.actions)) {
     await guardTable(ctx, table.id, "data.import");
+  }
+  if (trashesGoneRows(input.actions)) {
+    await guardTable(ctx, table.id, "rows.delete");
   }
   for (const tableId of tablesTakenOut(input.actions, table.id)) {
     await guardTable(ctx, tableId, "data.export");
@@ -191,7 +195,7 @@ export const automationsRouter = t.router({
     ),
   create: asking({
     asks: ["automations.manage"],
-    also: ["rows.write", "data.import", "data.export"],
+    also: ["rows.write", "rows.delete", "data.import", "data.export"],
   })
     .input(createAutomationInputSchema)
     .mutation(({ ctx, input }) =>
@@ -214,7 +218,7 @@ export const automationsRouter = t.router({
     ),
   update: asking({
     asks: ["automations.manage"],
-    also: ["rows.write", "data.import", "data.export"],
+    also: ["rows.write", "rows.delete", "data.import", "data.export"],
   })
     .input(updateAutomationInputSchema)
     .mutation(({ ctx, input }) =>

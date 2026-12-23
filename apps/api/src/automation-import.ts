@@ -16,6 +16,7 @@ import {
 import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { granted } from "./access/declaration.js";
+import { chunks } from "./chunks.js";
 import { announceRows } from "./data/announce.js";
 import { importIntoTable } from "./data/import-commit.js";
 import type { ImportCounts } from "./data/import-report.js";
@@ -33,11 +34,14 @@ import {
 import { readLink } from "./import-link.js";
 import type { Bus } from "./realtime/bus.js";
 import { importCeiling, type RowsFixed } from "./row-ceilings.js";
-import type { RowScope } from "./services/rows.js";
+import { deleteRows, type RowScope, type WriteMeta } from "./services/rows.js";
 import { madeNamesFor } from "./settings.js";
 
 /** The refused lines a run keeps, the first of them. */
 const REFUSALS_KEPT = 20;
+
+/** Rows sent to the trash in one transaction. */
+const TRASH_BATCH = 200;
 
 /** What a run keeps of an import: counts, and lines without their values. */
 export type FollowedReport = Pick<
@@ -45,6 +49,10 @@ export type FollowedReport = Pick<
   "inserted" | "updated" | "unchanged" | "failed"
 > & {
   errors: Array<Omit<ImportCounts["errors"][number], "value">>;
+  /** Rows gone from the file, put in the trash. */
+  trashed?: number;
+  /** Those that could not be: sealed, or out of their author's reach. */
+  kept?: number;
 };
 
 export type FollowDeps = {
@@ -94,6 +102,33 @@ async function alone<Result>(
 }
 
 /**
+ * Puts rows in the trash as a person would, `TRASH_BATCH` at a time. A batch
+ * refused for one of its rows is taken row by row, and the row stays.
+ */
+async function trash(
+  deps: FollowDeps,
+  scope: RowScope,
+  rowIds: readonly string[],
+  meta: WriteMeta,
+): Promise<{ trashed: number; kept: number }> {
+  const done = { trashed: 0, kept: 0 };
+  const attempt = async (part: readonly string[]): Promise<void> => {
+    try {
+      done.trashed += (await deleteRows(deps, scope, part, meta)).length;
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      if (part.length === 1) {
+        done.kept += 1;
+        return;
+      }
+      for (const id of part) await attempt([id]);
+    }
+  };
+  for (const part of chunks(rowIds, TRASH_BATCH)) await attempt(part);
+  return done;
+}
+
+/**
  * Reads the file and writes its rows, as `userId` and with the rights they
  * have now. A trial reads it too, finds its columns, and writes nothing.
  */
@@ -104,7 +139,8 @@ export async function importFollowed(
     userId: string;
     scope: RowScope;
     action: ImportFileAction;
-    reason: string;
+    /** What its writes say of themselves in the trail. */
+    origin: { source: string; fixedReason: string; depth: number };
     resolveUser: (text: string) => string | undefined;
     trial: boolean;
   },
@@ -112,7 +148,13 @@ export async function importFollowed(
   const { action, scope, userId } = input;
   const { table } = scope;
   const role = effectiveTableRole(scope.bindings, table.id, table.baseId);
-  if (!granted(role, "data.import")) throw new AppError("access_denied");
+  const trashes = action.gone === "trash";
+  if (
+    !granted(role, "data.import") ||
+    (trashes && !granted(role, "rows.delete"))
+  ) {
+    throw new AppError("access_denied");
+  }
   return alone(deps.db, input.automationId, async () => {
     const folder = await localFolder("import");
     const written = { any: false };
@@ -157,8 +199,9 @@ export async function importFollowed(
         keyRequired: true,
         addOptions: action.addOptions,
         canManage: roleGrants(role, "schema.manage"),
-        reason: input.reason,
-        origin: `automation:${input.automationId}`,
+        findGone: trashes,
+        reason: input.origin.fixedReason,
+        origin: input.origin.source,
         ...(action.decimalMark ? { decimalMark: action.decimalMark } : {}),
         ...(action.dayOrder ? { dayOrder: action.dayOrder } : {}),
         ...(action.timeZone ? { timeZone: action.timeZone } : {}),
@@ -171,7 +214,11 @@ export async function importFollowed(
         rowScope: scope.engine,
         bindings: scope.bindings,
       });
+      const gone = result.gone
+        ? await trash(deps, scope, result.gone, input.origin)
+        : {};
       return {
+        ...gone,
         inserted: result.inserted,
         updated: result.updated,
         unchanged: result.unchanged,

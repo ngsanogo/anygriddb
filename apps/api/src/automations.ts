@@ -1963,7 +1963,7 @@ async function runImportFile(
       userId: run.creatorId,
       scope: own,
       action,
-      reason: run.origin.fixedReason,
+      origin: run.origin,
       resolveUser: run.resolveUser,
       trial: run.request.trial === true,
     });

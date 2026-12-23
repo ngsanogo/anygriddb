@@ -29,8 +29,14 @@ file again writes only what differs: doing it often costs the trail nothing.
   run fails and says which, rather than leave a field out of date in silence.
   The language of the names the import gives itself (a calendar's columns, one
   without a title) is kept with them. A file whose first row is data has no names, and cannot be followed.
-- **A row gone from the file stays in the table.** Nothing is deleted because a
-  file was cut short, or answered empty.
+- **A row gone from the file stays in the table, unless its author asks for the
+  trash.** Then a row that was there with a key, which no line of the file
+  names, is deleted as a person deletes it: with `rows.delete` asked at each
+  run, its line in the trail, and the trash to bring it back from. A line refused
+  for another cell still names its row. Nothing is taken out when the file
+  names no row at all, which is a failure, or when one of its keys cannot be
+  read. A row that cannot be deleted, a sealed one for instance, stays and is
+  counted.
 - **The file's value wins** in the fields it fills, at each run.
 - **It asks `data.import` beside `automations.manage`,** when it is saved and
   at each run. The rows are written as its author, within their field and row

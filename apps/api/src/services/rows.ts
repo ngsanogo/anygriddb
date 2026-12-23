@@ -122,7 +122,7 @@ export type RowScope = {
   noDelete?: boolean;
 };
 
-type WriteMeta = {
+export type WriteMeta = {
   /** The reason the person gave, checked against fields that require one. */
   reason?: string;
   /**
