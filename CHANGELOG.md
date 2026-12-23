@@ -58,6 +58,10 @@ first.
   the row's panel, still open when the browser's Back or Forward was
   pressed lost its text without a word. It is saved, as it is by a click
   elsewhere.
+- **A reason given to a change is always kept.** The API and an assistant may
+  say why they write. Where no field changed asked for a reason, theirs was
+  left out of the history without a word. It is now recorded, and one longer
+  than 500 characters is refused (`invalid_reason`).
 
 ## 0.32.0 - 2026-12-22
 
