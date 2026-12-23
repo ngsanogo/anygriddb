@@ -19,6 +19,11 @@ first.
 
 ### Changed
 
+- **A mail's signature and invitation note follow its language.** An
+  administrator writes them, under Identity, in each language the instance
+  speaks. A mail in German, Spanish or Portuguese no longer takes the
+  English texts: until those languages have their own, it carries none.
+  English and French keep what was already written.
 - **A template's fields have English keys.** A base made from a template gave
   the API, an automation's texts and a webhook keys in French (`statut`,
   `montant`), whatever its language. They are now those of the English names
