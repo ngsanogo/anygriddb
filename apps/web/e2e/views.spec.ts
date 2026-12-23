@@ -839,6 +839,20 @@ test.describe("the place kept in a view", () => {
     await expect(
       grid.getByRole("gridcell", { name: "Name: Row 1", exact: true }),
     ).toBeInViewport();
+    // It is still made when one comes back from another page, and once the
+    // page is drawn again; the address never tells it.
+    const address = page.url();
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: "Lab", exact: true })
+      .click();
+    await expect(grid).toHaveCount(0);
+    await page.goBack();
+    await expect(search).toHaveValue("Row 1");
+    await expect(row(256)).toHaveCount(0);
+    expect(page.url()).toBe(address);
+    await page.reload();
+    await expect(search).toHaveValue("Row 1");
     await search.fill("");
     await isThere();
 

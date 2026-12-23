@@ -15,6 +15,13 @@ first.
   `montant`), whatever its language. They are now those of the English names
   (`status`, `amount`). A base already made keeps its own.
 
+### Fixed
+
+- **A table's search is still made when one comes back to it,** by the
+  browser's button or once the page is drawn again; it was forgotten, and
+  the rows found with it. The address does not tell it: a search may hold
+  someone's name.
+
 ## 0.32.0 - 2026-12-23
 
 **AnyGridDB is now TableurDB, and this version begins anew.** Same product,
