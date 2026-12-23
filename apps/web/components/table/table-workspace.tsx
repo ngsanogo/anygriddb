@@ -56,6 +56,7 @@ import { useViewSettings } from "./use-view-settings";
 import { PrintedView } from "./view-print";
 import { shownSettings } from "./view-read";
 import { ViewToolbar, type ViewPatch } from "./view-toolbar";
+import { useKeptSearch } from "../../lib/kept-search";
 import { usePageTab } from "../../lib/page-tab";
 
 /** A table not read yet has no field: one list, the same every time. */
@@ -178,7 +179,10 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     sorted: (config.sort?.length ?? 0) > 0,
   });
   const { writable, canAdd, canDelete, byHand } = rights;
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useKeptSearch(
+    `/b/${baseId}/t/${tableId}`,
+    session.data?.id,
+  );
   // The product tour runs once; the grid's tips never show beside it.
   const [tourDone, setTourDone] = useState(() => productTourDone());
   const onTourFinished = useCallback(() => setTourDone(true), []);

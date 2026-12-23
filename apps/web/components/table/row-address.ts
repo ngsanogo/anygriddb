@@ -44,7 +44,10 @@ export function useNameRow(params: {
       to: "/b/$baseId/t/$tableId/{-$viewId}",
       params,
       search: rowId === null ? {} : { row: rowId },
-      state: { rowOpenedHere: step === "push" || openedHere },
+      state: (now) => ({
+        ...now,
+        rowOpenedHere: step === "push" || openedHere,
+      }),
       replace: step === "replace",
     });
   };
