@@ -7,7 +7,7 @@ import { readingIn, useRefusedText } from "../../lib/cell-reading";
 import { copyText } from "../../lib/clipboard";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { isComputedField } from "../fields/field-meta";
-import { sentValues } from "../table/row-writes";
+import { sentValues, type CellUpdate } from "../table/row-writes";
 import { useTable, type CellValue } from "../table/table-context";
 import { copyBuffer } from "./copy-buffer";
 import {
@@ -26,11 +26,27 @@ import {
   MAX_SERIES_ROWS,
   type RangeEdit,
 } from "./grid-edits";
+import { isReplaceable } from "./grid-replace";
 import { isSharedLink, type LinkRefusal } from "./grid-links";
 import type { GridSelection, Range } from "./selection";
+import type { RowsToReplace } from "./replace-dialog";
+import type { RowsState } from "./use-rows";
 
 /** How many rows of a long selection are read at once, ten pages. */
 const READ_AT_ONCE = 1_000;
+
+/** Reads rows from one place to another, some at a time; says if it could. */
+async function readInSteps(
+  first: number,
+  last: number,
+  waitFor: (from: number, to: number) => Promise<boolean>,
+): Promise<boolean> {
+  for (let from = first; from <= last; from += READ_AT_ONCE) {
+    const to = Math.min(from + READ_AT_ONCE - 1, last);
+    if (!(await waitFor(from, to))) return false;
+  }
+  return true;
+}
 
 /**
  * What a range of the grid does to its cells: clear them, fill them down
@@ -40,6 +56,8 @@ const READ_AT_ONCE = 1_000;
  */
 export function useRangeEdits(input: {
   selection: GridSelection;
+  /** The view's rows, those of folded groups included. */
+  rows: RowsState;
   columns: readonly CatalogColumn[];
   /** How many rows the view shows, folded groups aside. */
   rowCount: number;
@@ -108,13 +126,54 @@ export function useRangeEdits(input: {
       );
       return null;
     }
-    for (let from = range.r1; from <= range.r2; from += READ_AT_ONCE) {
-      const to = Math.min(from + READ_AT_ONCE - 1, range.r2);
-      if (await waitFor(from, to)) continue;
+    if (!(await readInSteps(range.r1, range.r2, waitFor))) {
       toast.error(t`Could not load the rows selected`);
       return null;
     }
     return rowsBetween(range.r1, range.r2).filter((row) => row !== undefined);
+  }
+
+  /**
+   * The rows a replacement looks in: those selected, or every row of the
+   * view, a folded group's too. Its dialog says why there are none.
+   */
+  async function rowsToReplace(selected: boolean): Promise<RowsToReplace> {
+    const range = selection.getRange();
+    const { rows } = input;
+    const count = selected ? selectedCount() : rows.total;
+    if (count > MAX_RANGE_ROWS || (!selected && rows.totalEstimated)) {
+      return "too_many";
+    }
+    const first = selected ? (range?.r1 ?? 0) : 0;
+    const last = first + count - 1;
+    if (!(await readInSteps(first, last, selected ? waitFor : rows.waitFor))) {
+      return "unread";
+    }
+    return Array.from({ length: count }, (_, offset) =>
+      selected ? rowAt(first + offset) : rows.rowAt(first + offset),
+    ).filter((row) => row !== undefined);
+  }
+
+  /** The selected cells, when they are more than one. */
+  function selectedCells() {
+    const range = selection.getRange();
+    if (!range) return null;
+    const there = columnsOf(range);
+    const cells = selectedCount() * there.length;
+    return cells > 1 && there.some(isReplaceable)
+      ? { cells, columns: there }
+      : null;
+  }
+
+  /** Writes a replacement, one step to undo, and says how far it went. */
+  async function replaceCells(updates: CellUpdate[], cells: number) {
+    if (!(await table.updateCells(updates))) return;
+    toast.success(
+      plural(cells, {
+        one: "Replaced in # cell",
+        other: "Replaced in # cells",
+      }),
+    );
   }
 
   /** Why a link keeps the rows it names. */
@@ -348,6 +407,9 @@ export function useRangeEdits(input: {
     selectedRows,
     selectedCount,
     readSelected,
+    rowsToReplace,
+    selectedCells,
+    replaceCells,
     clearRange,
     fillDown,
     applyFill,

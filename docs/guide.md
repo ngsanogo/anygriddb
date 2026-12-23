@@ -14,6 +14,11 @@ A base holds tables. Open a table and it is a grid: add a row, type in a
 cell, filter, sort, and group. Copy and paste with a spreadsheet, fill a
 value down a selection, and undo.
 
+Ctrl H (⌘ ⇧ H on a Mac) replaces a text by another in the cells you
+selected, in one field, or in every text field of the view. It shows what
+it is about to change first, leaves the rows you may not edit, and is
+undone in one step.
+
 What you see is one query, run in the database that holds the rows.
 Formulas, lookups, and rollups are computed there, so a filter or a sort
 on them is the database's own. A formula names a field in braces,

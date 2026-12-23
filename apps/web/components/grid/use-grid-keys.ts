@@ -30,6 +30,8 @@ export function useGridKeys(input: {
   clearRange: () => Promise<void>;
   fillDown: (range: Range) => Promise<void>;
   openFieldMenu: (cell: Cell) => void;
+  /** Opens the replacement of a text; unset where no cell takes one. */
+  openReplace: (() => void) | undefined;
 }): {
   /** Says whether the cell answered: a field only read has nothing to say. */
   startEdit: (cell: Cell, text?: string) => boolean;
@@ -111,6 +113,13 @@ export function useGridKeys(input: {
       columns: columns.length,
       adds: input.goToAddLine !== undefined,
     });
+    if (action?.kind === "replace") {
+      // The key stays the browser's where there is nothing to replace.
+      if (!input.openReplace) return;
+      event.preventDefault();
+      input.openReplace();
+      return;
+    }
     if (!action || !active) {
       if (action?.kind === "move") {
         event.preventDefault();

@@ -731,6 +731,11 @@ msgstr "{0, plural, one {Wiederherstellungspunkt erstellt: # Zeile} other {Wiede
 msgid "{0, plural, one {Revoke their API token too: a token is never handed over} other {Revoke their # API tokens too: a token is never handed over}}"
 msgstr "{0, plural, one {Auch das API-Token der Person widerrufen: Ein Token wird nie übergeben} other {Auch die # API-Tokens der Person widerrufen: Ein Token wird nie übergeben}}"
 
+#. placeholder {0}: props.selected.cells
+#: components/grid/replace-dialog.tsx
+msgid "{0, plural, one {The # cell selected} other {The # cells selected}}"
+msgstr "{0, plural, one {Die # ausgewählte Zelle} other {Die # ausgewählten Zellen}}"
+
 #. placeholder {0}: preview.ambiguousPoints
 #: components/table/import-page.tsx
 msgid "{0, plural, one {With a comma for decimals, # value such as 1.234 reads two ways and will be refused: write it 1234 or 1,234.} other {With a comma for decimals, # values such as 1.234 read two ways and will be refused: write them 1234 or 1,234.}}"
@@ -856,6 +861,10 @@ msgstr "{base}: {role}"
 msgid "{cells, plural, one {# cell copied} other {# cells copied}}"
 msgstr "{cells, plural, one {# Zelle kopiert} other {# Zellen kopiert}}"
 
+#: components/grid/use-range-edits.ts
+msgid "{cells, plural, one {Replaced in # cell} other {Replaced in # cells}}"
+msgstr "{cells, plural, one {In # Zelle ersetzt} other {In # Zellen ersetzt}}"
+
 #: components/admin/accounts-tab.tsx
 msgid "{chosenCount, plural, one {Disable # account?} other {Disable # accounts?}}"
 msgstr "{chosenCount, plural, one {# Konto deaktivieren?} other {# Konten deaktivieren?}}"
@@ -900,6 +909,10 @@ msgstr "{count, plural, one {# Tabelle einbinden} other {# Tabellen einbinden}}"
 #: components/views/form-field.tsx
 msgid "{count, plural, one {One field needs correcting, marked above.} other {# fields need correcting, marked above.}}"
 msgstr "{count, plural, one {Ein Feld muss korrigiert werden, oben markiert.} other {# Felder müssen korrigiert werden, oben markiert.}}"
+
+#: components/grid/replace-dialog.tsx
+msgid "{count, plural, one {Replace in # cell} other {Replace in # cells}}"
+msgstr "{count, plural, one {In # Zelle ersetzen} other {In # Zellen ersetzen}}"
 
 #: components/shell/new-base-page.tsx
 msgid "{dashboards, plural, one {# dashboard} other {# dashboards}}"
@@ -1058,6 +1071,10 @@ msgstr "{left, plural, one {Noch # Rolle zu prüfen} other {Noch # Rollen zu pr�
 msgid "{lines, plural, one {of # role} other {of # roles}}"
 msgstr "{lines, plural, one {von # Rolle} other {von # Rollen}}"
 
+#: components/grid/replace-dialog.tsx
+msgid "{locked, plural, one {# cell holds it and cannot be changed: it stays as it is.} other {# cells hold it and cannot be changed: they stay as they are.}}"
+msgstr "{locked, plural, one {# Zelle enthält ihn und kann nicht geändert werden: Sie bleibt, wie sie ist.} other {# Zellen enthalten ihn und können nicht geändert werden: Sie bleiben, wie sie sind.}}"
+
 #: components/admin/admin-overview.tsx
 msgid "{lockedCount, plural, one {locked account} other {locked accounts}}"
 msgstr "{lockedCount, plural, one {gesperrtes Konto} other {gesperrte Konten}}"
@@ -1074,6 +1091,10 @@ msgstr "{MAX_LINKS_WRITTEN, plural, one {„{field}“ nennt hier mehr als # Zei
 msgid "{MAX_RANGE_ROWS, plural, one {Select # row at most. To take more out, export the view.} other {Select # rows at most. To take more out, export the view.}}"
 msgstr "{MAX_RANGE_ROWS, plural, one {Wählen Sie höchstens # Zeile aus. Für mehr exportieren Sie die Ansicht.} other {Wählen Sie höchstens # Zeilen aus. Für mehr exportieren Sie die Ansicht.}}"
 
+#: components/grid/replace-dialog.tsx
+msgid "{MAX_RANGE_ROWS, plural, one {This reads # row at most. Search or filter the view first, or select the cells.} other {This reads # rows at most. Search or filter the view first, or select the cells.}}"
+msgstr "{MAX_RANGE_ROWS, plural, one {Höchstens # Zeile wird gelesen. Durchsuchen oder filtern Sie zuerst die Ansicht, oder wählen Sie die Zellen aus.} other {Höchstens # Zeilen werden gelesen. Durchsuchen oder filtern Sie zuerst die Ansicht, oder wählen Sie die Zellen aus.}}"
+
 #: lib/errors.ts
 msgid "{message}: {detail}"
 msgstr "{message}: {detail}"
@@ -1085,6 +1106,10 @@ msgstr "{minutes, plural, one {# Minute} other {# Minuten}}"
 #: components/shell/home-page.tsx
 msgid "{more, plural, one {# more in your notifications} other {# more in your notifications}}"
 msgstr "{more, plural, one {# weitere in Ihren Benachrichtigungen} other {# weitere in Ihren Benachrichtigungen}}"
+
+#: components/grid/replace-dialog.tsx
+msgid "{more, plural, one {and # more cell} other {and # more cells}}"
+msgstr "{more, plural, one {und # weitere Zelle} other {und # weitere Zellen}}"
 
 #: components/settings/api-console.tsx
 msgid "{ms} ms"
@@ -1334,6 +1359,10 @@ msgstr "{read} von {rows} Zeilen gelesen"
 #: components/admin/people-file-dialog.tsx
 msgid "{ready, plural, one {Add # person} other {Add # people}}"
 msgstr "{ready, plural, one {# Person hinzufügen} other {# Personen hinzufügen}}"
+
+#: components/grid/replace-dialog.tsx
+msgid "{refused, plural, one {# cell stays as it is: its field does not take the new text.} other {# cells stay as they are: their fields do not take the new text.}}"
+msgstr "{refused, plural, one {# Zelle bleibt, wie sie ist: Ihr Feld nimmt den neuen Text nicht an.} other {# Zellen bleiben, wie sie sind: Ihre Felder nehmen den neuen Text nicht an.}}"
 
 #: components/admin/reviews-tab.tsx
 msgid "{removed, plural, one {# removed} other {# removed}}"
@@ -4404,6 +4433,7 @@ msgstr "Zu spät oder von einem anderen Browser zurückgekehrt"
 #: components/admin/support-tab.tsx
 #: components/fields/field-editor.tsx
 #: components/grid/number-prompt.tsx
+#: components/grid/replace-dialog.tsx
 #: components/record/record-panel.tsx
 #: components/record/take-step.tsx
 #: components/settings/role-end.tsx
@@ -5406,6 +5436,10 @@ msgstr "Kopieren nicht möglich."
 #: components/admin/account-export.tsx
 msgid "Could not load the account data."
 msgstr "Die Kontodaten konnten nicht geladen werden."
+
+#: components/grid/replace-dialog.tsx
+msgid "Could not load the rows"
+msgstr "Die Zeilen konnten nicht geladen werden"
 
 #: components/grid/use-range-edits.ts
 msgid "Could not load the rows selected"
@@ -6864,6 +6898,10 @@ msgstr "Alle geteilten Ansichten"
 msgid "Every table needs a primary field. Choose another field to change it."
 msgstr "Jede Tabelle braucht ein Primärfeld. Wählen Sie ein anderes Feld, um es zu wechseln."
 
+#: components/grid/replace-dialog.tsx
+msgid "Every text field of this view"
+msgstr "Alle Textfelder dieser Ansicht"
+
 #: components/admin/emergency-section.tsx
 msgid "Every token of every account stops working now, yours too: scripts, integrations, and AI clients that use one are refused. They cannot be brought back."
 msgstr "Alle Tokens aller Konten funktionieren ab sofort nicht mehr, auch Ihre: Skripte, Integrationen und KI-Clients, die eines verwenden, werden abgewiesen. Sie lassen sich nicht zurückholen."
@@ -7385,6 +7423,10 @@ msgstr "Zeilen filtern"
 msgid "Filter: {filter}"
 msgstr "Filter: {filter}"
 
+#: components/grid/replace-dialog.tsx
+msgid "Find"
+msgstr "Suchen"
+
 #: components/admin/accounts-tab.tsx
 #: components/admin/give-role.tsx
 #: components/admin/reviews-tab.tsx
@@ -7407,6 +7449,16 @@ msgstr "Tabelle nach Schema oder Name suchen"
 #: components/admin/group-page.tsx
 msgid "Find an account"
 msgstr "Konto suchen"
+
+#: components/grid/grid-view.tsx
+#: components/grid/replace-dialog.tsx
+#: components/shell/shortcut-list.ts
+msgid "Find and replace"
+msgstr "Suchen und ersetzen"
+
+#: components/grid/grid-menu.tsx
+msgid "Find and replace…"
+msgstr "Suchen und ersetzen…"
 
 #: components/shell/product-tour.tsx
 msgid "Finish"
@@ -9583,6 +9635,10 @@ msgstr "Längengrad"
 msgid "Look for new versions"
 msgstr "Suche nach neuen Versionen"
 
+#: components/grid/replace-dialog.tsx
+msgid "Look in"
+msgstr "Suchen in"
+
 #: components/fields/field-meta.tsx
 msgid "Lookup"
 msgstr "Nachschlagefeld"
@@ -9708,6 +9764,10 @@ msgstr "Karten"
 #: components/shell/notification-bell.tsx
 msgid "Mark all as read"
 msgstr "Alle als gelesen markieren"
+
+#: components/grid/replace-dialog.tsx
+msgid "Match upper and lower case"
+msgstr "Groß- und Kleinschreibung beachten"
 
 #: components/dashboards/widget-form.tsx
 #: lib/aggregate-labels.ts
@@ -10892,6 +10952,7 @@ msgstr "Kein passender Typ"
 #: components/admin/account-attributes.tsx
 #: components/dashboards/key-label.ts
 #: components/grid/grid-rows.tsx
+#: components/grid/replace-dialog.tsx
 #: components/record/record-panel.tsx
 #: components/table/view-print.tsx
 #: components/views/kanban-parts.tsx
@@ -11119,6 +11180,10 @@ msgstr "Nichts zu übergeben: keine Basis ohne weiteren Eigentümer, keine Autom
 #: lib/errors.ts
 msgid "Nothing to import: this file holds no header row"
 msgstr "Nichts zu importieren: Diese Datei hat keine Kopfzeile"
+
+#: components/grid/replace-dialog.tsx
+msgid "Nothing to replace"
+msgstr "Nichts zu ersetzen"
 
 #: components/shell/base-activity.tsx
 msgid "Nothing yet."
@@ -12939,6 +13004,10 @@ msgstr "Authentifizierungs-App ersetzen"
 #: components/views/calendar-feed.tsx
 msgid "Replace this calendar address?"
 msgstr "Diese Kalenderadresse ersetzen?"
+
+#: components/grid/replace-dialog.tsx
+msgid "Replace with"
+msgstr "Ersetzen durch"
 
 #: components/table/import-report.tsx
 msgid "Replaced by row"
@@ -16939,6 +17008,10 @@ msgstr "Die ganze Basis"
 #: components/admin/accesses-tab.tsx
 msgid "The whole base {base}"
 msgstr "Die ganze Basis {base}"
+
+#: components/grid/replace-dialog.tsx
+msgid "The whole cell only"
+msgstr "Nur die ganze Zelle"
 
 #: components/fields/formula-docs.ts
 msgid "The whole number just above."

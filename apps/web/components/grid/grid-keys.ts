@@ -29,6 +29,8 @@ export type GridKeyAction =
   | { kind: "fillDown" }
   /** Every cell is selected. */
   | { kind: "selectAll" }
+  /** A text is looked for in the cells, and replaced. */
+  | { kind: "replace" }
   /** The menu of the active cell's field opens. */
   | { kind: "fieldMenu" };
 
@@ -41,7 +43,7 @@ const PAGE = 15;
  * (with Ctrl or Cmd, to an end of the sheet); Tab walks a row and leaves
  * the grid past its ends; Enter and F2 edit, Shift Enter and Space open
  * the row; Delete empties the range; Ctrl D fills it down, Ctrl A takes
- * every cell; Alt Down opens the field's menu; a character starts typing.
+ * every cell, Ctrl H finds and replaces a text; Alt Down opens the field's menu; a character starts typing.
  * Down from the last row goes to the line that adds one.
  * Nothing for any other key.
  */
@@ -60,6 +62,8 @@ export function gridKeyAction(
   const { active } = state;
   const mod = press.ctrlKey || press.metaKey;
   const extend = press.shiftKey;
+  // With Shift too: a Mac keeps ⌘ H for itself.
+  if (mod && press.key.toLowerCase() === "h") return { kind: "replace" };
   if (!active) {
     // The first arrow enters the sheet at its first cell.
     return press.key.startsWith("Arrow") && state.rows > 0
