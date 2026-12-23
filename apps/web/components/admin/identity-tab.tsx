@@ -4,6 +4,7 @@ import {
   Label,
   Loading,
   sectionHeading,
+  Select,
   SkeletonSections,
   Spinner,
   Textarea,
@@ -12,8 +13,15 @@ import {
 import {
   INSTANCE_LOGO_MAX_BYTES,
   INSTANCE_LOGO_TYPES,
+  LOCALES,
+  LOCALE_ENDONYMS,
+  MAIL_INVITATION_KEYS,
+  MAIL_SIGNATURE_KEYS,
   PRODUCT_NAME,
+  isLocale,
+  type InstanceSettings,
   type InstanceSettingsPatch,
+  type Locale,
 } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -104,10 +112,10 @@ export function IdentityTab() {
         <MailForm
           key={[
             saved.mailSenderName,
-            saved.mailSignatureEn,
-            saved.mailSignatureFr,
-            saved.mailInvitationEn,
-            saved.mailInvitationFr,
+            ...LOCALES.flatMap((locale) => [
+              saved[MAIL_SIGNATURE_KEYS[locale]],
+              saved[MAIL_INVITATION_KEYS[locale]],
+            ]),
           ].join("\n")}
           saved={saved}
           onSave={(patch) => save("mail", patch)}
@@ -289,51 +297,81 @@ function LogoSetting(props: {
   );
 }
 
+type MailTexts = Record<Locale, { signature: string; invitation: string }>;
+
+function mailTextsOf(
+  saved: Pick<
+    InstanceSettings,
+    (typeof MAIL_SIGNATURE_KEYS)[Locale] | (typeof MAIL_INVITATION_KEYS)[Locale]
+  >,
+): MailTexts {
+  return Object.fromEntries(
+    LOCALES.map((locale) => [
+      locale,
+      {
+        signature: saved[MAIL_SIGNATURE_KEYS[locale]] ?? "",
+        invitation: saved[MAIL_INVITATION_KEYS[locale]] ?? "",
+      },
+    ]),
+  ) as MailTexts;
+}
+
 function MailForm(props: {
-  saved: {
-    instanceName: string | null;
-    mailSenderName: string | null;
-    mailSignatureEn: string | null;
-    mailSignatureFr: string | null;
-    mailInvitationEn: string | null;
-    mailInvitationFr: string | null;
-    smtpReady: boolean;
-  };
+  saved: Pick<
+    InstanceSettings,
+    | "instanceName"
+    | "mailSenderName"
+    | (typeof MAIL_SIGNATURE_KEYS)[Locale]
+    | (typeof MAIL_INVITATION_KEYS)[Locale]
+  > & { smtpReady: boolean };
   onSave: (patch: InstanceSettingsPatch) => Promise<boolean>;
   status: ReactNode;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const errorText = useErrorText();
   const { saved } = props;
   const [sender, setSender] = useState(saved.mailSenderName ?? "");
-  const [signatureEn, setSignatureEn] = useState(saved.mailSignatureEn ?? "");
-  const [signatureFr, setSignatureFr] = useState(saved.mailSignatureFr ?? "");
-  const [invitationEn, setInvitationEn] = useState(
-    saved.mailInvitationEn ?? "",
-  );
-  const [invitationFr, setInvitationFr] = useState(
-    saved.mailInvitationFr ?? "",
+  const [texts, setTexts] = useState(() => mailTextsOf(saved));
+  const [shown, setShown] = useState<Locale>(
+    isLocale(i18n.locale) ? i18n.locale : "en",
   );
   const [testing, setTesting] = useState(false);
   const changed =
     sender.trim() !== (saved.mailSenderName ?? "") ||
-    signatureEn.trim() !== (saved.mailSignatureEn ?? "") ||
-    signatureFr.trim() !== (saved.mailSignatureFr ?? "") ||
-    invitationEn.trim() !== (saved.mailInvitationEn ?? "") ||
-    invitationFr.trim() !== (saved.mailInvitationFr ?? "");
+    LOCALES.some((locale) => {
+      const signature = texts[locale].signature.trim();
+      const invitation = texts[locale].invitation.trim();
+      return (
+        signature !== (saved[MAIL_SIGNATURE_KEYS[locale]] ?? "") ||
+        invitation !== (saved[MAIL_INVITATION_KEYS[locale]] ?? "")
+      );
+    });
   const leave = useLeaveGuard(changed);
+  function setText(
+    locale: Locale,
+    field: "signature" | "invitation",
+    value: string,
+  ) {
+    setTexts((current) => ({
+      ...current,
+      [locale]: { ...current[locale], [field]: value },
+    }));
+  }
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        void props.onSave({
+        const patch: InstanceSettingsPatch = {
           mailSenderName: sender.trim() || null,
-          mailSignatureEn: signatureEn.trim() || null,
-          mailSignatureFr: signatureFr.trim() || null,
-          mailInvitationEn: invitationEn.trim() || null,
-          mailInvitationFr: invitationFr.trim() || null,
-        });
+        };
+        for (const locale of LOCALES) {
+          patch[MAIL_SIGNATURE_KEYS[locale]] =
+            texts[locale].signature.trim() || null;
+          patch[MAIL_INVITATION_KEYS[locale]] =
+            texts[locale].invitation.trim() || null;
+        }
+        void props.onSave(patch);
       }}
     >
       {leave.guard}
@@ -351,55 +389,53 @@ function MailForm(props: {
           onChange={(event) => setSender(event.target.value)}
         />
       </Field>
-      <Field id="identity-signature-en" label={t`Signature, in English`}>
-        <Textarea
-          id="identity-signature-en"
-          rows={3}
-          maxLength={1000}
-          value={signatureEn}
-          onChange={(event) => setSignatureEn(event.target.value)}
-        />
+      <Field
+        id="identity-mail-language"
+        label={t`Language`}
+        hint={t`The signature and the invitation note of this language. Saving keeps every language.`}
+      >
+        <Select
+          id="identity-mail-language"
+          value={shown}
+          aria-describedby="identity-mail-language-hint"
+          onChange={(event) => {
+            const next = event.target.value;
+            if (isLocale(next)) setShown(next);
+          }}
+        >
+          {LOCALES.map((locale) => (
+            <option key={locale} value={locale}>
+              {LOCALE_ENDONYMS[locale]}
+            </option>
+          ))}
+        </Select>
       </Field>
       <Field
-        id="identity-signature-fr"
-        label={t`Signature, in French`}
+        id="identity-signature"
+        label={t`Signature`}
         hint={t`Closes every mail the instance writes, in the language of the mail: who sends it, how to reach them. Mail an automation or a webhook sends keeps the text its author wrote.`}
       >
         <Textarea
-          id="identity-signature-fr"
+          id="identity-signature"
           rows={3}
           maxLength={1000}
-          value={signatureFr}
-          aria-describedby="identity-signature-fr-hint"
-          onChange={(event) => setSignatureFr(event.target.value)}
+          value={texts[shown].signature}
+          aria-describedby="identity-signature-hint"
+          onChange={(event) => setText(shown, "signature", event.target.value)}
         />
       </Field>
       <Field
-        id="identity-invitation-en"
-        label={t`Note in invitations, in English`}
+        id="identity-invitation"
+        label={t`Note in invitations`}
         hint={t`Added to an invitation to a base, between the name of who invites and the link. The link and the day it expires are always there.`}
       >
         <Textarea
-          id="identity-invitation-en"
+          id="identity-invitation"
           rows={3}
           maxLength={2000}
-          value={invitationEn}
-          aria-describedby="identity-invitation-en-hint"
-          onChange={(event) => setInvitationEn(event.target.value)}
-        />
-      </Field>
-      <Field
-        id="identity-invitation-fr"
-        label={t`Note in invitations, in French`}
-        hint={t`Added to an invitation to a base, between the name of who invites and the link. The link and the day it expires are always there.`}
-      >
-        <Textarea
-          id="identity-invitation-fr"
-          rows={3}
-          maxLength={2000}
-          value={invitationFr}
-          aria-describedby="identity-invitation-fr-hint"
-          onChange={(event) => setInvitationFr(event.target.value)}
+          value={texts[shown].invitation}
+          aria-describedby="identity-invitation-hint"
+          onChange={(event) => setText(shown, "invitation", event.target.value)}
         />
       </Field>
       <div className="flex flex-wrap items-center gap-2">

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ATTACHMENT_REFUSABLE_KINDS } from "./attachment-types";
-import { LOCALES } from "./locales";
+import { LOCALES, type Locale } from "./locales";
 import { ageRecipientSchema, backupScheduleSchema } from "./backups";
 import { boundsOf, ceilingOf, limitValuesSchema } from "./limits";
 
@@ -312,13 +312,37 @@ const fields = {
   /** What closes every mail, in each language mail is written in. */
   mailSignatureEn: lines(1_000).nullable(),
   mailSignatureFr: lines(1_000).nullable(),
+  mailSignatureDe: lines(1_000).nullable(),
+  mailSignatureEs: lines(1_000).nullable(),
+  mailSignaturePt: lines(1_000).nullable(),
   /**
    * A note of the instance's own in an invitation to a base, between who
    * invites and the link. The link and its expiry are always there.
    */
   mailInvitationEn: lines(2_000).nullable(),
   mailInvitationFr: lines(2_000).nullable(),
+  mailInvitationDe: lines(2_000).nullable(),
+  mailInvitationEs: lines(2_000).nullable(),
+  mailInvitationPt: lines(2_000).nullable(),
 };
+
+/** The setting that holds a language's signature. */
+export const MAIL_SIGNATURE_KEYS = {
+  en: "mailSignatureEn",
+  fr: "mailSignatureFr",
+  de: "mailSignatureDe",
+  es: "mailSignatureEs",
+  pt: "mailSignaturePt",
+} as const satisfies Record<Locale, keyof typeof fields>;
+
+/** The setting that holds a language's invitation note. */
+export const MAIL_INVITATION_KEYS = {
+  en: "mailInvitationEn",
+  fr: "mailInvitationFr",
+  de: "mailInvitationDe",
+  es: "mailInvitationEs",
+  pt: "mailInvitationPt",
+} as const satisfies Record<Locale, keyof typeof fields>;
 
 export type InstanceSettings = {
   [Key in keyof typeof fields]: z.output<(typeof fields)[Key]>;
@@ -374,8 +398,14 @@ export const INSTANCE_DEFAULTS: InstanceSettings = {
   mailSenderName: null,
   mailSignatureEn: null,
   mailSignatureFr: null,
+  mailSignatureDe: null,
+  mailSignatureEs: null,
+  mailSignaturePt: null,
   mailInvitationEn: null,
   mailInvitationFr: null,
+  mailInvitationDe: null,
+  mailInvitationEs: null,
+  mailInvitationPt: null,
 };
 
 const KEYS = Object.keys(fields) as Array<keyof InstanceSettings>;
@@ -476,11 +506,29 @@ export const instanceSettingsSchema = z.object({
   mailSignatureFr: fields.mailSignatureFr.default(
     INSTANCE_DEFAULTS.mailSignatureFr,
   ),
+  mailSignatureDe: fields.mailSignatureDe.default(
+    INSTANCE_DEFAULTS.mailSignatureDe,
+  ),
+  mailSignatureEs: fields.mailSignatureEs.default(
+    INSTANCE_DEFAULTS.mailSignatureEs,
+  ),
+  mailSignaturePt: fields.mailSignaturePt.default(
+    INSTANCE_DEFAULTS.mailSignaturePt,
+  ),
   mailInvitationEn: fields.mailInvitationEn.default(
     INSTANCE_DEFAULTS.mailInvitationEn,
   ),
   mailInvitationFr: fields.mailInvitationFr.default(
     INSTANCE_DEFAULTS.mailInvitationFr,
+  ),
+  mailInvitationDe: fields.mailInvitationDe.default(
+    INSTANCE_DEFAULTS.mailInvitationDe,
+  ),
+  mailInvitationEs: fields.mailInvitationEs.default(
+    INSTANCE_DEFAULTS.mailInvitationEs,
+  ),
+  mailInvitationPt: fields.mailInvitationPt.default(
+    INSTANCE_DEFAULTS.mailInvitationPt,
   ),
 });
 
@@ -534,8 +582,14 @@ export const instanceSettingsPatchSchema = z
     mailSenderName: fields.mailSenderName.optional(),
     mailSignatureEn: fields.mailSignatureEn.optional(),
     mailSignatureFr: fields.mailSignatureFr.optional(),
+    mailSignatureDe: fields.mailSignatureDe.optional(),
+    mailSignatureEs: fields.mailSignatureEs.optional(),
+    mailSignaturePt: fields.mailSignaturePt.optional(),
     mailInvitationEn: fields.mailInvitationEn.optional(),
     mailInvitationFr: fields.mailInvitationFr.optional(),
+    mailInvitationDe: fields.mailInvitationDe.optional(),
+    mailInvitationEs: fields.mailInvitationEs.optional(),
+    mailInvitationPt: fields.mailInvitationPt.optional(),
   })
   .strict();
 

@@ -213,7 +213,11 @@ describe("the instance's voice (ADR 0072)", () => {
     instanceName: "Registre",
     mailSignatureEn: "The data team",
     mailSignatureFr: "L’équipe données",
+    mailSignatureDe: "Das Datenteam",
+    mailSignatureEs: "El equipo de datos",
+    mailSignaturePt: "A equipa de dados",
     mailInvitationFr: "Réservé au personnel de l’étude.",
+    mailInvitationDe: "Nur für das Personal der Studie.",
   };
 
   it("is the product's until the instance says otherwise", () => {
@@ -237,16 +241,35 @@ describe("the instance's voice (ADR 0072)", () => {
       signature: "The data team",
       invitationNote: null,
     });
+    expect(mailVoice(settings, "de")).toMatchObject({
+      locale: "de",
+      signature: "Das Datenteam",
+      invitationNote: "Nur für das Personal der Studie.",
+    });
+    expect(mailVoice(settings, "es")).toMatchObject({
+      locale: "es",
+      signature: "El equipo de datos",
+      invitationNote: null,
+    });
+    expect(mailVoice(settings, "pt")).toMatchObject({
+      locale: "pt",
+      signature: "A equipa de dados",
+      invitationNote: null,
+    });
     for (const locale of ["de", "es", "pt"] as const) {
-      expect(mailVoice(settings, locale)).toMatchObject({
-        locale,
-        signature: "The data team",
-        invitationNote: null,
-      });
       expect(
         notificationSubject(mailVoice(settings, locale), "mention", TABLE),
       ).not.toBe(notificationSubject(EN, "mention", TABLE));
     }
+    expect(
+      mailVoice(
+        { ...settings, mailSignatureDe: null, mailInvitationDe: null },
+        "de",
+      ),
+    ).toMatchObject({
+      signature: null,
+      invitationNote: null,
+    });
     expect(resolveLocale("xx" as "en", "de")).toBe("de");
     expect(resolveLocale(null, "es")).toBe("es");
     expect(resolveLocale(undefined, "xx" as "en")).toBe("en");

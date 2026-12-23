@@ -1,6 +1,6 @@
 # 0216 — More interface languages, each kept complete
 
-- Status: Accepted
+- Status: Accepted (amends 0041); amended by 0225
 - Date: 2026-12-19
 - Amends: [0041](0041-english-source-locale.md)
 
