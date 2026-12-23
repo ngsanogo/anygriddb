@@ -10,6 +10,12 @@ first.
 
 ### Added
 
+- **The user guide covers automations, and a formulas reference lists every
+  function.**
+  [`docs/guide.md`](docs/guide.md) says how to start an automation, run it,
+  read a run, keep a secret, and wait for an administrator before a script
+  runs. [`docs/formulas.md`](docs/formulas.md) names each function with its
+  arguments, what it gives, and an example.
 - **A run lists each of its steps.** Under the result, each action is
   named, whether it held, and why it failed. Someone who may not read the
   row still sees only the kind and whether it held. No value of a cell and
