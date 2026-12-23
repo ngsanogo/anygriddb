@@ -1038,6 +1038,10 @@ msgstr "{inviter} envia-lhe um convite para {base} como {role}"
 msgid "{kept, plural, one {# kept} other {# kept}}"
 msgstr "{kept, plural, one {# mantido} other {# mantidos}}"
 
+#: components/table/import-report.tsx
+msgid "{kept, plural, one {# row gone from the file could not be deleted, and stays.} other {# rows gone from the file could not be deleted, and stay.}}"
+msgstr "{kept, plural, one {# linha que saiu do ficheiro não pôde ser eliminada e fica.} other {# linhas que saíram do ficheiro não puderam ser eliminadas e ficam.}}"
+
 #: components/shell/jobs-menu.tsx
 msgid "{kept, plural, one {# row was kept before it stopped.} other {# rows were kept before it stopped.}}"
 msgstr "{kept, plural, one {# linha foi guardada antes da paragem.} other {# linhas foram guardadas antes da paragem.}}"
@@ -1448,6 +1452,10 @@ msgstr "{total, plural, one {# linha} other {# linhas}}"
 #: components/shell/home-page.tsx
 msgid "{total, plural, one {about # row} other {about # rows}}"
 msgstr "{total, plural, one {cerca de # linha} other {cerca de # linhas}}"
+
+#: components/table/import-report.tsx
+msgid "{trashed, plural, one {# row gone from the file was put in the trash.} other {# rows gone from the file were put in the trash.}}"
+msgstr "{trashed, plural, one {# linha que saiu do ficheiro foi para o lixo.} other {# linhas que saíram do ficheiro foram para o lixo.}}"
 
 #: components/table/import-report.tsx
 msgid "{unchanged, plural, one {# row already held what the file says: it was left as it is.} other {# rows already held what the file says: they were left as they are.}}"
@@ -2266,6 +2274,10 @@ msgstr "Uma linha que não corresponda fica oculta para estes membros em todas a
 #: components/settings/table-rules-panel.tsx
 msgid "A row that does not match is hidden from this member in every view, export, and answer of the API. “Me”, in a collaborator field, keeps each person to their own rows."
 msgstr "Uma linha que não corresponda fica oculta para este membro em todas as vistas, exportações e respostas da API. «Eu», num campo de colaborador, limita cada pessoa às suas próprias linhas."
+
+#: components/table/automations-page.tsx
+msgid "A row without a key stays, and so does every row when the file is empty or one of its keys cannot be read."
+msgstr "Uma linha sem chave fica, e ficam todas quando o ficheiro está vazio ou uma das suas chaves não pode ser lida."
 
 #: lib/errors.ts
 msgid "A rule narrows only a role given on this table. Give them a role here, and none on the base, which gives them the whole table"
@@ -8010,6 +8022,10 @@ msgstr "Ir para a base"
 msgid "Go to the home page"
 msgstr "Ir para a página inicial"
 
+#: components/table/follow-address.tsx
+msgid "Go to the trash"
+msgstr "Vão para o lixo"
+
 #: components/shell/command-palette.tsx
 msgid "Go to…"
 msgstr "Ir para…"
@@ -12455,6 +12471,10 @@ msgstr "reposto"
 msgid "Put the row back"
 msgstr "Repor a linha"
 
+#: components/table/automations-page.tsx
+msgid "Put the rows gone from the file in the trash"
+msgstr "Enviar para o lixo as linhas que saíram do ficheiro"
+
 #: components/history/earlier.tsx
 msgid "Put this back"
 msgstr "Repor isto"
@@ -12535,8 +12555,8 @@ msgid "Read a row (GET)"
 msgstr "Ler uma linha (GET)"
 
 #: components/table/automations-page.tsx
-msgid "Read again at each run. A row found by its key is updated, another is added, and a row gone from the file stays in the table."
-msgstr "É lido de novo em cada execução. Uma linha encontrada pela sua chave é atualizada, outra é adicionada, e uma linha que desaparece do ficheiro fica na tabela."
+msgid "Read again at each run. A row found by its key is updated, another is added."
+msgstr "Lido de novo em cada execução. Uma linha encontrada pela sua chave é atualizada, outra é adicionada."
 
 #: components/settings/table-rules-panel.tsx
 msgid "Read and write"
@@ -13736,6 +13756,10 @@ msgstr "Linhas exportadas de uma vez"
 #: components/admin/limits-tab.tsx
 msgid "Rows found in a search"
 msgstr "Linhas encontradas numa pesquisa"
+
+#: components/table/follow-address.tsx
+msgid "Rows gone from the file"
+msgstr "Linhas que saíram do ficheiro"
 
 #: components/admin/limits-tab.tsx
 msgid "Rows imported at once"
@@ -15353,6 +15377,10 @@ msgstr "Mudança de estado recusada"
 msgid "Status circuit"
 msgstr "Circuito de estados"
 
+#: components/table/follow-address.tsx
+msgid "Stay in the table"
+msgstr "Ficam na tabela"
+
 #: components/table/automations-page.tsx
 msgid "Step"
 msgstr "Passo"
@@ -15409,6 +15437,10 @@ msgstr "Deixar de ser proprietário de {base}?"
 #: components/shell/workspace-members.tsx
 msgid "Stop being an owner of this workspace?"
 msgstr "Deixar de ser proprietário deste espaço?"
+
+#: components/table/automations-page.tsx
+msgid "Stop filling {field}"
+msgstr "Deixar de preencher {field}"
 
 #: components/public/unsubscribe-page.tsx
 msgid "Stop these emails"
@@ -16281,8 +16313,8 @@ msgid "The file at this address is too large to import (256 MB, 64 MB for Excel,
 msgstr "O ficheiro neste endereço é demasiado grande para importar (256 MB, 64 MB para Excel, 20 MB para JSON)."
 
 #: components/table/follow-address.tsx
-msgid "The file is read again on its own. A row found by its key is updated, another is added, and a row gone from the file stays in the table."
-msgstr "O ficheiro é lido de novo automaticamente. Uma linha encontrada pela sua chave é atualizada, outra é adicionada, e uma linha que desaparece do ficheiro fica na tabela."
+msgid "The file is read again on its own. A row found by its key is updated, another is added."
+msgstr "O ficheiro é lido de novo automaticamente. Uma linha encontrada pela sua chave é atualizada, outra é adicionada."
 
 #: lib/errors.ts
 msgid "The file no longer has a column named “{detail}”. Name it as the file does now, in the automation."

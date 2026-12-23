@@ -891,6 +891,9 @@ test.describe("a file of more rows than one batch", () => {
     await expect(start).toBeDisabled();
     await follow.getByLabel("Find each row by").selectOption("Ref");
     await follow.getByLabel("Frequency").selectOption("Every hour");
+    await follow
+      .getByLabel("Rows gone from the file")
+      .selectOption("Go to the trash");
     expect(await accessibilityViolations(page)).toEqual([]);
     await start.click();
     await expect(
@@ -910,6 +913,9 @@ test.describe("a file of more rows than one batch", () => {
     await expect(page.getByLabel("Column of the file for Item")).toHaveValue(
       "Item",
     );
+    await expect(
+      page.getByLabel("Put the rows gone from the file in the trash"),
+    ).toBeChecked();
     expect(await accessibilityViolations(page)).toEqual([]);
     await page.getByLabel("Find each row by").selectOption("");
     await page.getByRole("button", { name: "Save", exact: true }).click();

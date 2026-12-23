@@ -348,6 +348,7 @@ export {
   hasScript,
   IMPORT_TRIGGERS,
   importsFile,
+  trashesGoneRows,
   nextScheduleRun,
   renderBodyTemplate,
   renderTemplate,

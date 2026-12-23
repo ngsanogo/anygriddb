@@ -37,6 +37,7 @@ export function FollowAddress(props: {
   const refusal = useRefusal();
   const [key, setKey] = useState(() => followKey(props.fields, props.header));
   const [every, setEvery] = useState<Every>("day");
+  const [gone, setGone] = useState<"stay" | "trash">("stay");
   const [busy, setBusy] = useState(false);
   const [followed, setFollowed] = useState(false);
   if (props.fields.length === 0) return null;
@@ -53,6 +54,7 @@ export function FollowAddress(props: {
           fields: props.fields,
           key,
           reading: props.reading,
+          gone,
           every,
           now: new Date(),
           timeZone: getLocalTimeZone(),
@@ -81,7 +83,7 @@ export function FollowAddress(props: {
         {t`Keep the table up to date with this address`}
       </h3>
       <p className="text-xs text-muted-foreground">
-        {t`The file is read again on its own. A row found by its key is updated, another is added, and a row gone from the file stays in the table.`}
+        {t`The file is read again on its own. A row found by its key is updated, another is added.`}
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
@@ -111,6 +113,20 @@ export function FollowAddress(props: {
             <option value="hour">{t`Every hour`}</option>
             <option value="day">{t`Every day`}</option>
             <option value="week">{t`Every week`}</option>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-gone`}>{t`Rows gone from the file`}</Label>
+          <Select
+            id={`${id}-gone`}
+            className="w-48"
+            value={gone}
+            onChange={(event) =>
+              setGone(event.target.value as "stay" | "trash")
+            }
+          >
+            <option value="stay">{t`Stay in the table`}</option>
+            <option value="trash">{t`Go to the trash`}</option>
           </Select>
         </div>
         <Button

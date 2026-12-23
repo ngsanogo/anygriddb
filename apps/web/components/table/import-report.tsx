@@ -13,6 +13,9 @@ export type ImportReport = {
   updated: number;
   /** Rows that already held what their line says. */
   unchanged: number;
+  /** Rows gone from a followed file: in the trash, or left where they are. */
+  trashed: number;
+  kept: number;
   failed: number;
   errors: Array<{
     line: number;
@@ -47,6 +50,8 @@ export function importReport(
     inserted: number("inserted"),
     updated: number("updated"),
     unchanged: number("unchanged"),
+    trashed: number("trashed"),
+    kept: number("kept"),
     failed: number("failed"),
     errors,
     replaced: number("replaced"),
@@ -82,6 +87,8 @@ export function importSentence({
 /** What an import left out without refusing it, when it did. */
 export function importNotes({
   unchanged,
+  trashed,
+  kept,
   replaced,
   replacedLines,
   emptyFormulas,
@@ -96,6 +103,18 @@ export function importNotes({
           one: "# row already held what the file says: it was left as it is.",
           other:
             "# rows already held what the file says: they were left as they are.",
+        })
+      : "",
+    trashed > 0
+      ? plural(trashed, {
+          one: "# row gone from the file was put in the trash.",
+          other: "# rows gone from the file were put in the trash.",
+        })
+      : "",
+    kept > 0
+      ? plural(kept, {
+          one: "# row gone from the file could not be deleted, and stays.",
+          other: "# rows gone from the file could not be deleted, and stay.",
         })
       : "",
     replaced > 0
