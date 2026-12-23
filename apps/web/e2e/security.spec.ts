@@ -98,23 +98,37 @@ test("an administrator sets the lock, unlocks an account, and sends a reset link
     await expect(savedHere(page)).toBeVisible();
 
     // The change trail's copy is turned on before any collector is named,
-    // and says what it waits for (ADR 0120).
+    // and says what it waits for (ADR 0120). Its answer is held back, as on
+    // a slow line, until the next save has been refused.
+    const refusal = Promise.withResolvers<undefined>();
+    await page.route(
+      "**/trpc/admin.updateSettings*",
+      async (route) => {
+        const response = await route.fetch();
+        await refusal.promise;
+        await route.fulfill({ response });
+      },
+      { times: 1 },
+    );
     await page.getByLabel("Send to the collectors").selectOption("on");
-    await expect(
-      page.getByText(
-        "No collector is set: changes wait until one is, in Connections.",
-      ),
-    ).toBeVisible();
 
     // A list of sign-in addresses that leaves out the one it is saved
     // from is refused: it would refuse this administrator's next sign-in.
     await page.getByLabel("Allowed CIDR ranges").fill("192.0.2.0/24");
     await page.getByRole("button", { name: "Save allowlist" }).click();
+    const leftOut = page.getByText(
+      /This list leaves out the address you are saving it from.*198\.51\.100\.10/,
+    );
+    await expect(leftOut).toBeVisible();
+    // The slower save goes through, and says so in its own section alone.
+    refusal.resolve(undefined);
     await expect(
       page.getByText(
-        /This list leaves out the address you are saving it from.*198\.51\.100\.10/,
+        "No collector is set: changes wait until one is, in Connections.",
       ),
     ).toBeVisible();
+    await expect(savedHere(page)).toBeVisible();
+    await expect(leftOut).toBeVisible();
     await page.reload();
     await expect(page.getByLabel("Allowed CIDR ranges")).toHaveValue("");
 

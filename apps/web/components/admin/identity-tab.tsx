@@ -208,8 +208,7 @@ function LogoSetting(props: {
 }) {
   const { t } = useLingui();
   const readOnly = useReadOnly();
-  const busy =
-    props.saving.mark?.key === "logo" && props.saving.mark.status === "saving";
+  const busy = props.saving.marks.get("logo")?.status === "saving";
   const off = busy || readOnly;
 
   /** Changes the logo; how it went is said under its buttons. */

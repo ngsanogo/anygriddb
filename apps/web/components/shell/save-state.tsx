@@ -8,7 +8,13 @@ import { formatClock } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { reportFailure } from "../../lib/report-failure";
 import { Refused } from "./dialogs";
-import { markOf, type SaveMark } from "./save-state-model";
+import {
+  begun,
+  ended,
+  saves,
+  type SaveMark,
+  type SaveMarks,
+} from "./save-state-model";
 
 /**
  * In a line with others: as wide as what it says. In a bar short of room
@@ -80,24 +86,34 @@ export function SaveState(props: {
  */
 export function useSaving() {
   const errorText = useErrorText();
-  const [mark, setMark] = useState<SaveMark | null>(null);
+  const [marks, setMarks] = useState<SaveMarks>(new Map());
   return {
-    mark,
+    marks,
+    /** Whether something is being saved. */
+    busy: saves(marks),
     /** Runs `action` for `key`'s controls; answers whether it went through. */
     save: async (
       key: string,
       action: () => Promise<unknown>,
     ): Promise<boolean> => {
-      setMark({ key, status: "saving", at: null, refusal: null });
+      const from: SaveMark = {
+        key,
+        status: "saving",
+        at: null,
+        refusal: null,
+      };
+      const end = (mark: Omit<SaveMark, "key">) => {
+        setMarks((now) => ended(now, from, { key, ...mark }));
+      };
+      setMarks((now) => begun(now, from));
       try {
         await action();
-        setMark({ key, status: "saved", at: new Date(), refusal: null });
+        end({ status: "saved", at: new Date(), refusal: null });
         return true;
       } catch (cause) {
         // A refusal the page wrote itself is said as it is, to nobody else.
         const refused = cause instanceof Refused;
-        setMark({
-          key,
+        end({
           status: "error",
           at: null,
           refusal: refused ? cause.message : errorText(cause),
@@ -115,7 +131,7 @@ export type Saving = ReturnType<typeof useSaving>;
 
 /** How the last save of `at`'s controls went, drawn beside them. */
 export function SavedHere(props: { saving: Saving; at: string }) {
-  const mark = markOf(props.saving.mark, props.at);
+  const mark = props.saving.marks.get(props.at);
   if (!mark) return null;
   if (mark.status === "error") {
     return (
