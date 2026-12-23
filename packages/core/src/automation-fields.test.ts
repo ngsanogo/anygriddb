@@ -13,6 +13,8 @@ import {
   withoutScriptMarks,
 } from "./automation-fields";
 
+import { REMOVED_FIELD } from "./view-config";
+
 const OWN = "00000000-0000-4000-8000-000000000001";
 const LOG = "00000000-0000-4000-8000-000000000002";
 const OTHER = "00000000-0000-4000-8000-000000000003";
@@ -213,6 +215,47 @@ describe("forgetFieldInAutomation", () => {
         "owner",
       ),
     ).toBeNull();
+  });
+});
+
+describe("a followed file's fields", () => {
+  const follow = (
+    fields: Array<{ header: string; column: string }>,
+    key: string,
+  ): AutomationAction => ({
+    type: "import_file",
+    url: "https://files.example.org/stock.csv",
+    fields,
+    key,
+    addOptions: true,
+  });
+  const action = follow(
+    [
+      { header: "Ref", column: "ref" },
+      { header: "Name", column: "title" },
+    ],
+    "ref",
+  );
+  const stored = parts({ type: "webhook" }, [action]);
+
+  it("marks the field deleted, its key with it, and keeps the file's names", () => {
+    expect(forgetFieldInAutomation(stored, OWN, "ref")?.actions).toEqual([
+      follow(
+        [
+          { header: "Ref", column: REMOVED_FIELD },
+          { header: "Name", column: "title" },
+        ],
+        REMOVED_FIELD,
+      ),
+    ]);
+    expect(forgetFieldInAutomation(stored, LOG, "ref")).toBeNull();
+  });
+
+  it("holds the automation while one of them is gone", () => {
+    const gone = (live: string[], trashed: string[]) =>
+      automationFieldsGone(stored, tables({ live, trashed })).fields;
+    expect(gone(["ref", "title"], [])).toBe(false);
+    expect(gone(["ref"], ["title"])).toBe(true);
   });
 });
 

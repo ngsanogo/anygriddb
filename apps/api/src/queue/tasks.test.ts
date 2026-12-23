@@ -134,7 +134,8 @@ describe("the lanes", () => {
       expect(names(0)).toContain(task);
       expect(names(1)).not.toContain(task);
     }
-    expect(names(2)).toEqual([TASKS.productJob]);
+    // An import a schedule starts waits with those made by hand.
+    expect(names(2)).toEqual([TASKS.productJob, TASKS.automationImport]);
     // Each schedule starts a task of its own lane.
     groups.forEach((group, index) => {
       for (const item of group.cron ?? []) {

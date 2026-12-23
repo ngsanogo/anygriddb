@@ -241,6 +241,9 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   invalid_mapping: msg`Invalid column mapping`,
   unknown_import: msg`Import expired: drop the file again`,
   import_file_gone: msg`The file of this import is no longer kept. Drop it again, without the lines this import had already added, if any`,
+  import_column_gone: msg`The file no longer has a column the automation reads`,
+  import_all_refused: msg`Every line of the file was refused`,
+  import_still_running: msg`The import before this one is not finished`,
   invalid_snapshot: msg`Unreadable base file`,
   unknown_snapshot: msg`Unknown import`,
   too_large_snapshot: msg`File too large (2 GiB at most, 32 GiB once unpacked)`,
@@ -420,6 +423,7 @@ const WITH_DETAIL = msg`${{ message: "" }}: ${{ detail: "" }}`;
 const SAID_WITH: Partial<Record<ErrorCode, MessageDescriptor>> = {
   formula_too_large: msg`Formula too long once the fields it reads are written out in it, most of all ${{ detail: "" }}`,
   unknown_text_key: msg`A text puts in ${{ detail: "" }}, which nothing gives. Use the names listed under the actions.`,
+  import_column_gone: msg`The file no longer has a column named “${{ detail: "" }}”. Name it as the file does now, in the automation.`,
   import_quote_open: msg`Line ${{ detail: "" }}: a quotation mark is opened and never closed`,
   import_too_many_columns: msg`This file has too many columns: ${{ detail: "" }} at most`,
   import_line_too_long: msg`Line ${{ detail: "" }} has more cells than there are columns. Put a text that holds the separator between quotation marks`,

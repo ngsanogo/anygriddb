@@ -14,6 +14,13 @@ describe("readRunSteps", () => {
     ]);
   });
 
+  it("keeps what an import wrote", () => {
+    const report = { inserted: 2, failed: 0 };
+    expect(readRunSteps([{ type: "1.import_file", ok: true, report }])).toEqual(
+      [{ type: "1.import_file", ok: true, report }],
+    );
+  });
+
   it("keeps a step a rule stripped to its kind and whether it held", () => {
     expect(readRunSteps([{ type: "1.run_script", ok: false }])).toEqual([
       { type: "1.run_script", ok: false },

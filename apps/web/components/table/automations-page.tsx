@@ -10,10 +10,12 @@ import {
   WRITABLE_TYPES,
   filterGap,
   hasScript,
+  IMPORT_TRIGGERS,
   type AutomationAction,
   type AutomationStep,
   type AutomationTrigger,
   type FilterGroup,
+  type ImportFileAction,
 } from "@tableurdb/core";
 import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
@@ -67,7 +69,7 @@ import { EmptyState } from "../shell/notebook-page";
 import { SaveState } from "../shell/save-state";
 import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
-import { useWhen } from "../../lib/i18n";
+import { useLocale, useWhen } from "../../lib/i18n";
 import { useSubmitGuard } from "../../lib/submit-guard";
 import {
   NO_ROW,
@@ -79,6 +81,12 @@ import {
   type AutomationPart,
   type SecretDraft,
 } from "./automation-problems";
+import {
+  ImportRefusals,
+  importNotes,
+  importReport,
+  importSentence,
+} from "./import-report";
 import { circuitWord } from "../record/circuit-labels";
 import { readRunSteps, stepPlaceAndKind } from "./run-steps";
 
@@ -123,7 +131,11 @@ const STEPS = offered<StepType>({
 });
 const ACTIONS: ActionType[] = [
   ...STEPS,
-  ...offered<Exclude<ActionType, StepType>>({ branch: true, for_each: true }),
+  ...offered<Exclude<ActionType, StepType>>({
+    import_file: true,
+    branch: true,
+    for_each: true,
+  }),
 ];
 /** Triggers a manager may run by hand: those that wait for no row. */
 const RUN_BY_HAND = new Set<TriggerType>(["schedule", "webhook"]);
@@ -174,6 +186,10 @@ function PartMissing(props: {
     message: t`Write the message.`,
     users: t`Choose at least one person to notify.`,
     code: t`Scripts are turned off on this instance: choose another action.`,
+    clock: t`A file is imported on a schedule, or when the automation's address is called: choose one of these triggers, or another action.`,
+    fileUrl: t`Give the file's address: it starts with https://.`,
+    columns: t`Name each column of the file once, as its first row does, and the field it fills.`,
+    key: t`Choose the field that finds each row again: it must be one of the fields filled.`,
     row: t`This action needs a row, and this trigger gives none: choose another action, or another trigger.`,
     secretName: t`A secret's name starts with a letter, holds only letters, digits and _, and is given once.`,
     secretHost: t`Give the host alone, such as api.example.com.`,
@@ -260,6 +276,7 @@ function useLabels() {
       send_teams: t`Send to Teams`,
       notify: t`Notify collaborators`,
       run_script: t`Run a script`,
+      import_file: t`Import a file from an address`,
       branch: t`If… then… otherwise…`,
       for_each: t`For each row of…`,
     })[type];
@@ -313,6 +330,15 @@ function defaultTrigger(
 
 function defaultAction(type: ActionType, tableId: string): AutomationAction {
   switch (type) {
+    case "import_file":
+      return {
+        type,
+        url: "https://",
+        fields: [],
+        key: "",
+        addOptions: true,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      };
     case "branch":
       return {
         type,
@@ -436,10 +462,12 @@ function ActionPicker<Type extends ActionType>(props: {
   const labels = useLabels();
   const script = usePart(props.at, "code");
   const row = usePart(props.at, "row");
+  const clock = usePart(props.at, "clock");
+  const wrong = [row, clock].find((part) => part.missing) ?? script;
   return (
     <Select
       aria-label={t`Action`}
-      {...(row.missing ? row.props : script.props)}
+      {...wrong.props}
       className={props.className}
       value={props.value}
       onChange={(event) => props.onChange(event.target.value as Type)}
@@ -560,6 +588,10 @@ function ActionEditor(props: {
           values={action.values}
           onChange={(values) => props.onChange({ ...action, values })}
         />
+      );
+    case "import_file":
+      return (
+        <ImportFileEditor at={at} action={action} onChange={props.onChange} />
       );
     case "delete_record":
       return (
@@ -897,6 +929,139 @@ function ActionEditor(props: {
         />
       );
   }
+}
+
+/** A file read at each run: its address, its columns' fields, and its key. */
+function ImportFileEditor(props: {
+  at: string;
+  action: ImportFileAction;
+  onChange: (action: ImportFileAction) => void;
+}) {
+  const { t } = useLingui();
+  const table = useTableFrame();
+  const { locale } = useLocale();
+  const { action, at } = props;
+  // Its columns are named in the language of whoever names them first.
+  const onChange = (next: ImportFileAction) =>
+    props.onChange({ ...next, locale: next.locale ?? locale });
+  const url = usePart(at, "fileUrl");
+  const columns = usePart(at, "columns");
+  const key = usePart(at, "key");
+  const fillable = writable(table.columns).filter(
+    (column) => column.fieldType !== "attachment",
+  );
+  const labelOf = (name: string) =>
+    table.columns.find((column) => column.name === name)?.label ??
+    (name === REMOVED_FIELD ? t`Deleted field` : name);
+  const unused = fillable.filter(
+    (column) => !action.fields.some((field) => field.column === column.name),
+  );
+  return (
+    <div className="flex flex-col gap-2 text-xs">
+      <Input
+        aria-label={t`Address of the file`}
+        {...url.props}
+        className="h-8 text-xs"
+        maxLength={2000}
+        value={action.url}
+        onChange={(event) => onChange({ ...action, url: event.target.value })}
+      />
+      <PartMissing at={at} part="fileUrl" />
+      <p className="text-muted-foreground">
+        {t`Read again at each run. A row found by its key is updated, another is added, and a row gone from the file stays in the table.`}
+      </p>
+      {action.fields.map((field, index) => (
+        <div key={field.column} className="flex items-center gap-1">
+          <Input
+            aria-label={t`Column of the file for ${{ field: labelOf(field.column) }}`}
+            className="h-8 w-44 text-xs"
+            maxLength={200}
+            value={field.header}
+            onChange={(event) =>
+              onChange({
+                ...action,
+                fields: action.fields.map((item, place) =>
+                  place === index
+                    ? { ...item, header: event.target.value }
+                    : item,
+                ),
+              })
+            }
+          />
+          <span aria-hidden>→</span>
+          <span className="min-w-0 flex-1 break-words">
+            {labelOf(field.column)}
+          </span>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t`Remove`}
+            onClick={() =>
+              onChange({
+                ...action,
+                fields: action.fields.filter((_, place) => place !== index),
+              })
+            }
+          >
+            <X className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+        </div>
+      ))}
+      <Select
+        aria-label={t`Field to fill`}
+        {...columns.props}
+        className="h-8 w-56 text-xs"
+        value=""
+        onChange={(event) => {
+          const column = unused.find(
+            (item) => item.name === event.target.value,
+          );
+          if (!column) return;
+          onChange({
+            ...action,
+            fields: [
+              ...action.fields,
+              { header: column.label, column: column.name },
+            ],
+          });
+        }}
+      >
+        <option value="">{t`+ Field to fill`}</option>
+        {unused.map((column) => (
+          <option key={column.name} value={column.name}>
+            {column.label}
+          </option>
+        ))}
+      </Select>
+      <PartMissing at={at} part="columns" />
+      <label className="flex flex-wrap items-center gap-2">
+        {t`Find each row by`}
+        <Select
+          {...key.props}
+          className="h-8 w-56 text-xs"
+          value={action.key}
+          onChange={(event) => onChange({ ...action, key: event.target.value })}
+        >
+          <option value="">{t`Choose a field`}</option>
+          {action.fields.map((field) => (
+            <option key={field.column} value={field.column}>
+              {labelOf(field.column)}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <PartMissing at={at} part="key" />
+      <label className="flex items-center gap-2">
+        <Checkbox
+          checked={action.addOptions}
+          onChange={(event) =>
+            onChange({ ...action, addOptions: event.target.checked })
+          }
+        />
+        {t`Add missing select options`}
+      </label>
+    </div>
+  );
 }
 
 /**
@@ -1538,7 +1703,10 @@ function AutomationEditor(props: {
   );
   const problems = new Set(
     found
-      .filter((problem) => tried || problem.part === "row")
+      .filter(
+        (problem) =>
+          tried || problem.part === "row" || problem.part === "clock",
+      )
       .map((problem) => problemKey(problem.at, problem.part)),
   );
 
@@ -1694,7 +1862,10 @@ function AutomationEditor(props: {
                 at={`a${String(index)}`}
                 types={ACTIONS.filter(
                   (type) =>
-                    !rowless || !ROW_ACTIONS.has(type) || type === action.type,
+                    type === action.type ||
+                    (type === "import_file"
+                      ? IMPORT_TRIGGERS.has(trigger.type)
+                      : !rowless || !ROW_ACTIONS.has(type)),
                 )}
                 value={action.type}
                 className="h-8 w-60 text-xs"
@@ -1723,6 +1894,7 @@ function AutomationEditor(props: {
             </div>
             <PartMissing at={`a${String(index)}`} part="code" />
             <PartMissing at={`a${String(index)}`} part="row" />
+            <PartMissing at={`a${String(index)}`} part="clock" />
             <ActionEditor
               at={`a${String(index)}`}
               action={action}
@@ -1928,6 +2100,7 @@ function RunSteps(props: {
     kind === "send_teams" ||
     kind === "notify" ||
     kind === "run_script" ||
+    kind === "import_file" ||
     kind === "branch" ||
     kind === "for_each";
   const named = (type: string) => {
@@ -1958,9 +2131,21 @@ function RunSteps(props: {
           {" · "}
           {step.ok ? t`Succeeded` : t`Failed`}
           {step.error ? ` · ${props.errorText(step.error)}` : ""}
+          {step.report ? <ImportedLines report={step.report} /> : null}
         </li>
       ))}
     </ol>
+  );
+}
+
+/** What an import of a run did, as an import made by hand says it. */
+function ImportedLines(props: { report: Record<string, unknown> }) {
+  const done = importReport(props.report);
+  return (
+    <>
+      <p>{[importSentence(done), ...importNotes(done)].join(" ")}</p>
+      <ImportRefusals result={done} />
+    </>
   );
 }
 

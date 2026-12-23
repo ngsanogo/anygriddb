@@ -1,7 +1,8 @@
 /**
  * The fields an automation names, by the table each belongs to: those its
  * trigger watches or filters on, those its conditions and loops read, those
- * its updates and new rows write, those whose people it notifies, and those
+ * its updates, its new rows and its imports write, those whose people it
+ * notifies, and those
  * its texts put in (`{{name}}`).
  * Once one is deleted for good, every such place names `REMOVED_FIELD`, so
  * that a field made later under the old name never takes it up; a script,
@@ -14,6 +15,7 @@ import {
   type AutomationAction,
   type AutomationStep,
   type AutomationTrigger,
+  type ImportFileAction,
 } from "./automation";
 import { filterColumnNames, filterRenaming, type FilterGroup } from "./filter";
 import { REMOVED_FIELD } from "./view-config";
@@ -48,7 +50,7 @@ export function automationTables(parts: AutomationParts): string[] {
     } else if (action.type === "for_each") {
       tables.add(action.tableId);
       steps(action.actions);
-    } else steps([action]);
+    } else if (action.type !== "import_file") steps([action]);
   }
   return [...tables];
 }
@@ -117,6 +119,26 @@ function forgetInValues(
     if (!Object.hasOwn(next, key)) next[key] = kept;
   }
   return next;
+}
+
+/** An import whose field `name` is `REMOVED_FIELD`, its column kept named. */
+function forgetInImport(
+  action: ImportFileAction,
+  name: string,
+): ImportFileAction {
+  const fields: ImportFileAction["fields"] = [];
+  for (const field of action.fields) {
+    const column = field.column === name ? REMOVED_FIELD : field.column;
+    // Two fields deleted under one mark: the first keeps its place.
+    if (!fields.some((kept) => kept.column === column)) {
+      fields.push({ ...field, column });
+    }
+  }
+  return {
+    ...action,
+    fields,
+    key: action.key === name ? REMOVED_FIELD : action.key,
+  };
 }
 
 /**
@@ -238,6 +260,9 @@ export function forgetFieldInAutomation(
         actions: steps(action.actions, action.tableId, own || loops),
       };
     }
+    if (action.type === "import_file") {
+      return own ? forgetInImport(action, name) : action;
+    }
     return step(action, parts.tableId, own);
   });
   const next = { trigger, actions };
@@ -322,6 +347,11 @@ export function automationFieldsGone(
     } else if (action.type === "for_each") {
       filter(action.tableId, action.filter);
       steps(action.actions, action.tableId, [action.tableId, own]);
+    } else if (action.type === "import_file") {
+      lacks(
+        own,
+        action.fields.map((field) => field.column),
+      );
     } else steps([action], own, [own]);
   }
   return { fields: gone, script: [...script] };
@@ -339,13 +369,14 @@ export function unknownTextKeys(
   parts: AutomationParts,
   fields: (tableId: string) => TableFields | undefined,
 ): string[] {
-  const all = parts.actions.flatMap((action) =>
-    action.type === "branch"
-      ? [...action.then, ...(action.otherwise ?? [])]
-      : action.type === "for_each"
-        ? action.actions
-        : [action],
-  );
+  const all = parts.actions.flatMap((action): readonly AutomationStep[] => {
+    if (action.type === "branch") {
+      return [...action.then, ...(action.otherwise ?? [])];
+    }
+    if (action.type === "for_each") return action.actions;
+    // Its address is read as it is written: no text of its puts a value in.
+    return action.type === "import_file" ? [] : [action];
+  });
   const given: ReadonlySet<string> = new Set(TEMPLATE_KEYS);
   const scripted = all.some((step) => step.type === "run_script");
   const unknown = new Set<string>();
@@ -375,7 +406,7 @@ export function unknownTextKeys(
       read([...action.then, ...(action.otherwise ?? [])], [own]);
     } else if (action.type === "for_each") {
       read(action.actions, [action.tableId, own]);
-    } else read([action], [own]);
+    } else if (action.type !== "import_file") read([action], [own]);
   }
   return [...unknown];
 }
@@ -410,6 +441,7 @@ export function withoutScriptMarks(
     if (action.type === "for_each") {
       return { ...action, actions: action.actions.map(clean) };
     }
+    if (action.type === "import_file") return action;
     return clean(action);
   });
 }

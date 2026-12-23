@@ -138,7 +138,9 @@ export async function matchKeys(
   for (const item of lines) {
     const key = cellText(ownValue(item.values, keyName)).trim();
     const match = known.get(key);
-    if (key === "") {
+    if (key === "" && input.keyRequired) {
+      refuse(item.line, key, { code: "value_required", detail: keyHeader });
+    } else if (key === "") {
       inserts.push(item);
     } else if (!match) {
       added.set(key, merge(added.get(key), key, item));

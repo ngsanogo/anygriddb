@@ -17,7 +17,8 @@ export type ImportReport = {
   errors: Array<{
     line: number;
     column: string;
-    value: string;
+    /** What the cell held; an automation's run does not keep it. */
+    value?: string;
     message: string;
     /** What a client's database refused, as an error code. */
     code?: string;
@@ -52,6 +53,18 @@ export function importReport(
     replacedLines,
     emptyFormulas: number("emptyFormulas"),
   };
+}
+
+/** The field each column went to, `headers` in the order they were sent. */
+export function importedFields(
+  result: Record<string, unknown> | null,
+  headers: readonly string[],
+): Array<{ header: string; column: string }> {
+  const columns = Array.isArray(result?.columns) ? result.columns : [];
+  return headers.flatMap((header, index) => {
+    const column: unknown = columns[index];
+    return typeof column === "string" ? [{ header, column }] : [];
+  });
 }
 
 /** What an import did, in one sentence. */
@@ -221,7 +234,9 @@ export function ImportRefusals({ result }: { result: ImportReport }) {
       <ul className="mt-1 flex max-h-48 flex-col gap-1 overflow-y-auto pl-4">
         {errors.map((error, index) => (
           <li key={index} className="break-words">
-            {t`Row ${{ line: error.line }}, ${{ field: error.column }}: “${{ value: error.value }}”. ${{ problem: problem(error) }}`}
+            {error.value === undefined
+              ? t`Row ${{ line: error.line }}, ${{ field: error.column }}. ${{ problem: problem(error) }}`
+              : t`Row ${{ line: error.line }}, ${{ field: error.column }}: “${{ value: error.value }}”. ${{ problem: problem(error) }}`}
           </li>
         ))}
         {unlistedErrors > 0 ? (

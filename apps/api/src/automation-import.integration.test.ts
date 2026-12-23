@@ -1,0 +1,390 @@
+/**
+ * An automation that follows a file at an address (ADR 0227), against a
+ * real database: what it writes, leaves alone and refuses, and under whose
+ * rights.
+ */
+import { randomBytes } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import type { ImportFileAction } from "@tableurdb/core";
+import type { AutomationRow, Database } from "@tableurdb/db";
+import { sql } from "kysely";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { loadBindings } from "./auth/access.js";
+import {
+  assertAutomation,
+  type AutomationDeps,
+  runAutomation,
+  runDueSchedules,
+  saveAutomation,
+  tryAutomation,
+} from "./automations.js";
+import { mappingByHeader } from "./automation-import.js";
+import { setMemberRole } from "./data/members.js";
+import { readPage } from "./data/rows.js";
+import { insertBase, insertTable } from "./data/schema-ops.js";
+import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
+import { findLiveTable, loadRowScope } from "./services/rows.js";
+import { createTestDatabase } from "./test-database.js";
+
+/** What the address answers: its host's name is public, and made up. */
+const served = vi.hoisted(() => ({
+  file: "",
+  name: "stock.csv",
+  asked: [] as string[],
+}));
+
+vi.mock("./outbound/index.js", async (original) => {
+  const actual = await original<typeof import("./outbound/index.js")>();
+  return {
+    ...actual,
+    assertOutboundTarget: (
+      target: string,
+      options: Parameters<typeof actual.assertOutboundTarget>[1],
+    ) =>
+      actual.assertOutboundTarget(target, {
+        ...options,
+        resolve: () =>
+          Promise.resolve([{ address: "203.0.113.10", family: 4 }]),
+      }),
+    downloadOutbound: async (call: { url: string; path: string }) => {
+      served.asked.push(call.url);
+      await writeFile(call.path, served.file);
+      return {
+        url: call.url,
+        size: Buffer.byteLength(served.file),
+        contentType: "text/csv",
+        filename: served.name,
+      };
+    },
+  };
+});
+
+const suffix = randomBytes(6).toString("hex");
+const { bus } = recordingBus();
+
+const FOLLOW: ImportFileAction = {
+  type: "import_file",
+  url: "https://files.example.org/stock.csv",
+  fields: [
+    { header: "Ref", column: "ref" },
+    { header: "Name", column: "name" },
+    { header: "Left", column: "left_over" },
+  ],
+  key: "ref",
+  addOptions: true,
+};
+
+describe("an automation that follows a file at an address", () => {
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  let deps: AutomationDeps;
+  let owner = "";
+  let editor = "";
+  let baseId = "";
+  let tableId = "";
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("automation-import");
+    ({ db, close } = created);
+    const [first, second] = await db
+      .insertInto("users")
+      .values(
+        ["owner", "editor"].map((name) => ({
+          email: `${name}-${suffix}@example.com`,
+          displayName: name,
+        })),
+      )
+      .returning("id")
+      .execute();
+    owner = first?.id ?? "";
+    editor = second?.id ?? "";
+    baseId = (await insertBase(db, owner, { name: "Shop" })).id;
+    tableId = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Stock",
+        columns: [
+          { name: "ref", label: "Ref", fieldType: "text" },
+          { name: "name", label: "Name", fieldType: "text" },
+          { name: "left_over", label: "Left", fieldType: "number" },
+        ],
+      })
+    ).id;
+    deps = {
+      db,
+      bus,
+      smtp: {},
+      webOrigin: "https://tableurdb.example.org",
+      log: () => undefined,
+    };
+  });
+
+  afterAll(async () => {
+    await close?.();
+  });
+
+  async function follow(
+    action: Partial<ImportFileAction> = {},
+    createdBy = owner,
+  ): Promise<AutomationRow> {
+    const saved = await saveAutomation(db, {
+      tableId,
+      createdBy,
+      name: "Follow the stock",
+      enabled: true,
+      trigger: { type: "webhook" },
+      actions: [{ ...FOLLOW, ...action }],
+    });
+    return db
+      .selectFrom("automations")
+      .selectAll()
+      .where("id", "=", saved.id)
+      .executeTakeFirstOrThrow();
+  }
+
+  const run = (automation: AutomationRow) =>
+    runAutomation(deps, automation, { depth: 0, trigger: "webhook" });
+
+  async function lastStep(automation: AutomationRow) {
+    const last = await db
+      .selectFrom("automationRuns")
+      .select("steps")
+      .where("automationId", "=", automation.id)
+      .orderBy("startedAt", "desc")
+      .executeTakeFirstOrThrow();
+    return (last.steps as Array<Record<string, unknown>>)[0];
+  }
+
+  async function rows() {
+    const table = await findLiveTable(db, tableId);
+    if (!table) throw new Error("no table");
+    const { engine } = await loadRowScope(
+      db,
+      { userId: owner, bindings: await loadBindings(db, owner) },
+      table,
+    );
+    const page = await readPage(
+      db,
+      engine,
+      { limit: 100, timeZone: "UTC", me: owner },
+      { total: false },
+    );
+    return page.rows
+      .map((row) => [row.ref, row.name, row.left_over])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  }
+
+  const trail = () =>
+    db
+      .selectFrom("auditEvents")
+      .select(["action", "source", "reason"])
+      .where("tableId", "=", tableId)
+      .where("recordId", "is not", null)
+      .orderBy("occurredAt")
+      .execute();
+
+  it("adds the rows, then writes only what differs, wherever its columns moved", async () => {
+    const automation = await follow();
+    served.file = "Ref,Name,Left\nA,Apple,3\nB,Bread,4\n";
+    expect(await run(automation)).toEqual({ status: "success" });
+    expect(await lastStep(automation)).toEqual({
+      type: "1.import_file",
+      ok: true,
+      report: { inserted: 2, updated: 0, unchanged: 0, failed: 0, errors: [] },
+    });
+    const before = await trail();
+    expect(before).toHaveLength(2);
+    expect(before[0]).toMatchObject({
+      source: `automation:${automation.id}`,
+    });
+    expect(before[0]?.reason).toContain("Follow the stock");
+
+    // The columns changed places, one row changed, one is new, one is gone.
+    served.file = "Left,Note,Ref,Name\n3,x,A,Apple\n1,y,C,Cake\n";
+    expect(await run(automation)).toEqual({ status: "success" });
+    expect(await lastStep(automation)).toMatchObject({
+      report: { inserted: 1, updated: 0, unchanged: 1, failed: 0 },
+    });
+    expect(await rows()).toEqual([
+      ["A", "Apple", "3"],
+      ["B", "Bread", "4"],
+      ["C", "Cake", "1"],
+    ]);
+    expect(await trail()).toHaveLength(3);
+  });
+
+  it("refuses a line without a key, and says which without its values", async () => {
+    const automation = await follow();
+    served.file = "Ref,Name,Left\n,Nameless,3\nA,Apple,lots\nB,Bread,5\n";
+    const count = (await rows()).length;
+    expect(await run(automation)).toEqual({ status: "success" });
+    const step = await lastStep(automation);
+    expect(step).toMatchObject({
+      ok: true,
+      report: { inserted: 0, updated: 1, failed: 2 },
+    });
+    expect(JSON.stringify(step)).toContain("value_required");
+    expect(JSON.stringify(step)).not.toContain("lots");
+    expect(await rows()).toHaveLength(count);
+  });
+
+  it("fails when every line is refused, and when a column is gone", async () => {
+    const automation = await follow();
+    served.file = "Ref,Name,Left\nA,Apple,lots\n";
+    expect(await run(automation)).toEqual({
+      status: "failed",
+      error: "Every line of the file was refused",
+    });
+    const kept = await rows();
+    served.file = "Ref,Title,Left\nA,Apple,9\n";
+    expect(await run(automation)).toEqual({
+      status: "failed",
+      error: "The file no longer has this column: Name",
+    });
+    expect(await rows()).toEqual(kept);
+  });
+
+  it("finds a calendar's columns in the language they were named in", async () => {
+    served.name = "team.ics";
+    served.file = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:fair",
+      "SUMMARY:Fair",
+      "DTSTART:20270104T090000Z",
+      "END:VEVENT",
+      "END:VCALENDAR",
+      "",
+    ].join("\r\n");
+    const fields = [
+      { header: "Identifiant", column: "ref" },
+      { header: "Titre", column: "name" },
+    ];
+    expect(await run(await follow({ fields, locale: "fr" }))).toEqual({
+      status: "success",
+    });
+    expect(await run(await follow({ fields, locale: "en" }))).toMatchObject({
+      status: "failed",
+    });
+    expect(await rows()).toContainEqual(["fair", "Fair", null]);
+    served.name = "stock.csv";
+  });
+
+  it("waits with the imports, not with the other automations", async () => {
+    const queued = async () => {
+      const { rows: jobs } = await sql<{ task: string }>`
+        select task_identifier as task from graphile_worker.jobs
+        where task_identifier like 'automation_%'`.execute(db);
+      return jobs.map((job) => job.task);
+    };
+    const saved = await saveAutomation(db, {
+      tableId,
+      createdBy: owner,
+      name: "Every hour",
+      enabled: true,
+      trigger: {
+        type: "schedule",
+        every: "hour",
+        at: "09:00",
+        timeZone: "UTC",
+      },
+      actions: [FOLLOW],
+    });
+    await db
+      .updateTable("automations")
+      .set({ nextRunAt: new Date(0) })
+      .where("id", "=", saved.id)
+      .execute();
+    expect(await runDueSchedules(deps)).toBe(1);
+    expect(await queued()).toEqual(["automation_import"]);
+  });
+
+  it("reads the file when it is tried, and writes nothing", async () => {
+    const automation = await follow();
+    const kept = await rows();
+    served.file = "Ref,Name,Left\nZ,Zest,1\n";
+    served.asked.length = 0;
+    expect(await tryAutomation(deps, automation, { depth: 0 })).toMatchObject({
+      status: "success",
+      steps: [{ type: "1.import_file", ok: true }],
+    });
+    expect(served.asked).toEqual([FOLLOW.url]);
+    expect(await rows()).toEqual(kept);
+  });
+
+  it("stops with its author's right to import", async () => {
+    await setMemberRole(db, owner, {
+      baseId,
+      userId: editor,
+      role: "editor",
+    });
+    const automation = await follow({}, editor);
+    served.file = "Ref,Name,Left\nE,Egg,6\n";
+    expect(await run(automation)).toEqual({ status: "success" });
+    await setMemberRole(db, owner, {
+      baseId,
+      userId: editor,
+      role: "viewer",
+    });
+    served.asked.length = 0;
+    expect(await run(automation)).toEqual({
+      status: "failed",
+      error: "Access denied",
+    });
+    expect(served.asked).toEqual([]);
+  });
+
+  it("does not start while the one before it reads", async () => {
+    const automation = await follow();
+    served.file = "Ref,Name,Left\nA,Apple,3\n";
+    const both = await Promise.all([run(automation), run(automation)]);
+    expect(both.map((done) => done.status).sort()).toEqual([
+      "failed",
+      "success",
+    ]);
+    expect(both).toContainEqual({
+      status: "failed",
+      error: "The import before this one is not finished",
+    });
+  });
+
+  it("is refused a private address and a field its table lacks", async () => {
+    await expect(
+      follow({ url: "https://10.0.0.7/stock.csv" }),
+    ).rejects.toMatchObject({ code: "download_address_refused" });
+    const table = await findLiveTable(db, tableId);
+    if (!table) throw new Error("no table");
+    const saved = (column: string) =>
+      assertAutomation(
+        db,
+        table,
+        {
+          trigger: { type: "webhook" },
+          actions: [
+            { ...FOLLOW, key: column, fields: [{ header: "Ref", column }] },
+          ],
+        },
+        owner,
+      );
+    await expect(saved("ref")).resolves.toBeUndefined();
+    await expect(saved("nowhere")).rejects.toMatchObject({
+      code: "invalid_automation",
+    });
+  });
+});
+
+describe("mappingByHeader", () => {
+  it("finds each column by its name, and says which one is gone", () => {
+    expect(mappingByHeader(FOLLOW, ["Left", "Name", "Ref"])).toEqual({
+      mapping: [
+        { source: 2, column: "ref" },
+        { source: 1, column: "name" },
+        { source: 0, column: "left_over" },
+      ],
+      upsertSource: 2,
+    });
+    expect(() => mappingByHeader(FOLLOW, ["Ref", "Name"])).toThrow(
+      expect.objectContaining({ code: "import_column_gone", detail: "Left" }),
+    );
+  });
+});

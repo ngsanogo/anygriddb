@@ -60,7 +60,7 @@ function foreignKeys(engine: EngineCatalog): EngineColumn[] {
 }
 
 /** The columns a file may fill, by name. */
-function importableColumns(
+export function importableColumns(
   engine: EngineCatalog,
   external: boolean,
 ): Map<string, WriteColumn> {

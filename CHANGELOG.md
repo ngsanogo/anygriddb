@@ -25,6 +25,14 @@ first.
   as the calendar has them. Imported again with its identifier as the key, it
   updates the rows already there (ADR 0226).
 
+- **A table can follow a file at an address.** Once a file read from a link is
+  in, the import offers to read it again every hour, day or week: the rows its
+  key finds are updated, the others added, and a row gone from the file stays.
+  It is an automation, with a new action, **Import a file from an address**:
+  its runs say what was added, updated and refused, it can be tried, paused or
+  called from outside, and its author is told when it fails. It asks
+  `automations.manage` and `data.import` (ADR 0227).
+
 ### Changed
 
 - **A mail's signature and invitation note follow its language.** An
@@ -64,6 +72,9 @@ first.
   browser's button or once the page is drawn again; it was forgotten, and
   the rows found with it. The address does not tell it: a search may hold
   someone's name.
+- **The earlier versions of an automation, a view or a base are read from the
+  keyboard.** Their list scrolls once it is long, and nothing in it could be
+  reached when none of them could be put back.
 - **What a page of settings refuses stays said.** When two of its settings
   were changed one right after the other and the first took longer to save,
   its "Saved at" took away the reason the second was refused. Nothing was
