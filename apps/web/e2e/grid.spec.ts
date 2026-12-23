@@ -453,14 +453,14 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
     /Attendees/,
   ]);
   await tables.getByRole("link", { name: /Sessions/ }).click();
-  const titles = page.locator('[role="gridcell"][data-column="titre"]');
+  const titles = page.locator('[role="gridcell"][data-column="title"]');
   await expect(titles).toHaveText([
     "Opening keynote",
     "Hands-on lab",
     "Closing panel",
   ]);
   await expect(
-    page.locator('[role="gridcell"][data-column="lieu"]').first(),
+    page.locator('[role="gridcell"][data-column="venue"]').first(),
   ).toContainText("Main hall");
   await expect(tips).toHaveCount(0);
   await expect(
