@@ -383,8 +383,10 @@ line, and a test holds the code to it: a line that leaves the file is a break.
    `version` in the root `package.json`, dates the changelog's
    "Unreleased", and adds the release to `RELEASED` in
    `apps/api/src/data/catalog-integrity.integration.test.ts` with the
-   next free migration number: from then on, every change is tried as an
-   upgrade from that release's catalog.
+   next free migration number and the digest of the migrations it holds,
+   which that test gives: from then on, every change is tried as an
+   upgrade from that release's catalog, and a migration it holds cannot
+   change.
 3. Once it is merged, tag the commit it became on `main`:
    `git tag -a vX.Y.Z <commit>`. The tag's message is the release notes
    for operators: what was added, changed, and fixed, and first what
