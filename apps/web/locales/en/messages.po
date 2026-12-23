@@ -460,8 +460,8 @@ msgstr "{0, plural, one {# holder} other {# holders}}"
 
 #. placeholder {0}: Number(detail.count ?? 0)
 #: components/admin/alerts-section.tsx
-msgid "{0, plural, one {# index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).} other {# indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).}}"
-msgstr "{0, plural, one {# index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).} other {# indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).}}"
+msgid "{0, plural, one {# index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. Run tableurdb database indexes as that role (under Compose: docker compose run --rm indexes).} other {# indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. Run tableurdb database indexes as that role (under Compose: docker compose run --rm indexes).}}"
+msgstr "{0, plural, one {# index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. Run tableurdb database indexes as that role (under Compose: docker compose run --rm indexes).} other {# indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. Run tableurdb database indexes as that role (under Compose: docker compose run --rm indexes).}}"
 
 #. placeholder {0}: resultNumber(job, "purged")
 #: components/shell/jobs-menu.tsx
@@ -751,7 +751,7 @@ msgstr "{0} of {1} lines"
 msgid "{0} of {STEP_COUNT}"
 msgstr "{0} of {STEP_COUNT}"
 
-#. placeholder {0}: event.displayName ?? "AnyGridDB"
+#. placeholder {0}: event.displayName ?? "TableurDB"
 #. placeholder {0}: event.userName ?? "—"
 #. placeholder {1}: event.actingName
 #: components/admin/trails.tsx
@@ -1682,8 +1682,8 @@ msgid "A base holds tables on a ruled sheet: start with one, or wait for an invi
 msgstr "A base holds tables on a ruled sheet: start with one, or wait for an invitation."
 
 #: components/shell/home-page.tsx
-msgid "A base holds tables. A table is a real SQL table: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected."
-msgstr "A base holds tables. A table is a real SQL table: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected."
+msgid "A base holds tables. A table is a real SQL table: one TableurDB keeps in PostgreSQL, or one of a database an administrator connected."
+msgstr "A base holds tables. A table is a real SQL table: one TableurDB keeps in PostgreSQL, or one of a database an administrator connected."
 
 #: components/settings/restore-points.tsx
 msgid "A base keeps {count} restore points at most: delete one to make another."
@@ -1865,16 +1865,16 @@ msgid "A field it names was deleted or is in the trash: it does not run until it
 msgstr "A field it names was deleted or is in the trash: it does not run until it is set again."
 
 #: components/views/kanban-view.tsx
-msgid "A field kept in AnyGridDB cannot arrange the rows of a live client table in columns."
-msgstr "A field kept in AnyGridDB cannot arrange the rows of a live client table in columns."
+msgid "A field kept in TableurDB cannot arrange the rows of a live client table in columns."
+msgstr "A field kept in TableurDB cannot arrange the rows of a live client table in columns."
 
 #: components/views/calendar-view.tsx
-msgid "A field kept in AnyGridDB cannot place the rows of a live client table on a calendar."
-msgstr "A field kept in AnyGridDB cannot place the rows of a live client table on a calendar."
+msgid "A field kept in TableurDB cannot place the rows of a live client table on a calendar."
+msgstr "A field kept in TableurDB cannot place the rows of a live client table on a calendar."
 
 #: components/views/timeline-view.tsx
-msgid "A field kept in AnyGridDB cannot place the rows of a live client table on a timeline."
-msgstr "A field kept in AnyGridDB cannot place the rows of a live client table on a timeline."
+msgid "A field kept in TableurDB cannot place the rows of a live client table on a timeline."
+msgstr "A field kept in TableurDB cannot place the rows of a live client table on a timeline."
 
 #: components/fields/field-meta.tsx
 msgid "A field of the linked rows"
@@ -2038,8 +2038,8 @@ msgid "A logo is a PNG, JPEG, or WebP image of 256 KiB at most"
 msgstr "A logo is a PNG, JPEG, or WebP image of 256 KiB at most"
 
 #: components/admin/security-tab.tsx
-msgid "A longer password is the strongest rule: AnyGridDB asks for no mix of characters, and never for a change on a schedule."
-msgstr "A longer password is the strongest rule: AnyGridDB asks for no mix of characters, and never for a change on a schedule."
+msgid "A longer password is the strongest rule: TableurDB asks for no mix of characters, and never for a change on a schedule."
+msgstr "A longer password is the strongest rule: TableurDB asks for no mix of characters, and never for a change on a schedule."
 
 #: components/admin/limits-tab.tsx
 msgid "A message a page sends live"
@@ -2572,8 +2572,8 @@ msgstr "A year at least: the trash restores a deleted row from this trail. What 
 #: components/auth/auth-frame.tsx
 #: components/shell/about-dialog.tsx
 #: components/shell/user-menu.tsx
-msgid "About AnyGridDB"
-msgstr "About AnyGridDB"
+msgid "About TableurDB"
+msgstr "About TableurDB"
 
 #: components/shell/pending-invitations.tsx
 msgid "Accept"
@@ -3354,8 +3354,8 @@ msgid "Allowed CIDR ranges"
 msgstr "Allowed CIDR ranges"
 
 #: components/admin/sources-tab.tsx
-msgid "Allowed hosts, set by ANYGRIDDB_SOURCES_ALLOWED_HOSTS: {hosts}"
-msgstr "Allowed hosts, set by ANYGRIDDB_SOURCES_ALLOWED_HOSTS: {hosts}"
+msgid "Allowed hosts, set by TABLEURDB_SOURCES_ALLOWED_HOSTS: {hosts}"
+msgstr "Allowed hosts, set by TABLEURDB_SOURCES_ALLOWED_HOSTS: {hosts}"
 
 #: components/auth/auth-page.tsx
 msgid "Already have an account? Sign in"
@@ -3403,8 +3403,8 @@ msgid "An account"
 msgstr "An account"
 
 #: components/admin/source-page.tsx
-msgid "An account dedicated to AnyGridDB, never an administrator. The connection uses verified TLS by default."
-msgstr "An account dedicated to AnyGridDB, never an administrator. The connection uses verified TLS by default."
+msgid "An account dedicated to TableurDB, never an administrator. The connection uses verified TLS by default."
+msgstr "An account dedicated to TableurDB, never an administrator. The connection uses verified TLS by default."
 
 #: components/admin/alerts-section.tsx
 msgid "An account that locks: whether you hear of it, and how, is one of your notification preferences."
@@ -3658,64 +3658,6 @@ msgstr "Any step"
 msgid "Any true"
 msgstr "Any true"
 
-#: components/admin/limits-tab.tsx
-#: components/shell/new-base-page.tsx
-msgid "AnyGridDB"
-msgstr "AnyGridDB"
-
-#: components/admin/admin-overview.tsx
-#: components/admin/health-tab.tsx
-msgid "AnyGridDB {latest} is available"
-msgstr "AnyGridDB {latest} is available"
-
-#: lib/errors.ts
-msgid "AnyGridDB does not change a client's table: this field cannot be added or changed there"
-msgstr "AnyGridDB does not change a client's table: this field cannot be added or changed there"
-
-#: components/settings/api-docs.tsx
-msgid "AnyGridDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked."
-msgstr "AnyGridDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked."
-
-#: components/admin/sources-tab.tsx
-msgid "AnyGridDB forgets this source and its password. The client's database is not touched."
-msgstr "AnyGridDB forgets this source and its password. The client's database is not touched."
-
-#: components/shell/about-dialog.tsx
-msgid "AnyGridDB is free software: you may use it, study it, share it, and change it under the MIT License."
-msgstr "AnyGridDB is free software: you may use it, study it, share it, and change it under the MIT License."
-
-#: components/admin/notify-common.tsx
-msgid "AnyGridDB POSTs the event as JSON and signs the call as Standard Webhooks asks: its webhook-signature header says it comes from here."
-msgstr "AnyGridDB POSTs the event as JSON and signs the call as Standard Webhooks asks: its webhook-signature header says it comes from here."
-
-#: components/record/row-status.tsx
-msgid "AnyGridDB refuses any change to this row. The client's database can still be changed by its other applications: AnyGridDB compares the row with its sealed values and warns if it changes."
-msgstr "AnyGridDB refuses any change to this row. The client's database can still be changed by its other applications: AnyGridDB compares the row with its sealed values and warns if it changes."
-
-#: components/admin/health-tab.tsx
-msgid "AnyGridDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server. The operations guide says how to move to a limited role."
-msgstr "AnyGridDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server. The operations guide says how to move to a limited role."
-
-#: components/admin/health-tab.tsx
-msgid "AnyGridDB signs in to PostgreSQL as the role that owns its tables. It works, but that account could rewrite the change trail and signed rows. The operations guide says how to give the application a role of its own."
-msgstr "AnyGridDB signs in to PostgreSQL as the role that owns its tables. It works, but that account could rewrite the change trail and signed rows. The operations guide says how to give the application a role of its own."
-
-#: components/admin/health-tab.tsx
-msgid "AnyGridDB signs its certificate with its own authority. Install it once on each workstation: the browser will then trust AnyGridDB, without a warning. It is valid for AnyGridDB's addresses only."
-msgstr "AnyGridDB signs its certificate with its own authority. Install it once on each workstation: the browser will then trust AnyGridDB, without a warning. It is valid for AnyGridDB's addresses only."
-
-#: components/shell/welcome-page.tsx
-msgid "AnyGridDB works on real SQL tables: the ones it keeps for you in PostgreSQL, and the ones of a database an administrator connected."
-msgstr "AnyGridDB works on real SQL tables: the ones it keeps for you in PostgreSQL, and the ones of a database an administrator connected."
-
-#: components/table/circuit-editor.tsx
-msgid "AnyGridDB writes none of its rows: “Rows change” and “Rows are deleted” hold nothing back here."
-msgstr "AnyGridDB writes none of its rows: “Rows change” and “Rows are deleted” hold nothing back here."
-
-#: components/admin/sources-tab.tsx
-msgid "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only."
-msgstr "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only."
-
 #: components/admin/security-tab.tsx
 msgid "Anyone who holds a role of Administration always needs an authenticator app or a passkey; base owners include anyone creating a base. A person without a second factor is asked to set it up before going on."
 msgstr "Anyone who holds a role of Administration always needs an authenticator app or a passkey; base owners include anyone creating a base. A person without a second factor is asked to set it up before going on."
@@ -3863,8 +3805,8 @@ msgid "Ask an administrator to reset your password"
 msgstr "Ask an administrator to reset your password"
 
 #: components/admin/security-tab.tsx
-msgid "Ask for AnyGridDB's own second factor too"
-msgstr "Ask for AnyGridDB's own second factor too"
+msgid "Ask for TableurDB's own second factor too"
+msgstr "Ask for TableurDB's own second factor too"
 
 #: components/admin/auth-labels.ts
 msgid "Asked by the person"
@@ -4345,8 +4287,8 @@ msgid "Brown"
 msgstr "Brown"
 
 #: components/settings/second-factor.tsx
-msgid "Browsers accept passkeys on an HTTPS address only: use an authenticator app, or open AnyGridDB over HTTPS."
-msgstr "Browsers accept passkeys on an HTTPS address only: use an authenticator app, or open AnyGridDB over HTTPS."
+msgid "Browsers accept passkeys on an HTTPS address only: use an authenticator app, or open TableurDB over HTTPS."
+msgstr "Browsers accept passkeys on an HTTPS address only: use an authenticator app, or open TableurDB over HTTPS."
 
 #: components/admin/health-tab.tsx
 msgid "built {date}"
@@ -4626,8 +4568,8 @@ msgid "Changed {when} by you"
 msgstr "Changed {when} by you"
 
 #: components/grid/grid-rows.tsx
-msgid "Changed outside AnyGridDB since it was sealed"
-msgstr "Changed outside AnyGridDB since it was sealed"
+msgid "Changed outside TableurDB since it was sealed"
+msgstr "Changed outside TableurDB since it was sealed"
 
 #: components/reviews/review-lines.tsx
 msgid "Changed since the review began"
@@ -5338,13 +5280,13 @@ msgstr "Copy"
 msgid "Copy ({mod} V pastes, even from a spreadsheet)"
 msgstr "Copy ({mod} V pastes, even from a spreadsheet)"
 
-#: components/admin/sources-tab.tsx
-msgid "Copy in AnyGridDB"
-msgstr "Copy in AnyGridDB"
-
 #: components/table/source-reach.tsx
 msgid "Copy in preparation: the table is read live until then"
 msgstr "Copy in preparation: the table is read live until then"
+
+#: components/admin/sources-tab.tsx
+msgid "Copy in TableurDB"
+msgstr "Copy in TableurDB"
 
 #: components/shell/sidebar.tsx
 msgid "Copy link"
@@ -5437,8 +5379,8 @@ msgid "Copying allowed"
 msgstr "Copying allowed"
 
 #: components/shell/about-dialog.tsx
-msgid "Copyright © Issa Sanogo and the AnyGridDB contributors, and the authors of the libraries it is built with."
-msgstr "Copyright © Issa Sanogo and the AnyGridDB contributors, and the authors of the libraries it is built with."
+msgid "Copyright © Issa Sanogo and the TableurDB contributors, and the authors of the libraries it is built with."
+msgstr "Copyright © Issa Sanogo and the TableurDB contributors, and the authors of the libraries it is built with."
 
 #: components/table/table-workspace.tsx
 msgid "Correct the filter"
@@ -5534,8 +5476,8 @@ msgid "Create field"
 msgstr "Create field"
 
 #: components/shell/new-base-page.tsx
-msgid "Create it in Airtable with data.records:read and schema.bases:read on this base. AnyGridDB uses it, encrypted, for the import only, then forgets it. Attachments, view filters, and rollup calculations do not come over: the report will say so."
-msgstr "Create it in Airtable with data.records:read and schema.bases:read on this base. AnyGridDB uses it, encrypted, for the import only, then forgets it. Attachments, view filters, and rollup calculations do not come over: the report will say so."
+msgid "Create it in Airtable with data.records:read and schema.bases:read on this base. TableurDB uses it, encrypted, for the import only, then forgets it. Attachments, view filters, and rollup calculations do not come over: the report will say so."
+msgstr "Create it in Airtable with data.records:read and schema.bases:read on this base. TableurDB uses it, encrypted, for the import only, then forgets it. Attachments, view filters, and rollup calculations do not come over: the report will say so."
 
 #: components/auth/confirm-signup-page.tsx
 msgid "Create my account"
@@ -6194,8 +6136,8 @@ msgid "Discard"
 msgstr "Discard"
 
 #: app/providers.tsx
-msgid "Discard what you typed?"
-msgstr "Discard what you typed?"
+msgid "Discard your changes?"
+msgstr "Discard your changes?"
 
 #: components/admin/health-tab.tsx
 msgid "Disk"
@@ -6290,8 +6232,8 @@ msgid "Draft"
 msgstr "Draft"
 
 #: components/shell/new-base-page.tsx
-msgid "Drop a backup (.anygriddb.json or .anygriddb.zip) to import a base."
-msgstr "Drop a backup (.anygriddb.json or .anygriddb.zip) to import a base."
+msgid "Drop a backup (.tableurdb.json or .tableurdb.zip) to import a base."
+msgstr "Drop a backup (.tableurdb.json or .tableurdb.zip) to import a base."
 
 #: components/table/import-page.tsx
 msgid "Drop a file or click to choose one"
@@ -6622,8 +6564,8 @@ msgid "Enable a second factor to create and manage bases."
 msgstr "Enable a second factor to create and manage bases."
 
 #: components/shell/home-page.tsx
-msgid "Enable a second factor, then create a base. A base holds tables: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected."
-msgstr "Enable a second factor, then create a base. A base holds tables: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected."
+msgid "Enable a second factor, then create a base. A base holds tables: one TableurDB keeps in PostgreSQL, or one of a database an administrator connected."
+msgstr "Enable a second factor, then create a base. A base holds tables: one TableurDB keeps in PostgreSQL, or one of a database an administrator connected."
 
 #: components/admin/auth-labels.ts
 msgid "Enabled again"
@@ -7268,8 +7210,8 @@ msgid "Fields of rule {number}"
 msgstr "Fields of rule {number}"
 
 #: components/admin/source-page.tsx
-msgid "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
-msgstr "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
+msgid "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, TableurDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
+msgstr "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, TableurDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
 
 #: components/dashboards/dashboard-board.tsx
 msgid "Figures follow the copy of {date}"
@@ -7605,8 +7547,8 @@ msgid "Formula"
 msgstr "Formula"
 
 #: components/shell/airtable-report.tsx
-msgid "formula carried over as values: it reads a field or a function AnyGridDB does not have"
-msgstr "formula carried over as values: it reads a field or a function AnyGridDB does not have"
+msgid "formula carried over as values: it reads a field or a function TableurDB does not have"
+msgstr "formula carried over as values: it reads a field or a function TableurDB does not have"
 
 #: components/fields/cell-value.tsx
 msgid "Formula error"
@@ -7621,8 +7563,8 @@ msgid "Formula too long once the fields it reads are written out in it, most of 
 msgstr "Formula too long once the fields it reads are written out in it, most of all {detail}"
 
 #: components/record/record-panel.tsx
-msgid "found a change made outside AnyGridDB"
-msgstr "found a change made outside AnyGridDB"
+msgid "found a change made outside TableurDB"
+msgstr "found a change made outside TableurDB"
 
 #: components/record/row-status.tsx
 msgid "Found on {date}. Take it back out of this state, check it, then seal it again."
@@ -8233,8 +8175,8 @@ msgid "HTTP header"
 msgstr "HTTP header"
 
 #: components/admin/notify-common.tsx
-msgid "HTTPS only. Example: https://hooks.example.com/anygriddb"
-msgstr "HTTPS only. Example: https://hooks.example.com/anygriddb"
+msgid "HTTPS only. Example: https://hooks.example.com/tableurdb"
+msgstr "HTTPS only. Example: https://hooks.example.com/tableurdb"
 
 #: components/admin/integrations-tab.tsx
 msgid "HTTPS URL"
@@ -9317,8 +9259,8 @@ msgid "Limit"
 msgstr "Limit"
 
 #: components/admin/security-tab.tsx
-msgid "Limit interactive sign-in (password, single sign-on, passkeys) to these client addresses. Empty means any. API tokens, SCIM, and metrics are not gated here. Behind a reverse proxy, set ANYGRIDDB_TRUSTED_PROXIES so the real client address is used."
-msgstr "Limit interactive sign-in (password, single sign-on, passkeys) to these client addresses. Empty means any. API tokens, SCIM, and metrics are not gated here. Behind a reverse proxy, set ANYGRIDDB_TRUSTED_PROXIES so the real client address is used."
+msgid "Limit interactive sign-in (password, single sign-on, passkeys) to these client addresses. Empty means any. API tokens, SCIM, and metrics are not gated here. Behind a reverse proxy, set TABLEURDB_TRUSTED_PROXIES so the real client address is used."
+msgstr "Limit interactive sign-in (password, single sign-on, passkeys) to these client addresses. Empty means any. API tokens, SCIM, and metrics are not gated here. Behind a reverse proxy, set TABLEURDB_TRUSTED_PROXIES so the real client address is used."
 
 #: components/admin/admin-sections.ts
 #: components/admin/auth-labels.ts
@@ -9560,8 +9502,8 @@ msgid "Locked"
 msgstr "Locked"
 
 #: components/shell/notification-items.ts
-msgid "Locked row {row} of {table} changed outside AnyGridDB"
-msgstr "Locked row {row} of {table} changed outside AnyGridDB"
+msgid "Locked row {row} of {table} changed outside TableurDB"
+msgstr "Locked row {row} of {table} changed outside TableurDB"
 
 #: components/admin/account-page.tsx
 #: components/admin/accounts-tab.tsx
@@ -10670,8 +10612,8 @@ msgid "No group yet. Create one, or connect an identity provider under Provision
 msgstr "No group yet. Create one, or connect an identity provider under Provisioning."
 
 #: components/admin/sources-tab.tsx
-msgid "No host is allowed: the operator sets ANYGRIDDB_SOURCES_ALLOWED_HOSTS. New sources cannot be added. Live tables and bases held in a source cannot reach the client; synced tables keep their last copy until the host is allowed again."
-msgstr "No host is allowed: the operator sets ANYGRIDDB_SOURCES_ALLOWED_HOSTS. New sources cannot be added. Live tables and bases held in a source cannot reach the client; synced tables keep their last copy until the host is allowed again."
+msgid "No host is allowed: the operator sets TABLEURDB_SOURCES_ALLOWED_HOSTS. New sources cannot be added. Live tables and bases held in a source cannot reach the client; synced tables keep their last copy until the host is allowed again."
+msgstr "No host is allowed: the operator sets TABLEURDB_SOURCES_ALLOWED_HOSTS. New sources cannot be added. Live tables and bases held in a source cannot reach the client; synced tables keep their last copy until the host is allowed again."
 
 #: lib/errors.ts
 msgid "No identity provider answers at this address. Check it, and that this instance may reach it."
@@ -11428,8 +11370,8 @@ msgid "Only an administrator of the instance can allow it."
 msgstr "Only an administrator of the instance can allow it."
 
 #: components/record/record-panel.tsx
-msgid "Only changes made in AnyGridDB show here: those of other applications stay in the client's database."
-msgstr "Only changes made in AnyGridDB show here: those of other applications stay in the client's database."
+msgid "Only changes made in TableurDB show here: those of other applications stay in the client's database."
+msgstr "Only changes made in TableurDB show here: those of other applications stay in the client's database."
 
 #: components/fields/field-editor.tsx
 msgid "Only formulas, lookups, rollups, and buttons can be added on this table."
@@ -11823,12 +11765,12 @@ msgid "Passkeys are available once this connection is trusted (authority install
 msgstr "Passkeys are available once this connection is trusted (authority installed or your own certificate)."
 
 #: lib/errors.ts
-msgid "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Open AnyGridDB at that address, or use a TOTP app."
-msgstr "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Open AnyGridDB at that address, or use a TOTP app."
+msgid "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Open TableurDB at that address, or use a TOTP app."
+msgstr "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Open TableurDB at that address, or use a TOTP app."
 
 #: components/settings/second-factor.tsx
-msgid "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Use an authenticator app, or open AnyGridDB at that hostname."
-msgstr "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Use an authenticator app, or open AnyGridDB at that hostname."
+msgid "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Use an authenticator app, or open TableurDB at that hostname."
+msgstr "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Use an authenticator app, or open TableurDB at that hostname."
 
 #: components/admin/auth-labels.ts
 #: components/admin/integrations-tab.tsx
@@ -13142,8 +13084,8 @@ msgid "REST API, MCP and SCIM"
 msgstr "REST API, MCP and SCIM"
 
 #: components/settings/api-docs.tsx
-msgid "REST at {url}. Authenticate with a token: Authorization: Bearer ag_…"
-msgstr "REST at {url}. Authenticate with a token: Authorization: Bearer ag_…"
+msgid "REST at {url}. Authenticate with a token: Authorization: Bearer tdb_…"
+msgstr "REST at {url}. Authenticate with a token: Authorization: Bearer tdb_…"
 
 #: components/admin/bases-tab.tsx
 #: components/shell/trash-dialog.tsx
@@ -13881,8 +13823,8 @@ msgid "Schedules"
 msgstr "Schedules"
 
 #: components/admin/source-page.tsx
-msgid "Schema kept for AnyGridDB (optional)"
-msgstr "Schema kept for AnyGridDB (optional)"
+msgid "Schema kept for TableurDB (optional)"
+msgstr "Schema kept for TableurDB (optional)"
 
 #: components/shell/trashed-bases.tsx
 msgid "Schema name, to remove it there too"
@@ -14366,16 +14308,16 @@ msgid "Set by"
 msgstr "Set by"
 
 #: components/admin/limits-tab.tsx
-msgid "Set by AnyGridDB: how much a channel, a directory or a store sends or answers, and how long a call out may take."
-msgstr "Set by AnyGridDB: how much a channel, a directory or a store sends or answers, and how long a call out may take."
+msgid "Set by TableurDB: how much a channel, a directory or a store sends or answers, and how long a call out may take."
+msgstr "Set by TableurDB: how much a channel, a directory or a store sends or answers, and how long a call out may take."
 
 #: components/admin/limits-tab.tsx
-msgid "Set by AnyGridDB."
-msgstr "Set by AnyGridDB."
+msgid "Set by TableurDB."
+msgstr "Set by TableurDB."
 
 #: components/admin/limits-tab.tsx
-msgid "Set by AnyGridDB. How long a link, a code or a challenge lasts is the exchange's own and never changes."
-msgstr "Set by AnyGridDB. How long a link, a code or a challenge lasts is the exchange's own and never changes."
+msgid "Set by TableurDB. How long a link, a code or a challenge lasts is the exchange's own and never changes."
+msgstr "Set by TableurDB. How long a link, a code or a challenge lasts is the exchange's own and never changes."
 
 #: components/admin/backups-section.tsx
 msgid "Set by the operator, in BACKUP_AGE_RECIPIENT."
@@ -14386,8 +14328,8 @@ msgid "Set by the operator, in BACKUP_KEEP_DAYS."
 msgstr "Set by the operator, in BACKUP_KEEP_DAYS."
 
 #: components/admin/limits-tab.tsx
-msgid "Set here, each within its bounds; the pages one connection follows, by AnyGridDB."
-msgstr "Set here, each within its bounds; the pages one connection follows, by AnyGridDB."
+msgid "Set here, each within its bounds; the pages one connection follows, by TableurDB."
+msgstr "Set here, each within its bounds; the pages one connection follows, by TableurDB."
 
 #: components/admin/integrations-tab.tsx
 msgid "Set in the instance's environment"
@@ -15576,16 +15518,74 @@ msgid "Tables of this source are in a base, or in its trash: delete them first"
 msgstr "Tables of this source are in a base, or in its trash: delete them first"
 
 #: components/shell/new-base-page.tsx
-msgid "Tables stay in AnyGridDB."
-msgstr "Tables stay in AnyGridDB."
+msgid "Tables stay in TableurDB."
+msgstr "Tables stay in TableurDB."
 
 #: components/shell/new-base-page.tsx
-msgid "Tables you create, and the columns you add to them, are written in a schema of this source. Members, views, dashboards, files, and history stay in AnyGridDB."
-msgstr "Tables you create, and the columns you add to them, are written in a schema of this source. Members, views, dashboards, files, and history stay in AnyGridDB."
+msgid "Tables you create, and the columns you add to them, are written in a schema of this source. Members, views, dashboards, files, and history stay in TableurDB."
+msgstr "Tables you create, and the columns you add to them, are written in a schema of this source. Members, views, dashboards, files, and history stay in TableurDB."
 
 #: components/admin/permission-labels.ts
 msgid "Tables, folders, fields, status circuits and locked views."
 msgstr "Tables, folders, fields, status circuits and locked views."
+
+#: components/admin/limits-tab.tsx
+#: components/shell/new-base-page.tsx
+msgid "TableurDB"
+msgstr "TableurDB"
+
+#: components/admin/admin-overview.tsx
+#: components/admin/health-tab.tsx
+msgid "TableurDB {latest} is available"
+msgstr "TableurDB {latest} is available"
+
+#: lib/errors.ts
+msgid "TableurDB does not change a client's table: this field cannot be added or changed there"
+msgstr "TableurDB does not change a client's table: this field cannot be added or changed there"
+
+#: components/settings/api-docs.tsx
+msgid "TableurDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked."
+msgstr "TableurDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked."
+
+#: components/admin/sources-tab.tsx
+msgid "TableurDB forgets this source and its password. The client's database is not touched."
+msgstr "TableurDB forgets this source and its password. The client's database is not touched."
+
+#: components/shell/about-dialog.tsx
+msgid "TableurDB is free software: you may use it, study it, share it, and change it under the MIT License."
+msgstr "TableurDB is free software: you may use it, study it, share it, and change it under the MIT License."
+
+#: components/admin/notify-common.tsx
+msgid "TableurDB POSTs the event as JSON and signs the call as Standard Webhooks asks: its webhook-signature header says it comes from here."
+msgstr "TableurDB POSTs the event as JSON and signs the call as Standard Webhooks asks: its webhook-signature header says it comes from here."
+
+#: components/record/row-status.tsx
+msgid "TableurDB refuses any change to this row. The client's database can still be changed by its other applications: TableurDB compares the row with its sealed values and warns if it changes."
+msgstr "TableurDB refuses any change to this row. The client's database can still be changed by its other applications: TableurDB compares the row with its sealed values and warns if it changes."
+
+#: components/admin/health-tab.tsx
+msgid "TableurDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server. The operations guide says how to move to a limited role."
+msgstr "TableurDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server. The operations guide says how to move to a limited role."
+
+#: components/admin/health-tab.tsx
+msgid "TableurDB signs in to PostgreSQL as the role that owns its tables. It works, but that account could rewrite the change trail and signed rows. The operations guide says how to give the application a role of its own."
+msgstr "TableurDB signs in to PostgreSQL as the role that owns its tables. It works, but that account could rewrite the change trail and signed rows. The operations guide says how to give the application a role of its own."
+
+#: components/admin/health-tab.tsx
+msgid "TableurDB signs its certificate with its own authority. Install it once on each workstation: the browser will then trust TableurDB, without a warning. It is valid for TableurDB's addresses only."
+msgstr "TableurDB signs its certificate with its own authority. Install it once on each workstation: the browser will then trust TableurDB, without a warning. It is valid for TableurDB's addresses only."
+
+#: components/shell/welcome-page.tsx
+msgid "TableurDB works on real SQL tables: the ones it keeps for you in PostgreSQL, and the ones of a database an administrator connected."
+msgstr "TableurDB works on real SQL tables: the ones it keeps for you in PostgreSQL, and the ones of a database an administrator connected."
+
+#: components/table/circuit-editor.tsx
+msgid "TableurDB writes none of its rows: “Rows change” and “Rows are deleted” hold nothing back here."
+msgstr "TableurDB writes none of its rows: “Rows change” and “Rows are deleted” hold nothing back here."
+
+#: components/admin/sources-tab.tsx
+msgid "TABLEURDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only."
+msgstr "TABLEURDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only."
 
 #: components/shell/workspace-teams.tsx
 msgid "Take {name} out of {team}"
@@ -15718,8 +15718,8 @@ msgid "texts cut to their first 20,000 characters"
 msgstr "texts cut to their first 20,000 characters"
 
 #: components/table/automations-page.tsx
-msgid "Texts read the row's id and, for an AnyGridDB table, its values from before the deletion."
-msgstr "Texts read the row's id and, for an AnyGridDB table, its values from before the deletion."
+msgid "Texts read the row's id and, for a TableurDB table, its values from before the deletion."
+msgstr "Texts read the row's id and, for a TableurDB table, its values from before the deletion."
 
 #: components/views/answer-fields.tsx
 msgid "Thank you, your response was saved."
@@ -15978,8 +15978,8 @@ msgid "The code could not be sent: try again in a minute, or use a backup code"
 msgstr "The code could not be sent: try again in a minute, or use a backup code"
 
 #: components/admin/security-tab.tsx
-msgid "The collectors of the sign-in trail (Connections) also get each change's id, time and authors, and a digest of what it holds under this instance's key. What they keep is out of this database's reach: anygriddb trail verify compares it with this trail and names what was rewritten here."
-msgstr "The collectors of the sign-in trail (Connections) also get each change's id, time and authors, and a digest of what it holds under this instance's key. What they keep is out of this database's reach: anygriddb trail verify compares it with this trail and names what was rewritten here."
+msgid "The collectors of the sign-in trail (Connections) also get each change's id, time and authors, and a digest of what it holds under this instance's key. What they keep is out of this database's reach: tableurdb trail verify compares it with this trail and names what was rewritten here."
+msgstr "The collectors of the sign-in trail (Connections) also get each change's id, time and authors, and a digest of what it holds under this instance's key. What they keep is out of this database's reach: tableurdb trail verify compares it with this trail and names what was rewritten here."
 
 #: components/record/record-panel.tsx
 msgid "The comment by {name} is replaced by “Comment deleted” for everyone, and cannot be put back."
@@ -16141,8 +16141,8 @@ msgid "The first account needs the install token"
 msgstr "The first account needs the install token"
 
 #: lib/errors.ts
-msgid "The first account needs the install token: whoever runs this instance asks for it with the command anygriddb install-token"
-msgstr "The first account needs the install token: whoever runs this instance asks for it with the command anygriddb install-token"
+msgid "The first account needs the install token: whoever runs this instance asks for it with the command tableurdb install-token"
+msgstr "The first account needs the install token: whoever runs this instance asks for it with the command tableurdb install-token"
 
 #: components/fields/formula-docs.ts
 msgid "The first characters."
@@ -16587,8 +16587,8 @@ msgid "The role of the group {group} on {where} ({role}) lasts until {day}"
 msgstr "The role of the group {group} on {where} ({role}) lasts until {day}"
 
 #: components/admin/health-tab.tsx
-msgid "The role that owns AnyGridDB's tables in PostgreSQL is a superuser, as a volume made before the role was limited keeps it. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role."
-msgstr "The role that owns AnyGridDB's tables in PostgreSQL is a superuser, as a volume made before the role was limited keeps it. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role."
+msgid "The role that owns TableurDB's tables in PostgreSQL is a superuser. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role."
+msgstr "The role that owns TableurDB's tables in PostgreSQL is a superuser. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role."
 
 #: components/admin/reviews-tab.tsx
 msgid "The roles of Administration too: support, auditors, account and source managers"
@@ -16675,8 +16675,8 @@ msgid "The same notice not sent again"
 msgstr "The same notice not sent again"
 
 #: lib/errors.ts
-msgid "The schema kept for AnyGridDB does not exist in the client's database: its administrator must create it"
-msgstr "The schema kept for AnyGridDB does not exist in the client's database: its administrator must create it"
+msgid "The schema kept for TableurDB does not exist in the client's database: its administrator must create it"
+msgstr "The schema kept for TableurDB does not exist in the client's database: its administrator must create it"
 
 #: lib/known-text.ts
 msgid "The script took too long and was stopped"
@@ -16706,9 +16706,13 @@ msgstr "The seconds."
 msgid "The server could not be reached. Check your connection, then try again."
 msgstr "The server could not be reached. Check your connection, then try again."
 
+#: components/shell/route-failed.tsx
+msgid "The server does not answer"
+msgstr "The server does not answer"
+
 #: lib/errors.ts
-msgid "The server does not let AnyGridDB in: allow this account there, on this database, from AnyGridDB's address"
-msgstr "The server does not let AnyGridDB in: allow this account there, on this database, from AnyGridDB's address"
+msgid "The server does not let TableurDB in: allow this account there, on this database, from TableurDB's address"
+msgstr "The server does not let TableurDB in: allow this account there, on this database, from TableurDB's address"
 
 #: lib/errors.ts
 msgid "The server has no time zone tables: ask its administrator to load them (mysql_tzinfo_to_sql)"
@@ -16755,8 +16759,8 @@ msgid "The source does not offer TLS: enable it on the server"
 msgstr "The source does not offer TLS: enable it on the server"
 
 #: lib/errors.ts
-msgid "The source's account may not create tables in the schema kept for AnyGridDB: its administrator must allow it"
-msgstr "The source's account may not create tables in the schema kept for AnyGridDB: its administrator must allow it"
+msgid "The source's account may not create tables in the schema kept for TableurDB: its administrator must allow it"
+msgstr "The source's account may not create tables in the schema kept for TableurDB: its administrator must allow it"
 
 #: lib/errors.ts
 msgid "The source's account may not make this change: its administrator can grant it"
@@ -16791,8 +16795,8 @@ msgid "The system's authorities, and one given with the instance"
 msgstr "The system's authorities, and one given with the instance"
 
 #: components/admin/sources-tab.tsx
-msgid "The table is read from its copy: it can no longer be changed in AnyGridDB, and its changes arrive with each refresh, deletes included."
-msgstr "The table is read from its copy: it can no longer be changed in AnyGridDB, and its changes arrive with each refresh, deletes included."
+msgid "The table is read from its copy: it can no longer be changed in TableurDB, and its changes arrive with each refresh, deletes included."
+msgstr "The table is read from its copy: it can no longer be changed in TableurDB, and its changes arrive with each refresh, deletes included."
 
 #: components/shell/sidebar.tsx
 msgid "The table, its views, and the links to it go to the base's trash for {days} days."
@@ -17105,8 +17109,8 @@ msgid "This account holds a role of Administration: only an administrator can do
 msgstr "This account holds a role of Administration: only an administrator can do this"
 
 #: lib/errors.ts
-msgid "This account is an administrator: create an account dedicated to AnyGridDB"
-msgstr "This account is an administrator: create an account dedicated to AnyGridDB"
+msgid "This account is an administrator: create an account dedicated to TableurDB"
+msgstr "This account is an administrator: create an account dedicated to TableurDB"
 
 #: lib/errors.ts
 msgid "This account is disabled"
@@ -17325,16 +17329,16 @@ msgid "This field is computed"
 msgstr "This field is computed"
 
 #: lib/errors.ts
-msgid "This field is kept in AnyGridDB: formulas, lookups, and rollups cannot read it"
-msgstr "This field is kept in AnyGridDB: formulas, lookups, and rollups cannot read it"
+msgid "This field is kept in TableurDB: formulas, lookups, and rollups cannot read it"
+msgstr "This field is kept in TableurDB: formulas, lookups, and rollups cannot read it"
 
 #: lib/errors.ts
-msgid "This field is kept in AnyGridDB: it cannot sort or group a live client table"
-msgstr "This field is kept in AnyGridDB: it cannot sort or group a live client table"
+msgid "This field is kept in TableurDB: it cannot sort or group a live client table"
+msgstr "This field is kept in TableurDB: it cannot sort or group a live client table"
 
 #: lib/errors.ts
-msgid "This field is kept in AnyGridDB: on a live client table it filters only a view, with conditions joined by AND"
-msgstr "This field is kept in AnyGridDB: on a live client table it filters only a view, with conditions joined by AND"
+msgid "This field is kept in TableurDB: on a live client table it filters only a view, with conditions joined by AND"
+msgstr "This field is kept in TableurDB: on a live client table it filters only a view, with conditions joined by AND"
 
 #: lib/errors.ts
 msgid "This field is read-only"
@@ -17385,12 +17389,12 @@ msgid "This file would take your files past the storage an administrator allows:
 msgstr "This file would take your files past the storage an administrator allows: remove files you no longer need, or ask an administrator"
 
 #: lib/errors.ts
-msgid "This filter on a field kept in AnyGridDB matches more than 1,000 rows: narrow it"
-msgstr "This filter on a field kept in AnyGridDB matches more than 1,000 rows: narrow it"
+msgid "This filter on a field kept in TableurDB matches more than 1,000 rows: narrow it"
+msgstr "This filter on a field kept in TableurDB matches more than 1,000 rows: narrow it"
 
 #: components/auth/auth-page.tsx
-msgid "This first account will administer the instance. Whoever runs it asks for the token where it runs, with the command anygriddb install-token: it works once, for an hour."
-msgstr "This first account will administer the instance. Whoever runs it asks for the token where it runs, with the command anygriddb install-token: it works once, for an hour."
+msgid "This first account will administer the instance. Whoever runs it asks for the token where it runs, with the command tableurdb install-token: it works once, for an hour."
+msgstr "This first account will administer the instance. Whoever runs it asks for the token where it runs, with the command tableurdb install-token: it works once, for an hour."
 
 #: components/public/public-view.tsx
 msgid "This form asks nothing of a visitor."
@@ -17606,6 +17610,10 @@ msgstr "This page is for instance administrators."
 msgid "This page is not open to you."
 msgstr "This page is not open to you."
 
+#: components/shell/route-failed.tsx
+msgid "This page opens by itself once it is back."
+msgstr "This page opens by itself once it is back."
+
 #: components/shell/page-crashed.tsx
 msgid "This page stopped working"
 msgstr "This page stopped working"
@@ -17667,12 +17675,12 @@ msgid "This row no longer exists in the client's database"
 msgstr "This row no longer exists in the client's database"
 
 #: lib/errors.ts
-msgid "This row was changed outside AnyGridDB since it was sealed: take it back out of this state, check it, then seal it again"
-msgstr "This row was changed outside AnyGridDB since it was sealed: take it back out of this state, check it, then seal it again"
+msgid "This row was changed outside TableurDB since it was sealed: take it back out of this state, check it, then seal it again"
+msgstr "This row was changed outside TableurDB since it was sealed: take it back out of this state, check it, then seal it again"
 
 #: components/record/row-status.tsx
-msgid "This row was changed outside AnyGridDB since it was sealed."
-msgstr "This row was changed outside AnyGridDB since it was sealed."
+msgid "This row was changed outside TableurDB since it was sealed."
+msgstr "This row was changed outside TableurDB since it was sealed."
 
 #: lib/errors.ts
 msgid "This row was copied, and the copy does not say who took its last step. Take it back, then through its steps again"
@@ -17691,16 +17699,16 @@ msgid "This setting is changed in Administration, not with a token"
 msgstr "This setting is changed in Administration, not with a token"
 
 #: components/fields/field-editor.tsx
-msgid "This source has no side schema: the field is kept in AnyGridDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group."
-msgstr "This source has no side schema: the field is kept in AnyGridDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group."
+msgid "This source has no side schema: the field is kept in TableurDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group."
+msgstr "This source has no side schema: the field is kept in TableurDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group."
 
 #: components/admin/source-page.tsx
 msgid "This source no longer exists."
 msgstr "This source no longer exists."
 
 #: components/admin/source-page.tsx
-msgid "This source will not use TLS. Anyone who can listen on the path between AnyGridDB and the database can read the password and every row. Continue only if you accept that risk for this source."
-msgstr "This source will not use TLS. Anyone who can listen on the path between AnyGridDB and the database can read the password and every row. Continue only if you accept that risk for this source."
+msgid "This source will not use TLS. Anyone who can listen on the path between TableurDB and the database can read the password and every row. Continue only if you accept that risk for this source."
+msgstr "This source will not use TLS. Anyone who can listen on the path between TableurDB and the database can read the password and every row. Continue only if you accept that risk for this source."
 
 #: components/table/source-reach.tsx
 msgid "This source's host is not allowed: reading the copy from {date}. Refresh is paused until the operator allows the host."
@@ -17730,10 +17738,6 @@ msgstr "This table has no link yet: add a link to another table first."
 msgid "This table has no number field to count in bins."
 msgstr "This table has no number field to count in bins."
 
-#: components/table/circuit-editor.tsx
-msgid "This table has no primary key: AnyGridDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit."
-msgstr "This table has no primary key: AnyGridDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit."
-
 #: lib/errors.ts
 msgid "This table has no primary key: its rows cannot be changed"
 msgstr "This table has no primary key: its rows cannot be changed"
@@ -17741,6 +17745,10 @@ msgstr "This table has no primary key: its rows cannot be changed"
 #: components/fields/field-editor.tsx
 msgid "This table has no primary key: only formulas, lookups, rollups, and buttons can be added. Storage fields need a key so rows can be matched."
 msgstr "This table has no primary key: only formulas, lookups, rollups, and buttons can be added. Storage fields need a key so rows can be matched."
+
+#: components/table/circuit-editor.tsx
+msgid "This table has no primary key: TableurDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit."
+msgstr "This table has no primary key: TableurDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit."
 
 #: lib/errors.ts
 msgid "This table has over a million rows: read it live rather than from a copy"
@@ -17775,8 +17783,8 @@ msgid "This table is too large to convert at once: try again"
 msgstr "This table is too large to convert at once: try again"
 
 #: components/table/circuit-editor.tsx
-msgid "This table lives in a client's database: each row's state is kept beside it, and AnyGridDB refuses its own changes a state forbids. Other applications are not stopped; a sealed state keeps a fingerprint of the row, and a change made elsewhere is found and told."
-msgstr "This table lives in a client's database: each row's state is kept beside it, and AnyGridDB refuses its own changes a state forbids. Other applications are not stopped; a sealed state keeps a fingerprint of the row, and a change made elsewhere is found and told."
+msgid "This table lives in a client's database: each row's state is kept beside it, and TableurDB refuses its own changes a state forbids. Other applications are not stopped; a sealed state keeps a fingerprint of the row, and a change made elsewhere is found and told."
+msgstr "This table lives in a client's database: each row's state is kept beside it, and TableurDB refuses its own changes a state forbids. Other applications are not stopped; a sealed state keeps a fingerprint of the row, and a change made elsewhere is found and told."
 
 #: components/fields/field-editor.tsx
 msgid "This table was created in the external source. The field is a column of that table, and the values you type are written there."
@@ -18259,6 +18267,7 @@ msgstr "Try"
 #: components/dashboards/view-widget.tsx
 #: components/grid/rows-error.tsx
 #: components/shell/load-failed.tsx
+#: components/shell/route-failed.tsx
 #: components/table/use-row-writes.ts
 msgid "Try again"
 msgstr "Try again"
@@ -18756,8 +18765,8 @@ msgid "Views this member may open"
 msgstr "Views this member may open"
 
 #: components/admin/security-tab.tsx
-msgid "Waiting for the trail's index, which a long trail gets after the start: run anygriddb database indexes as the tables' owner."
-msgstr "Waiting for the trail's index, which a long trail gets after the start: run anygriddb database indexes as the tables' owner."
+msgid "Waiting for the trail's index, which a long trail gets after the start: run tableurdb database indexes as the tables' owner."
+msgstr "Waiting for the trail's index, which a long trail gets after the start: run tableurdb database indexes as the tables' owner."
 
 #: components/admin/notify-channels.tsx
 #: components/settings/webhooks-panel.tsx

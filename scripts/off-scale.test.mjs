@@ -19,7 +19,7 @@ test("lets through the scale's names and what is no size", () => {
     '<span className="text-micro text-xs text-sm text-base">',
     '<h1 className="text-title">',
     '<p className="text-display z-menu z-sticky focus-visible:z-menu">',
-    '"text-[var(--ag-series-7)] border-[var(--ag-series-7)]"',
+    '"text-[var(--tdb-series-7)] border-[var(--tdb-series-7)]"',
     "z-index: 40;",
     'const size = "xl";',
     '"maze-12 text-large"',

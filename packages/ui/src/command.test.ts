@@ -40,7 +40,7 @@ describe("commandScore", () => {
   });
 
   it("keeps an option found elsewhere, after the poorest match", () => {
-    const found = commandScore("row 1", "zzz", ["ag:found"]);
+    const found = commandScore("row 1", "zzz", ["tdb:found"]);
     expect(found).toBeGreaterThan(0);
     const poor = commandScore("Sales invoices", "inv");
     expect(poor).toBeGreaterThan(0);

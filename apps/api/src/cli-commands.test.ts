@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { main } from "./cli-commands.js";
 
-describe("anygriddb database prepare", () => {
+describe("tableurdb database prepare", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
@@ -24,14 +24,14 @@ describe("anygriddb database prepare", () => {
     expect(await main(["database", "prepare"])).toBe(1);
     expect(said).toHaveLength(1);
     expect(said[0]).toMatch(
-      /^AnyGridDB got no connection to its database \(ECONNREFUSED\)\. /,
+      /^TableurDB got no connection to its database \(ECONNREFUSED\)\. /,
     );
     // Nothing was asked of a database that gave no connection.
     expect(logged).not.toHaveBeenCalled();
   });
 });
 
-describe("anygriddb settings check", () => {
+describe("tableurdb settings check", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
@@ -83,7 +83,7 @@ describe("anygriddb settings check", () => {
   });
 });
 
-describe("anygriddb demo", () => {
+describe("tableurdb demo", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();

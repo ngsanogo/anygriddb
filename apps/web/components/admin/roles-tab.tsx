@@ -1,4 +1,4 @@
-import type { Permission } from "@anygriddb/core";
+import type { Permission } from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -6,7 +6,7 @@ import {
   Label,
   Loading,
   SkeletonRows,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +14,7 @@ import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useRoleLabel } from "../settings/role-label";
@@ -53,7 +54,7 @@ export function RolesTab() {
     setDraft(role);
   };
 
-  if (roles.isError) {
+  if (unreadable(roles)) {
     return <LoadFailed error={roles.error} />;
   }
   if (!roles.data)

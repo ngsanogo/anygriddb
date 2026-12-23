@@ -4,7 +4,7 @@ import type {
   EngineCatalog,
   EngineTable,
   FilterGroup,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 
 const runStatement = vi.hoisted(() =>
   vi.fn<
@@ -15,7 +15,7 @@ const runStatement = vi.hoisted(() =>
   >(),
 );
 
-vi.mock(import("@anygriddb/db"), async (importOriginal) => ({
+vi.mock(import("@tableurdb/db"), async (importOriginal) => ({
   ...(await importOriginal()),
   runStatement: runStatement as never,
 }));
@@ -297,7 +297,7 @@ describe("applyControlPlaneReadSpec", () => {
           ],
         },
       }),
-    ).rejects.toThrow(/kept in AnyGridDB/);
+    ).rejects.toThrow(/kept in TableurDB/);
   });
 
   it("reads a kept field hidden from the reader as empty, without reading it", async () => {

@@ -1,9 +1,9 @@
 // Mutation testing of the package: small changes made to the sources one
 // at a time, each of which some test should fail on. Not part of `check`:
 //
-//   pnpm --filter @anygriddb/core test:mutation
-//   pnpm --filter @anygriddb/core test:mutation --concurrency 4
-//   pnpm --filter @anygriddb/core test:mutation --mutate "src/query/**/*.ts"
+//   pnpm --filter @tableurdb/core test:mutation
+//   pnpm --filter @tableurdb/core test:mutation --concurrency 4
+//   pnpm --filter @tableurdb/core test:mutation --mutate "src/query/**/*.ts"
 //
 // The last run's results are kept in reports/mutation/: the next run tests
 // again only the mutants whose code or tests changed. Delete the folder to

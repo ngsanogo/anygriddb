@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts an AnyGridDB image the way an operator does, from the archive a
+# Starts a TableurDB image the way an operator does, from the archive a
 # release carries (scripts/release-archive.sh): its certificates,
 # PostgreSQL over verified TLS, the migrations. Then asks it what an
 # operator would: /health, /ready, and its version, reads what a first
@@ -7,8 +7,8 @@
 # own project name, volumes, secrets, and port on the loopback, removed
 # afterwards whatever happened.
 #
-#   scripts/smoke-image.sh                        # the image anygriddb:local
-#   SMOKE_IMAGE=anygriddb:x scripts/smoke-image.sh  # another image
+#   scripts/smoke-image.sh                        # the image tableurdb:local
+#   SMOKE_IMAGE=tableurdb:x scripts/smoke-image.sh  # another image
 #   SMOKE_PORT=3443 scripts/smoke-image.sh        # another port
 #   SMOKE_PROJECT=smoke-x scripts/smoke-image.sh  # another project name
 #   SMOKE_VERSION=0.2.0 scripts/smoke-image.sh    # the version it must report
@@ -17,16 +17,16 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 port="${SMOKE_PORT:-3443}"
 work="$(mktemp -d)"
-project="${SMOKE_PROJECT:-anygriddb-smoke-$$}"
+project="${SMOKE_PROJECT:-tableurdb-smoke-$$}"
 # The stack the verification scripts start (scripts/verify/stack.sh), its
 # files on the volume, and no account: what a first start leaves is read.
 export VERIFY_PROJECT="$project" VERIFY_PORT="$port" VERIFY_DIR="$work/stack" \
-  VERIFY_IMAGE="${SMOKE_IMAGE:-anygriddb:local}" VERIFY_S3=0 VERIFY_ACCOUNTS=0 \
-  VERIFY_OVERLAY="$work/compose.smoke.yml" VERIFY_DOCKER="$work/anygriddb/docker"
+  VERIFY_IMAGE="${SMOKE_IMAGE:-tableurdb:local}" VERIFY_S3=0 VERIFY_ACCOUNTS=0 \
+  VERIFY_OVERLAY="$work/compose.smoke.yml" VERIFY_DOCKER="$work/tableurdb/docker"
 "$root/scripts/release-archive.sh" "$VERIFY_IMAGE" | tar --extract --gzip --directory "$work"
 
 # The new cluster takes its time, as on a slow disk. The image keeps a
-# server on its socket alone meanwhile: AnyGridDB must wait for the one
+# server on its socket alone meanwhile: TableurDB must wait for the one
 # it can reach.
 cat > "$work/compose.smoke.yml" <<EOF
 configs:
@@ -57,11 +57,11 @@ trap cleanup EXIT
 
 "$root/scripts/verify/stack.sh" up
 
-# AnyGridDB was started once: its database could be reached when it
+# TableurDB was started once: its database could be reached when it
 # asked, and nothing else stopped it on the way.
 restarts="$(docker inspect --format '{{.RestartCount}}' "$("${compose[@]}" ps --quiet app)")"
 if [[ "$restarts" != "0" ]]; then
-  echo "AnyGridDB was started $((restarts + 1)) times: it stopped on the way, as it does in front of a database it cannot reach yet." >&2
+  echo "TableurDB was started $((restarts + 1)) times: it stopped on the way, as it does in front of a database it cannot reach yet." >&2
   exit 1
 fi
 curl --fail --silent --show-error --insecure "https://localhost:${port}/health"
@@ -87,11 +87,11 @@ case "$libraries" in
     exit 1
     ;;
 esac
-# AnyGridDB's role owns its database and is no superuser (ADR 0003).
-role="$("${compose[@]}" exec -T db psql -U anygriddb -d anygriddb -tAc \
+# TableurDB's role owns its database and is no superuser (ADR 0003).
+role="$("${compose[@]}" exec -T db psql -U tableurdb -d tableurdb -tAc \
   "select rolsuper::text || ' ' || pg_get_userbyid(datdba) from pg_roles, pg_database where rolname = current_user and datname = current_database()")"
-if [[ "$role" != "false anygriddb" ]]; then
-  echo "AnyGridDB's PostgreSQL role is a superuser, or does not own its database: $role" >&2
+if [[ "$role" != "false tableurdb" ]]; then
+  echo "TableurDB's PostgreSQL role is a superuser, or does not own its database: $role" >&2
   exit 1
 fi
 # Nothing is written to the image, and what comes in or goes out (an
@@ -127,8 +127,8 @@ fi
 '
 # An automation's script runs in a process of its own, started from the
 # bundle with Node's permission model (ADR 0099): the image must let it.
-"${compose[@]}" exec -T app anygriddb scripts check
-reported="$("${compose[@]}" exec -T app anygriddb version)"
+"${compose[@]}" exec -T app tableurdb scripts check
+reported="$("${compose[@]}" exec -T app tableurdb version)"
 echo "$reported"
 if [[ -n "${SMOKE_VERSION:-}" ]] && ! grep -Fq "$SMOKE_VERSION" <<<"$reported"; then
   echo "The image reports another version than $SMOKE_VERSION." >&2
@@ -165,7 +165,7 @@ as_operator=(env ENV_FILE="$work/stack/compose.env" BACKUP_DIR="$work/backups")
 options=(-p "$project" -f "$VERIFY_DOCKER/compose.yml"
   -f "$work/stack/compose.verify.yml" -f "$work/compose.smoke.yml")
 ask() {
-  "${compose[@]}" exec -T db psql -U anygriddb -d anygriddb -tAc "$1"
+  "${compose[@]}" exec -T db psql -U tableurdb -d tableurdb -tAc "$1"
 }
 # The runs the instance was told of: those that made a backup, the others.
 told() {
@@ -178,7 +178,7 @@ in_files() {
 }
 ask "create table smoke_kept (word text); insert into smoke_kept values ('kept')" >/dev/null
 in_files 'echo kept > /files/smoke-kept'
-"${as_operator[@]}" "$work/anygriddb/scripts/backup.sh" "${options[@]}"
+"${as_operator[@]}" "$work/tableurdb/scripts/backup.sh" "${options[@]}"
 if [[ "$(told)" != "1 0" ]]; then
   echo "The instance was not told, once, of the backup just made: $(told)" >&2
   exit 1
@@ -189,7 +189,7 @@ mkdir "$work/bin"
 printf '#!/bin/sh\nexit 1\n' >"$work/bin/age"
 chmod +x "$work/bin/age"
 if PATH="$work/bin:$PATH" BACKUP_AGE_RECIPIENT=age1smoke \
-  "${as_operator[@]}" "$work/anygriddb/scripts/backup.sh" "${options[@]}"; then
+  "${as_operator[@]}" "$work/tableurdb/scripts/backup.sh" "${options[@]}"; then
   echo "A backup whose files could not be written ended well." >&2
   exit 1
 fi
@@ -218,7 +218,7 @@ cp -R "${backup[0]}" "$damaged"
 dump_size="$(wc -c <"${backup[0]}/database.dump")"
 head -c "$((dump_size / 2))" "${backup[0]}/database.dump" >"$damaged/database.dump"
 (cd "$damaged" && sha256sum database.dump files_data.tar.gz tls_data.tar.gz >SHA256SUMS)
-if "${as_operator[@]}" "$work/anygriddb/scripts/restore.sh" "$damaged" "${options[@]}"; then
+if "${as_operator[@]}" "$work/tableurdb/scripts/restore.sh" "$damaged" "${options[@]}"; then
   echo "A restore from a dump cut in half ended well." >&2
   exit 1
 fi
@@ -230,7 +230,7 @@ curl --fail --silent --show-error --insecure "https://localhost:${port}/ready"
 echo
 ask "drop table smoke_kept" >/dev/null
 in_files 'rm /files/smoke-kept'
-"${as_operator[@]}" "$work/anygriddb/scripts/restore.sh" "${backup[0]}" "${options[@]}"
+"${as_operator[@]}" "$work/tableurdb/scripts/restore.sh" "${backup[0]}" "${options[@]}"
 if [[ "$(ask "select word from smoke_kept")" != kept ]]; then
   echo "The restore did not bring back the rows the backup held." >&2
   exit 1
@@ -269,46 +269,24 @@ cat >>"$work/stack/compose.env" <<EOF
 COMPOSE_PROJECT_NAME=$project
 COMPOSE_FILE=compose.yml:$work/stack/compose.verify.yml:$work/compose.smoke.yml
 EOF
-"${as_operator[@]}" "$work/anygriddb/scripts/restore.sh" "$work/$made"
+"${as_operator[@]}" "$work/tableurdb/scripts/restore.sh" "$work/$made"
 if [[ "$(ask "select word from smoke_kept")" != kept ]] ||
   [[ "$(in_files 'cat /files/smoke-kept' 2>/dev/null)" != kept ]]; then
   echo "The restore did not bring back what the instance's own backup held." >&2
   exit 1
 fi
 
-# A stack that ran PostgreSQL 17 keeps its data in `postgres_data`. This
-# one must stop in front of it and say how to move it, never start on an
-# empty database. Tried on a folder closed as PostgreSQL closes its own:
-# to its account alone.
+# A stack asked to make TableurDB's role under the cluster's own superuser's
+# name stops before anything is created, and says what to choose.
 "${compose[@]}" down --volumes --remove-orphans >/dev/null 2>&1
-docker volume create --label "com.docker.compose.project=$project" \
-  --label com.docker.compose.volume=postgres_data "${project}_postgres_data" >/dev/null
-docker run --rm --network none --volume "${project}_postgres_data:/old" \
-  --entrypoint sh docker.io/library/postgres:18 -c \
-  'echo 17 > /old/PG_VERSION && chown -R postgres:postgres /old && chmod 700 /old'
-if said="$("${compose[@]}" run --rm --no-deps postgres-upgrade-check 2>&1)"; then
-  echo "The stack would start on an empty database in front of PostgreSQL 17 data." >&2
+if said="$("${compose[@]}" run --rm --no-deps -e TABLEURDB_DB_USER=postgres role-check 2>&1)"; then
+  echo "The stack would start with the cluster's superuser as its role." >&2
   exit 1
 fi
-if ! grep -Fq "scripts/upgrade-postgres.sh" <<<"$said"; then
-  echo "The check stopped without saying how to move the data: $said" >&2
+if ! grep -Fq "Choose another name" <<<"$said"; then
+  echo "The check stopped without saying what to choose: $said" >&2
   exit 1
 fi
-# And the script that moves it is let through.
-ANYGRIDDB_PG_UPGRADE=1 "${compose[@]}" run --rm --no-deps postgres-upgrade-check
-# A move that stopped midway left a cluster with part of the data: the stack
-# does not start on it either, and the script is let through again.
-docker run --rm --network none --volume "${project}_postgres_18:/new" \
-  --entrypoint sh docker.io/library/postgres:18 -c \
-  'mkdir -p /new/18/docker && echo 18 > /new/18/docker/PG_VERSION && : > /new/.ag-moving && chown -R postgres:postgres /new && chmod 700 /new/18/docker'
-if said="$("${compose[@]}" run --rm --no-deps postgres-upgrade-check 2>&1)"; then
-  echo "The stack would start on the part of the data a stopped move left." >&2
-  exit 1
-fi
-if ! grep -Fq "stopped midway" <<<"$said"; then
-  echo "The check stopped without saying that the move did: $said" >&2
-  exit 1
-fi
-ANYGRIDDB_PG_UPGRADE=1 "${compose[@]}" run --rm --no-deps postgres-upgrade-check
+"${compose[@]}" run --rm --no-deps role-check
 
 echo "The image started, reached PostgreSQL, and answers."

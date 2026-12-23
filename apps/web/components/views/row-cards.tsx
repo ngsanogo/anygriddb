@@ -1,16 +1,19 @@
-import { MAX_GROUPS } from "@anygriddb/core";
-import { cn } from "@anygriddb/ui";
+import { MAX_GROUPS } from "@tableurdb/core";
+import { cn } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatNumber } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
+import { useKeptPlace } from "../../lib/kept-places";
 import {
   groupLevels,
   hasStarts,
   readPrefix,
   viewItems,
+  lineOfRow,
+  rowFrom,
 } from "../grid/group-layout";
 import { useTable } from "../table/table-context";
 import { CardOpener } from "./card-opener";
@@ -114,6 +117,23 @@ export function RowCards(
     }
     if (moreToRead) ensure(readSoFar.length, readSoFar.length);
   }, [ensure, firstRow, lastRow, moreToRead, readSoFar.length]);
+
+  useKeptPlace({
+    at: props.placeOf,
+    scroller: scrollRef,
+    topLine: () =>
+      rowFrom(
+        items,
+        virtualizer.getVirtualItemForOffset(scrollRef.current?.scrollTop ?? 0)
+          ?.index ?? 0,
+      ),
+    goTo: (row) => {
+      if (row > 0) {
+        virtualizer.scrollToIndex(lineOfRow(items, row), { align: "start" });
+      } else virtualizer.scrollToOffset(0);
+      return true;
+    },
+  });
 
   const limit = formatNumber(MAX_GROUPS, locale);
   const toggle = (key: string) =>

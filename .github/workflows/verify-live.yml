@@ -44,7 +44,7 @@ env:
   VERIFY_FUZZ_SECONDS: ${{ github.event_name == 'pull_request' && '600' || '10800' }}
   VERIFY_ZAP_MINUTES: ${{ github.event_name == 'pull_request' && '10' || '120' }}
   VERIFY_LOAD_SECONDS: ${{ github.event_name == 'pull_request' && '300' || '1800' }}
-  VERIFY_IMAGE: anygriddb:local
+  VERIFY_IMAGE: tableurdb:local
   VERIFY_PROJECT: verify
 
 jobs:
@@ -68,9 +68,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # From 0.32.0 on: the schema began anew there (ADR 0222).
           versions="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 3 \
             --exclude-drafts --exclude-pre-releases --json tagName \
-            --jq '[.[].tagName | ltrimstr("v")] | tostring')"
+            --jq '[.[].tagName | ltrimstr("v")
+              | select((split(".") | map(tonumber)) >= [0, 32, 0])] | tostring')"
           echo "Upgrades from: $versions"
           echo "versions=$versions" >> "$GITHUB_OUTPUT"
 
@@ -92,11 +94,11 @@ jobs:
           context: .
           file: docker/Dockerfile
           build-args: |
-            ANYGRIDDB_VERSION=${{ steps.version.outputs.version }}
-            ANYGRIDDB_COMMIT=${{ github.sha }}
-            ANYGRIDDB_CREATED=${{ steps.version.outputs.created }}
-          tags: anygriddb:local
-          outputs: type=docker,dest=${{ runner.temp }}/anygriddb.tar
+            TABLEURDB_VERSION=${{ steps.version.outputs.version }}
+            TABLEURDB_COMMIT=${{ github.sha }}
+            TABLEURDB_CREATED=${{ steps.version.outputs.created }}
+          tags: tableurdb:local
+          outputs: type=docker,dest=${{ runner.temp }}/tableurdb.tar
           cache-from: type=gha,scope=image
           provenance: false
 
@@ -104,7 +106,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image
-          path: ${{ runner.temp }}/anygriddb.tar
+          path: ${{ runner.temp }}/tableurdb.tar
           retention-days: 1
 
   api-fuzz:
@@ -131,7 +133,7 @@ jobs:
 
       - name: Start it as an operator would
         run: |
-          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          docker load --quiet --input "$RUNNER_TEMP/tableurdb.tar"
           scripts/verify/stack.sh up
 
       - name: Fuzz the public and administration APIs
@@ -170,7 +172,7 @@ jobs:
 
       - name: Start it as an operator would
         run: |
-          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          docker load --quiet --input "$RUNNER_TEMP/tableurdb.tar"
           scripts/verify/stack.sh up
 
       - name: Scan the web app and the APIs
@@ -220,7 +222,7 @@ jobs:
 
       - name: Start it as an operator would
         run: |
-          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          docker load --quiet --input "$RUNNER_TEMP/tableurdb.tar"
           scripts/verify/stack.sh up
 
       - name: Read what it offers over TLS
@@ -253,8 +255,12 @@ jobs:
           path: ${{ runner.temp }}
 
       - name: Start it as an operator would
+        env:
+          # The smallest docs/operations.md names. Free on this machine, the
+          # peak would say what the machine allows, not what it needs.
+          VERIFY_MEMORY: 640m
         run: |
-          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          docker load --quiet --input "$RUNNER_TEMP/tableurdb.tar"
           scripts/verify/stack.sh up
 
       - name: Load it, held to thresholds
@@ -301,8 +307,9 @@ jobs:
         env:
           VERSION: ${{ matrix.version }}
           VERIFY_COMMIT: ${{ github.sha }}
+          VERIFY_REPOSITORY: ${{ github.repository }}
         run: |
-          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          docker load --quiet --input "$RUNNER_TEMP/tableurdb.tar"
           scripts/verify/upgrade.sh "$VERSION"
 
   restore:
@@ -329,7 +336,7 @@ jobs:
 
       - name: Back it up, lose it, and restore it elsewhere
         run: |
-          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          docker load --quiet --input "$RUNNER_TEMP/tableurdb.tar"
           scripts/verify/restore.sh
 
   # The same image on the other engine the guide names (docs/operations.md,
@@ -381,7 +388,7 @@ jobs:
           docker --version
           docker compose version
           test "$(docker info --format '{{.Host.Security.Rootless}}')" = true
-          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          docker load --quiet --input "$RUNNER_TEMP/tableurdb.tar"
           scripts/smoke-image.sh
 
   # The one check that says whether everything passed.
@@ -411,7 +418,7 @@ jobs:
             fi
           done
           # The upgrade may be skipped for one reason: this repository has
-          # published no release yet, so there is none to upgrade from. A
+          # published no release of 0.32.0 or later to upgrade from. A
           # build that failed leaves the list empty, not "[]", and fails
           # above.
           if [ "$UPGRADE" = "skipped" ] && [ "$VERSIONS" = "[]" ]; then

@@ -70,9 +70,9 @@ export const ERRORS = {
   base_creation_restricted: [403, "Base creation restricted to administrators"],
   invitation_domain_not_allowed: [403, "Invitation domain not allowed"],
   instance_maintenance: [503, "Instance under maintenance"],
-  /** AnyGridDB's own database gave no connection: nothing was done. */
+  /** TableurDB's own database gave no connection: nothing was done. */
   database_unreachable: [503, "Database unreachable"],
-  /** AnyGridDB's own database has no room left on its disk: nothing was saved. */
+  /** TableurDB's own database has no room left on its disk: nothing was saved. */
   database_full: [507, "Database full"],
   /** The volume that holds the instance's files has no room left: nothing was saved. */
   instance_storage_full: [507, "File storage full"],
@@ -485,7 +485,7 @@ export const ERRORS = {
   source_tls_unavailable: [BAD, "Source does not offer TLS"],
   source_tls_failed: [BAD, "Source certificate not trusted"],
   source_auth_failed: [BAD, "Source sign-in failed"],
-  /** The server takes no such connection from AnyGridDB: `detail` is the address it saw. */
+  /** The server takes no such connection from TableurDB: `detail` is the address it saw. */
   source_address_refused: [BAD, "Source refuses this address"],
   source_unknown_database: [BAD, "Source database not found"],
   source_admin_account: [BAD, "Source account is an administrator"],
@@ -526,7 +526,7 @@ export const ERRORS = {
   revert_not_exact: [400, "This value cannot be written back exactly"],
   row_changed_elsewhere: [
     409,
-    "Row changed outside AnyGridDB since it was sealed",
+    "Row changed outside TableurDB since it was sealed",
   ],
   source_row_missing: [409, "Row no longer in the source"],
   source_row_busy: [409, "Source row is locked by another write"],
@@ -568,19 +568,19 @@ export const ERRORS = {
   not_comparable: [BAD, "This database cannot compare this field's values"],
   control_plane_sort: [
     BAD,
-    "This field is kept in AnyGridDB: it cannot sort or group a live client table",
+    "This field is kept in TableurDB: it cannot sort or group a live client table",
   ],
   control_plane_filter: [
     BAD,
-    "This field is kept in AnyGridDB: on a live client table it filters only a view, with conditions joined by AND",
+    "This field is kept in TableurDB: on a live client table it filters only a view, with conditions joined by AND",
   ],
   control_plane_formula: [
     BAD,
-    "This field is kept in AnyGridDB: formulas, lookups, and rollups cannot read it",
+    "This field is kept in TableurDB: formulas, lookups, and rollups cannot read it",
   ],
   control_plane_filter_broad: [
     BAD,
-    "This filter on a field kept in AnyGridDB matches more than 1,000 rows: narrow it",
+    "This filter on a field kept in TableurDB matches more than 1,000 rows: narrow it",
   ],
   source_side_in_use: [
     409,

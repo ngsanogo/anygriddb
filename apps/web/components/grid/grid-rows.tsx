@@ -1,5 +1,5 @@
-import { MAX_GROUPS } from "@anygriddb/core";
-import { Checkbox, cn } from "@anygriddb/ui";
+import { MAX_GROUPS } from "@tableurdb/core";
+import { Checkbox, cn } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {
@@ -233,7 +233,7 @@ export function GridDataRow(props: {
   const fixed = row !== undefined && isFixed(row, states);
   // One mark beside the number, the most pressing: a change made
   // elsewhere, then a state that holds the row, then its comments.
-  const mark = row?.ag_drift ? "drift" : fixed ? "fixed" : null;
+  const mark = row?.tableurdb_drift ? "drift" : fixed ? "fixed" : null;
   // Its comments open the row, as the button they stand in place of.
   const commented = row !== undefined && comments > 0 && mark === null;
   return (
@@ -319,11 +319,11 @@ export function GridDataRow(props: {
             {comments}
           </button>
         ) : null}
-        {row && mark === "fixed" && typeof row.ag_status === "string" ? (
+        {row && mark === "fixed" && typeof row.tableurdb_status === "string" ? (
           <span
             role="img"
-            aria-label={rowStateWord(states, row.ag_status, i18n)}
-            title={rowStateWord(states, row.ag_status, i18n)}
+            aria-label={rowStateWord(states, row.tableurdb_status, i18n)}
+            title={rowStateWord(states, row.tableurdb_status, i18n)}
             className="ml-auto inline-flex shrink-0"
           >
             <Lock className="h-3.5 w-3.5" aria-hidden />
@@ -332,8 +332,8 @@ export function GridDataRow(props: {
         {mark === "drift" ? (
           <span
             role="img"
-            aria-label={t`Changed outside AnyGridDB since it was sealed`}
-            title={t`Changed outside AnyGridDB since it was sealed`}
+            aria-label={t`Changed outside TableurDB since it was sealed`}
+            title={t`Changed outside TableurDB since it was sealed`}
             className="ml-auto inline-flex shrink-0"
           >
             <AlertTriangle className="h-3.5 w-3.5 text-danger" aria-hidden />

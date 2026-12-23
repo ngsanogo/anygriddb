@@ -3,8 +3,8 @@
  * on tables, bases, and dashboards. Objects stay visible; they are marked
  * unavailable or as reading a frozen copy.
  */
-import type { Locale } from "@anygriddb/core";
-import { cn, textLink } from "@anygriddb/ui";
+import type { Locale } from "@tableurdb/core";
+import { cn, textLink } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Link } from "@tanstack/react-router";

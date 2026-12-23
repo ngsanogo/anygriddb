@@ -1,4 +1,4 @@
-import { Button, listHeading } from "@anygriddb/ui";
+import { Button, listHeading } from "@tableurdb/ui";
 import {
   Code2,
   FileUp,

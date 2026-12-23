@@ -46,11 +46,3 @@ export function signedHeaders(call: {
     "webhook-signature": `v1,${signature}`,
   };
 }
-
-/**
- * The signature these calls carried before 0.29.0, over the body alone.
- * Deprecated: sent beside the headers above until 1.0.0 (ADR 0207).
- */
-export function formerSignature(secret: string, body: string): string {
-  return createHmac("sha256", secret).update(body).digest("hex");
-}

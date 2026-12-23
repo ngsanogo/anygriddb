@@ -6,7 +6,7 @@
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify from "fastify";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { SESSION_COOKIE, sessionIdentities } from "../auth/session.js";

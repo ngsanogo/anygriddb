@@ -269,7 +269,7 @@ describe("SQL Server's Change Tracking", () => {
       1000,
     );
     expect(changes.text).toBe(
-      `declare @ag_since bigint = cast($5 as bigint); select cast(ct."id" as nvarchar(1000)) as "id", ct.SYS_CHANGE_OPERATION as "op", cast(ct.SYS_CHANGE_VERSION as varchar(20)) as "v", case when ct.SYS_CHANGE_CONTEXT = 0x616e79677269646462 then 1 else 0 end as "own", cast(ct."id" as nvarchar(1000)) as "k0" from changetable(changes "app"."orders", @ag_since) ct where ct.SYS_CHANGE_VERSION <= cast($1 as bigint) and (ct.SYS_CHANGE_VERSION > cast($2 as bigint) or (ct.SYS_CHANGE_VERSION = cast($3 as bigint) and ((ct."id" > cast($4 as int))))) order by ct.SYS_CHANGE_VERSION, ct."id" offset 0 rows fetch next 1000 rows only`,
+      `declare @tableurdb_since bigint = cast($5 as bigint); select cast(ct."id" as nvarchar(1000)) as "id", ct.SYS_CHANGE_OPERATION as "op", cast(ct.SYS_CHANGE_VERSION as varchar(20)) as "v", case when ct.SYS_CHANGE_CONTEXT = 0x7461626c6575726462 then 1 else 0 end as "own", cast(ct."id" as nvarchar(1000)) as "k0" from changetable(changes "app"."orders", @tableurdb_since) ct where ct.SYS_CHANGE_VERSION <= cast($1 as bigint) and (ct.SYS_CHANGE_VERSION > cast($2 as bigint) or (ct.SYS_CHANGE_VERSION = cast($3 as bigint) and ((ct."id" > cast($4 as int))))) order by ct.SYS_CHANGE_VERSION, ct."id" offset 0 rows fetch next 1000 rows only`,
     );
     expect(changes.values).toEqual(["42", "12", "12", "7", "10"]);
   });

@@ -1,4 +1,4 @@
-import type { FilterGroup } from "@anygriddb/core";
+import type { FilterGroup } from "@tableurdb/core";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";

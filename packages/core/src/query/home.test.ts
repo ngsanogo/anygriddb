@@ -17,7 +17,7 @@ import {
 } from "./home";
 
 const BASE = "01a1c9c4-90ed-7f2c-b364-428dbed4bbbc";
-const SCHEMA = "ag01a1c9c490ed7f2cb364428dbe";
+const SCHEMA = "tableurdb_01a1c9c490ed7f2cb364428dbe";
 const TABLE = `t${"a".repeat(26)}`;
 
 describe("a base held in a SQL source", () => {
@@ -117,7 +117,7 @@ describe("the names such a base takes, and nothing around them", () => {
     expect(isHomeDialect("")).toBe(false);
   });
 
-  it("names a table in AnyGridDB's catalog from 32 hexadecimal digits", () => {
+  it("names a table in TableurDB's catalog from 32 hexadecimal digits", () => {
     expect(homePhysicalName(hex(32))).toBe(`h_${hex(32)}`);
     for (const random of [
       hex(31),
@@ -135,7 +135,12 @@ describe("the names such a base takes, and nothing around them", () => {
 
   it("takes a schema, a table and a column only whole: nothing before, nothing after", () => {
     expect(isHomeSchemaName(SCHEMA)).toBe(true);
-    for (const name of [`x${SCHEMA}`, `${SCHEMA}x`, `ag${hex(25)}`]) {
+    for (const name of [
+      `x${SCHEMA}`,
+      `${SCHEMA}x`,
+      `ag${hex(25)}`,
+      `tableurdb_${hex(25)}`,
+    ]) {
       expect(isHomeSchemaName(name), name).toBe(false);
     }
     // SQL Server's drop writes the schema's name inside a text: only the

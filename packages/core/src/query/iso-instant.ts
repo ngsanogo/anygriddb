@@ -1,5 +1,5 @@
 /**
- * AnyGridDB's grammar for text read as an instant (ADR 0005), in
+ * TableurDB's grammar for text read as an instant (ADR 0005), in
  * TypeScript: a date written in a formula is read when the formula
  * compiles, not by SQL on every row. It must agree with the engines'
  * parsers (`textToInstant` in each dialect), which read a field's text.

@@ -3,7 +3,7 @@
  * called `signature` or `drift` keeps its value beside the row's signature.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
@@ -68,8 +68,8 @@ describe("a row's marks beside its fields", () => {
     expect(before.rows[0]).toMatchObject({
       signature: "Ada",
       drift: "north",
-      ag_signature: null,
-      ag_drift: null,
+      tableurdb_signature: null,
+      tableurdb_drift: null,
     });
     await owner.call().rows.setStatus({ tableId, rowId, status: "submitted" });
     await owner.call().rows.setStatus({ tableId, rowId, status: "locked" });
@@ -83,15 +83,15 @@ describe("a row's marks beside its fields", () => {
     const after = await owner.call().rows.read({ tableId, limit: 10 });
     expect(after.rows[0]?.signature).toBe("Ada");
     expect(after.rows[0]?.drift).toBe("north");
-    expect(after.rows[0]?.ag_signature?.meaning).toBe("Approved");
+    expect(after.rows[0]?.tableurdb_signature?.meaning).toBe("Approved");
   });
 
   it("gives no field the name of a mark", async () => {
     const added = await owner.call().catalog.addColumn({
       tableId,
-      label: "ag_signature",
+      label: "tableurdb_signature",
       fieldType: "text",
     });
-    expect(added.name).not.toBe("ag_signature");
+    expect(added.name).not.toBe("tableurdb_signature");
   });
 });

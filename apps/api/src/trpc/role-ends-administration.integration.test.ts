@@ -5,7 +5,7 @@
  * administrator's, giving nothing once it has passed, removed as ended,
  * and on the sign-in trail.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadInstanceFlags } from "../auth/instance-roles.js";
 import { withAudit } from "../data/audit-context.js";

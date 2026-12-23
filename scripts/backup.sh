@@ -8,7 +8,7 @@
 # object store elsewhere is not this stack's to back up: the script says
 # so, and that service's own means keep its bucket.
 #
-#   scripts/backup.sh                       # the stack in docker/, project "anygriddb"
+#   scripts/backup.sh                       # the stack in docker/, project "tableurdb"
 #   scripts/backup.sh -p name -f compose.yml -f compose.s3.yml
 #
 # With no option, the stack is the one `docker compose` runs in docker/:
@@ -68,7 +68,7 @@ report() {
     container="$(docker ps -q --filter "label=com.docker.compose.project=$project" \
       --filter label=com.docker.compose.service=app --filter status=running 2>/dev/null | head -n 1)" || container=""
   fi
-  if [[ -z "$container" ]] || ! docker exec "$container" anygriddb backups record \
+  if [[ -z "$container" ]] || ! docker exec "$container" tableurdb backups record \
     --name "$name" --started "$started" ${flags[@]+"${flags[@]}"} >/dev/null 2>&1; then
     echo "The instance could not be told of this run: Administration will not show it." >&2
   fi
@@ -204,7 +204,7 @@ for volume in "${volumes[@]}"; do
   # shellcheck disable=SC2016 # run in the container, where it expands
   docker run --rm --network none -v "${project}_${volume}:/volume:ro" \
     docker.io/library/postgres:18 sh -c 'tar "$@"; code=$?; [ "$code" -le 1 ] || exit "$code"' tar \
-    -C /volume --exclude='./.ag-restore-*' --warning=no-file-changed -czf - . |
+    -C /volume --exclude='./.tableurdb-restore-*' --warning=no-file-changed -czf - . |
     keep "$out/${volume}.tar.gz"
   archives+=("${volume}.tar.gz$suffix")
 done

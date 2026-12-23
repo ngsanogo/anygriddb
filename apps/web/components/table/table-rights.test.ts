@@ -39,7 +39,7 @@ describe("tableRights", () => {
     permissions,
   });
 
-  it("gives an editor everything on AnyGridDB's own table but its schema", () => {
+  it("gives an editor everything on TableurDB's own table but its schema", () => {
     expect(tableRights({ role: "editor", ...own })).toEqual({
       writable: true,
       canAdd: true,

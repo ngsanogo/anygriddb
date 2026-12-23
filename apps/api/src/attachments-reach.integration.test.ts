@@ -4,8 +4,8 @@
  * nothing of that file, and a file that left its cell is no longer served.
  */
 import { randomBytes } from "node:crypto";
-import { indexName } from "@anygriddb/core";
-import { type Database, runStatement } from "@anygriddb/db";
+import { indexName } from "@tableurdb/core";
+import { type Database, runStatement } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { enrichAttachments, visibleToReader } from "./attachments.js";
 import { loadBindings } from "./auth/access.js";

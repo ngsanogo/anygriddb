@@ -4,7 +4,7 @@
  * recent sign-in where neither can be asked, and never an API token.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "./key-ring.js";
 import type { Env } from "../env.js";

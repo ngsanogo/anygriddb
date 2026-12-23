@@ -8,7 +8,7 @@
  * which says how it went.
  */
 import { randomUUID } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { Task } from "graphile-worker";
 import { z } from "zod";
 import { ERASED_USER_ID } from "../data/erasure.js";

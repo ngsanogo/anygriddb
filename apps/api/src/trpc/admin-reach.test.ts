@@ -7,7 +7,7 @@
  * `FREEZE_WRITE=1` writes the file again.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { INSTANCE_CALLERS, type InstanceCaller } from "@anygriddb/core";
+import { INSTANCE_CALLERS, type InstanceCaller } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { declarationSchema, type Declaration } from "../access/declaration.js";
 import { auditorOpen, partsOpen } from "./admin-procedure.js";

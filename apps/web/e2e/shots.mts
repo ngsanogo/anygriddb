@@ -300,10 +300,10 @@ async function newContext(
   await context.addInitScript(
     ({ theme, locale }) => {
       if (window.origin === "null") return;
-      window.localStorage.setItem("ag_theme", theme);
-      window.localStorage.setItem("ag_locale", locale);
-      window.localStorage.setItem("ag_grid_tips", "hidden");
-      window.localStorage.setItem("ag_product_tour", "done");
+      window.localStorage.setItem("tableurdb_theme", theme);
+      window.localStorage.setItem("tableurdb_locale", locale);
+      window.localStorage.setItem("tableurdb_grid_tips", "hidden");
+      window.localStorage.setItem("tableurdb_product_tour", "done");
     },
     { theme: setting.theme, locale: setting.locale },
   );
@@ -313,7 +313,7 @@ async function newContext(
 function installToken(): string {
   const printed = execFileSync(
     "pnpm", // NOSONAR: a developer's own tool
-    ["--silent", "--filter", "@anygriddb/api", "cli", "install-token"],
+    ["--silent", "--filter", "@tableurdb/api", "cli", "install-token"],
     { cwd: repoRoot, encoding: "utf8", env: process.env },
   );
   return printed.split("\n")[0]?.trim() ?? "";
@@ -406,7 +406,7 @@ function clusterUrl(): URL {
 
 const MAKE_ADMINISTRATOR = `
   with who as (
-    select id, set_config('anygrid.user_id', id::text, true) as said
+    select id, set_config('tableurdb.user_id', id::text, true) as said
     from users where email = $1
   )
   insert into attributions (user_id, scope, instance_role)

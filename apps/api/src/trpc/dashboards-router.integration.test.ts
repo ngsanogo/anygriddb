@@ -3,7 +3,7 @@
  * on a migrated database: what goes and what stays, and who may.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";

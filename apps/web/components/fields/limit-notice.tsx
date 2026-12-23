@@ -1,4 +1,4 @@
-import { notice } from "@anygriddb/ui";
+import { notice } from "@tableurdb/ui";
 import { TriangleAlert } from "lucide-react";
 
 /**

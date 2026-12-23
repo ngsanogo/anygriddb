@@ -7,14 +7,14 @@ const basic = (id: string, secret: string) =>
 describe("clientProof", () => {
   it("reads the client from the form when no header is sent", () => {
     expect(
-      clientProof(undefined, { client_id: "agc_a", client_secret: "ags_b" }),
-    ).toEqual({ clientId: "agc_a", clientSecret: "ags_b", header: false });
+      clientProof(undefined, { client_id: "tdbc_a", client_secret: "tdbs_b" }),
+    ).toEqual({ clientId: "tdbc_a", clientSecret: "tdbs_b", header: false });
   });
 
   it("reads the client from a Basic header, its parts form-encoded", () => {
-    expect(clientProof(basic("agc_a", "ags_b"), {})).toEqual({
-      clientId: "agc_a",
-      clientSecret: "ags_b",
+    expect(clientProof(basic("tdbc_a", "tdbs_b"), {})).toEqual({
+      clientId: "tdbc_a",
+      clientSecret: "tdbs_b",
       header: true,
     });
     expect(clientProof(basic("a%3Ab", "s+p%2B"), {})).toMatchObject({
@@ -24,15 +24,15 @@ describe("clientProof", () => {
   });
 
   it("refuses a secret sent twice, and a header it cannot read", () => {
-    expect(clientProof(basic("agc_a", "ags_b"), { client_secret: "x" })).toBe(
+    expect(clientProof(basic("tdbc_a", "tdbs_b"), { client_secret: "x" })).toBe(
       "twice",
     );
-    expect(clientProof("Bearer ag_token", {})).toBe("unreadable");
+    expect(clientProof("Bearer tableurdb_token", {})).toBe("unreadable");
     expect(clientProof("Basic", {})).toBe("unreadable");
     expect(
       clientProof(`Basic ${Buffer.from("nocolon").toString("base64")}`, {}),
     ).toBe("unreadable");
-    expect(clientProof(basic("agc_a", "100%"), {})).toBe("unreadable");
+    expect(clientProof(basic("tdbc_a", "100%"), {})).toBe("unreadable");
   });
 });
 

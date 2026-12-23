@@ -11,7 +11,7 @@ import { join } from "node:path";
 import cookie from "@fastify/cookie";
 import ExcelJS from "exceljs";
 import multipart from "@fastify/multipart";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "./auth/access.js";
@@ -443,7 +443,7 @@ describe("an export under a search", () => {
         .execute(),
     );
     const { token } = await createApiToken(db, editor, "import");
-    const boundary = "----anygriddb-import";
+    const boundary = "----tableurdb-import";
     const preview = () =>
       app.inject({
         method: "POST",

@@ -1,4 +1,4 @@
-import { Button, listHeading } from "@anygriddb/ui";
+import { Button, listHeading } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

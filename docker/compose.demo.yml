@@ -1,17 +1,17 @@
-# AnyGridDB to try, in one command: compose.yml with nothing to write first.
+# TableurDB to try, in one command: compose.yml with nothing to write first.
 # Its secrets are made at random on a volume of its own, it answers on this
 # machine alone, and it opens on made-up bases. scripts/demo-file.sh puts
-# the two files in one, which each release carries as anygriddb-demo.yml:
+# the two files in one, which each release carries as tableurdb-demo.yml:
 #
-#   docker compose -f anygriddb-demo.yml run --rm -T demo
+#   docker compose -f tableurdb-demo.yml run --rm -T demo
 #
 # Not an installation: no backup is made, and the secrets lie beside what
 # they protect. docs/operations.md says how to install.
 
-name: anygriddb-demo
+name: tableurdb-demo
 
 x-demo-image: &demo-image
-  image: ${ANYGRIDDB_DEMO_IMAGE:?give scripts/demo-file.sh an image}
+  image: ${TABLEURDB_DEMO_IMAGE:?give scripts/demo-file.sh an image}
 
 services:
   # One-shot, first: each secret once, read by the stack's own accounts.
@@ -83,13 +83,13 @@ services:
     environment:
       AUTH_ENCRYPTION_KEY: ""
       AUTH_ENCRYPTION_KEY_FILE: /secrets/auth_encryption_key
-      PUBLIC_URL: https://localhost:${ANYGRIDDB_DEMO_PORT:-3000}
+      PUBLIC_URL: https://localhost:${TABLEURDB_DEMO_PORT:-3000}
     volumes:
       - demo_secrets:/secrets:ro
     ports: !override
-      - "127.0.0.1:${ANYGRIDDB_DEMO_PORT:-3000}:4000"
+      - "127.0.0.1:${TABLEURDB_DEMO_PORT:-3000}:4000"
 
-  # One-shot, once AnyGridDB answers: fills it the first time, and says
+  # One-shot, once TableurDB answers: fills it the first time, and says
   # each time how to sign in.
   demo:
     <<: *demo-image
@@ -103,12 +103,12 @@ services:
       - ALL
     healthcheck:
       disable: true
-    command: ["anygriddb", "demo"]
+    command: ["tableurdb", "demo"]
     environment:
-      DATABASE_URL: postgres://anygriddb_app@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
+      DATABASE_URL: postgres://tableurdb_app@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
       DATABASE_PASSWORD_FILE: /certs/app/db_password
       DEMO_PASSWORD_FILE: /secrets/demo_password
-      PUBLIC_URL: https://localhost:${ANYGRIDDB_DEMO_PORT:-3000}
+      PUBLIC_URL: https://localhost:${TABLEURDB_DEMO_PORT:-3000}
     volumes:
       - service_certs:/certs:ro
       - demo_secrets:/secrets:ro

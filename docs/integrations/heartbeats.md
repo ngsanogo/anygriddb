@@ -21,7 +21,7 @@ well or not.
 
 Paste the ping address, for example
 `https://hc-ping.example.com/11111111-1111-4111-8111-111111111111`.
-AnyGridDB calls it with `GET`. It appends `/start` when the job starts
+TableurDB calls it with `GET`. It appends `/start` when the job starts
 and `/fail` when the job fails. The address itself means success. An
 address made of a ping key and a slug works too, with what follows its
 `?`: `https://hc-ping.example.com/<ping key>/nightly-purge?create=1`. A
@@ -32,7 +32,7 @@ pings the success address once, without waiting for a schedule.
 ## Uptime Kuma
 
 Paste the push address the monitor shows, for example
-`https://kuma.example.com/api/push/secret`. AnyGridDB calls it with
+`https://kuma.example.com/api/push/secret`. TableurDB calls it with
 `status=up` when the job succeeds and `status=down` when it fails, plus a
 short `msg`. A job that starts is not told: the monitor has no state for
 it, and a job that never ends has to go down at the monitor's own
@@ -43,5 +43,5 @@ other parts of that server's API are not used.
 ## A generic address
 
 Give up to three addresses: one for the start, one for success, one
-for failure. AnyGridDB calls the one that matches, with `GET`. Leave
+for failure. TableurDB calls the one that matches, with `GET`. Leave
 out a phase you do not want to signal.

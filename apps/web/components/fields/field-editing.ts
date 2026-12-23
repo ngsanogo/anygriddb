@@ -3,7 +3,7 @@ import {
   prettyJson,
   type FieldType,
   type Locale,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { editableNumber } from "../../lib/cell-reading";
 
 /** A value typed into an input of one line, or of many. */

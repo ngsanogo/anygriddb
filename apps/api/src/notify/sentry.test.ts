@@ -69,7 +69,7 @@ describe("a Sentry-compatible store's address", () => {
     expect(request?.body).not.toContain("publickey");
     expect(sentEvent(request)).toMatchObject({
       event_id: "aabbccddeeff40118233445566778899",
-      release: `anygriddb@${BUILD.version}`,
+      release: `tableurdb@${BUILD.version}`,
     });
   });
 
@@ -236,7 +236,7 @@ describe("a failure told to the store", () => {
     expect(response.status).toBe(200);
     expect(sentEvent(request)).toMatchObject({
       level: "info",
-      logentry: { formatted: "Test sent from AnyGridDB's administration" },
+      logentry: { formatted: "Test sent from TableurDB's administration" },
     });
   });
 });

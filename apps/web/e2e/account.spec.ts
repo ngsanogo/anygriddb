@@ -179,7 +179,7 @@ test("a wrong code of the authenticator is said wrong, and a sign-in left too lo
   expect(await accessibilityViolations(page)).toEqual([]);
 
   // The browser drops the second step's cookie when its time is up.
-  await page.context().clearCookies({ name: "__Host-ag_mfa" });
+  await page.context().clearCookies({ name: "__Host-tableurdb_mfa" });
   await code.fill(nextTotp(secret));
   await page.getByRole("button", { name: "Verify", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText(
@@ -377,6 +377,52 @@ test("a sign-in past its address's rate is told to wait, not to check its connec
   await page.goto("/login?refused=rate_limited");
   await expect(page.getByRole("alert")).toHaveText(limited);
   expect(blocked).toEqual([]);
+});
+
+// A page reads its lists again by itself. That is no sign of its person.
+test("a page left open asks on its own and keeps no session", async ({
+  page,
+}) => {
+  const { email } = await signUpWithTable(page, "Lena Left");
+  const { pathname } = new URL(page.url());
+  const tableId = /\/t\/([0-9a-f-]{36})/.exec(pathname)?.[1] ?? "";
+  await page.clock.install();
+  await page.goto(pathname);
+  await expect(page.getByRole("grid")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+
+  const control = new pg.Client({ connectionString: clusterUrl() });
+  await control.connect();
+  const OWN = "user_id = (select id from users where email = $1)";
+  const kept = async () =>
+    (
+      await control.query<{ kept: boolean }>(
+        `select expires_at > now() + interval '5 minutes' as kept from sessions where ${OWN}`,
+        [email],
+      )
+    ).rows.map((row) => row.kept);
+  try {
+    await page.clock.fastForward(120_000);
+    await control.query(
+      `update sessions set expires_at = now() + interval '1 minute' where ${OWN}`,
+      [email],
+    );
+    const reread = page.waitForResponse(/\/trpc\/[^?]*rows\.read/);
+    const added = await page.request.post("/trpc/rows.insertMany", {
+      headers: { "x-tableurdb-unattended": "1" },
+      data: { tableId, rows: [{ name: "From elsewhere" }] },
+    });
+    expect(added.ok()).toBe(true);
+    expect((await reread).ok()).toBe(true);
+    await expect(page.getByText("From elsewhere")).toBeVisible();
+    expect(await kept()).toEqual([false]);
+
+    // Someone is back.
+    await page.mouse.move(400, 300);
+    await expect.poll(kept).toEqual([true]);
+  } finally {
+    await control.end();
+  }
 });
 
 // A page asks nothing of the server while someone writes, and a session

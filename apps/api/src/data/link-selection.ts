@@ -13,8 +13,8 @@ import {
   MAX_READ_LIMIT,
   normalizeViewConfig,
   type LinkSelection,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { readTransaction } from "./rows.js";
 import {
   assertStoredFilter,

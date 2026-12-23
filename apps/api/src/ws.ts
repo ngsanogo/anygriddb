@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { JOB_KINDS, JOB_STATUSES, ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { JOB_KINDS, JOB_STATUSES, ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { WebSocket } from "@fastify/websocket";
 import { z } from "zod";
 import { type Declaration, runDeclared } from "./access/declaration.js";

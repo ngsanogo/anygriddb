@@ -3,8 +3,8 @@ import {
   limitOf,
   ROLLUP_FNS,
   rollupFitsTarget,
-} from "@anygriddb/core";
-import { Checkbox, Label, Select } from "@anygriddb/ui";
+} from "@tableurdb/core";
+import { Checkbox, Label, Select } from "@tableurdb/ui";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";

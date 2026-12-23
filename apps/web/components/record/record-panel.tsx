@@ -1,4 +1,4 @@
-import { cellText, rowError, rowHidden, ownValue } from "@anygriddb/core";
+import { cellText, rowError, rowHidden, ownValue } from "@tableurdb/core";
 import {
   Avatar,
   Button,
@@ -13,7 +13,7 @@ import {
   Sheet,
   SkeletonText,
   Tooltip,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import {
   useInfiniteQuery,
   useQuery,
@@ -91,13 +91,13 @@ import { tableAddress } from "../../lib/table-address";
 
 const SKIP = new Set([
   "id",
-  "ag_status",
-  "ag_seq",
-  "ag_position",
-  "ag_created_at",
-  "ag_updated_at",
-  "ag_created_by",
-  "ag_updated_by",
+  "tableurdb_status",
+  "tableurdb_seq",
+  "tableurdb_position",
+  "tableurdb_created_at",
+  "tableurdb_updated_at",
+  "tableurdb_created_by",
+  "tableurdb_updated_by",
 ]);
 
 function FieldRow({
@@ -595,7 +595,7 @@ const ACTION_LABELS: Record<string, MessageDescriptor> = {
   lock: msg`locked`,
   unlock: msg`unlocked`,
   sign: msg`signed`,
-  changed: msg`found a change made outside AnyGridDB`,
+  changed: msg`found a change made outside TableurDB`,
   restored: msg`found the sealed values back`,
   resealed: msg`renewed the seal after an update, the values unchanged`,
   remapped: msg`moved the row to another state when the table's circuit changed`,
@@ -603,7 +603,7 @@ const ACTION_LABELS: Record<string, MessageDescriptor> = {
 
 const MOVED = msg`moved the row`;
 
-/** One change of a row's history, of AnyGridDB's own row or of a client's. */
+/** One change of a row's history, of TableurDB's own row or of a client's. */
 type HistoryEvent = RouterOutputs["rows"]["audit"]["events"][number];
 
 function History({ row }: { row: RowItem }) {
@@ -713,7 +713,7 @@ function History({ row }: { row: RowItem }) {
         ].filter(
           (key) =>
             !SKIP.has(key) &&
-            !key.startsWith("ag_tmp_") &&
+            !key.startsWith("tableurdb_tmp_") &&
             JSON.stringify(ownValue(before, key) ?? null) !==
               JSON.stringify(ownValue(after, key) ?? null),
         );
@@ -721,8 +721,8 @@ function History({ row }: { row: RowItem }) {
         const moved =
           event.action === "update" &&
           changed.length === 0 &&
-          JSON.stringify(before.ag_position ?? null) !==
-            JSON.stringify(after.ag_position ?? null);
+          JSON.stringify(before.tableurdb_position ?? null) !==
+            JSON.stringify(after.tableurdb_position ?? null);
         const eventId =
           "id" in event && typeof event.id === "string" ? event.id : null;
         // A change of one field that can be put back alone offers that,
@@ -734,13 +734,13 @@ function History({ row }: { row: RowItem }) {
           !(changed.length === 1 && puttable(changed[0] ?? ""));
         return (
           <li key={index} className="flex gap-2 text-sm">
-            <Avatar name={event.displayName ?? "AnyGridDB"} />
+            <Avatar name={event.displayName ?? "TableurDB"} />
             <div className="min-w-0 flex-1">
               <p className="text-xs">
                 <span className="font-medium">
                   {event.actingName
-                    ? t`${event.displayName ?? "AnyGridDB"}, acting as ${event.actingName}`
-                    : (event.displayName ?? "AnyGridDB")}
+                    ? t`${event.displayName ?? "TableurDB"}, acting as ${event.actingName}`
+                    : (event.displayName ?? "TableurDB")}
                 </span>{" "}
                 {t(
                   moved
@@ -961,9 +961,9 @@ export function RecordPanel({
     >
       <header className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border pr-2 pl-4">
         <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-          {row.ag_seq === null || row.ag_seq === undefined
+          {row.tableurdb_seq === null || row.tableurdb_seq === undefined
             ? row.id
-            : t`Row ${{ number: cellText(row.ag_seq) }}`}
+            : t`Row ${{ number: cellText(row.tableurdb_seq) }}`}
         </p>
         <Button
           size="icon"
@@ -1161,7 +1161,7 @@ export function RecordPanel({
             >
               {table.table.external ? (
                 <p className="mb-3 text-xs text-muted-foreground">
-                  {t`Only changes made in AnyGridDB show here: those of other applications stay in the client's database.`}
+                  {t`Only changes made in TableurDB show here: those of other applications stay in the client's database.`}
                 </p>
               ) : null}
               <History row={row} />
@@ -1174,9 +1174,9 @@ export function RecordPanel({
             <div data-print-root className="bg-white p-6 text-black">
               <p className="text-xs">
                 {table.table.name},{" "}
-                {row.ag_seq === null || row.ag_seq === undefined
+                {row.tableurdb_seq === null || row.tableurdb_seq === undefined
                   ? row.id
-                  : t`Row ${{ number: cellText(row.ag_seq) }}`}
+                  : t`Row ${{ number: cellText(row.tableurdb_seq) }}`}
               </p>
               <h1 className="mb-4 text-title font-semibold">
                 {title || t`Untitled`}

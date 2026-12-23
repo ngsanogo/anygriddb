@@ -17,7 +17,7 @@ const recipient =
 describe("the backup service's environment", () => {
   it("gives pg_dump the database and the role by its environment alone", () => {
     const { command, args, env } = dumpCommand(
-      "postgres://anygriddb_app:secret@db:5433/my%20grid?sslmode=verify-full&sslrootcert=/certs/ca.crt",
+      "postgres://tableurdb_app:secret@db:5433/my%20grid?sslmode=verify-full&sslrootcert=/certs/ca.crt",
       "its own",
     );
     expect(command).toBe("pg_dump");
@@ -26,7 +26,7 @@ describe("the backup service's environment", () => {
       PGHOST: "db",
       PGPORT: "5433",
       PGDATABASE: "my grid",
-      PGUSER: "anygriddb_backup",
+      PGUSER: "tableurdb_backup",
       PGPASSWORD: "its own",
       PGSSLMODE: "verify-full",
       PGSSLROOTCERT: "/certs/ca.crt",
@@ -73,7 +73,7 @@ describe("the backup service's environment", () => {
   });
 
   it("dates a file when it was heard, and says once that it cannot", async () => {
-    const folder = await mkdtemp(join(tmpdir(), "anygriddb-heard-"));
+    const folder = await mkdtemp(join(tmpdir(), "tableurdb-heard-"));
     onTestFinished(() => rm(folder, { recursive: true }));
     const said: string[] = [];
     const say = (message: string) => {

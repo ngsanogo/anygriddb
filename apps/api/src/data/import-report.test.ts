@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { ImportReport, type Refusal } from "./import-report.js";
 

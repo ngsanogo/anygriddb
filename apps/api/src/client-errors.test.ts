@@ -34,10 +34,10 @@ async function server() {
 
 async function counted(kind: string): Promise<number> {
   const text = await registry.getSingleMetricAsString(
-    "anygriddb_client_errors_total",
+    "tableurdb_client_errors_total",
   );
   const found = new RegExp(
-    `anygriddb_client_errors_total\\{kind="${kind}"\\} (\\d+)`,
+    `tableurdb_client_errors_total\\{kind="${kind}"\\} (\\d+)`,
   ).exec(text);
   return Number(found?.[1] ?? 0);
 }

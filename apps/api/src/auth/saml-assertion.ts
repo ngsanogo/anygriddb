@@ -4,7 +4,7 @@
  * themselves. Every function reads the assertion the library verified,
  * never the text the browser posted.
  */
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 
 const BEARER = "urn:oasis:names:tc:SAML:2.0:cm:bearer";
 const ONE_FACTOR_CLASSES = new Set([

@@ -9,8 +9,8 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CellValue } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { type CellValue } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { storeAttachment } from "../attachments.js";
 import { loadBindings } from "../auth/access.js";
@@ -99,7 +99,7 @@ describe("frozen page values per writable type (native)", () => {
       })
     ).id;
     const files = new DiskStore(
-      await mkdtemp(join(tmpdir(), "anygriddb-ft-freeze-")),
+      await mkdtemp(join(tmpdir(), "tableurdb-ft-freeze-")),
     );
     fileKey = (
       await storeAttachment(database, files, {

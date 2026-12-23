@@ -4,7 +4,7 @@
  * is refused, never said done and then confirmed by reading the row as it
  * stayed.
  */
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRows, deleteRows, updateRows } from "../services/rows.js";
 import {

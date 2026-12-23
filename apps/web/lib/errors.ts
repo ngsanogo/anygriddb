@@ -3,7 +3,7 @@
  * and, sometimes, a detail such as a field name; this file holds the
  * message of every code. The English text of a failure is never read.
  */
-import { ERRORS, isErrorCode, type ErrorCode } from "@anygriddb/core";
+import { ERRORS, isErrorCode, type ErrorCode } from "@tableurdb/core";
 import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { useLingui } from "@lingui/react";
@@ -51,7 +51,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   sso_account: msg`This account signs in through your organization's sign-in: it has no password here`,
   token_lifetime_too_long: msg`Too long for this instance. Most days allowed`,
   api_tokens_restricted: msg`On this instance, only administrators create API tokens`,
-  install_token_required: msg`The first account needs the install token: whoever runs this instance asks for it with the command anygriddb install-token`,
+  install_token_required: msg`The first account needs the install token: whoever runs this instance asks for it with the command tableurdb install-token`,
   install_token_invalid: msg`This install token is wrong, was used already, or is more than an hour old`,
   token_cannot_delete: msg`This API token may not delete rows`,
   base_creation_restricted: msg`On this instance, only administrators create bases`,
@@ -74,7 +74,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   account_out_of_reach: msg`This account holds a role of Administration: only an administrator can do this`,
   administrator_address: msg`On this instance, whoever has this address is an administrator: only an administrator can give it to an account`,
   invalid_invitation: msg`This invitation does not exist or has expired`,
-  invalid_origin: msg`Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Open AnyGridDB at that address, or use a TOTP app.`,
+  invalid_origin: msg`Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Open TableurDB at that address, or use a TOTP app.`,
   invalid_totp_secret: msg`Invalid TOTP secret`,
   admin_token_scope: msg`This token does not have the scope the request asks for`,
   admin_token_setting: msg`This setting is changed in Administration, not with a token`,
@@ -333,9 +333,9 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   source_tls_unavailable: msg`The source does not offer TLS: enable it on the server`,
   source_tls_failed: msg`The source's certificate is not trusted, or does not name this host: paste its certificate authority or its certificate, and use a host it names`,
   source_auth_failed: msg`Sign-in refused: check the account and the password`,
-  source_address_refused: msg`The server does not let AnyGridDB in: allow this account there, on this database, from AnyGridDB's address`,
+  source_address_refused: msg`The server does not let TableurDB in: allow this account there, on this database, from TableurDB's address`,
   source_unknown_database: msg`Database not found on the source`,
-  source_admin_account: msg`This account is an administrator: create an account dedicated to AnyGridDB`,
+  source_admin_account: msg`This account is an administrator: create an account dedicated to TableurDB`,
 
   source_in_use: msg`Tables of this source are in a base, or in its trash: delete them first`,
   source_password_required: msg`Type the password again: a saved password goes only to the address, the engine and the encryption it was given for`,
@@ -359,7 +359,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   revert_unavailable: msg`This cannot be put back`,
   revert_file_gone: msg`A file from that version is no longer stored`,
   revert_not_exact: msg`This value holds more digits than a field can be given back: it was left as it is`,
-  row_changed_elsewhere: msg`This row was changed outside AnyGridDB since it was sealed: take it back out of this state, check it, then seal it again`,
+  row_changed_elsewhere: msg`This row was changed outside TableurDB since it was sealed: take it back out of this state, check it, then seal it again`,
   source_row_missing: msg`This row no longer exists in the client's database`,
   source_row_busy: msg`Another application is changing this row: try again in a moment`,
   source_row_key_unknown: msg`The client's database does not give the new row's key: fill it in`,
@@ -375,19 +375,19 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   source_value_invalid: msg`This value does not fit the client's database column`,
   source_write_denied: msg`The source's account may not make this change: its administrator can grant it`,
   source_write_refused: msg`The client's database refused the change`,
-  external_table_schema: msg`AnyGridDB does not change a client's table: this field cannot be added or changed there`,
+  external_table_schema: msg`TableurDB does not change a client's table: this field cannot be added or changed there`,
   source_watch_column: msg`This column does not tell when a row changes: choose a date and time set on every change, or a rowversion`,
   source_watch_unavailable: msg`Change Tracking is off on this table, or the account lacks VIEW CHANGE TRACKING`,
   source_number_overflow: msg`This figure is too large for the client's database to compute`,
   source_text_too_long: msg`This text is too long for the client's database to compute`,
   not_comparable: msg`This field holds long text its database cannot sort, group, or compare`,
-  control_plane_sort: msg`This field is kept in AnyGridDB: it cannot sort or group a live client table`,
-  control_plane_filter: msg`This field is kept in AnyGridDB: on a live client table it filters only a view, with conditions joined by AND`,
-  control_plane_formula: msg`This field is kept in AnyGridDB: formulas, lookups, and rollups cannot read it`,
-  control_plane_filter_broad: msg`This filter on a field kept in AnyGridDB matches more than 1,000 rows: narrow it`,
+  control_plane_sort: msg`This field is kept in TableurDB: it cannot sort or group a live client table`,
+  control_plane_filter: msg`This field is kept in TableurDB: on a live client table it filters only a view, with conditions joined by AND`,
+  control_plane_formula: msg`This field is kept in TableurDB: formulas, lookups, and rollups cannot read it`,
+  control_plane_filter_broad: msg`This filter on a field kept in TableurDB matches more than 1,000 rows: narrow it`,
   source_side_in_use: msg`Fields are kept in this side schema: it cannot change while they exist`,
-  source_side_missing: msg`The schema kept for AnyGridDB does not exist in the client's database: its administrator must create it`,
-  source_side_denied: msg`The source's account may not create tables in the schema kept for AnyGridDB: its administrator must allow it`,
+  source_side_missing: msg`The schema kept for TableurDB does not exist in the client's database: its administrator must create it`,
+  source_side_denied: msg`The source's account may not create tables in the schema kept for TableurDB: its administrator must allow it`,
   source_changes_expired: msg`SQL Server no longer kept the changes: the table was read again in full`,
   source_watch_future: msg`Rows are dated ahead of the source's clock: each is told once, and later changes still show`,
 

@@ -3,7 +3,7 @@
  * `node-oracledb` only, no Instant Client in the image, under Apache-2.0
  * (elected from the driver's Apache-2.0 OR UPL-1.0).
  */
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import oracledb, { type Connection } from "oracledb";
 import { issueClient, type Issued } from "../tls/certificate.js";
 import { helloFailure } from "../outbound/source-hello.js";
@@ -43,7 +43,7 @@ const SESSION = [
 export type OracleRow = Record<string, unknown>;
 
 // NUMBER and CLOB as text: a read packs each row as JSON in a CLOB
-// (`ag_row`), and exact decimals stay strings (ADR 0023).
+// (`tableurdb_row`), and exact decimals stay strings (ADR 0023).
 oracledb.fetchAsString = [oracledb.NUMBER, oracledb.CLOB];
 
 /**
@@ -90,7 +90,7 @@ let identity: Issued | undefined;
  * does not ask for it, and the operator's authority (ADR 0026).
  */
 function wallet(authority: string): string {
-  identity ??= issueClient({ commonName: "AnyGridDB" });
+  identity ??= issueClient({ commonName: "TableurDB" });
   return `${identity.cert}${identity.key}${authority.trim()}\n`;
 }
 

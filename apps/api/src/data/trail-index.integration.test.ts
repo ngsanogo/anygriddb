@@ -4,7 +4,7 @@
  * once missing, again once a build that stopped left one unusable, and by
  * one instance of several.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -107,7 +107,7 @@ describe("the trails' indexes", () => {
     await other.connect();
     try {
       await other.query("select pg_advisory_lock(hashtext($1))", [
-        "anygriddb.trail_index",
+        "tableurdb.trail_index",
       ]);
       expect(await build()).toEqual([]);
       expect(await trailsIndexed(db)).toBe(false);

@@ -1,4 +1,4 @@
-import { toDecimalString, trimEndRun } from "@anygriddb/core";
+import { toDecimalString, trimEndRun } from "@tableurdb/core";
 
 type SelectionSummary = {
   /** Cells the range covers among the loaded rows. */

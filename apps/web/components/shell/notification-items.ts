@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { getLocalTimeZone } from "@anygriddb/ui";
+import { getLocalTimeZone } from "@tableurdb/ui";
 import {
   AlertTriangle,
   AtSign,
@@ -114,7 +114,7 @@ export function useDescribeNotification() {
       case "webhook_disabled":
         return t`Webhook ${{ name: item.data?.name ?? "" }} on ${table} was turned off after repeated failures`;
       case "row_changed":
-        return t`Locked row ${{ row: item.data?.row ?? item.rowId ?? "—" }} of ${table} changed outside AnyGridDB`;
+        return t`Locked row ${{ row: item.data?.row ?? item.rowId ?? "—" }} of ${table} changed outside TableurDB`;
       case "account_locked":
         return item.data?.many
           ? t`Many accounts locked within an hour: see the sign-in trail`

@@ -13,7 +13,7 @@ import {
   linkColumnConfig,
   readerColumnConfig,
   selectOptionNames,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   columnConfig,
   lookupCatalog,
@@ -101,7 +101,7 @@ export function publicColumns(
       required: column.required,
       /**
        * `read` when a field rule lets the reader see but not change it, or
-       * when a client's column takes no writes: a type AnyGridDB cannot
+       * when a client's column takes no writes: a type TableurDB cannot
        * write back exactly, or a right the source's account lacks.
        */
       access:
@@ -115,7 +115,7 @@ export function publicColumns(
           (!column.externalWritable || !tableRow?.externalUpdate))
           ? ("read" as const)
           : ("write" as const),
-      /** A field AnyGridDB added to a client's table (ADR 0032). */
+      /** A field TableurDB added to a client's table (ADR 0032). */
       side: column.externalSide,
       /**
        * Enrichment without a side schema: values in the control plane

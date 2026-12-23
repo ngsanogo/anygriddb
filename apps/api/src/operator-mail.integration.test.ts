@@ -6,7 +6,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { TaskList } from "graphile-worker";
 import { keyRing } from "./auth/key-ring.js";
 import { runJobs } from "./queue/run-once.test-helpers.js";
@@ -114,7 +114,7 @@ describe("operator mail", () => {
       db,
       bus,
       env,
-      files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-opmail-"))),
+      files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-opmail-"))),
       log: () => undefined,
     });
     tasks = Object.assign(
@@ -194,7 +194,7 @@ describe("operator mail", () => {
     const mail = await smtp.next(`active-${suffix}@example.org`);
     const text = mailText(mail);
     expect(text).toMatch(/We pause at midnight/);
-    expect(text).toMatch(/administrator of your AnyGridDB instance/i);
+    expect(text).toMatch(/administrator of your TableurDB instance/i);
     expect(mail.data).toMatch(/Subject: Maintenance window/i);
   });
 

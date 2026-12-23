@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import { readSettings } from "../settings.js";

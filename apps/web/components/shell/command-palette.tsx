@@ -6,7 +6,7 @@ import {
   Dialog,
   DialogContent,
   Kbd,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import {
   Database,
   Keyboard,
@@ -34,7 +34,7 @@ import {
 } from "./shortcut-list";
 import { openShortcuts } from "./shortcuts-dialog";
 
-const OPEN_EVENT = "ag:command-palette";
+const OPEN_EVENT = "tdb:command-palette";
 
 export function openCommandPalette(): void {
   window.dispatchEvent(new Event(OPEN_EVENT));

@@ -6,7 +6,7 @@ import {
   PopoverTrigger,
   Spinner,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import {

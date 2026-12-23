@@ -2,7 +2,7 @@
 export const SIDEBAR_WIDTH_DEFAULT = 240;
 export const SIDEBAR_WIDTH_MIN = 180;
 export const SIDEBAR_WIDTH_MAX = 480;
-const STORAGE_KEY = "ag_sidebar_width";
+const STORAGE_KEY = "tableurdb_sidebar_width";
 
 export function clampSidebarWidth(width: number): number {
   if (!Number.isFinite(width)) return SIDEBAR_WIDTH_DEFAULT;

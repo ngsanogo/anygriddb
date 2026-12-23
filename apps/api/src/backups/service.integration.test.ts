@@ -8,8 +8,8 @@ import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { backupName } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { backupName } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { listBackups } from "../alerts.js";
@@ -55,7 +55,7 @@ describe("the backup service", () => {
   });
 
   beforeEach(async () => {
-    const root = await mkdtemp(join(tmpdir(), "anygriddb-service-"));
+    const root = await mkdtemp(join(tmpdir(), "tableurdb-service-"));
     roots.push(root);
     folder = join(root, "backups");
     sources = join(root, "source");

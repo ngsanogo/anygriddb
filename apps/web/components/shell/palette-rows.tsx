@@ -4,7 +4,7 @@ import {
   CommandList,
   CommandStatus,
   useCommandSearch,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";

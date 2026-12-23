@@ -1,4 +1,4 @@
-import { cn, textLink } from "@anygriddb/ui";
+import { cn, textLink } from "@tableurdb/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Check,
@@ -153,7 +153,7 @@ export function WelcomePage() {
               {t`Where do you want to start?`}
             </h1>
             <p className="mt-3 max-w-prose text-muted-foreground">
-              {t`AnyGridDB works on real SQL tables: the ones it keeps for you in PostgreSQL, and the ones of a database an administrator connected.`}
+              {t`TableurDB works on real SQL tables: the ones it keeps for you in PostgreSQL, and the ones of a database an administrator connected.`}
             </p>
             <div className="mt-8 border-t border-rule">
               {!user.canCreateBases ? (

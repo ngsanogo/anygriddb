@@ -3,8 +3,8 @@
  * from PUBLIC_URL; the IdP certificate is PEM text (not a sealed secret).
  */
 import { X509Certificate } from "node:crypto";
-import { AppError, trimEndRun } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, trimEndRun } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import {

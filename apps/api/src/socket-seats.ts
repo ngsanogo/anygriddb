@@ -8,7 +8,7 @@
  * them are no longer counted, then removed.
  */
 import { randomUUID } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 
 /** How often a process renews its rows. */

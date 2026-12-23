@@ -11,8 +11,8 @@
  * allowed private networks.
  */
 import { isIP, type LookupFunction } from "node:net";
-import { AppError, ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import type { Env, SyslogCollector } from "../env.js";
@@ -45,7 +45,7 @@ export function formatSyslogLine(
   payload: CollectorPayload,
   host: string,
 ): string {
-  const body = JSON.stringify({ source: "anygriddb", ...payload });
+  const body = JSON.stringify({ source: "tableurdb", ...payload });
   return syslogLine("auth", payload.occurredAt, body, host);
 }
 
@@ -58,7 +58,7 @@ function syslogLine(
 ): string {
   // A header field holds no space: a host name never should, but is given.
   const name = host.replace(/[^\x21-\x7e]/g, "_").slice(0, 255) || "-";
-  return `<133>1 ${at} ${name} anygriddb - ${messageId} - ${body}`;
+  return `<133>1 ${at} ${name} tableurdb - ${messageId} - ${body}`;
 }
 
 /** A batch of the change trail as one syslog line (ADR 0120). */

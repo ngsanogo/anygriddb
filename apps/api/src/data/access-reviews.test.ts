@@ -2,7 +2,7 @@
  * Who may answer a line of a review as one who manages a base's members
  * (ADR 0150, 3), and what a line gave: without a database.
  */
-import type { Binding } from "@anygriddb/core";
+import type { Binding } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { lineGiven, mayAnswerAsManager } from "./access-reviews.js";
 

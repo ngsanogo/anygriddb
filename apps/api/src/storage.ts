@@ -4,7 +4,7 @@
  * bytes live is the file store's business (`files/`).
  */
 import { randomUUID } from "node:crypto";
-import { AppError, ATTACHMENT_TYPES } from "@anygriddb/core";
+import { AppError, ATTACHMENT_TYPES } from "@tableurdb/core";
 export function sniffContentType(bytes: Buffer, stored?: string): string {
   if (
     bytes.length >= 8 &&

@@ -1,5 +1,5 @@
-import type { ActivityEvent } from "@anygriddb/core";
-import { Avatar, Button, Loading, SkeletonRows, textLink } from "@anygriddb/ui";
+import type { ActivityEvent } from "@tableurdb/core";
+import { Avatar, Button, Loading, SkeletonRows, textLink } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";

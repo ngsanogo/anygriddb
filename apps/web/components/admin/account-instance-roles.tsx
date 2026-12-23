@@ -1,5 +1,5 @@
-import { partHeading } from "@anygriddb/ui";
-import type { InstanceCaller } from "@anygriddb/core";
+import { partHeading } from "@tableurdb/ui";
+import type { InstanceCaller } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 import { trpc } from "../../lib/trpc";
 import { RoleEnd, RoleEndText } from "../settings/role-end";

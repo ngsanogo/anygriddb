@@ -4,7 +4,7 @@
  * it drops moved on the trail, and a sealed row that no change frees.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Database, Tx } from "@anygriddb/db";
+import type { Database, Tx } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
@@ -20,7 +20,7 @@ import {
   signUpProved,
   type TestBrowser,
 } from "../trpc/caller.test-helpers.js";
-import { type CircuitDefinition, definitionOf } from "@anygriddb/core";
+import { type CircuitDefinition, definitionOf } from "@tableurdb/core";
 
 /**
  * Saves a shipped template's circuit on a table, as the editor does when
@@ -131,7 +131,7 @@ describe("a table's status circuit", () => {
       .where("id", "=", tableId)
       .executeTakeFirstOrThrow();
     const { rows } = await sql<{ status: string }>`
-      select "ag_status" as status from ${sql.table(table.physicalName)}
+      select "tableurdb_status" as status from ${sql.table(table.physicalName)}
        where id = ${rowId}
     `.execute(db);
     return rows[0]?.status;
@@ -331,7 +331,7 @@ describe("a table's status circuit", () => {
       { userId: await ownerId(), tableId, action: "approve" },
       (tx) =>
         sql`
-        update ${sql.table(physicalName)} set "ag_status" = 'approved'
+        update ${sql.table(physicalName)} set "tableurdb_status" = 'approved'
          where id = ${rowId}
       `.execute(tx),
     );

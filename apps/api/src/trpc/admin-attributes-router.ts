@@ -3,7 +3,7 @@
  * (ADR 0142). Whoever gives access manages both: a value changes what its
  * holder reaches.
  */
-import { AppError, attributeKeySchema } from "@anygriddb/core";
+import { AppError, attributeKeySchema } from "@tableurdb/core";
 import { z } from "zod";
 import {
   accountAttributes,

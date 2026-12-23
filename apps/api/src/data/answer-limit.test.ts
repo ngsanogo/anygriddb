@@ -8,7 +8,7 @@ import {
   readWithin,
   runStatement,
   statementsWithin,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   postgresStandIn,

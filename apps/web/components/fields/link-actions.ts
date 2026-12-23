@@ -1,4 +1,4 @@
-import { coerceCellValue } from "@anygriddb/core";
+import { coerceCellValue } from "@tableurdb/core";
 import type { Reading } from "../../lib/cell-reading";
 import { grants, type CatalogColumn, type CatalogTable } from "../../lib/types";
 import type { CellValue } from "../table/table-context";

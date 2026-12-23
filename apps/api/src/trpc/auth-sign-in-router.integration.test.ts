@@ -5,11 +5,13 @@
  * begun, and the passkeys an account lists and takes off.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import { UNATTENDED_HEADER } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MFA_ATTEMPT_LIMIT } from "../auth/challenge.js";
 import { encryptSecret } from "../auth/crypto.js";
 import { keyRing } from "../auth/key-ring.js";
+import { hashSessionToken, SESSION_COOKIE } from "../auth/session.js";
 import { createApiToken } from "../auth/tokens.js";
 import type { Env } from "../env.js";
 import { createTestDatabase } from "../test-database.js";
@@ -75,6 +77,38 @@ describe("signing in, and an account's passkeys", () => {
 
   afterAll(async () => {
     await close?.();
+  });
+
+  it("keeps a session for the calls of whoever is at the page, not for the page's own", async () => {
+    const page = browser();
+    await signUpProved(page, db, account("left"));
+    const session = () =>
+      db
+        .selectFrom("sessions")
+        .select("expiresAt")
+        .where(
+          "tokenHash",
+          "=",
+          hashSessionToken(page.jar[SESSION_COOKIE] ?? ""),
+        )
+        .executeTakeFirstOrThrow();
+    const nearEnd = new Date(Date.now() + 60_000);
+    await db
+      .updateTable("sessions")
+      .set({ expiresAt: nearEnd })
+      .where("tokenHash", "=", hashSessionToken(page.jar[SESSION_COOKIE] ?? ""))
+      .execute();
+
+    // Answered as any other call, by both ways a session is renewed.
+    const alone = page.call({ [UNATTENDED_HEADER]: "1" });
+    expect((await alone.session.current())?.email).toBe(account("left").email);
+    await alone.auth.webauthn.list();
+    expect((await session()).expiresAt).toEqual(nearEnd);
+
+    await page.call().session.current();
+    expect((await session()).expiresAt.getTime()).toBeGreaterThan(
+      nearEnd.getTime(),
+    );
   });
 
   it("says which single sign-on the instance offers, to someone not signed in, and nothing of it", async () => {

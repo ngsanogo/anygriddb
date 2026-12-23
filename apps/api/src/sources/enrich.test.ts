@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { alreadyThere, sideError } from "./enrich.js";
 
@@ -16,7 +16,7 @@ describe("side tables on Oracle", () => {
 
   it("say what the administrator must grant", () => {
     const code = (error: unknown) => {
-      const said = sideError(error, "ANYGRIDDB");
+      const said = sideError(error, "TABLEURDB");
       return said instanceof AppError ? said.code : undefined;
     };
     expect(code(ora(1918))).toBe("source_side_missing");

@@ -1,6 +1,6 @@
-import type { PersonChannel, PersonEvent } from "@anygriddb/core";
-import { PERSON_CHANNELS } from "@anygriddb/core";
-import { Checkbox, Loading, SkeletonRows, TableScroll } from "@anygriddb/ui";
+import type { PersonChannel, PersonEvent } from "@tableurdb/core";
+import { PERSON_CHANNELS } from "@tableurdb/core";
+import { Checkbox, Loading, SkeletonRows, TableScroll } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { toast } from "sonner";

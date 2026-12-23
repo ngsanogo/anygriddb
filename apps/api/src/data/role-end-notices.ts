@@ -4,8 +4,8 @@
  * in the app and by mail as each of them chose (`role_ending`). A group's
  * role is told to whoever may change it, not to everyone in the group.
  */
-import { type InstanceCaller, trimEndRun } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { type InstanceCaller, trimEndRun } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { isAdminOf } from "../auth/instance-roles.js";
 import { roleEndingMail, type RoleEndingNotice } from "../mail-i18n.js";

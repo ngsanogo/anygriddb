@@ -1,4 +1,4 @@
-import { cn } from "@anygriddb/ui";
+import { cn } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { TRPCClientError } from "@trpc/client";
 import { AlertCircle, Check, Loader2 } from "lucide-react";

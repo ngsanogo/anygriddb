@@ -1,4 +1,4 @@
-import type { Role } from "@anygriddb/core";
+import type { Role } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   narrowable,

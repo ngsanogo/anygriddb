@@ -1,5 +1,5 @@
-import { AppError, cellText, ownValue } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, cellText, ownValue } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { MAX_COPY_ROWS, readAll } from "./data-ops.js";
 import { type ImportColumns, prepareColumns } from "./import-columns.js";
 import { type ImportCounts, ImportReport } from "./import-report.js";
@@ -49,7 +49,7 @@ async function rowsByKey(
     throw new AppError("too_many_rows");
   }
   const closed = await closedStates(db, table.id, { fields: [] });
-  // A client's row is locked in AnyGridDB's database (ADR 0033).
+  // A client's row is locked in TableurDB's database (ADR 0033).
   const sealed =
     table.storage === "external"
       ? await sealedRows(db, table.id, closed)
@@ -61,7 +61,7 @@ async function rowsByKey(
       if (key === "" || known.has(key)) continue;
       known.set(key, {
         id: row.id,
-        locked: closed.has(String(row.ag_status)) || sealed.has(row.id),
+        locked: closed.has(String(row.tableurdb_status)) || sealed.has(row.id),
         existing: true,
       });
     }
@@ -89,7 +89,7 @@ export async function importIntoTable(
   const known = keyName
     ? await rowsByKey(db, input, columns, keyName)
     : new Map<string, KnownRow>();
-  // Only an import that adds rows to AnyGridDB's table says, line by
+  // Only an import that adds rows to TableurDB's table says, line by
   // line, what it kept: one by key is taken up from its start.
   const resume = keyName || external ? undefined : input.resume;
   const report = new ImportReport(resume);

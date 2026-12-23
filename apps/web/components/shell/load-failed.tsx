@@ -1,4 +1,4 @@
-import { Button, cn } from "@anygriddb/ui";
+import { Button, cn } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { RotateCw, TriangleAlert } from "lucide-react";

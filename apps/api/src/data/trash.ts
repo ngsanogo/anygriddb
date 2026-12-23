@@ -7,8 +7,8 @@ import {
   purgeDate,
   restoredName,
   type TrashItem,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { deleteFiles, type FileStore } from "../files/index.js";
 import { readSettings } from "../settings.js";

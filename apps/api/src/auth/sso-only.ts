@@ -4,8 +4,8 @@
  * break-glass.
  */
 import { isAdminOf } from "./instance-roles.js";
-import { AppError, type InstanceSettings } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type InstanceSettings } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { readSettings } from "../settings.js";
 
@@ -65,7 +65,7 @@ export async function assertProviderRemains(
   env: ProviderEnvironment,
   otherTable: "instanceOidc" | "instanceSaml",
 ): Promise<void> {
-  await sql`select pg_advisory_xact_lock(hashtext('anygriddb:sso-providers'))`.execute(
+  await sql`select pg_advisory_xact_lock(hashtext('tableurdb:sso-providers'))`.execute(
     tx,
   );
   if (!(await readSettings(tx)).ssoOnly) return;

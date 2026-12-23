@@ -1,4 +1,4 @@
-import type { Binding } from "@anygriddb/core";
+import type { Binding } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { accessRecordOf, withOpenBases } from "./emergency-access.js";
 

@@ -5,8 +5,8 @@
  * only once a connection to it succeeded.
  */
 import type { KeyRing } from "../auth/key-ring.js";
-import { AppError, type SourceInput, type SourceUpdate } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type SourceInput, type SourceUpdate } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { decryptSecret, encryptSecret } from "../auth/crypto.js";
 import { withAudit } from "../data/audit-context.js";
 import { isForeignKeyViolation } from "../data/pg-error.js";

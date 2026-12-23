@@ -4,7 +4,7 @@ import {
   namedRefusal,
   publicError,
   type ErrorCode,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { TRPCError } from "@trpc/server";
 import { databaseFailure, uniqueViolation } from "../data/pg-error.js";
 

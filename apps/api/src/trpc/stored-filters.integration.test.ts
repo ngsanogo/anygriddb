@@ -8,7 +8,7 @@ import { keyRing } from "../auth/key-ring.js";
  * whoever may change it.
  */
 import { tmpdir } from "node:os";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { TRPCError } from "@trpc/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { requestActor } from "../auth/access.js";
@@ -481,7 +481,7 @@ describe("a stored filter whose field changed or went", () => {
     const refused = async () =>
       (
         await registry
-          .getSingleMetric("anygriddb_webhook_filters_refused_total")
+          .getSingleMetric("tableurdb_webhook_filters_refused_total")
           ?.get()
       )?.values[0]?.value ?? 0;
     const before = await refused();
@@ -810,7 +810,7 @@ describe("a stored filter whose field changed or went", () => {
       column: "detail",
       showIf: {
         conjunction: "and",
-        conditions: [{ column: "ag_removed", op: "is_not_empty" }],
+        conditions: [{ column: "tableurdb_removed", op: "is_not_empty" }],
       },
     };
     expect(opened.view?.config.form?.fields?.at(-1)).toEqual(marked);
@@ -818,7 +818,7 @@ describe("a stored filter whose field changed or went", () => {
       await owner.call().catalog.views({ tableId: id })
     ).views.find((view) => view.id === form.id);
     expect(edited?.config.form?.fields?.at(-1)?.showIf).toEqual(
-      where({ column: "ag_removed", op: "is", value: "other" }),
+      where({ column: "tableurdb_removed", op: "is", value: "other" }),
     );
   });
 

@@ -3,8 +3,8 @@
  * and none past its time.
  */
 import { randomBytes } from "node:crypto";
-import { ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import { keyRing } from "./key-ring.js";

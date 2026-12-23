@@ -6,7 +6,7 @@
  */
 import { isAdminOf } from "./instance-roles.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hasAccounts } from "../admin.js";
 import type { Env } from "../env.js";

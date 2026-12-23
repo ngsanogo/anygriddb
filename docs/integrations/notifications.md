@@ -15,7 +15,7 @@ its identifier: no name of yours leaves the instance.
 
 ## A signed webhook
 
-The channel is an HTTPS address. AnyGridDB POSTs the event as JSON and
+The channel is an HTTPS address. TableurDB POSTs the event as JSON and
 signs the call as it signs a table's webhooks:
 [Check who calls](webhooks.md#check-who-calls) says how to verify it. The
 signing secret is at least 16 characters. It is stored encrypted and is
@@ -23,7 +23,7 @@ not shown again; leave the field blank when you change something else.
 
 Optional headers are one per line, `Name: value`. They are stored the
 same way. `Content-Type` and the headers of the signature are set by
-AnyGridDB.
+TableurDB.
 
 ```json
 {
@@ -78,14 +78,14 @@ trail as a settings change. The secret is not.
 
 Set the server, for example `https://ntfy.example.com`, and the topic.
 The topic is the credential: it is stored encrypted and is not shown
-again. AnyGridDB POSTs the message to `{server}/{topic}` with a
+again. TableurDB POSTs the message to `{server}/{topic}` with a
 `Title` and a `Priority` header. If the topic requires a token, put it
 in the token field; it is sent as `Authorization: Bearer`.
 
 ## Gotify
 
 Set the server, for example `https://gotify.example.com`, and the
-application token from Gotify's Apps page. AnyGridDB POSTs JSON
+application token from Gotify's Apps page. TableurDB POSTs JSON
 `{ "title", "message", "priority" }` to `{server}/message` with the
 header `X-Gotify-Key`.
 
@@ -101,6 +101,6 @@ API requires them.
 
 ## Email
 
-List one address per line. AnyGridDB sends through the relay already
+List one address per line. TableurDB sends through the relay already
 configured under Connections. If that relay is not set, the test says
 so and nothing is sent.

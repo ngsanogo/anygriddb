@@ -1,5 +1,5 @@
-import type { FilterGroup, LinkSelection } from "@anygriddb/core";
-import { Label, Select } from "@anygriddb/ui";
+import type { FilterGroup, LinkSelection } from "@tableurdb/core";
+import { Label, Select } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "../../lib/trpc";

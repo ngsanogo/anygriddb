@@ -1,4 +1,4 @@
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 /**
  * How deep a request's input may nest. Far past any filter, formula or JSON
  * cell a page sends, and far short of what a recursive schema survives.

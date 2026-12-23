@@ -5,7 +5,7 @@ import {
   createAutomationInputSchema,
   updateAutomationInputSchema,
   tablesTakenOut,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import {
   assertAutomation,

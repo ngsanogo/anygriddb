@@ -5,8 +5,8 @@
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import { AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";

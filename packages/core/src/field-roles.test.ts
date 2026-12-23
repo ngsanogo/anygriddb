@@ -9,7 +9,7 @@ const name = field("name", "text");
 const files = field("files", "attachment");
 const stage = field("stage", "single_select");
 const tags = field("tags", "multi_select");
-// Kept in AnyGridDB beside a client's rows.
+// Kept in TableurDB beside a client's rows.
 const keptNote = field("kept_note", "text", true);
 const keptStage = field("kept_stage", "single_select", true);
 
@@ -30,7 +30,7 @@ describe("what a field can do for a view", () => {
     expect(canGroupBy(files)).toBe(false);
   });
 
-  it("neither sorts nor groups a client's rows when AnyGridDB keeps it", () => {
+  it("neither sorts nor groups a client's rows when TableurDB keeps it", () => {
     expect(canSortBy(keptNote)).toBe(false);
     expect(canGroupBy(keptNote)).toBe(false);
   });

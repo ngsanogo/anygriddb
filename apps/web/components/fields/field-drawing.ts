@@ -1,4 +1,4 @@
-import type { FieldType } from "@anygriddb/core";
+import type { FieldType } from "@tableurdb/core";
 import { isLinkArray } from "../../lib/format";
 
 /**

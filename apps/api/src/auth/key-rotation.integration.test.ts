@@ -7,7 +7,7 @@ import { createCipheriv, randomBytes } from "node:crypto";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";
@@ -62,7 +62,7 @@ describe("the encryption key changed", () => {
     db = created.db;
     ownerDb = created.owner.db;
     close = created.close;
-    tlsDir = await mkdtemp(join(tmpdir(), "anygriddb-keys-"));
+    tlsDir = await mkdtemp(join(tmpdir(), "tableurdb-keys-"));
     const people = await db
       .insertInto("users")
       .values([
@@ -255,7 +255,7 @@ describe("the encryption key changed", () => {
   it.skipIf(process.getuid?.() === 0)(
     "counts a key it may not read by the note beside it, and never takes a closed folder for an empty one",
     async () => {
-      const locked = await mkdtemp(join(tmpdir(), "anygriddb-locked-"));
+      const locked = await mkdtemp(join(tmpdir(), "tableurdb-locked-"));
       const file = join(locked, "internal-authority.key.enc");
       await writeFile(file, await readFile(join(tlsDir, "internal.key.enc")));
       await chmod(file, 0o000);

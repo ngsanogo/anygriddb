@@ -1,4 +1,4 @@
-import { ContextMenuItem, ContextMenuSeparator } from "@anygriddb/ui";
+import { ContextMenuItem, ContextMenuSeparator } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {

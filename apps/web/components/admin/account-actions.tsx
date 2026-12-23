@@ -1,4 +1,4 @@
-import type { InstanceRole } from "@anygriddb/core";
+import type { InstanceRole } from "@tableurdb/core";
 import {
   Button,
   Dialog,
@@ -8,7 +8,7 @@ import {
   Input,
   Label,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";

@@ -4,8 +4,8 @@
  * does not, with the connection left usable.
  */
 import { randomBytes } from "node:crypto";
-import { MAX_COMPUTED_TEXT, rowError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { MAX_COMPUTED_TEXT, rowError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ReadBudget, ReadMemory } from "../read-budget.js";
 import { createTestDatabase } from "../test-database.js";

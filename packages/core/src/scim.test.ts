@@ -162,7 +162,7 @@ describe("parseScimUser", () => {
     );
   });
 
-  it("makes a display name AnyGridDB accepts", () => {
+  it("makes a display name TableurDB accepts", () => {
     // A name keeps its own signs, the apostrophe people type among them.
     expect(scimDisplayName("José O’Neil", "j@x.y")).toBe("José O’Neil");
     expect(scimDisplayName("Ada\tLovelace\n", "a@x.y")).toBe("Ada Lovelace");

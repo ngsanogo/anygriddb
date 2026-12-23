@@ -3,10 +3,10 @@ import { logUrl } from "./log-url.js";
 
 describe("logUrl", () => {
   it("masks the secret part of a secret address", () => {
-    expect(logUrl(`/hooks/automations/aghook_${"a".repeat(43)}`)).toBe(
+    expect(logUrl(`/hooks/automations/tdbhook_${"a".repeat(43)}`)).toBe(
       "/hooks/automations/…",
     );
-    expect(logUrl(`/ical/agcal_${"b".repeat(43)}.ics`)).toBe("/ical/…");
+    expect(logUrl(`/ical/tdbcal_${"b".repeat(43)}.ics`)).toBe("/ical/…");
     expect(logUrl("/s/share-token")).toBe("/s/…");
     expect(logUrl("/api/shares/share-token/attachments?field=f")).toBe(
       "/api/shares/…?…",

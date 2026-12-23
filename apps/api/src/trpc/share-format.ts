@@ -6,7 +6,7 @@ import {
   type EngineCatalog,
   type FormatRule,
   type FormatStyle,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { RowRecord } from "../data/rows.js";
 
 /**

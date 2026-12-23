@@ -1,4 +1,4 @@
-import { AppError, OUTBOUND_FAILURES } from "@anygriddb/core";
+import { AppError, OUTBOUND_FAILURES } from "@tableurdb/core";
 
 const BODY_SHOWN = 2_048;
 

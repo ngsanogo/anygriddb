@@ -1,4 +1,4 @@
-import type { LimitValues, SettableLimitId } from "@anygriddb/core";
+import type { LimitValues, SettableLimitId } from "@tableurdb/core";
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
 import { registry } from "./observability.js";
@@ -62,8 +62,8 @@ describe("rateBucket", () => {
     expect(
       rateBucket("GET", "/trpc/auth.instance,auth.signupLink?batch=1"),
     ).toBe("share");
-    expect(rateBucket("POST", "/hooks/automations/aghook_x")).toBe("share");
-    expect(rateBucket("GET", "/ical/agcal_x.ics")).toBe("share");
+    expect(rateBucket("POST", "/hooks/automations/tdbhook_x")).toBe("share");
+    expect(rateBucket("GET", "/ical/tdbcal_x.ics")).toBe("share");
     expect(rateBucket("POST", "/api/attachments?tableId=x")).toBe("upload");
     // A file for a public form: people without an account, a tighter limit.
     expect(rateBucket("POST", "/api/shares/tok/attachments?field=f")).toBe(
@@ -244,7 +244,7 @@ describe("a limit Administration set", () => {
   it("counts each request it refuses under its own name, and none it takes", async () => {
     const limited = async (limit: SettableLimitId) => {
       const counter = registry.getSingleMetric(
-        "anygriddb_requests_limited_total",
+        "tableurdb_requests_limited_total",
       );
       const values = (await counter?.get())?.values ?? [];
       return values.find((value) => value.labels.limit === limit)?.value ?? 0;

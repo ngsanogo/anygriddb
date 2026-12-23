@@ -7,7 +7,7 @@ export type AdminPageSize = (typeof ADMIN_PAGE_SIZES)[number];
 
 export const DEFAULT_ADMIN_PAGE_SIZE: AdminPageSize = 50;
 
-const STORAGE_KEY = "ag.admin.pageSize";
+const STORAGE_KEY = "tableurdb.admin.pageSize";
 
 /** Accepts a stored value; anything else becomes the default. */
 export function parseAdminPageSize(

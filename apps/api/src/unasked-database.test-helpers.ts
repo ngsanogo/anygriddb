@@ -1,4 +1,4 @@
-import type { Database, DB } from "@anygriddb/db";
+import type { Database, DB } from "@tableurdb/db";
 import { Kysely, PostgresDialect } from "kysely";
 
 /** A database that fails whatever asks it: for what is decided without one. */

@@ -10,7 +10,7 @@
 # starts on the store, then once more for what was written meanwhile
 # (docs/operations.md, Where files are kept):
 #
-#   docker compose run --rm app anygriddb storage migrate --from disk --to s3
+#   docker compose run --rm app tableurdb storage migrate --from disk --to s3
 #
 # The bucket belongs to this instance alone: the daily sweep deletes the
 # files no row of this instance names.
@@ -24,7 +24,7 @@ services:
   certs:
     command:
       [
-        "anygriddb",
+        "tableurdb",
         "tls",
         "services",
         "--out",

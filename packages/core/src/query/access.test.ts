@@ -175,7 +175,7 @@ describe("a field shown on some rows", () => {
     );
   });
 
-  it("tells each row the fields it hides, as `ag_hidden`", () => {
+  it("tells each row the fields it hides, as `tableurdb_hidden`", () => {
     const sql = buildReadRows(
       withAccess({
         shownOn: (tableId, column) =>
@@ -185,20 +185,22 @@ describe("a field shown on some rows", () => {
       }),
       { limit: 10 },
     );
-    expect(sql.text).toContain(`then null else 1 end) as "ag_h`);
-    expect(sql.text).toContain(`as "ag_hidden"`);
+    expect(sql.text).toContain(`then null else 1 end) as "tableurdb_h`);
+    expect(sql.text).toContain(`as "tableurdb_hidden"`);
     expectBound(sql);
     const plain = buildReadRows(withAccess({}), { limit: 10 });
-    expect(plain.text).not.toContain("ag_hidden");
+    expect(plain.text).not.toContain("tableurdb_hidden");
   });
 
   it("reads a row's hidden fields, and nothing else as hidden", () => {
-    const row = { price: null, ag_hidden: { price: "hidden" } };
+    const row = { price: null, tableurdb_hidden: { price: "hidden" } };
     expect(rowHidden(row, "price")).toBe(true);
     expect(rowHidden(row, "qty")).toBe(false);
     expect(rowHidden({ price: null }, "price")).toBe(false);
-    expect(rowHidden({ ag_hidden: { price: null } }, "price")).toBe(false);
-    expect(rowHidden({ ag_hidden: null }, "price")).toBe(false);
+    expect(rowHidden({ tableurdb_hidden: { price: null } }, "price")).toBe(
+      false,
+    );
+    expect(rowHidden({ tableurdb_hidden: null }, "price")).toBe(false);
   });
 
   it("tells no row of a field hidden from the reader, though a rule shows it on some", () => {
@@ -213,7 +215,7 @@ describe("a field shown on some rows", () => {
       }),
       { limit: 10 },
     );
-    expect(sql.text).not.toContain("ag_hidden");
+    expect(sql.text).not.toContain("tableurdb_hidden");
     expect(sql.text).not.toContain('r."price"');
     expectBound(sql);
   });
@@ -227,9 +229,9 @@ describe("a field shown on some rows", () => {
 });
 
 describe("a client's value read past its field's read", () => {
-  /** What the derived table reads as its column `ag_<kind><n>`, whole. */
+  /** What the derived table reads as its column `tableurdb_<kind><n>`, whole. */
   const itemOf = (text: string, kind: "n" | "d"): string | undefined => {
-    const alias = new RegExp(` as "ag_${kind}\\d+"`).exec(text);
+    const alias = new RegExp(` as "tableurdb_${kind}\\d+"`).exec(text);
     if (!alias) return undefined;
     const end = alias.index;
     if (text[end - 1] !== ")") {
@@ -329,7 +331,7 @@ describe("a client's value read past its field's read", () => {
       );
       // The page's exact digits, the filter and the sort read it there.
       expect(itemOf(sql.text, "n")).toMatch(onRuleRows);
-      expect(sql.text).toContain("ag_floats");
+      expect(sql.text).toContain("tableurdb_floats");
       expectBound(sql);
     },
   );

@@ -4,7 +4,7 @@
  * again when a person asks, swept when its attempt was lost, and purged.
  */
 import { randomBytes } from "node:crypto";
-import type { Database, DeliveryRow } from "@anygriddb/db";
+import type { Database, DeliveryRow } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";

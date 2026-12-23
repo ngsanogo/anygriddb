@@ -53,6 +53,7 @@ export {
   ContextMenuTrigger,
   Dialog,
   DialogContent,
+  DialogDraft,
   DialogFooter,
   DragHandle,
   DropdownMenu,

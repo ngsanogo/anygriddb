@@ -4,8 +4,8 @@
  * is written of them, what refuses the whole batch, and two calls at once.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import { AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";

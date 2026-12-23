@@ -4,7 +4,7 @@
  * account's lock is, and kept under a keyed digest of the address.
  */
 import { createHash, randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import { keyRing, signatures, type KeyRing } from "./key-ring.js";

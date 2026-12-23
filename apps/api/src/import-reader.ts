@@ -5,7 +5,7 @@
  * file can exhaust its heap or its time, never the API process. Reading
  * rows, it sends a batch, then waits to be asked for the next (ADR 0064).
  */
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import {
   isFileRefusal,
   readImportFile,

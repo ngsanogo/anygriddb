@@ -5,7 +5,7 @@
  * every try that failed is counted.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { TaskList } from "graphile-worker";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -31,7 +31,7 @@ const PASSWORD = "correct horse battery staple";
 /** How many tries of a queued mail ended this way since the process began. */
 async function failed(outcome: string): Promise<number> {
   const metric = await registry
-    .getSingleMetric("anygriddb_mail_failed_total")
+    .getSingleMetric("tableurdb_mail_failed_total")
     ?.get();
   return (
     metric?.values.find((value) => value.labels.outcome === outcome)?.value ??
@@ -80,7 +80,7 @@ describe("a queued mail", () => {
     relay = {
       SMTP_HOST: "127.0.0.1",
       SMTP_PORT: smtp.port,
-      SMTP_FROM: "AnyGridDB <grid@mail.example.org>",
+      SMTP_FROM: "TableurDB <grid@mail.example.org>",
     };
     mails = queuedMail(created, () => relay);
     readerId = await signUpProved(browser(), db, {
@@ -275,7 +275,7 @@ describe("a queued mail", () => {
     expect(errors).toEqual([]);
     await mails.run();
     expect(mailText(await smtp.next(address))).toContain(
-      "password of your AnyGridDB account was just changed",
+      "password of your TableurDB account was just changed",
     );
   });
 

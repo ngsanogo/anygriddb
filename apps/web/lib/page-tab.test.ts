@@ -9,7 +9,7 @@ describe("tabTitle", () => {
   });
 
   it("is the instance's name alone where no page is named", () => {
-    expect(tabTitle([], "AnyGridDB")).toBe("AnyGridDB");
-    expect(tabTitle([undefined, "  "], "AnyGridDB")).toBe("AnyGridDB");
+    expect(tabTitle([], "TableurDB")).toBe("TableurDB");
+    expect(tabTitle([undefined, "  "], "TableurDB")).toBe("TableurDB");
   });
 });

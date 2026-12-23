@@ -268,7 +268,7 @@ const DATE = `${D}${D}${D}${D}-${D}${D}-${D}${D}`;
 const CLOCK = `${DATE}[T ]${D}${D}:${D}${D}`;
 
 /**
- * Text read as an instant by AnyGridDB's ISO 8601 grammar (ADR 0005),
+ * Text read as an instant by TableurDB's ISO 8601 grammar (ADR 0005),
  * without regular expressions: LIKE finds how long the date and time are
  * (h.n), the rest must be a zone, and TRY_CONVERT checks the day exists.
  */
@@ -285,7 +285,7 @@ function isoInstant(text: string, tz: string): string {
   return `(select case when h.n < 0 or c.t is null then null when datalength(z.z) = 0 then cast((c.t at time zone ${tz}) at time zone 'UTC' as datetime2(7)) when z.z = 'Z' then c.t when ${zoned} and ${hours} <= 23 and ${minutes} <= 59 then dateadd(minute, -${offset}, c.t) end from (values (trim(${text}) collate ${BIN})) p(v) cross apply (values (${head})) h(n) cross apply (values (ltrim(substring(${v}, h.n + 1, 4000)))) z(z) cross apply (values (${local})) c(t))`;
 }
 
-/** .NET format strings of AnyGridDB's date tokens, in English. */
+/** .NET format strings of TableurDB's date tokens, in English. */
 const FORMAT_TOKENS: Array<[string, string]> = [
   ["YYYY", "yyyy"],
   ["YY", "yy"],
@@ -459,7 +459,7 @@ export const SQLSERVER: SqlDialect = {
   countWhere: (condition) => `sum(case when ${condition} then 1 else 0 end)`,
   json,
   row: (entries) =>
-    `(select ${entries.map(([name, sql]) => `${sql} as "${name}"`).join(", ")} for json path, without_array_wrapper, include_null_values) as "ag_row"`,
+    `(select ${entries.map(([name, sql]) => `${sql} as "${name}"`).join(", ")} for json path, without_array_wrapper, include_null_values) as "tableurdb_row"`,
   groupKey: json,
   groupKeyOrder: (sql) => sql,
   emptyLinks: () => "'[]'",
@@ -565,7 +565,7 @@ export const SQLSERVER: SqlDialect = {
       ? `, min("rn") - 1 as "start", max("rn") - min("rn") + 1 as "span"`
       : "";
     const order = starts ? ` order by g2."start", g2."depth"` : "";
-    return `select top (${String(Math.trunc(limit))}) (select ${row} for json path, without_array_wrapper, include_null_values) as "ag_row" from (select ${names.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${source}) g group by grouping sets (${sets.join(", ")})) g2${order}`;
+    return `select top (${String(Math.trunc(limit))}) (select ${row} for json path, without_array_wrapper, include_null_values) as "tableurdb_row" from (select ${names.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${source}) g group by grouping sets (${sets.join(", ")})) g2${order}`;
   },
   // The aggregate is computed in a derived table and made JSON outside:
   // FOR JSON's subquery would count its own single row.
@@ -578,7 +578,7 @@ export const SQLSERVER: SqlDialect = {
       ...names.map((name) => `g2.${name} as ${name}`),
       `${json(`g2."a0"`, kind)} as "a0"`,
     ].join(", ");
-    return `select top (${String(Math.trunc(limit))}) (select ${row} for json path, without_array_wrapper, include_null_values) as "ag_row" from (select ${names.join(", ")}, ${value} as "a0" from (${source}) q group by ${names.join(", ")}) g2 order by ${names.map((name) => `g2.${name}`).join(", ")}`;
+    return `select top (${String(Math.trunc(limit))}) (select ${row} for json path, without_array_wrapper, include_null_values) as "tableurdb_row" from (select ${names.join(", ")}, ${value} as "a0" from (${source}) q group by ${names.join(", ")}) g2 order by ${names.map((name) => `g2.${name}`).join(", ")}`;
   },
   // LEAST and GREATEST came with SQL Server 2022: the bounds are a CASE.
   histogramBucket: (value, lo, width, bins) => {

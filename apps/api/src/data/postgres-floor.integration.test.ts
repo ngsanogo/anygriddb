@@ -7,7 +7,7 @@ import {
   migrateDb,
   migrationNames,
   PostgresTooOld,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";

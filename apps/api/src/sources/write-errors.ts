@@ -4,7 +4,7 @@
  * of its rules, a right the account lacks, a row another write holds.
  * Undefined for anything else: the read's mapping applies then.
  */
-import { AppError, type ErrorCode } from "@anygriddb/core";
+import { AppError, type ErrorCode } from "@tableurdb/core";
 import { oracleErrorNumber } from "./oracle.js";
 import { firstSqlServerError } from "./sqlserver.js";
 

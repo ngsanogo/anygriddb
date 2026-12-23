@@ -5,7 +5,7 @@
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
@@ -206,9 +206,9 @@ describe("emergency access to a base", () => {
         await smtp.next(address, 5_000, mailHolding(/an administrator opened/)),
       );
       expect(mail).toMatch(
-        /^Subject: AnyGridDB: an administrator opened "Ventes"/m,
+        /^Subject: TableurDB: an administrator opened "Ventes"/m,
       );
-      expect(mail).toContain("Ada Admin, an administrator of AnyGridDB");
+      expect(mail).toContain("Ada Admin, an administrator of TableurDB");
       expect(mail).toContain(REASON);
       expect(mail).toContain(`https://grid.example.org/b/${baseId}/settings`);
     }
@@ -299,7 +299,7 @@ describe("emergency access to a base", () => {
       ),
     );
     expect(mail).toMatch(
-      /^Subject: AnyGridDB: an administrator gave themselves a role on "Ventes"/m,
+      /^Subject: TableurDB: an administrator gave themselves a role on "Ventes"/m,
     );
     expect(mail).toContain("the role of editor");
 

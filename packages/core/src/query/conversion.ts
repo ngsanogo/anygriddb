@@ -96,14 +96,14 @@ export function conversionZone(
 }
 
 function tempColumn(column: string): string {
-  return `ag_tmp_${column}`.slice(0, 63);
+  return `tableurdb_tmp_${column}`.slice(0, 63);
 }
 
 /**
  * Marks the rows whose value a running job changes. No field's temporary
- * column can bear this name: a field's name never starts with `ag_`.
+ * column can bear this name: a field's name never starts with `tableurdb_`.
  */
-const CHANGED = "ag_tmp_ag_changed";
+const CHANGED = "tableurdb_tmp_tableurdb_changed";
 
 function assertConversion(input: {
   table: string;
@@ -239,7 +239,7 @@ export function buildConversionTempColumn(input: {
   assertUserColumn(input.column);
   physicalSqlType(input.to);
   return ownerCall(
-    "ag_conversion_add_column",
+    "tableurdb_conversion_add_column",
     input.table,
     input.column,
     input.to,
@@ -249,7 +249,7 @@ export function buildConversionTempColumn(input: {
 /** The column where a job marks the rows it changes. */
 export function buildConversionMarks(table: string): ParameterizedSql {
   assertIdentifier(table, "table name");
-  return ownerCall("ag_conversion_add_marks", table);
+  return ownerCall("tableurdb_conversion_add_marks", table);
 }
 
 /** The next marked rows, stamped by the trigger and unmarked. */
@@ -274,7 +274,7 @@ export function buildConversionSwitch(input: {
 }): ParameterizedSql[] {
   assertIdentifier(input.table, "table name");
   assertUserColumn(input.column);
-  return [ownerCall("ag_conversion_switch", input.table, input.column)];
+  return [ownerCall("tableurdb_conversion_switch", input.table, input.column)];
 }
 
 /** Takes away the columns of a conversion that has ended, however it did. */
@@ -284,7 +284,9 @@ export function buildDropConversionColumns(input: {
 }): ParameterizedSql[] {
   assertIdentifier(input.table, "table name");
   assertUserColumn(input.column);
-  return [ownerCall("ag_conversion_drop_columns", input.table, input.column)];
+  return [
+    ownerCall("tableurdb_conversion_drop_columns", input.table, input.column),
+  ];
 }
 
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -300,12 +302,12 @@ export function buildConversionGuard(
 ): ParameterizedSql {
   assertIdentifier(table, "table name");
   if (!JOB_ID.test(jobId)) throw new AppError("invalid_job");
-  return ownerCall("ag_conversion_guard", table, jobId);
+  return ownerCall("tableurdb_conversion_guard", table, jobId);
 }
 
 export function buildDropConversionGuard(table: string): ParameterizedSql {
   assertIdentifier(table, "table name");
-  return ownerCall("ag_conversion_drop_guard", table);
+  return ownerCall("tableurdb_conversion_drop_guard", table);
 }
 
 /** Holds off every write of a table, and no read, until the transaction ends. */
@@ -332,7 +334,11 @@ export function buildConversionUniqueIndex(input: {
 }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
   assertUserColumn(input.column);
-  return ownerCall("ag_conversion_unique_index", input.table, input.column);
+  return ownerCall(
+    "tableurdb_conversion_unique_index",
+    input.table,
+    input.column,
+  );
 }
 
 /** That index, under the name the field's own has. */
@@ -342,7 +348,11 @@ export function buildRenameConversionIndex(input: {
 }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
   assertUserColumn(input.column);
-  return ownerCall("ag_conversion_rename_index", input.table, input.column);
+  return ownerCall(
+    "tableurdb_conversion_rename_index",
+    input.table,
+    input.column,
+  );
 }
 
 /** How many rows a table has, counted no further than `limit`. */

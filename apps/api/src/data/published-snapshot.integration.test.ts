@@ -2,7 +2,8 @@
  * A base's file as a published version wrote it, read by this one: what
  * comes in is all that was in it. ADR 0200 promises that a file written by
  * any version of a major line is read by those after it; this one is from
- * before the first. `fixtures/base-0.24.0.zip` is an export of 0.24.0,
+ * before the first. `fixtures/base-0.32.0.zip` is what an instance exported
+ * before 0.32.0, its kind alone renamed as the guide says (ADR 0222),
  * made-up data only: every type of field a snapshot carries, links, a
  * lookup, a rollup, formulas, each type of view, a dashboard, a folder, two
  * files and a member. It is never written again: a later version's export
@@ -12,8 +13,8 @@ import { mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { BaseSnapshot, SnapshotLine } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { BaseSnapshot, SnapshotLine } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
 import { createTestDatabase } from "../test-database.js";
@@ -24,7 +25,7 @@ import { snapshotOf } from "./snapshot.test-helpers.js";
 /** The rows an import may bring, as an instance holds them unless set. */
 const IMPORT_ROWS = 1_000_000;
 
-const VERSIONS = ["0.24.0"];
+const VERSIONS = ["0.32.0"];
 
 /** What a file holds, its attachments named by what they are. */
 async function contentOf(
@@ -62,7 +63,7 @@ describe("a base's file written by a published version", () => {
     const created = await createTestDatabase("published-snapshot");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
   });
   afterAll(async () => {
     await close?.();

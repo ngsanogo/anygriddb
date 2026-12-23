@@ -2,8 +2,8 @@
  * The bearer tokens an identity provider provisions with (ADR 0038): an
  * administrator makes one, for as long as the policy lets a token live.
  */
-import { labelSchema } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { labelSchema } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import {
   administratorTokenOf,

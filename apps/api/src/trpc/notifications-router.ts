@@ -5,8 +5,8 @@ import {
   personChannelsSchema,
   personEventSchema,
   roleFor,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { listNotifications, markRead } from "../notifications.js";
 import {

@@ -14,8 +14,8 @@ import {
   rateDecision,
   trimEndRun,
   type InstanceEventType,
-} from "@anygriddb/core";
-import type { Database, DeliveryRow } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, DeliveryRow } from "@tableurdb/db";
 import { sql } from "kysely";
 import type { KeyRing } from "../auth/key-ring.js";
 import { decryptSecret } from "../auth/crypto.js";

@@ -4,8 +4,8 @@
  * is written: that write claims it in the row's own transaction, once. A
  * file never claimed is removed after its deadline.
  */
-import { AppError, ceilingOf } from "@anygriddb/core";
-import type { Database, Executor } from "@anygriddb/db";
+import { AppError, ceilingOf } from "@tableurdb/core";
+import type { Database, Executor } from "@tableurdb/db";
 import { sql } from "kysely";
 import { deleteFiles, type FileStore } from "../files/index.js";
 import { assertStorageRoom } from "../files/release.js";

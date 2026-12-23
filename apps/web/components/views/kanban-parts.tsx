@@ -1,4 +1,4 @@
-import { cn, OptionBadge } from "@anygriddb/ui";
+import { cn, OptionBadge } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";

@@ -15,7 +15,10 @@ import {
   type ServerMessage,
   type Subscriber,
 } from "./realtime-connection";
+import { passes } from "./errors";
+import { retryFailedReads } from "./failed-reads";
 import { oncePerBurst } from "./once-per-burst";
+import { serverAnswers } from "./server-answers";
 import { socketUrl } from "./trpc";
 const ConnectionContext = createContext<Connection | null>(null);
 
@@ -39,6 +42,11 @@ export function RealtimeProvider({
   const onUnauthorized = useEffectEvent(() => {
     void queryClient.invalidateQueries();
   });
+  // What failed to be read while the server was away is read now, where
+  // each page waited for its "Try again". What the server refused stays so.
+  const onBack = useEffectEvent(() => {
+    void retryFailedReads(queryClient, passes);
+  });
   const [connection] = useState(
     () =>
       new Connection({
@@ -50,6 +58,12 @@ export function RealtimeProvider({
     if (!enabled) return;
     const offUnauthorized = connection.onUnauthorized(() => {
       onUnauthorized();
+    });
+    const offBack = connection.onBack(() => {
+      onBack();
+    });
+    const offAnswers = serverAnswers.listen(() => {
+      connection.answered();
     });
     connection.start();
     const wake = () => {
@@ -64,6 +78,8 @@ export function RealtimeProvider({
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", shown);
       offUnauthorized();
+      offBack();
+      offAnswers();
       connection.stop();
     };
   }, [connection, enabled]);

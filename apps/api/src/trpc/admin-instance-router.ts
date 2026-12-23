@@ -12,7 +12,7 @@ import {
   PERSON_EVENT_CATALOG,
   personChannelsSchema,
   personEventSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import { instanceRuntime, listFailedDeliveries } from "../admin-control.js";
 import { retryDelivery } from "../outbound/deliveries.js";

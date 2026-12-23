@@ -4,13 +4,13 @@
  * that open the trail answer to its owner alone.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 
-const role = `ag_runtime_${randomBytes(5).toString("hex")}`;
+const role = `tableurdb_runtime_${randomBytes(5).toString("hex")}`;
 const password = randomBytes(18).toString("hex");
 
 describe("a session that does not own the trail", () => {
@@ -87,7 +87,7 @@ describe("a session that does not own the trail", () => {
       `grant usage on all sequences in schema public to "${role}"`,
     );
     await owner.query(
-      `grant execute on function ag_purge_audit_events(integer, timestamptz, integer), ag_erase_account(uuid) to "${role}"`,
+      `grant execute on function tableurdb_purge_audit_events(integer, timestamptz, integer), tableurdb_erase_account(uuid) to "${role}"`,
     );
     const url = new URL(created.url);
     url.username = role;
@@ -111,7 +111,7 @@ describe("a session that does not own the trail", () => {
     const id = await newEvent(authorId, 900);
     await expect(
       inTransaction([
-        ["select set_config('anygrid.purge_audit', 'on', true)"],
+        ["select set_config('tableurdb.purge_audit', 'on', true)"],
         ["delete from audit_events where id = $1", [id]],
       ]),
     ).rejects.toThrow(/Audit immutable/);
@@ -123,7 +123,7 @@ describe("a session that does not own the trail", () => {
     const id = await newEvent(authorId);
     await expect(
       inTransaction([
-        ["select set_config('anygrid.anonymize', 'on', true)"],
+        ["select set_config('tableurdb.anonymize', 'on', true)"],
         ["update audit_events set user_id = $1 where id = $2", [other, id]],
       ]),
     ).rejects.toThrow(/Audit immutable/);
@@ -133,7 +133,7 @@ describe("a session that does not own the trail", () => {
   it("cannot silence the trail of the catalog with the migrations' flag", async () => {
     await expect(
       inTransaction([
-        ["select set_config('anygrid.migrate', 'on', true)"],
+        ["select set_config('tableurdb.migrate', 'on', true)"],
         ["insert into workspaces (name) values ('Hidden')"],
       ]),
     ).rejects.toThrow(/Audit context required/);
@@ -146,7 +146,7 @@ describe("a session that does not own the trail", () => {
     for (const days of [0, 1, 364, 3651]) {
       await expect(
         inTransaction([
-          ["select ag_purge_audit_events($1, now(), 5000)", [days]],
+          ["select tableurdb_purge_audit_events($1, now(), 5000)", [days]],
         ]),
       ).rejects.toThrow(/Invalid purge/);
     }
@@ -154,7 +154,7 @@ describe("a session that does not own the trail", () => {
     await inTransaction(
       [
         [
-          "select ag_purge_audit_events(365, now() + interval '10 years', 5000)",
+          "select tableurdb_purge_audit_events(365, now() + interval '10 years', 5000)",
         ],
       ],
       true,
@@ -167,9 +167,9 @@ describe("a session that does not own the trail", () => {
     const id = await newEvent(authorId);
     await inTransaction(
       [
-        ["select set_config('anygrid.user_id', $1, true)", [authorId]],
-        ["select set_config('anygrid.reason', 'Account erasure', true)"],
-        ["select ag_erase_account($1)", [authorId]],
+        ["select set_config('tableurdb.user_id', $1, true)", [authorId]],
+        ["select set_config('tableurdb.reason', 'Account erasure', true)"],
+        ["select tableurdb_erase_account($1)", [authorId]],
       ],
       true,
     );
@@ -216,8 +216,8 @@ describe("a session that does not own the trail", () => {
     });
     await inTransaction(
       [
-        ["select set_config('anygrid.user_id', $1, true)", [admin]],
-        ["select ag_erase_account($1)", [authorId]],
+        ["select set_config('tableurdb.user_id', $1, true)", [admin]],
+        ["select tableurdb_erase_account($1)", [authorId]],
       ],
       true,
     );
@@ -237,7 +237,9 @@ describe("a session that does not own the trail", () => {
   it("cannot erase the account every erased person becomes", async () => {
     await expect(
       inTransaction([
-        ["select ag_erase_account('00000000-0000-0000-0000-000000000000')"],
+        [
+          "select tableurdb_erase_account('00000000-0000-0000-0000-000000000000')",
+        ],
       ]),
     ).rejects.toThrow(/Invalid account/);
   });

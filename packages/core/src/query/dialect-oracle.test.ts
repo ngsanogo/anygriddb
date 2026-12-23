@@ -60,7 +60,7 @@ describe("ORACLE dialect", () => {
         sourceId: "s",
         dialect: "oracle" as const,
         schema: "CHINOOK",
-        name: "AG_PARENT",
+        name: "TABLEURDB_PARENT",
         key: ["ID"],
       },
       columns: [
@@ -112,7 +112,7 @@ describe("ORACLE dialect", () => {
         ["name", `t."name"`],
       ]),
     ).toContain(
-      `json_object('id' value t."id", 'name' value t."name" returning clob) as "ag_row"`,
+      `json_object('id' value t."id", 'name' value t."name" returning clob) as "tableurdb_row"`,
     );
     expect(
       ORACLE.linksAgg({

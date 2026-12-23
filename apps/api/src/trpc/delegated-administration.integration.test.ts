@@ -3,7 +3,7 @@
  * ADR 0126): an account manager and a source manager, each held to its
  * part, and neither able to climb out of it.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminBench } from "./admin-bench.test-helpers.js";
 import {

@@ -9,8 +9,8 @@
  * starts the count over.
  */
 import { isAdminOf } from "./instance-roles.js";
-import type { InstanceSettings } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { InstanceSettings } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { resolveSmtp } from "../integrations/smtp.js";
 import { smtpReady } from "../mail.js";
 import { readSettings } from "../settings.js";

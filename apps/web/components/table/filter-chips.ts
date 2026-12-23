@@ -3,7 +3,7 @@ import {
   isFilterGroup,
   type FilterCondition,
   type FilterGroup,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { countApplied } from "./filter-values";
 
 /**

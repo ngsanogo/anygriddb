@@ -8,7 +8,7 @@ import {
   reviewIdInputSchema,
   reviewLinesInputSchema,
   startReviewInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { tellReviewStarted } from "../data/access-review-notices.js";
 import {
   answerLine,

@@ -27,18 +27,18 @@ describe("a snapshot's rows, by sequence number", () => {
       limit: 1000,
     });
     expect(statement.text).toBe(
-      `select "id", "ag_seq"::text as "seq", "ag_position"::text as "position" from "t_tasks" where "ag_seq" > $1::bigint order by "ag_seq" limit $2`,
+      `select "id", "tableurdb_seq"::text as "seq", "tableurdb_position"::text as "position" from "t_tasks" where "tableurdb_seq" > $1::bigint order by "tableurdb_seq" limit $2`,
     );
     expect(statement.values).toEqual(["1000", 1000]);
     expect(buildRowSeqs({ table: "t_tasks", ids: [ROW] }).values).toEqual([
       [ROW],
     ]);
     expect(buildRowIdsBySeq({ table: "t_tasks", seqs: ["7"] })).toEqual({
-      text: 'select "id"::text as "id", "ag_seq"::text as "seq" from "t_tasks" where "ag_seq" = any($1::bigint[])',
+      text: 'select "id"::text as "id", "tableurdb_seq"::text as "seq" from "t_tasks" where "tableurdb_seq" = any($1::bigint[])',
       values: [["7"]],
     });
     expect(buildPositionsAfter({ table: "t_tasks" })).toEqual({
-      text: "select ag_advance_row_place($1::text)",
+      text: "select tableurdb_advance_row_place($1::text)",
       values: ["t_tasks"],
     });
   });
@@ -46,10 +46,10 @@ describe("a snapshot's rows, by sequence number", () => {
   it("brings a table's far places next to its others, in their order", () => {
     const statement = buildPlacesInRange({ table: "t_tasks" });
     expect(statement.text).toContain(
-      `where "ag_position" > 4503599627370496 or "ag_position" < -4503599627370496`,
+      `where "tableurdb_position" > 4503599627370496 or "tableurdb_position" < -4503599627370496`,
     );
     expect(statement.text).toContain(
-      `row_number() over (partition by "ag_position" > 0 order by "ag_position", "ag_seq")`,
+      `row_number() over (partition by "tableurdb_position" > 0 order by "tableurdb_position", "tableurdb_seq")`,
     );
     expect(statement.values).toEqual([]);
     expect(() => buildPlacesInRange({ table: 'x"; drop' })).toThrow();
@@ -82,7 +82,7 @@ describe("a snapshot's rows, by sequence number", () => {
       toSeqs: ["9", "9"],
     });
     expect(keys.text).toBe(
-      `update "t_tasks" s set "team" = t."id" from unnest($1::bigint[], $2::bigint[]) as p ("from_seq", "to_seq") join "t_teams" t on t."ag_seq" = p."to_seq" where s."ag_seq" = p."from_seq"`,
+      `update "t_tasks" s set "team" = t."id" from unnest($1::bigint[], $2::bigint[]) as p ("from_seq", "to_seq") join "t_teams" t on t."tableurdb_seq" = p."to_seq" where s."tableurdb_seq" = p."from_seq"`,
     );
     expect(keys.values).toEqual([
       ["1", "2"],
@@ -99,7 +99,7 @@ describe("a snapshot's rows, by sequence number", () => {
       toSeqs: ["2"],
     });
     expect(junction.text).toContain(
-      `insert into "j_blocks" ("left_id", "right_id") select s."id", t."id" from unnest($1::bigint[], $2::bigint[]) as p ("from_seq", "to_seq") join "t_tasks" s on s."ag_seq" = p."from_seq" join "t_tasks" t on t."ag_seq" = p."to_seq" on conflict do nothing`,
+      `insert into "j_blocks" ("left_id", "right_id") select s."id", t."id" from unnest($1::bigint[], $2::bigint[]) as p ("from_seq", "to_seq") join "t_tasks" s on s."tableurdb_seq" = p."from_seq" join "t_tasks" t on t."tableurdb_seq" = p."to_seq" on conflict do nothing`,
     );
     expect(junction.text).toContain(`'snapshot' from linked l group by`);
     expect(junction.values).toEqual([["1"], ["2"], USER, TABLE, "blocks"]);
@@ -145,15 +145,19 @@ describe("a snapshot's rows, by sequence number", () => {
       limit: 10,
       state: true,
     });
-    expect(statement.text).toContain(`"ag_status" as "status"`);
+    expect(statement.text).toContain(`"tableurdb_status" as "status"`);
     expect(statement.text).toContain(
-      `to_char("ag_created_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "createdAt"`,
+      `to_char("tableurdb_created_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "createdAt"`,
     );
     expect(statement.text).toContain(
-      `to_char("ag_updated_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "updatedAt"`,
+      `to_char("tableurdb_updated_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "updatedAt"`,
     );
-    expect(statement.text).toContain(`"ag_created_by"::text as "createdBy"`);
-    expect(statement.text).toContain(`"ag_updated_by"::text as "updatedBy"`);
+    expect(statement.text).toContain(
+      `"tableurdb_created_by"::text as "createdBy"`,
+    );
+    expect(statement.text).toContain(
+      `"tableurdb_updated_by"::text as "updatedBy"`,
+    );
   });
 
   it("takes copied rows from their first state to another", () => {
@@ -165,7 +169,7 @@ describe("a snapshot's rows, by sequence number", () => {
     };
     const statement = buildCopiedStatus(move);
     expect(statement.text).toBe(
-      `with moved as (update "t_tasks" set "ag_status" = $1 where "ag_seq" = any($2::bigint[]) and "ag_status" = $3 returning 1) select count(*)::int as "count" from moved`,
+      `with moved as (update "t_tasks" set "tableurdb_status" = $1 where "tableurdb_seq" = any($2::bigint[]) and "tableurdb_status" = $3 returning 1) select count(*)::int as "count" from moved`,
     );
     expect(statement.values).toEqual(["approved", ["1", "2"], "draft"]);
     for (const wrong of [
@@ -327,7 +331,7 @@ describe("what a snapshot's statements refuse, field by field", () => {
 
   it("asks for the ids of the rows by their numbers, and their numbers by their ids", () => {
     expect(builders.seqs({})).toEqual({
-      text: 'select "id", "ag_seq"::text as "seq" from "t_a" where "id" = any($1::uuid[])',
+      text: 'select "id", "tableurdb_seq"::text as "seq" from "t_a" where "id" = any($1::uuid[])',
       values: [[ROW]],
     });
   });

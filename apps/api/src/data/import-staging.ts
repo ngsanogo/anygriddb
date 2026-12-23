@@ -1,5 +1,5 @@
-import { AppError, ceilingOf, IMPORT_FORMATS } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, ceilingOf, IMPORT_FORMATS } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import type { FileStore } from "../files/index.js";
 import type { SheetShape } from "../import-file.js";

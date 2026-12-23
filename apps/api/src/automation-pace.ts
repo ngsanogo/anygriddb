@@ -5,9 +5,9 @@
  * The counts live in PostgreSQL, each moved in one statement, so that every
  * process holds the same limit.
  */
-import type { Executor } from "@anygriddb/db";
+import type { Executor } from "@tableurdb/db";
 import { sql } from "kysely";
-import { limitIn, type LimitValues } from "@anygriddb/core";
+import { limitIn, type LimitValues } from "@tableurdb/core";
 
 /**
  * Runs one automation may start per minute, whatever triggers it, and how

@@ -1,13 +1,13 @@
 /**
  * The trash's purge past an item it cannot remove. The one here is a
- * table that a view made outside AnyGridDB reads: PostgreSQL refuses to
+ * table that a view made outside TableurDB reads: PostgreSQL refuses to
  * drop it, as a source that is away refuses what it holds.
  */
 import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
@@ -37,7 +37,9 @@ describe("a purge of the trash with an item that cannot go", () => {
     db = created.db;
     ownerDb = created.owner.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "ag-purge-job-")));
+    files = new DiskStore(
+      await mkdtemp(join(tmpdir(), "tableurdb-purge-job-")),
+    );
     const person = await db
       .insertInto("users")
       .values({ email: `owner-${suffix}@example.com`, displayName: "Owner" })

@@ -20,10 +20,10 @@ import {
   KEEP_ALIVE,
   POOL_WAIT_MS,
   SESSION_OPTIONS,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import pg from "pg";
 
-const CHANNEL = "anygriddb_realtime";
+const CHANNEL = "tableurdb_realtime";
 const MAX_PAYLOAD_BYTES = 7_900;
 
 export type Publisher = {

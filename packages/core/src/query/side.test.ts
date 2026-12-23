@@ -40,7 +40,7 @@ function table(dialect: DialectName, columns: StoredColumn[]): EngineTable {
       schema: "erp",
       name: "customers",
       key: ["id"],
-      side: { schema: "ag_side", name: "ag_t_1" },
+      side: { schema: "tableurdb_side", name: "tableurdb_t_1" },
     },
     columns,
   };
@@ -48,12 +48,17 @@ function table(dialect: DialectName, columns: StoredColumn[]): EngineTable {
 
 const id = column("id", "number", "int");
 const name = column("name", "text", "varchar(100)");
-const status = column("ag_status", "single_select", "varchar(200)", true);
+const status = column(
+  "tableurdb_status",
+  "single_select",
+  "varchar(200)",
+  true,
+);
 
 describe("side tables", () => {
   it("reads the client's table joined to its side table", () => {
     expect(readTableSql(table("postgres", [id, name, status]))).toBe(
-      `(select t."id", t."name", s."ag_status" from "erp"."customers" t left join "ag_side"."ag_t_1" s on s."id" = t."id")`,
+      `(select t."id", t."name", s."tableurdb_status" from "erp"."customers" t left join "tableurdb_side"."tableurdb_t_1" s on s."id" = t."id")`,
     );
     // Without a side field, the client's table alone.
     expect(readTableSql(table("postgres", [id, name]))).toBe(
@@ -64,14 +69,16 @@ describe("side tables", () => {
   it("creates the side table keyed like the client's, then a column", () => {
     const pg = table("postgres", [id, name]);
     expect(buildSideTable(pg).text).toBe(
-      `create table "ag_side"."ag_t_1" ("id" int not null, primary key ("id"))`,
+      `create table "tableurdb_side"."tableurdb_t_1" ("id" int not null, primary key ("id"))`,
     );
-    expect(buildSideColumn(pg, "ag_status", "single_select").text).toBe(
-      `alter table "ag_side"."ag_t_1" add column "ag_status" text null`,
+    expect(buildSideColumn(pg, "tableurdb_status", "single_select").text).toBe(
+      `alter table "tableurdb_side"."tableurdb_t_1" add column "tableurdb_status" text null`,
     );
     expect(
-      buildSideColumn(table("sqlserver", [id]), "ag_n", "number").text,
-    ).toBe(`alter table "ag_side"."ag_t_1" add "ag_n" decimal(38,10) null`);
+      buildSideColumn(table("sqlserver", [id]), "tableurdb_n", "number").text,
+    ).toBe(
+      `alter table "tableurdb_side"."tableurdb_t_1" add "tableurdb_n" decimal(38,10) null`,
+    );
     expect(sideColumnType("mysql", "datetime")).toBe("datetime(6)");
   });
 
@@ -80,26 +87,26 @@ describe("side tables", () => {
     expect(
       buildSideUpsert(table("postgres", [id, status]), "7", values),
     ).toEqual({
-      text: `insert into "ag_side"."ag_t_1" ("id", "ag_status") values ($1, $2) on conflict ("id") do update set "ag_status" = excluded."ag_status"`,
+      text: `insert into "tableurdb_side"."tableurdb_t_1" ("id", "tableurdb_status") values ($1, $2) on conflict ("id") do update set "tableurdb_status" = excluded."tableurdb_status"`,
       values: ["7", "Actif"],
     });
     expect(
       buildSideUpsert(table("mariadb", [id, status]), "7", values).text,
     ).toBe(
-      `insert into "ag_side"."ag_t_1" ("id", "ag_status") values ($1, $2) on duplicate key update "ag_status" = values("ag_status")`,
+      `insert into "tableurdb_side"."tableurdb_t_1" ("id", "tableurdb_status") values ($1, $2) on duplicate key update "tableurdb_status" = values("tableurdb_status")`,
     );
     expect(
       buildSideUpsert(table("sqlserver", [id, status]), "7", values).text,
     ).toBe(
-      `update "ag_side"."ag_t_1" set "ag_status" = $2 where "id" = cast($1 as int); if @@rowcount = 0 insert into "ag_side"."ag_t_1" ("id", "ag_status") values (cast($1 as int), $2)`,
+      `update "tableurdb_side"."tableurdb_t_1" set "tableurdb_status" = $2 where "id" = cast($1 as int); if @@rowcount = 0 insert into "tableurdb_side"."tableurdb_t_1" ("id", "tableurdb_status") values (cast($1 as int), $2)`,
     );
   });
 
   it("writes side email, url, phone, and rating", () => {
-    const mail = column("ag_mail", "email", "text", true);
-    const site = column("ag_url", "url", "text", true);
-    const phone = column("ag_phone", "phone", "text", true);
-    const rate = column("ag_rate", "rating", "integer", true);
+    const mail = column("tableurdb_mail", "email", "text", true);
+    const site = column("tableurdb_url", "url", "text", true);
+    const phone = column("tableurdb_phone", "phone", "text", true);
+    const rate = column("tableurdb_rate", "rating", "integer", true);
     expect(
       buildSideUpsert(table("postgres", [id, mail, site, phone, rate]), "7", [
         { column: mail, value: "a@example.org" },
@@ -108,10 +115,10 @@ describe("side tables", () => {
         { column: rate, value: 4 },
       ]),
     ).toEqual({
-      text: `insert into "ag_side"."ag_t_1" ("id", "ag_mail", "ag_url", "ag_phone", "ag_rate") values ($1, $2, $3, $4, $5) on conflict ("id") do update set "ag_mail" = excluded."ag_mail", "ag_url" = excluded."ag_url", "ag_phone" = excluded."ag_phone", "ag_rate" = excluded."ag_rate"`,
+      text: `insert into "tableurdb_side"."tableurdb_t_1" ("id", "tableurdb_mail", "tableurdb_url", "tableurdb_phone", "tableurdb_rate") values ($1, $2, $3, $4, $5) on conflict ("id") do update set "tableurdb_mail" = excluded."tableurdb_mail", "tableurdb_url" = excluded."tableurdb_url", "tableurdb_phone" = excluded."tableurdb_phone", "tableurdb_rate" = excluded."tableurdb_rate"`,
       values: ["7", "a@example.org", "https://example.com", "+331", "4"],
     });
-    const myRate = column("ag_rate", "rating", "int", true);
+    const myRate = column("tableurdb_rate", "rating", "int", true);
     expect(
       buildSideUpsert(table("mysql", [id, mail, myRate]), "7", [
         { column: mail, value: "a@example.org" },
@@ -131,7 +138,7 @@ describe("side tables", () => {
         { column: status, value: "Actif" },
       ]),
     ).toEqual({
-      text: `merge into "ag_side"."ag_t_1" t using (select cast($1 as int) as "id", $2 as "ag_status" from dual) src on (t."id" = src."id") when matched then update set t."ag_status" = src."ag_status" when not matched then insert ("id", "ag_status") values (src."id", src."ag_status")`,
+      text: `merge into "tableurdb_side"."tableurdb_t_1" t using (select cast($1 as int) as "id", $2 as "tableurdb_status" from dual) src on (t."id" = src."id") when matched then update set t."tableurdb_status" = src."tableurdb_status" when not matched then insert ("id", "tableurdb_status") values (src."id", src."tableurdb_status")`,
       values: ["7", "Actif"],
     });
   });
@@ -159,7 +166,7 @@ describe("side tables", () => {
 
   it("adds Oracle's empty side rows in one block, each where it is missing", () => {
     expect(buildSideEnsure(table("oracle", [id]), ["1", "2"])).toEqual({
-      text: `begin insert into "ag_side"."ag_t_1" ("id") select cast($2 as int) from dual where not exists (select 1 from "ag_side"."ag_t_1" where "id" = cast($1 as int)); insert into "ag_side"."ag_t_1" ("id") select cast($4 as int) from dual where not exists (select 1 from "ag_side"."ag_t_1" where "id" = cast($3 as int)); end;`,
+      text: `begin insert into "tableurdb_side"."tableurdb_t_1" ("id") select cast($2 as int) from dual where not exists (select 1 from "tableurdb_side"."tableurdb_t_1" where "id" = cast($1 as int)); insert into "tableurdb_side"."tableurdb_t_1" ("id") select cast($4 as int) from dual where not exists (select 1 from "tableurdb_side"."tableurdb_t_1" where "id" = cast($3 as int)); end;`,
       values: ["1", "1", "2", "2"],
     });
   });
@@ -174,43 +181,43 @@ describe("side tables", () => {
     };
     const values = [{ column: status, value: "Actif" }];
     expect(buildSideTable(keyed("postgres")).text).toBe(
-      `create table "ag_side"."ag_t_1" ("a" int not null, "b" varchar(8) not null, primary key ("a", "b"))`,
+      `create table "tableurdb_side"."tableurdb_t_1" ("a" int not null, "b" varchar(8) not null, primary key ("a", "b"))`,
     );
     expect(buildSideUpsert(keyed("postgres"), '[1, "X"]', values)).toEqual({
-      text: `insert into "ag_side"."ag_t_1" ("a", "b", "ag_status") values ($1, $2, $3) on conflict ("a", "b") do update set "ag_status" = excluded."ag_status"`,
+      text: `insert into "tableurdb_side"."tableurdb_t_1" ("a", "b", "tableurdb_status") values ($1, $2, $3) on conflict ("a", "b") do update set "tableurdb_status" = excluded."tableurdb_status"`,
       values: ["1", "X", "Actif"],
     });
     expect(
       buildSideUpsert(keyed("sqlserver"), '{"k0": 1, "k1": "X"}', values).text,
     ).toBe(
-      `update "ag_side"."ag_t_1" set "ag_status" = $3 where "a" = cast($1 as int) and "b" = cast($2 as varchar(8)); if @@rowcount = 0 insert into "ag_side"."ag_t_1" ("a", "b", "ag_status") values (cast($1 as int), cast($2 as varchar(8)), $3)`,
+      `update "tableurdb_side"."tableurdb_t_1" set "tableurdb_status" = $3 where "a" = cast($1 as int) and "b" = cast($2 as varchar(8)); if @@rowcount = 0 insert into "tableurdb_side"."tableurdb_t_1" ("a", "b", "tableurdb_status") values (cast($1 as int), cast($2 as varchar(8)), $3)`,
     );
     expect(buildSideUpsert(keyed("oracle"), '[1, "X"]', values).text).toBe(
-      `merge into "ag_side"."ag_t_1" t using (select cast($1 as int) as "a", cast($2 as varchar(8)) as "b", $3 as "ag_status" from dual) src on (t."a" = src."a" and t."b" = src."b") when matched then update set t."ag_status" = src."ag_status" when not matched then insert ("a", "b", "ag_status") values (src."a", src."b", src."ag_status")`,
+      `merge into "tableurdb_side"."tableurdb_t_1" t using (select cast($1 as int) as "a", cast($2 as varchar(8)) as "b", $3 as "tableurdb_status" from dual) src on (t."a" = src."a" and t."b" = src."b") when matched then update set t."tableurdb_status" = src."tableurdb_status" when not matched then insert ("a", "b", "tableurdb_status") values (src."a", src."b", src."tableurdb_status")`,
     );
     expect(buildSideEnsure(keyed("mysql"), ['[1, "X"]'])).toEqual({
-      text: `insert ignore into "ag_side"."ag_t_1" ("a", "b") values ($1, $2)`,
+      text: `insert ignore into "tableurdb_side"."tableurdb_t_1" ("a", "b") values ($1, $2)`,
       values: ["1", "X"],
     });
     expect(buildSideEnsure(keyed("oracle"), ['[1, "X"]'])?.text).toBe(
-      `begin insert into "ag_side"."ag_t_1" ("a", "b") select cast($3 as int), cast($4 as varchar(8)) from dual where not exists (select 1 from "ag_side"."ag_t_1" where "a" = cast($1 as int) and "b" = cast($2 as varchar(8))); end;`,
+      `begin insert into "tableurdb_side"."tableurdb_t_1" ("a", "b") select cast($3 as int), cast($4 as varchar(8)) from dual where not exists (select 1 from "tableurdb_side"."tableurdb_t_1" where "a" = cast($1 as int) and "b" = cast($2 as varchar(8))); end;`,
     );
   });
 
   it("locks side rows, adding empty ones where the engine needs a row to lock", () => {
     expect(buildSideEnsure(table("postgres", [id]), ["1", "2"])).toEqual({
-      text: `insert into "ag_side"."ag_t_1" ("id") values ($1), ($2) on conflict do nothing`,
+      text: `insert into "tableurdb_side"."tableurdb_t_1" ("id") values ($1), ($2) on conflict do nothing`,
       values: ["1", "2"],
     });
     expect(buildSideEnsure(table("mysql", [id]), ["1"])?.text).toBe(
-      `insert ignore into "ag_side"."ag_t_1" ("id") values ($1)`,
+      `insert ignore into "tableurdb_side"."tableurdb_t_1" ("id") values ($1)`,
     );
     expect(buildSideEnsure(table("sqlserver", [id]), ["1"])).toBeNull();
     expect(buildSideLock(table("sqlserver", [id]), ["1"]).text).toBe(
-      `select 1 as "locked" from "ag_side"."ag_t_1" with (updlock, holdlock, rowlock) where "id" in (cast($1 as int))`,
+      `select 1 as "locked" from "tableurdb_side"."tableurdb_t_1" with (updlock, holdlock, rowlock) where "id" in (cast($1 as int))`,
     );
     expect(buildSideDelete(table("postgres", [id]), "1").text).toBe(
-      `delete from "ag_side"."ag_t_1" where "id" = $1`,
+      `delete from "tableurdb_side"."tableurdb_t_1" where "id" = $1`,
     );
   });
 });

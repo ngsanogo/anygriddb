@@ -4,7 +4,7 @@
  * day, once each time. Those who manage a base's members answer on the
  * review's own page, administrators in Administration (`access_review`).
  */
-import { trimEndRun } from "@anygriddb/core";
+import { trimEndRun } from "@tableurdb/core";
 import { accessReviewMail, type AccessReviewNotice } from "../mail-i18n.js";
 import {
   deliverPersonNotices,

@@ -1,5 +1,5 @@
-import { rowError, rowHidden } from "@anygriddb/core";
-import { cn } from "@anygriddb/ui";
+import { rowError, rowHidden } from "@tableurdb/core";
+import { cn } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { createPortal } from "react-dom";

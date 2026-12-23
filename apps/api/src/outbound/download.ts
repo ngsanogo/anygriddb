@@ -15,7 +15,7 @@ import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { AppError, ceilingOf } from "@anygriddb/core";
+import { AppError, ceilingOf } from "@tableurdb/core";
 import {
   before,
   OUTBOUND_TIMEOUT_MS,
@@ -103,7 +103,7 @@ function get(
       ca: call.ca,
       timeout: call.idleMs ?? OUTBOUND_TIMEOUT_MS,
       ...(isIP(hostName(url)) === 0 ? { servername: url.hostname } : {}),
-      headers: { accept: "*/*", "user-agent": "AnyGridDB-Import/1" },
+      headers: { accept: "*/*", "user-agent": "TableurDB-Import/1" },
     });
     const stop = (error: Error) => outgoing.destroy(error);
     const timer = setTimeout(() => stop(new Error("Timeout")), left);

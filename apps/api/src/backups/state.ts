@@ -11,8 +11,8 @@ import {
   type BackupFailure,
   type BackupOrigin,
   type BackupSchedule,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { addJob, TASKS } from "../queue/jobs.js";
 
 /** Why the service could make no backup now, before it tries. */

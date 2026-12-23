@@ -8,7 +8,7 @@ when private networks are turned on, on that same page.
 ## Matrix
 
 Set the homeserver, for example `https://matrix.example.com`, the room
-id, and an access token. The token is a secret. AnyGridDB sends one
+id, and an access token. The token is a secret. TableurDB sends one
 text message per event:
 
 `PUT /_matrix/client/v3/rooms/{roomId}/send/m.room.message/{eventId}`
@@ -19,24 +19,24 @@ transaction id, so a repeat does not post a second message.
 ## Mattermost and Rocket.Chat
 
 Paste the incoming webhook address. It is a secret: it carries the key.
-AnyGridDB POSTs `{ "text": "…" }`.
+TableurDB POSTs `{ "text": "…" }`.
 
 ## Zulip
 
-AnyGridDB speaks to Zulip's Slack-compatible incoming webhook. In Zulip,
+TableurDB speaks to Zulip's Slack-compatible incoming webhook. In Zulip,
 under the settings of your bots, add a bot of the type **Incoming
 webhook**, and subscribe it to the channel it writes to. Then generate
 its URL for the **Slack-compatible webhook**, with a channel and a topic:
 
-`https://zulip.example.com/api/v1/external/slack_incoming?api_key=…&stream=ops&topic=AnyGridDB`
+`https://zulip.example.com/api/v1/external/slack_incoming?api_key=…&stream=ops&topic=TableurDB`
 
 The address contains the bot's key, so the whole address is a secret.
-AnyGridDB POSTs `{ "text": "…" }`.
+TableurDB POSTs `{ "text": "…" }`.
 
 ## Alertmanager
 
 Set the Alertmanager address, for example
-`https://alerts.example.com`. AnyGridDB POSTs a one-element array to
+`https://alerts.example.com`. TableurDB POSTs a one-element array to
 `/api/v2/alerts`. `labels.alertname` is the event type, `labels.subject`
 the identifier it is about, `startsAt` when it happened, and
 `generatorURL` the page to open. A username and password are sent as HTTP

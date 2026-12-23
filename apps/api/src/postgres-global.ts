@@ -1,11 +1,11 @@
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
-import { createDb, grantRuntimeRole, migrateDb } from "@anygriddb/db";
+import { createDb, grantRuntimeRole, migrateDb } from "@tableurdb/db";
 import pg from "pg";
 import type { TestProject } from "vitest/node";
 import { migrateQueue } from "./queue/worker.js";
 
-const TEMPLATE_DATABASE = "anygriddb_template";
-const RUNTIME_ROLE = "anygriddb_app";
+const TEMPLATE_DATABASE = "tableurdb_template";
+const RUNTIME_ROLE = "tableurdb_app";
 
 async function waitForNoSessions(databaseUrl: string): Promise<void> {
   const target = new URL(databaseUrl);
@@ -33,11 +33,11 @@ export default async function setup(
   project: TestProject,
 ): Promise<() => Promise<void>> {
   const container = await new PostgreSqlContainer("postgres:18")
-    .withDatabase("anygriddb")
-    .withUsername("anygriddb")
-    .withPassword("anygriddb")
+    .withDatabase("tableurdb")
+    .withUsername("tableurdb")
+    .withPassword("tableurdb")
     .start();
-  // A server whose defaults are not AnyGridDB's, as an operator's own may
+  // A server whose defaults are not TableurDB's, as an operator's own may
   // be (postgresql.conf): a zone with summer time and an offset 45 minutes
   // past the hour, day-first dates, intervals and bytes written
   // otherwise, backslashes as escapes, short floats, serializable

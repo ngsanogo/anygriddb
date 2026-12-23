@@ -13,7 +13,7 @@ import {
   saveCircuitInputSchema,
   reorderTablesInputSchema,
   updateTableInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   circuitCounts,
   listCircuitTemplates,

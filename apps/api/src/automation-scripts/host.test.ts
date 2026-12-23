@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import type { PublicApiDeps } from "../public-api/index.js";
 import type { OutboundAnswer, requestOutbound } from "../outbound/index.js";
@@ -83,7 +83,7 @@ describe("a script's call to an address", () => {
         options: {
           method: "POST",
           headers: {
-            "user-agent": "AnyGridDB-Automation/1",
+            "user-agent": "TableurDB-Automation/1",
             "Content-Type": "application/json",
           },
           body: '{"name":"x"}',

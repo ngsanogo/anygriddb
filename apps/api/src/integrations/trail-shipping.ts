@@ -12,7 +12,7 @@
  * (`trail-verify.ts`).
  */
 import { createHash, createHmac } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { currentKey, type KeyRing } from "../auth/key-ring.js";
 import { readSettings } from "../settings.js";
@@ -81,7 +81,7 @@ export type TrailEntry = {
 };
 
 export type TrailBatch = {
-  source: "anygriddb";
+  source: "tableurdb";
   action: "trail_batch";
   /** 1, 2, 3…: a number missing at the collector is a batch lost. */
   batch: number;
@@ -192,7 +192,7 @@ export function buildBatch(
   );
   const fields = { batch: number, previous, key: key.id, events };
   return {
-    source: "anygriddb",
+    source: "tableurdb",
     action: "trail_batch",
     ...fields,
     digest: batchDigest(fields),

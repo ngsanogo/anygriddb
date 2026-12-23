@@ -5,8 +5,8 @@
  * the same transaction. A null provider is a local group Administration
  * keeps; `scim` means an identity provider owns the membership.
  */
-import { AppError, type Given, labelSchema } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type Given, labelSchema } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { type ExpressionBuilder, sql } from "kysely";
 import { z } from "zod";
 import { endOfChanged } from "../data/attributions.js";

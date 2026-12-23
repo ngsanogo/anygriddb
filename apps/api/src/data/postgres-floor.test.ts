@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { migrateDb, PostgresTooOld } from "@anygriddb/db";
+import { migrateDb, PostgresTooOld } from "@tableurdb/db";
 import type pg from "pg";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -13,7 +13,7 @@ afterEach(async () => {
 });
 
 async function oneMigration(): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), "anygriddb-floor-"));
+  const folder = await mkdtemp(join(tmpdir(), "tableurdb-floor-"));
   folders.push(folder);
   await writeFile(join(folder, "0000_first.sql"), "select 1;");
   return folder;

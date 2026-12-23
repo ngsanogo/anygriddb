@@ -5,7 +5,7 @@
 import { loadBindings } from "../../auth/access.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { giveOnTableOnly } from "../../data/sharing.test-helpers.js";
-import type { EngineCatalog } from "@anygriddb/core";
+import type { EngineCatalog } from "@tableurdb/core";
 import { loadEngine } from "../../data/engine.js";
 import { aggregateRows, readPage, visibleFields } from "../../data/rows.js";
 import { addColumn } from "../../data/schema-ops.js";

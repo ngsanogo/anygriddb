@@ -25,8 +25,8 @@ import {
   snapshotRowsEntry,
   type SnapshotComment,
   ceilingOf,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { FileStore } from "../files/index.js";
 import { localFolder } from "../files/local-folder.js";
 import {
@@ -310,7 +310,7 @@ export async function openStagedSnapshot(
     assertPortable(opened.snapshot);
     return {
       ...opened,
-      filename: copied.filename || "base.anygriddb.json",
+      filename: copied.filename || "base.tableurdb.json",
       close: folder.remove,
     };
   } catch (error) {

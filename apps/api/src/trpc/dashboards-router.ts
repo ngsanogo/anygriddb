@@ -13,7 +13,7 @@ import {
   updateDashboardInputSchema,
   upsertWidgetInputSchema,
   widgetDataInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { loadKeyColumnNames } from "../data/acl.js";
 import {
   createDashboard,

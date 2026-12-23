@@ -1,7 +1,7 @@
 import { giveInstanceRole } from "./instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { SignJWT, exportJWK, generateKeyPair, type JWK } from "jose";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -16,7 +16,7 @@ import { generateTotpSecret } from "./totp-code.js";
 
 const suffix = randomBytes(6).toString("hex");
 const ISSUER = `http://idp-${suffix}.test`;
-const CLIENT_ID = "anygriddb";
+const CLIENT_ID = "tableurdb";
 const REDIRECT = "http://localhost:4000/auth/oidc/callback";
 const WEB = "http://localhost:3000";
 
@@ -290,7 +290,7 @@ describe("OIDC sign-in through openid-client", () => {
 
     /** How many sign-ons the provider did not serve. */
     const unserved = async () =>
-      (await registry.getSingleMetric("anygriddb_sso_unavailable_total")?.get())
+      (await registry.getSingleMetric("tableurdb_sso_unavailable_total")?.get())
         ?.values[0]?.value ?? 0;
 
     it("says what the provider sent the browser back with", async () => {
@@ -414,9 +414,11 @@ describe("OIDC sign-in through openid-client", () => {
     const second = await start(first.browser);
     expect(second.browser).toBe(first.browser);
     provider.state.nonce = second.nonce;
-    expect(session(await callback(second))).toMatch(/__Host-ag_session=/);
+    expect(session(await callback(second))).toMatch(
+      /__Host-tableurdb_session=/,
+    );
     provider.state.nonce = first.nonce;
-    expect(session(await callback(first))).toMatch(/__Host-ag_session=/);
+    expect(session(await callback(first))).toMatch(/__Host-tableurdb_session=/);
   });
 
   describe("an account bound to the provider's subject", () => {
@@ -472,7 +474,7 @@ describe("OIDC sign-in through openid-client", () => {
     });
   });
 
-  describe("with a second factor of AnyGridDB's own (ADR 0043)", () => {
+  describe("with a second factor of TableurDB's own (ADR 0043)", () => {
     const email = `mfa-${suffix}@example.com`;
 
     async function signIn() {
@@ -495,8 +497,10 @@ describe("OIDC sign-in through openid-client", () => {
     it("asks for it after the provider, before any session", async () => {
       const response = await signIn();
       expect(response.headers.location).toBe("/login?mfa=1");
-      expect(session(response)).toMatch(/__Host-ag_mfa=[A-Za-z0-9_-]{43}/);
-      expect(session(response)).not.toMatch(/__Host-ag_session=/);
+      expect(session(response)).toMatch(
+        /__Host-tableurdb_mfa=[A-Za-z0-9_-]{43}/,
+      );
+      expect(session(response)).not.toMatch(/__Host-tableurdb_session=/);
     });
 
     it("trusts the provider's when the instance says so", async () => {
@@ -509,7 +513,7 @@ describe("OIDC sign-in through openid-client", () => {
       try {
         const response = await signIn();
         expect(response.headers.location).toBe("/");
-        expect(session(response)).toMatch(/__Host-ag_session=/);
+        expect(session(response)).toMatch(/__Host-tableurdb_session=/);
       } finally {
         await writeSettings(database, admin.id, { ssoMfa: "local" });
       }

@@ -1,5 +1,5 @@
 import type { KeyRing } from "./key-ring.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { verifyPassword } from "./argon2.js";
 import { factorMethods } from "./access.js";
 import { type GivenProof, hasProof, type ProofFound } from "./proofs.js";

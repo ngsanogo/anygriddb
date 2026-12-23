@@ -3,9 +3,9 @@ import {
   ceilingOf,
   filterNote,
   invalidInputFromZod,
-} from "@anygriddb/core";
-import type { Binding } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Binding } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { KeyRing } from "../auth/key-ring.js";
 import type { Bus } from "../realtime/bus.js";
 import type { SessionUser } from "../auth/session.js";

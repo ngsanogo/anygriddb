@@ -1,5 +1,5 @@
-import { canDateBy, endField, startField } from "@anygriddb/core";
-import { Button, Loading, SkeletonText } from "@anygriddb/ui";
+import { canDateBy, endField, startField } from "@tableurdb/core";
+import { Button, Loading, SkeletonText } from "@tableurdb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useRef } from "react";
@@ -334,13 +334,13 @@ export function CalendarView(
   const month = props.month;
   const setMonth = props.onMonth;
   if (!start) {
-    // A date is there, kept in AnyGridDB beside a client's rows: it
+    // A date is there, kept in TableurDB beside a client's rows: it
     // cannot choose the rows of a month, and another one would not either.
     return props.allColumns.some(
       (column) => column.kind === "date" || column.kind === "datetime",
     ) ? (
       <ViewSetupPrompt
-        title={t`A field kept in AnyGridDB cannot place the rows of a live client table on a calendar.`}
+        title={t`A field kept in TableurDB cannot place the rows of a live client table on a calendar.`}
         description={t`A calendar needs a date field that the client's database holds.`}
       />
     ) : (

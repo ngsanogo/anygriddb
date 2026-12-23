@@ -7,7 +7,7 @@ import { errorCode } from "../trpc/caller.test-helpers.js";
 import { giveTableByTable } from "../data/rules.test-helpers.js";
 import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

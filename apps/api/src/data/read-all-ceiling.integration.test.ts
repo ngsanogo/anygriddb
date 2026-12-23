@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
@@ -169,7 +169,7 @@ describe("a table past the ceiling of a whole read", () => {
       (tx) =>
         sql
           .raw(
-            `delete from "${grown.physicalName}" where "ag_seq" > ${String(MAX_COPY_ROWS)}`,
+            `delete from "${grown.physicalName}" where "tableurdb_seq" > ${String(MAX_COPY_ROWS)}`,
           )
           .execute(tx),
     );

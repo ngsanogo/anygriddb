@@ -1,5 +1,5 @@
 {
-  "name": "@anygriddb/db",
+  "name": "@tableurdb/db",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
@@ -18,7 +18,7 @@
     "pg-cursor": "2.22.1"
   },
   "devDependencies": {
-    "@anygriddb/tsconfig": "workspace:*",
+    "@tableurdb/tsconfig": "workspace:*",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
     "@types/pg-cursor": "2.7.2",

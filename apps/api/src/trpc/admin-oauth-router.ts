@@ -1,7 +1,7 @@
 /**
  * OAuth clients in Administration (ADR 0094): register, list, revoke.
  */
-import { isRedirectAddress } from "@anygriddb/core";
+import { isRedirectAddress } from "@tableurdb/core";
 import { z } from "zod";
 import {
   listOauthClients,

@@ -8,10 +8,10 @@ export type ViewConfig = ViewItem["config"];
 export type RowItem = RouterOutputs["rows"]["read"]["rows"][number];
 export type Collaborator =
   RouterOutputs["catalog"]["collaborators"]["users"][number];
-export type { Given, Grant, Permission } from "@anygriddb/core";
+export type { Given, Grant, Permission } from "@tableurdb/core";
 
 /**
  * Whether a role on a base or a table gives an act: the server's own rule
  * (ADR 0127), so a screen offers what the server then accepts.
  */
-export { roleGrants as grants } from "@anygriddb/core";
+export { roleGrants as grants } from "@tableurdb/core";

@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { RotateCw, TriangleAlert } from "lucide-react";
 import { reasonOf, useErrorText } from "../../lib/errors";

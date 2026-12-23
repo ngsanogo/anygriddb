@@ -10,7 +10,7 @@ import {
   watchPolicy,
 } from "./setup";
 
-// The journey's PostgreSQL holds AnyGridDB's catalog and, beside it, a
+// The journey's PostgreSQL holds TableurDB's catalog and, beside it, a
 // client's database with an account of its own (ADR 0026).
 const controlUrl = clusterUrl();
 
@@ -166,7 +166,7 @@ test("a client's rows: locked, signed, told when changed elsewhere, in a circuit
     await dialog.getByLabel("Password").fill("correct-horse-battery");
     await dialog.getByRole("button", { name: "Sign" }).click();
     await expect(
-      page.getByText(/changed outside AnyGridDB since it was sealed/).first(),
+      page.getByText(/changed outside TableurDB since it was sealed/).first(),
     ).toBeVisible();
     // The row cannot be signed now: the dialog closes by itself.
     await expect(dialog).toBeHidden();
@@ -242,7 +242,7 @@ test("a client's rows: locked, signed, told when changed elsewhere, in a circuit
     await status.getByRole("button", { name: "Approve" }).click();
     await expect(status).toContainText("Approved");
 
-    // Synced mode (ADR 0034): the table reads from a copy in AnyGridDB.
+    // Synced mode (ADR 0034): the table reads from a copy in TableurDB.
     ok(
       await call(page, "admin.sources.setSync", {
         tableId,

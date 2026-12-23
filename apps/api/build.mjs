@@ -11,19 +11,19 @@ import { build } from "esbuild";
 const manifest = JSON.parse(await readFile("package.json", "utf8"));
 const declared = new Set(Object.keys(manifest.dependencies ?? {}));
 
-// Which AnyGridDB the bundle is (ADR 0048): the root package.json's
-// version, the commit (ANYGRIDDB_COMMIT, else the checkout's when git
+// Which TableurDB the bundle is (ADR 0048): the root package.json's
+// version, the commit (TABLEURDB_COMMIT, else the checkout's when git
 // answers), and when it was built. A release build names its version in
-// ANYGRIDDB_VERSION: it must be package.json's.
+// TABLEURDB_VERSION: it must be package.json's.
 const { version } = JSON.parse(await readFile("../../package.json", "utf8"));
 if (typeof version !== "string") {
   console.error("The root package.json has no version.");
   process.exit(1);
 }
-const wanted = process.env.ANYGRIDDB_VERSION?.replace(/^v/, "");
+const wanted = process.env.TABLEURDB_VERSION?.replace(/^v/, "");
 if (wanted && wanted !== version) {
   console.error(
-    `ANYGRIDDB_VERSION is ${wanted}, but package.json says ${version}.`,
+    `TABLEURDB_VERSION is ${wanted}, but package.json says ${version}.`,
   );
   process.exit(1);
 }
@@ -41,9 +41,9 @@ function checkoutCommit() {
   }
 }
 const commit =
-  process.env.ANYGRIDDB_COMMIT?.trim().toLowerCase() || checkoutCommit();
+  process.env.TABLEURDB_COMMIT?.trim().toLowerCase() || checkoutCommit();
 if (commit !== null && !/^[0-9a-f]{7,64}$/.test(commit)) {
-  console.error(`ANYGRIDDB_COMMIT is not a commit hash: ${commit}`);
+  console.error(`TABLEURDB_COMMIT is not a commit hash: ${commit}`);
   process.exit(1);
 }
 const buildInfo = { version, commit, builtAt: new Date().toISOString() };
@@ -63,8 +63,8 @@ const options = {
   logLevel: "warning",
   define: {
     // The migrations ship in dist/migrations, next to the bundle.
-    __ANYGRID_MIGRATIONS__: JSON.stringify("./migrations"),
-    __ANYGRID_BUILD__: JSON.stringify(buildInfo),
+    __TABLEURDB_MIGRATIONS__: JSON.stringify("./migrations"),
+    __TABLEURDB_BUILD__: JSON.stringify(buildInfo),
   },
   plugins: [
     {
@@ -72,7 +72,7 @@ const options = {
       setup(context) {
         // A bare specifier is an npm package, except our own workspace.
         context.onResolve({ filter: /^[^./]/ }, (args) =>
-          args.path.startsWith("@anygriddb/")
+          args.path.startsWith("@tableurdb/")
             ? undefined
             : { path: args.path, external: true },
         );
@@ -91,7 +91,7 @@ const server = await build({
   },
 });
 // Split, so that a command loads what it needs when it is asked for: the
-// container's health check runs `anygriddb health` every few seconds. The
+// container's health check runs `tableurdb health` every few seconds. The
 // chunks sit beside the other files, which some commands find from their
 // own place (the migrations, the script runner).
 const cli = await build({
