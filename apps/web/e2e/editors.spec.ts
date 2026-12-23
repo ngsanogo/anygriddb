@@ -1066,7 +1066,7 @@ test.describe("a map over tiles", () => {
         rows: [
           { name: "Paris", latitude: "48.85", longitude: "2.35" },
           { name: "Tokyo", latitude: "35.68", longitude: "139.69" },
-          // The map's top right, where its buttons stand on a wide screen.
+          // The map's top right, where its buttons once covered the pin.
           { name: "Khabarovsk", latitude: "48.48", longitude: "135.08" },
         ],
       });
@@ -1085,6 +1085,22 @@ test.describe("a map over tiles", () => {
       await expect(controls).toBeVisible();
       await expect(paris).toBeVisible();
       await expect(reset).toBeDisabled();
+      // The buttons stand in one line off the map: over it, they covered its
+      // top right and the pin there.
+      const far = page.getByTitle("Khabarovsk", { exact: true });
+      const covered = async () => {
+        const pin = await far.boundingBox();
+        const buttons = await controls.boundingBox();
+        if (!pin || !buttons) return true;
+        return (
+          pin.x < buttons.x + buttons.width &&
+          buttons.x < pin.x + pin.width &&
+          pin.y < buttons.y + buttons.height &&
+          buttons.y < pin.y + pin.height
+        );
+      };
+      await expect(far).toBeVisible();
+      await expect.poll(covered).toBe(false);
       const place = async () => (await paris.boundingBox())?.x ?? 0;
       const fitted = await place();
 
@@ -1098,9 +1114,7 @@ test.describe("a map over tiles", () => {
       expect(await place()).toBeCloseTo(fitted, 0);
 
       // By dragging: the map follows the pointer.
-      const sheet = page.locator(
-        "div:has(> [role='group'][aria-label='Move the map'])",
-      );
+      const sheet = paris.locator("..");
       const box = (await sheet.boundingBox()) ?? {
         x: 0,
         y: 0,
@@ -1143,24 +1157,11 @@ test.describe("a map over tiles", () => {
       ).toBeVisible();
       expect(await accessibilityViolations(page)).toEqual([]);
 
-      // On a phone the buttons stand under the map, in one line: over it,
-      // three by three, they covered its top right and the pin there.
+      // On a phone they stand under the map.
       await page.keyboard.press("Escape");
       await page.setViewportSize({ width: 390, height: 844 });
-      const far = page.getByTitle("Khabarovsk", { exact: true });
       await expect(far).toBeVisible();
       await expect(controls).toBeInViewport({ ratio: 1 });
-      const covered = async () => {
-        const pin = await far.boundingBox();
-        const buttons = await controls.boundingBox();
-        if (!pin || !buttons) return true;
-        return (
-          pin.x < buttons.x + buttons.width &&
-          buttons.x < pin.x + pin.width &&
-          pin.y < buttons.y + buttons.height &&
-          buttons.y < pin.y + pin.height
-        );
-      };
       await expect.poll(covered).toBe(false);
       await controls.getByRole("button", { name: "Zoom in" }).click();
       await expect(reset).toBeEnabled();
