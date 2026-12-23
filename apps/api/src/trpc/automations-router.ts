@@ -17,6 +17,7 @@ import {
   listRuns,
   pressButton,
   runAutomation,
+  tryAutomation,
   renewAutomationWebhook,
   saveAutomation,
   writtenTables,
@@ -121,6 +122,28 @@ async function automationAccess(ctx: Context, automationId: string) {
   );
   await automationSeenBy(ctx.db, access.user.id, automationId);
   return access;
+}
+
+/** What a run started by hand asks, for real or as a trial. */
+const BY_HAND = {
+  asks: ["automations.manage"],
+  also: ["rows.read", "rows.write", "rows.delete", "data.export"],
+} as const;
+const byHandInput = z.object({
+  automationId: z.uuid(),
+  rowId: z.uuid().optional(),
+});
+
+/** The automation someone starts by hand, and what says it runs as them. */
+async function runByHand(ctx: Context, automationId: string) {
+  const { user } = await automationAccess(ctx, automationId);
+  const automation = await ctx.db
+    .selectFrom("automations")
+    .selectAll()
+    .where("id", "=", automationId)
+    .executeTakeFirst();
+  if (!automation) throw new AppError("no_row");
+  return { automation, as: { depth: 0, triggeredBy: user.id, as: user.id } };
 }
 
 export const automationsRouter = t.router({
@@ -279,26 +302,30 @@ export const automationsRouter = t.router({
    * may. It asks what a run the queue starts asks (`automation_run`): a
    * script reads the rows it makes and lists, and may delete some.
    */
-  runNow: asking({
-    asks: ["automations.manage"],
-    also: ["rows.read", "rows.write", "rows.delete", "data.export"],
-  })
-    .input(z.object({ automationId: z.uuid(), rowId: z.uuid().optional() }))
+  runNow: asking(BY_HAND)
+    .input(byHandInput)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user } = await automationAccess(ctx, input.automationId);
-        const automation = await ctx.db
-          .selectFrom("automations")
-          .selectAll()
-          .where("id", "=", input.automationId)
-          .executeTakeFirst();
-        if (!automation) throw new AppError("no_row");
+        const { automation, as } = await runByHand(ctx, input.automationId);
         return runAutomation(await automationDeps(ctx), automation, {
           rowId: input.rowId,
-          depth: 0,
           trigger: "manual",
-          triggeredBy: user.id,
-          as: user.id,
+          ...as,
+        });
+      }),
+    ),
+  /**
+   * Tries an automation without writing, sending, calling, or keeping a
+   * run: the same rights as `runNow`, and a row when the trigger needs one.
+   */
+  try: asking(BY_HAND)
+    .input(byHandInput)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const { automation, as } = await runByHand(ctx, input.automationId);
+        return tryAutomation(await automationDeps(ctx), automation, {
+          rowId: input.rowId,
+          ...as,
         });
       }),
     ),

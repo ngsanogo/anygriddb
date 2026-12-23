@@ -2500,6 +2500,16 @@ msgstr "Un jeton, un lien ou un flux vit au plus"
 msgid "A total over the linked rows"
 msgstr "Un total sur les lignes liées"
 
+#: lib/errors.ts
+#: lib/known-text.ts
+msgid "A trial does not call an address"
+msgstr "Un essai n’appelle pas d’adresse"
+
+#: lib/errors.ts
+#: lib/known-text.ts
+msgid "A trial does not write"
+msgstr "Un essai n’écrit pas"
+
 #: components/table/filter-builder.tsx
 msgid "A value"
 msgstr "Une valeur"
@@ -16862,6 +16872,10 @@ msgstr "La corbeille et les points de restauration se règlent dans Réglages, l
 msgid "The trash is empty."
 msgstr "La corbeille est vide."
 
+#: components/table/automations-page.tsx
+msgid "The trial ran"
+msgstr "L’essai a été fait"
+
 #: components/fields/formula-docs.ts
 msgid "The true value."
 msgstr "La valeur vraie."
@@ -18179,6 +18193,10 @@ msgstr "Corbeille de {name}"
 msgid "Trash purge"
 msgstr "Purge de la corbeille"
 
+#: components/table/automations-page.tsx
+msgid "Trial of {name}"
+msgstr "Essai de {name}"
+
 #: components/admin/limits-tab.tsx
 msgid "tries"
 msgstr "essais"
@@ -18252,6 +18270,10 @@ msgstr "Faire confiance au second facteur du fournisseur d’identité"
 msgid "Trusted proxies"
 msgstr "Proxys de confiance"
 
+#: components/table/automations-page.tsx
+msgid "Try"
+msgstr "Essayer"
+
 #: components/admin/support-tab.tsx
 #: components/auth/auth-page.tsx
 #: components/dashboards/dashboard-board.tsx
@@ -18271,6 +18293,10 @@ msgstr "Essayez un autre nom, ou un mot d’une ligne que vous pouvez lire."
 #: components/settings/api-docs.tsx
 msgid "Try it"
 msgstr "Essayer"
+
+#: components/table/automations-page.tsx
+msgid "Try: {name}"
+msgstr "Essayer : {name}"
 
 #: components/table/automations-page.tsx
 msgid "Tuesday"

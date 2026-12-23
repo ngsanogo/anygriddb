@@ -462,6 +462,10 @@ export const ERRORS = {
   secret_value_required: [BAD, "Secret value required"],
   /** What a script may call: a public HTTPS address, a bounded number of times. */
   invalid_script_request: [BAD, "Invalid request"],
+  /** A trial of an automation: a script's write is refused. */
+  trial_does_not_write: [BAD, "A trial does not write"],
+  /** A trial of an automation: a script's call to an address is refused. */
+  trial_does_not_call: [BAD, "A trial does not call an address"],
   script_requests_exhausted: [429, "Too many requests"],
   /** The call left and did not come back with an answer: why, in a word. */
   script_request_failed: [503, "Request failed"],

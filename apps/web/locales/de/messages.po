@@ -2500,6 +2500,16 @@ msgstr "Höchste Gültigkeit eines Tokens, Links oder Feeds"
 msgid "A total over the linked rows"
 msgstr "Ein Gesamtwert über die verknüpften Zeilen"
 
+#: lib/errors.ts
+#: lib/known-text.ts
+msgid "A trial does not call an address"
+msgstr "Ein Versuch ruft keine Adresse auf"
+
+#: lib/errors.ts
+#: lib/known-text.ts
+msgid "A trial does not write"
+msgstr "Ein Versuch schreibt nicht"
+
 #: components/table/filter-builder.tsx
 msgid "A value"
 msgstr "Ein Wert"
@@ -16862,6 +16872,10 @@ msgstr "Papierkorb und Wiederherstellungspunkte werden unter „Einstellungen“
 msgid "The trash is empty."
 msgstr "Der Papierkorb ist leer."
 
+#: components/table/automations-page.tsx
+msgid "The trial ran"
+msgstr "Der Versuch ist gelaufen"
+
 #: components/fields/formula-docs.ts
 msgid "The true value."
 msgstr "Der Wert „wahr“."
@@ -18179,6 +18193,10 @@ msgstr "Papierkorb von {name}"
 msgid "Trash purge"
 msgstr "Bereinigung des Papierkorbs"
 
+#: components/table/automations-page.tsx
+msgid "Trial of {name}"
+msgstr "Versuch von {name}"
+
 #: components/admin/limits-tab.tsx
 msgid "tries"
 msgstr "Versuche"
@@ -18252,6 +18270,10 @@ msgstr "Dem zweiten Faktor des Identitätsanbieters vertrauen"
 msgid "Trusted proxies"
 msgstr "Vertrauenswürdige Proxys"
 
+#: components/table/automations-page.tsx
+msgid "Try"
+msgstr "Versuchen"
+
 #: components/admin/support-tab.tsx
 #: components/auth/auth-page.tsx
 #: components/dashboards/dashboard-board.tsx
@@ -18271,6 +18293,10 @@ msgstr "Versuchen Sie einen anderen Namen oder ein Wort aus einer Zeile, die Sie
 #: components/settings/api-docs.tsx
 msgid "Try it"
 msgstr "Ausprobieren"
+
+#: components/table/automations-page.tsx
+msgid "Try: {name}"
+msgstr "Versuchen: {name}"
 
 #: components/table/automations-page.tsx
 msgid "Tuesday"

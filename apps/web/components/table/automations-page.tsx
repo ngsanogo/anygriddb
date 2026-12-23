@@ -33,7 +33,15 @@ import {
 } from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Copy, Play, Plus, Trash2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Copy,
+  FlaskConical,
+  Play,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   createContext,
   lazy,
@@ -1920,6 +1928,12 @@ export function AutomationsPage(props: {
   // ran, and a second click would send its mail and its calls again.
   const runs = useSubmitGuard();
   const [runningId, setRunningId] = useState<string | null>(null);
+  const [trial, setTrial] = useState<{
+    name: string;
+    status: string;
+    error?: string;
+    steps: unknown;
+  } | null>(null);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: options.queryKey });
   const at = (automationId?: string, runs = false) =>
@@ -2044,6 +2058,25 @@ export function AutomationsPage(props: {
           <Plus className="h-4 w-4" aria-hidden />
           {t`New automation`}
         </Button>
+        {trial ? (
+          <div className="px-2 text-xs text-muted-foreground" role="status">
+            <p>
+              {t`Trial of ${{ name: trial.name }}`}:{" "}
+              {trial.status === "success"
+                ? t`Succeeded`
+                : trial.status === "failed"
+                  ? t`Failed`
+                  : t`Skipped`}
+              {trial.error ? ` · ${errorText(trial.error)}` : ""}
+            </p>
+            <RunSteps
+              steps={trial.steps}
+              action={labels.action}
+              errorText={errorText}
+            />
+            <ScriptLog steps={trial.steps} />
+          </div>
+        ) : null}
         {list.isLoading ? (
           <Loading>
             <SkeletonRows rows={3} columns={1} />
@@ -2096,6 +2129,44 @@ export function AutomationsPage(props: {
                   </p>
                   <FieldsGoneNotice automation={automation} />
                 </div>
+                <Tooltip content={t`Try`}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7"
+                    aria-label={t`Try: ${{ name: automation.name }}`}
+                    disabled={runs.busy}
+                    onClick={() =>
+                      void runs.guard(async () => {
+                        setRunningId(automation.id);
+                        await act(async () => {
+                          const result = await trpc.automations.try.mutate({
+                            automationId: automation.id,
+                          });
+                          setTrial({
+                            name: automation.name,
+                            status: result.status,
+                            steps: result.steps,
+                            ...(result.error ? { error: result.error } : {}),
+                          });
+                          if (result.status === "success")
+                            toast.success(t`The trial ran`);
+                          else
+                            refusal.show(
+                              t`Failed: ${{ error: result.error ? errorText(result.error) : "—" }}`,
+                            );
+                        });
+                        setRunningId(null);
+                      })
+                    }
+                  >
+                    {runs.busy && runningId === automation.id ? (
+                      <Spinner />
+                    ) : (
+                      <FlaskConical className="h-4 w-4" aria-hidden />
+                    )}
+                  </Button>
+                </Tooltip>
                 {RUN_BY_HAND.has(automation.trigger.type) ? (
                   <Tooltip content={t`Run now`}>
                     <Button

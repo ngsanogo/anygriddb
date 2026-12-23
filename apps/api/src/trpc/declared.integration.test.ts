@@ -73,7 +73,11 @@ describe("every way in declares what it asks", () => {
     const run = TASK_ASKS.automation_run;
     const asked = [...(run.asks ?? []), ...(run.also ?? [])];
     const procedures = walkRouter();
-    for (const path of ["automations.runNow", "automations.pressButton"]) {
+    for (const path of [
+      "automations.runNow",
+      "automations.try",
+      "automations.pressButton",
+    ]) {
       const declaration = procedures.find(
         (procedure) => procedure.path === path,
       )?.declaration;

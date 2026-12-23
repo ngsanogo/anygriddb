@@ -20,6 +20,11 @@ first.
   named, whether it held, and why it failed. Someone who may not read the
   row still sees only the kind and whether it held. No value of a cell and
   no secret is shown there.
+- **An automation can be tried without writing, sending, or calling.**
+  Try sits beside Run now, including while the automation is off. It
+  reads the row, evaluates filters, branches, and texts, and shows the
+  result as a trial, step by step. Nothing is written, mailed, posted, or
+  notified, and no run is kept in the history.
 
 ### Fixed
 
