@@ -53,7 +53,11 @@ import {
   stopCurrentTracing,
 } from "./notify/tracing.js";
 import { buildFileIndexes, fileIndexesMissing } from "./data/file-indexes.js";
-import { buildSortIndexes, sortIndexesWaiting } from "./data/sort-indexes.js";
+import {
+  buildSortIndexes,
+  queueSortIndexes,
+  sortIndexesWaiting,
+} from "./data/sort-indexes.js";
 import { buildTrailIndex, trailsIndexed } from "./data/trail-index.js";
 import { loadTls, TlsKeyUnreadable } from "./tls/authority.js";
 import { listeningText } from "./tls/listener.js";
@@ -301,6 +305,11 @@ if (ownsTables) {
     .catch((error: unknown) => {
       app.log.error({ err: error }, "file index check failed");
     });
+  // Those an upgrade dropped or left to make, on tables small enough: now
+  // rather than at the task's next hour.
+  void queueSortIndexes(db).catch((error: unknown) => {
+    app.log.error({ err: error }, "sort indexes not asked for");
+  });
   void sortIndexesWaiting(db)
     .then((waiting) => {
       if (waiting === 0) return;

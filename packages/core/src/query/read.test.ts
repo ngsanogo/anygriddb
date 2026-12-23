@@ -2094,7 +2094,7 @@ describe("the row's id as a field (ADR 0063)", () => {
     expect(sql.text).toContain(`r."id"::text as "ref"`);
     expect(sql.values).toContain("0190a8b0-0000-7000-8000-000000000001");
     expect(sql.text).toMatch(
-      /order by lower\(nullif\(q\."ref", ''\)\) asc nulls last/,
+      /order by lower\(left\(nullif\(q\."ref", ''\), 500\)\) asc nulls last/,
     );
     expect(sql.columns.find((column) => column.name === "ref")?.kind).toBe(
       "text",
@@ -2402,7 +2402,7 @@ describe("sortIndexOf", () => {
     const order = (column: string, direction: "asc" | "desc") =>
       buildReadRows(own, { limit: 1, sort: [{ column, direction }] }).text;
     expect(order("name", "asc")).toMatch(
-      /order by lower\(nullif\(q\."name", ''\)\) asc nulls last, q\."tableurdb_order_0" asc, q\."tableurdb_seq" asc limit/,
+      /order by lower\(left\(nullif\(q\."name", ''\), 500\)\) asc nulls last, q\."tableurdb_order_0" asc, q\."tableurdb_seq" asc limit/,
     );
     expect(order("paid", "desc")).toMatch(
       /order by \(case when q\."paid" then 1 else 0 end\) desc nulls last, q\."tableurdb_order_0" asc, q\."tableurdb_seq" asc limit/,

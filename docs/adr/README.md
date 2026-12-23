@@ -85,7 +85,8 @@ record, whose number and file never change.
 | [0110](0110-a-read-has-a-budget-in-bytes.md)            | Memory budget for reads                                             | Accepted; amended by 0132, 0161                     |
 | [0138](0138-the-sql-of-each-field-type-in-one-entry.md) | One registry entry per field type for its SQL                       | Accepted                                            |
 | [0152](0152-a-pivot-table-on-a-dashboard.md)            | Pivot tables on dashboards                                          | Accepted                                            |
-| [0195](0195-a-views-sort-is-read-by-an-index.md)        | Index-backed view sorting                                           | Accepted                                            |
+| [0195](0195-a-views-sort-is-read-by-an-index.md)        | Index-backed view sorting                                           | Accepted; amended by 0224                           |
+| [0224](0224-a-text-sorts-by-its-start.md)               | A text sorts by its first 500 characters                            | Accepted (amends 0195)                              |
 
 ## Fields, formulas, and row writes
 

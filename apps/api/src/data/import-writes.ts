@@ -23,7 +23,7 @@ const CLIENT_BATCH = 100;
 
 /** What is said of one row of a batch, and stops no import. */
 const ROW_REFUSALS =
-  /^(source_value_|source_write_refused|source_conflict|source_row_missing|invalid_cell|no_row|row_locked|row_outside_rule|value_duplicate)/;
+  /^(source_value_|source_write_refused|source_conflict|source_row_missing|invalid_cell|no_row|row_locked|row_outside_rule|value_duplicate|unique_value_too_long)/;
 
 /** One row of a thousand is found in some ten writes, not a thousand. */
 export function halves<Item>(part: readonly Item[]): Array<readonly Item[]> {

@@ -1,3 +1,4 @@
+import { type EngineTable, indexName } from "@tableurdb/core";
 import { createDb, DatabaseUnreachable } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it, vi } from "vitest";
@@ -6,6 +7,7 @@ import {
   databaseFailure,
   rethrowAuditError,
   uniqueViolation,
+  valueTaken,
   violatedUnique,
 } from "./pg-error.js";
 import {
@@ -109,6 +111,48 @@ describe("PostgreSQL errors", () => {
       constraint: "users_email_unique",
     });
     expect(JSON.stringify(loggedError(unique()))).not.toContain("ada@");
+  });
+});
+
+describe("a text too long for a field of unique values", () => {
+  const table = {
+    physicalName: "t_1",
+    columns: [{ name: "ref", label: "Reference" }],
+  } as unknown as EngineTable;
+  const refused = (message: string, constraint?: string) =>
+    new Error("transaction failed", {
+      cause: Object.assign(new Error(message), { code: "54000", constraint }),
+    });
+  const long = refused(
+    "index row size 3016 exceeds btree version 4 maximum 2704",
+    indexName("t_1", "ref", "uq"),
+  );
+
+  it("names the field its caller knows, and the rule where none does", () => {
+    expect(valueTaken(table, long)).toMatchObject({
+      code: "unique_value_too_long",
+      detail: "Reference",
+    });
+    expect(databaseFailure(long)).toMatchObject({
+      code: "unique_value_too_long",
+      detail: undefined,
+    });
+    // Far past the limit, PostgreSQL names no index.
+    const far = refused("index row requires 12016 bytes, maximum size is 8191");
+    expect(valueTaken(table, far)).toMatchObject({
+      code: "unique_value_too_long",
+      detail: undefined,
+    });
+  });
+
+  it("says nothing of another limit of PostgreSQL, or of another index", () => {
+    for (const other of [
+      refused("row is too big: size 8200, maximum size 8160"),
+      refused("index row size 3016 exceeds btree version 4 maximum", "sa_t_1"),
+    ]) {
+      expect(valueTaken(table, other)).toBe(other);
+      expect(databaseFailure(other)).toBeNull();
+    }
   });
 });
 

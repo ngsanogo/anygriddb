@@ -88,25 +88,21 @@ export type SortIndexOutcome = {
 };
 
 /**
- * Queues the task for a table whose views changed. It joins the caller's
- * transaction, so it exists only if the change was saved; a second change
- * before it runs puts it off rather than adding another.
+ * Queues the task for a table whose views changed, or for every table at the
+ * start. It joins the caller's transaction, so it exists only if the change
+ * was saved; a second change before it runs puts it off rather than adding
+ * another.
  */
 export async function queueSortIndexes(
   executor: SqlExecutor,
-  tableId: string,
+  tableId?: string,
 ): Promise<void> {
-  await addJob(
-    executor,
-    TASKS.sortIndexes,
-    { tableId },
-    {
-      jobKey: `sort_indexes:${tableId}`,
-      jobKeyMode: "replace",
-      runAt: new Date(Date.now() + SETTLE_MS),
-      queueName: TASKS.sortIndexes,
-    },
-  );
+  await addJob(executor, TASKS.sortIndexes, tableId ? { tableId } : {}, {
+    jobKey: `sort_indexes:${tableId ?? "all"}`,
+    jobKeyMode: "replace",
+    runAt: new Date(Date.now() + SETTLE_MS),
+    queueName: TASKS.sortIndexes,
+  });
 }
 
 /**

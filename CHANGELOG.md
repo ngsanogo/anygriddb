@@ -26,6 +26,17 @@ first.
 
 ### Fixed
 
+- **A long text can be written in a field a view sorts by.** Once a view
+  sorted by a text field, a text past some 2,700 bytes there was refused as
+  an internal error: 1,000 characters of Japanese, a certificate, a long
+  note. Every way of writing it was concerned, a form and an import included.
+  A text now sorts by its first 500 characters (ADR 0224). The upgrade drops
+  the indexes concerned and the start builds them again. Past 64 MiB of rows,
+  a table's wait for `docker compose run --rm indexes`, as Health says: until
+  then, its views sorted by a text read more slowly.
+- **A text too long for a field of unique values is refused as that,** where
+  the answer was an internal error (`unique_value_too_long`). An import leaves
+  its line out and names it, as it does for a value already used.
 - **A ? typed on a cell no longer replaces its value behind the keyboard
   help.** With a cell selected, the key opened the help and began to edit the
   cell at once: closing the help left the cell with "?" for value, and saved

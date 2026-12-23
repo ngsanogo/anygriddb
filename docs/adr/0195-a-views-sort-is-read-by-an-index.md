@@ -1,6 +1,6 @@
 # 0195 — A view's sort is read by an index
 
-- Status: Accepted
+- Status: Accepted; amended by 0224
 - Date: 2026-12-06
 
 ## Context

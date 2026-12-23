@@ -690,6 +690,7 @@ refusal column_is_read_only 400
 refusal duplicate_column 400
 refusal duplicate_values 400
 refusal value_duplicate 409
+refusal unique_value_too_long 400
 refusal key_not_unique 400
 refusal no_columns 400
 refusal no_tables 400

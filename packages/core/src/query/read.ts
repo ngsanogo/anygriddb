@@ -1062,6 +1062,19 @@ function lookupRef(
   return ref;
 }
 
+/**
+ * Characters of a text that order TableurDB's own rows (ADR 0224). An index
+ * holds some 2,700 bytes a row and refuses the row past them: at four bytes a
+ * character at most, these always fit. `tableurdb_sort_index_target` says the
+ * same number.
+ */
+const SORTED_CHARACTERS = 500;
+
+/** What orders a text of PostgreSQL: its first characters, empty as no value. */
+function sortedText(x: string): string {
+  return `lower(left(nullif(${x}, ''), ${String(SORTED_CHARACTERS)}))`;
+}
+
 /** Scalar expression that orders rows by a column. */
 function orderSql(prepared: Prepared, ref: ProjectedColumn): string {
   const x = refSql(ref.name);
@@ -1072,9 +1085,9 @@ function orderSql(prepared: Prepared, ref: ProjectedColumn): string {
     case "text":
       // An empty text sorts with the cell never filled, as it groups.
       // Oracle already holds one for the other.
-      return ref.options
-        ? d.optionPosition(x, list(ref.options))
-        : d.sortText(d.name === "oracle" ? x : `nullif(${x}, '')`);
+      if (ref.options) return d.optionPosition(x, list(ref.options));
+      if (d.name === "postgres") return sortedText(x);
+      return d.sortText(d.name === "oracle" ? x : `nullif(${x}, '')`);
     case "boolean":
       return `(case when ${d.cond(x)} then 1 else 0 end)`;
     case "datetime":
@@ -1219,9 +1232,9 @@ export function firstOrderTerm(order: {
  * The index a read ordered first by `term` can walk in place of sorting
  * the table, or `undefined`: only on TableurDB's own tables, and only for
  * a field the read orders by its stored value, as the owner's
- * `tableurdb_create_sort_index` indexes it (a text by its lowercase, empty as no
- * value; a number, a date, an instant as they are; a checkbox as 1 or 0).
- * A choice orders by its options' order, a link by its first label, a
+ * `tableurdb_create_sort_index` indexes it (a text by its first characters in
+ * lowercase, empty as no value; a number, a date, an instant as they are; a
+ * checkbox as 1 or 0). A choice orders by its options' order, a link by its first label, a
  * computed field by what it computes: those sort as before. It is read as
  * the table's owner sees it: a reader whose rules show a field on some
  * rows only orders by another expression, and sorts.
@@ -1245,7 +1258,7 @@ export function sortIndexOf(
   const x = refSql(ref.name);
   const order = orderSql(prepared, ref);
   const indexed =
-    (ref.kind === "text" && order === `lower(nullif(${x}, ''))`) ||
+    (ref.kind === "text" && order === sortedText(x)) ||
     (ref.kind === "boolean" &&
       order === `(case when ${x} then 1 else 0 end)`) ||
     ((ref.kind === "number" ||

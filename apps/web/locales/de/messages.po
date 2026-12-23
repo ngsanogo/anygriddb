@@ -17899,6 +17899,10 @@ msgid "This text is not a whole certificate: paste everything from BEGIN CERTIFI
 msgstr "Dieser Text ist kein vollständiges Zertifikat: Fügen Sie alles von BEGIN CERTIFICATE bis END CERTIFICATE ein, einschließlich dieser beiden Zeilen"
 
 #: lib/errors.ts
+msgid "This text is too long for a field of unique values"
+msgstr "Dieser Text ist zu lang für ein Feld mit eindeutigen Werten"
+
+#: lib/errors.ts
 msgid "This text is too long for the client's database to compute"
 msgstr "Dieser Text ist zu lang, als dass die Kundendatenbank ihn berechnen könnte"
 
