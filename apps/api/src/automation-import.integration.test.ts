@@ -7,12 +7,14 @@ import { randomBytes } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import type { ImportFileAction } from "@tableurdb/core";
 import type { AutomationRow, Database } from "@tableurdb/db";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadBindings } from "./auth/access.js";
 import {
   assertAutomation,
   type AutomationDeps,
   runAutomation,
+  runDueSchedules,
   saveAutomation,
   tryAutomation,
 } from "./automations.js";
@@ -266,6 +268,35 @@ describe("an automation that follows a file at an address", () => {
     });
     expect(await rows()).toContainEqual(["fair", "Fair", null]);
     served.name = "stock.csv";
+  });
+
+  it("waits with the imports, not with the other automations", async () => {
+    const queued = async () => {
+      const { rows: jobs } = await sql<{ task: string }>`
+        select task_identifier as task from graphile_worker.jobs
+        where task_identifier like 'automation_%'`.execute(db);
+      return jobs.map((job) => job.task);
+    };
+    const saved = await saveAutomation(db, {
+      tableId,
+      createdBy: owner,
+      name: "Every hour",
+      enabled: true,
+      trigger: {
+        type: "schedule",
+        every: "hour",
+        at: "09:00",
+        timeZone: "UTC",
+      },
+      actions: [FOLLOW],
+    });
+    await db
+      .updateTable("automations")
+      .set({ nextRunAt: new Date(0) })
+      .where("id", "=", saved.id)
+      .execute();
+    expect(await runDueSchedules(deps)).toBe(1);
+    expect(await queued()).toEqual(["automation_import"]);
   });
 
   it("reads the file when it is tried, and writes nothing", async () => {

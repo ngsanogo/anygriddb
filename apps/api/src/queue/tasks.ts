@@ -333,6 +333,10 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
     const { deliveryId } = deliveryPayloadSchema.parse(payload);
     await runDelivery(deps.db, await destinations(), deliveryId);
   };
+  const automationRun: Task = async (payload) => {
+    const input = automationRunPayloadSchema.parse(payload);
+    await runQueuedAutomation(await automationDeps(), input);
+  };
   async function automationDeps(): Promise<AutomationDeps> {
     return {
       db: deps.db,
@@ -406,10 +410,7 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
     [TASKS.automationsEvent]: consumer(async (event) =>
       handleAutomationEvent(await automationDeps(), event),
     ),
-    [TASKS.automationRun]: async (payload) => {
-      const input = automationRunPayloadSchema.parse(payload);
-      await runQueuedAutomation(await automationDeps(), input);
-    },
+    [TASKS.automationRun]: automationRun,
     [TASKS.automationSchedules]: async () => {
       await runDueSchedules(await automationDeps());
     },
@@ -622,6 +623,8 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
       const { jobId } = productJobPayloadSchema.parse(payload);
       await runQueuedJob(queueDeps, jobId, runners, helpers.abortSignal);
     },
+    // As long as an import made by hand: the same few workers take both.
+    [TASKS.automationImport]: automationRun,
   };
 
   // Run often: one missed is the next one's.
@@ -802,6 +805,12 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
   ];
 }
 
+/** An automation's run, whichever workers take it. */
+const AUTOMATION_RUN_ASKS: Declaration = {
+  asks: ["rows.write"],
+  also: ["rows.read", "rows.delete", "data.import", "data.export"],
+};
+
 /**
  * What each task asks, of whose name it works in: a webhook's or an
  * automation's author, the readers a notification goes to. A task the
@@ -815,10 +824,8 @@ export const TASK_ASKS: Record<TaskName, Declaration> = {
   integration_delivery: { exception: "instance" },
   assignments_event: { filters: ["rows.read"] },
   automations_event: { exception: "instance", also: ["rows.write"] },
-  automation_run: {
-    asks: ["rows.write"],
-    also: ["rows.read", "rows.delete", "data.import", "data.export"],
-  },
+  automation_run: AUTOMATION_RUN_ASKS,
+  automation_import: AUTOMATION_RUN_ASKS,
   product_job: { exception: "instance" },
   automation_schedules: { exception: "instance" },
   jobs_recover: { exception: "instance" },

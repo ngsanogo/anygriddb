@@ -37,6 +37,8 @@ file again writes only what differs: doing it often costs the trail nothing.
   rules, and the trail names the automation.
 - **One import of an automation at a time.** A run that finds the one before it
   still reading fails and says so; the next one reads the newer file.
+- **It is taken by the workers of imports and exports**, not by those of
+  webhooks and automations: a long file holds none of them back.
 - **The run keeps counts and the first 20 lines refused**, each with its line,
   its column and why, never its value. Lines refused beside others written do
   not fail the run; every line refused does.

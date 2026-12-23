@@ -12,6 +12,12 @@ import { LIVENESS_SPACE } from "./liveness.js";
  */
 const SETTLED = "1 minute";
 
+/** The tasks that are an automation's run. */
+const RUNS: ReadonlySet<string> = new Set([
+  TASKS.automationRun,
+  TASKS.automationImport,
+]);
+
 /** What a job, and an automation's run, say of a run its process left. */
 export const PROCESS_STOPPED = "Process stopped";
 
@@ -75,9 +81,7 @@ export async function releaseStoppedWorkers(
       )
     `.execute(tx);
     const runs = new Set(
-      spent
-        .filter((job) => job.task === TASKS.automationRun)
-        .map((job) => job.id),
+      spent.filter((job) => RUNS.has(job.task)).map((job) => job.id),
     );
     for (const job of failed) {
       if (!runs.has(job.id)) continue;

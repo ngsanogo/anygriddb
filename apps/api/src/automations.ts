@@ -25,6 +25,7 @@ import {
   effectiveTableRole,
   type EngineCatalog,
   hasScript,
+  importsFile,
   type ImportFileAction,
   isEmail,
   isWritableType,
@@ -152,6 +153,18 @@ function parseStored(row: AutomationRow): {
   return trigger.success && actions.success
     ? { trigger: trigger.data, actions: actions.data }
     : null;
+}
+
+/**
+ * Which workers take an automation's run: one that imports a file may last
+ * as long as an import made by hand, and goes where those do, so that no
+ * webhook and no other automation waits behind it.
+ */
+function runTask(actions: AutomationRow["actions"]) {
+  const read = z.array(automationActionSchema).safeParse(actions);
+  return read.success && importsFile(read.data)
+    ? TASKS.automationImport
+    : TASKS.automationRun;
 }
 
 /**
@@ -731,7 +744,7 @@ export async function queueWebhookRun(
   const automation = await db
     .selectFrom("delegatedAccesses as a")
     .innerJoin("automations as m", "m.id", "a.automationId")
-    .select(["m.id", "m.trigger"])
+    .select(["m.id", "m.trigger", "m.actions"])
     .where("a.kind", "=", "inbound_hook")
     .where("a.secretHash", "=", hashSecret(token))
     .where(liveAccess)
@@ -743,7 +756,7 @@ export async function queueWebhookRun(
   }
   await addJob(
     db,
-    TASKS.automationRun,
+    runTask(automation.actions),
     { automationId: automation.id, values: webhookTemplateValues(body) },
     // Actions send mail and call URLs: a run is never repeated.
   );
@@ -2532,7 +2545,7 @@ async function takePlace(
     const given = await deps.db.transaction().execute(async (tx) => {
       const minute = await reserveMinute(tx, automation.id, pace, at);
       if (minute && !minute.due) {
-        await addJob(tx, TASKS.automationRun, again, {
+        await addJob(tx, runTask(automation.actions), again, {
           runAt: minute.runAt,
           // Actions send mail and call URLs: a run is never repeated.
         });
@@ -2557,7 +2570,7 @@ async function takePlace(
   const started = await startRun(deps.db, automation.id, pace, at);
   if (started) return started;
   // This minute went to runs that came late to theirs: the next one.
-  await addJob(deps.db, TASKS.automationRun, again, {
+  await addJob(deps.db, runTask(automation.actions), again, {
     runAt: await nextMinute(deps.db, at),
   });
   automationRunPaced("delayed");
@@ -2763,7 +2776,7 @@ export async function runDueSchedules(deps: AutomationDeps): Promise<number> {
         .execute();
       await addJob(
         tx,
-        TASKS.automationRun,
+        runTask(row.actions),
         { automationId: row.id },
         // Actions send mail and call URLs: a run is never repeated.
       );
