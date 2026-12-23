@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **A run lists each of its steps.** Under the result, each action is
+  named, whether it held, and why it failed. Someone who may not read the
+  row still sees only the kind and whether it held. No value of a cell and
+  no secret is shown there.
+
 ### Fixed
 
 - **A page left open lets its session end.** The time a session may stay
