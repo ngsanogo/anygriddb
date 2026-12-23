@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- **A template's fields have English keys.** A base made from a template gave
+  the API, an automation's texts and a webhook keys in French (`statut`,
+  `montant`), whatever its language. They are now those of the English names
+  (`status`, `amount`). A base already made keeps its own.
+
 ## 0.32.0 - 2026-12-23
 
 **AnyGridDB is now TableurDB, and this version begins anew.** Same product,

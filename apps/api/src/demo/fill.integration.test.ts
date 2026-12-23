@@ -248,13 +248,13 @@ describe("a demo", () => {
 
   it("counts what its titles say", async () => {
     const companies = await rowsIn(owner, "CRM", "Companies");
-    expect(named(companies, "nom", "open_deals")).toEqual([
+    expect(named(companies, "name", "open_deals")).toEqual([
       ["Acme", 1],
       ["Boreal", 1],
       ["City of Sète", 0],
     ]);
     const projects = await rowsIn(owner, "Project management", "Projects");
-    expect(named(projects, "nom", "tasks_still_open")).toEqual([
+    expect(named(projects, "name", "tasks_still_open")).toEqual([
       ["Data migration", 0],
       ["Website redesign", 2],
     ]);
@@ -334,7 +334,7 @@ describe("a demo", () => {
     );
     const tasks = await rowsIn(owner, "Project management", "Tasks");
     expect(
-      named(tasks, "tache").filter((task) => String(task).startsWith("Plan ")),
+      named(tasks, "task").filter((task) => String(task).startsWith("Plan ")),
     ).toHaveLength(1);
   });
 
@@ -347,7 +347,7 @@ describe("a demo", () => {
         values: { code: "W-0200" },
       });
     const deals = tableOf("CRM", "Deals");
-    const inReview = await rowNamed("CRM", "Deals", "titre", "Production line");
+    const inReview = await rowNamed("CRM", "Deals", "title", "Production line");
     await as("commenter").call().rows.addComment({
       tableId: deals,
       rowId: inReview,
@@ -376,11 +376,11 @@ describe("a demo", () => {
       .call()
       .rows.insert({
         tableId: tableOf("Events", "Attendees"),
-        values: { nom: "Ada Byron", email: "ada.byron@example.org" },
+        values: { name: "Ada Byron", email: "ada.byron@example.org" },
       });
     const candidates = {
       tableId: tableOf("Hiring", "Candidates"),
-      rowId: await rowNamed("Hiring", "Candidates", "nom", "Hugo Petit"),
+      rowId: await rowNamed("Hiring", "Candidates", "name", "Hugo Petit"),
       transitionKey: "approve_second",
     };
     // Whoever gave the first approval does not give the second.

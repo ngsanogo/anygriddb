@@ -167,7 +167,7 @@ describe("localizeTemplate", () => {
     if (!crm) throw new Error("no CRM");
     const companies = localizeTemplate(crm, "fr").tables[0];
     const sector = companies?.columns.find(
-      (column) => column.name === "secteur",
+      (column) => column.name === "industry",
     );
     expect(sector?.label).toBe("Secteur");
     expect(

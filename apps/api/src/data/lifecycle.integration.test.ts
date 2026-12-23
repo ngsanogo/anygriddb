@@ -748,19 +748,19 @@ describe("jobs, trash, and authors", () => {
         (column) => column.label === "Montant total",
       );
       expect(total?.fieldType).toBe("rollup");
-      const acme = company.rows.find((row) => row.nom === "Acme");
+      const acme = company.rows.find((row) => row.name === "Acme");
       expect(String(acme?.[total?.name ?? ""])).toBe("48000");
-      expect(company.rows.map((row) => row.secteur)).toContain("Industrie");
+      expect(company.rows.map((row) => row.industry)).toContain("Industrie");
       const deal = await read(deals);
       const weighted = deal.engine.table.columns.find(
         (column) => column.label === "Montant pondéré",
       );
-      const line = deal.rows.find((row) => row.titre === "Ligne de production");
+      const line = deal.rows.find((row) => row.title === "Ligne de production");
       expect(String(line?.[weighted?.name ?? ""])).toBe("28800");
-      expect(line?.etape).toBe("Proposition");
+      expect(line?.stage).toBe("Proposition");
       // Its dates are counted from the day the base is made: this deal
       // closes four days later, in the month after.
-      expect(line?.cloture).toBe("2026-07-02");
+      expect(line?.expected_close).toBe("2026-07-02");
       const views = await db
         .selectFrom("views")
         .select("name")
