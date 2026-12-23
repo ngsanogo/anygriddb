@@ -301,7 +301,7 @@ describe("the reason a change gives", () => {
 
   it("asks for none where no field touched asks for one", () => {
     expect(outcome(["note"], undefined)).toBeNull();
-    expect(outcome(["note"], "because")).toBeNull();
+    expect(outcome(["note"], "   ")).toBeNull();
     expect(outcome(["amounts"], undefined)).toBeNull();
     expect(outcome([], undefined)).toBeNull();
     expect(
@@ -319,6 +319,12 @@ describe("the reason a change gives", () => {
     expect(outcome(["amount"], "")).toBe("reason_required");
     expect(outcome(["amount"], "   ")).toBe("reason_required");
     expect(outcome(["amount"], "  corrected  ")).toBe("corrected");
+  });
+
+  it("keeps one given where no field touched asks for one", () => {
+    expect(outcome(["note"], " because ")).toBe("because");
+    expect(outcome([], "because")).toBe("because");
+    expect(outcome(["note"], "r".repeat(501))).toBe("invalid_reason");
   });
 
   it("keeps a reason up to 500 characters, the spaces around it left out", () => {

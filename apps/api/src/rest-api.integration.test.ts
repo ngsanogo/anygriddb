@@ -266,6 +266,23 @@ describe("a request its caller got wrong", () => {
     expect(await reasonOf(encoded)).toBe("remise de 100% été");
   });
 
+  it("keeps a reason where the field changed asks for none", async () => {
+    const id = await create("explained");
+    const patched = await call("PATCH", `/tables/${tableId}/records`, {
+      body: { records: [{ id, fields: { code: "E-1" } }] },
+      headers: { "x-reason": "read%20again" },
+    });
+    expect(patched.statusCode, patched.body).toBe(200);
+    expect(
+      await db
+        .selectFrom("auditEvents")
+        .select("reason")
+        .where("recordId", "=", id)
+        .where("action", "=", "update")
+        .execute(),
+    ).toEqual([{ reason: "read again" }]);
+  });
+
   it("refuses to say updated a row that is not there, with no field to write", async () => {
     const REASON = { "x-reason": "corrected" };
     const patch = (
