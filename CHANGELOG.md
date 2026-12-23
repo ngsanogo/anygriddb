@@ -19,6 +19,14 @@ first.
 
 ### Changed
 
+- **The home lists each base with the tables it holds.** A base was a name
+  and a count of tables; its tables are links now, in the folders they sit
+  in, eight at most, then how many more the base holds. A workspace's page
+  lists them the same way. A base's own page groups its tables by folder,
+  lists its dashboards, and keeps its other pages as a row of links rather
+  than four boxed tiles. The tables opened last stay on the home. Nothing
+  waiting is no longer a section of its own.
+
 - **A template's fields have English keys.** A base made from a template gave
   the API, an automation's texts and a webhook keys in French (`statut`,
   `montant`), whatever its language. They are now those of the English names

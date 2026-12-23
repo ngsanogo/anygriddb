@@ -432,7 +432,14 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
   const samples = pickUp.getByRole("link", { name: /Samples/ });
   await expect(samples).toContainText(/rows/);
   await expect(samples).toContainText(/Changed .* by you/);
-  await expect(page.getByRole("region", { name: "For you" })).toBeVisible();
+  // The home lists each base with the tables it holds, so a table is
+  // opened from there without going through the base first.
+  await expect(
+    page
+      .getByRole("region", { name: "Workspace" })
+      .getByRole("link", { name: "Samples", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "For you" })).toHaveCount(0);
   expect(await accessibilityViolations(page)).toEqual([]);
 
   // A base made from a template: its tables, their rows and links, a
