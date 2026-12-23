@@ -75,8 +75,8 @@ async function assertFormView(ctx: Context, tableId: string, viewId?: string) {
  * author, beyond managing automations: its names read as they see the
  * table, its form a form of the table, a write of each table it writes, an
  * import into its own when it brings a file in, a deletion there when it
- * takes out what left the file, and an export of each table its values leave (into another table, or
- * out of the instance). Wherever it is saved from: an earlier version put
+ * takes out what left the file, and an export of each table its values
+ * leave (into another table, or out of the instance). Wherever it is saved from: an earlier version put
  * back is the same change (ADR 0198).
  */
 export async function assertSaving(

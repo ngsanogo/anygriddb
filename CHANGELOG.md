@@ -34,7 +34,8 @@ first.
 - **A followed file can take rows out.** Where a table follows a file at an
   address, the rows whose key left the file go to the trash if you ask for it;
   they stay otherwise, as before. It asks `rows.delete` too, and takes nothing
-  out when the file comes empty or one of its keys cannot be read (ADR 0227).
+  out when the file comes empty, when all its lines are refused, or when one of
+  its keys cannot be read (ADR 0227).
 
 ### Changed
 

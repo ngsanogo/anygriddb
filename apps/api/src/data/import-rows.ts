@@ -39,8 +39,17 @@ export type ImportRows = {
   keyed: KeyedLine[];
 };
 
-/** A row found by its key; `existing`: it was there before the import. */
-export type KnownRow = { id: string; locked: boolean; existing: boolean };
+/**
+ * A row found by its key; `existing`: it was there before the import.
+ * `twins` are the rows after it with the same key: no line finds them, and
+ * they leave with it.
+ */
+export type KnownRow = {
+  id: string;
+  locked: boolean;
+  existing: boolean;
+  twins?: string[];
+};
 
 /** One cell of a line, as its field reads it. */
 function readCell(
@@ -105,7 +114,7 @@ export class FileKeys {
     if (left.length > 0 && this.seen.size === 0) {
       throw new AppError("import_file_empty");
     }
-    return left.map(([, row]) => row.id);
+    return left.flatMap(([, row]) => [row.id, ...(row.twins ?? [])]);
   }
 }
 

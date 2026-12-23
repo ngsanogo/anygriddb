@@ -313,10 +313,38 @@ describe("an automation that follows a file at an address", () => {
       );
     });
 
+    it("puts every row of a key in the trash in one run", async () => {
+      const before = await refs();
+      const table = await findLiveTable(db, tableId);
+      if (!table) throw new Error("no table");
+      const scope = await loadRowScope(
+        db,
+        { userId: owner, bindings: await loadBindings(db, owner) },
+        table,
+      );
+      await createRows(
+        deps,
+        scope,
+        [{ values: { ref: "Twice" } }, { values: { ref: "Twice" } }],
+        { source: "web" },
+      );
+      const trashing = await follow({ gone: "trash" });
+      served.file = "Ref,Name,Left\nG1,One,1\nG3,Three,3\n";
+      expect(await run(trashing)).toEqual({ status: "success" });
+      expect(await refs()).toEqual(before);
+      expect(await lastStep(trashing)).toMatchObject({
+        report: { trashed: 2, kept: 0 },
+      });
+    });
+
     it("takes nothing out for an empty file or a key it cannot read", async () => {
       const trashing = await follow({ gone: "trash" });
       const before = await refs();
       served.file = "Ref,Name,Left\n";
+      expect(await run(trashing)).toMatchObject({ status: "failed" });
+      expect(await refs()).toEqual(before);
+      // Its one line is refused: the run fails, and a failure deletes nothing.
+      served.file = "Ref,Name,Left\nG1,One,many\n";
       expect(await run(trashing)).toMatchObject({ status: "failed" });
       expect(await refs()).toEqual(before);
       // Whose row the second line is cannot be told: no row has left.

@@ -55,6 +55,16 @@ export type FollowedReport = Pick<
   kept?: number;
 };
 
+/** Every line refused: the run failed, and what it read decides nothing. */
+export function allRefused(
+  counts: Pick<FollowedReport, "inserted" | "updated" | "unchanged" | "failed">,
+): boolean {
+  return (
+    counts.failed > 0 &&
+    counts.inserted + counts.updated + counts.unchanged === 0
+  );
+}
+
 export type FollowDeps = {
   db: Database;
   bus: Bus;
@@ -214,9 +224,10 @@ export async function importFollowed(
         rowScope: scope.engine,
         bindings: scope.bindings,
       });
-      const gone = result.gone
-        ? await trash(deps, scope, result.gone, input.origin)
-        : {};
+      const gone =
+        result.gone && !allRefused(result)
+          ? await trash(deps, scope, result.gone, input.origin)
+          : {};
       return {
         ...gone,
         inserted: result.inserted,

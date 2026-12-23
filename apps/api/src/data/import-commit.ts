@@ -66,7 +66,12 @@ async function rowsByKey(
   await readAll(db, engine, [keyName], (page) => {
     for (const row of page) {
       const key = cellText(ownValue(row, keyName)).trim();
-      if (key === "" || known.has(key)) continue;
+      if (key === "") continue;
+      const first = known.get(key);
+      if (first) {
+        (first.twins ??= []).push(row.id);
+        continue;
+      }
       known.set(key, {
         id: row.id,
         locked: closed.has(String(row.tableurdb_status)) || sealed.has(row.id),

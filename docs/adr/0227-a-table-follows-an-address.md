@@ -34,8 +34,8 @@ file again writes only what differs: doing it often costs the trail nothing.
   names, is deleted as a person deletes it: with `rows.delete` asked at each
   run, its line in the trail, and the trash to bring it back from. A line refused
   for another cell still names its row. Nothing is taken out when the file
-  names no row at all, which is a failure, or when one of its keys cannot be
-  read. A row that cannot be deleted, a sealed one for instance, stays and is
+  names no row at all or has every line refused, which are failures, or when
+  one of its keys cannot be read. A row that cannot be deleted, a sealed one for instance, stays and is
   counted.
 - **The file's value wins** in the fields it fills, at each run.
 - **It asks `data.import` beside `automations.manage`,** when it is saved and
