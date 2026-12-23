@@ -124,8 +124,9 @@ go through other rows, or run a script.
 Open the table, then **Rules**, then **Automations**. Name it, choose
 when it starts, and what it does. A text can take a field of the row as
 `{{amount}}`. Save it switched off to keep it without running it; switch
-it on when it is ready. **Run now** runs it once, for real: it writes,
-sends, and calls.
+it on when it is ready. **Try** reads the row and says, step by step, what
+would hold and what would fail: nothing is written, sent, or called.
+**Run now** runs it once, for real: it writes, sends, and calls.
 
 It may start when a row is created, changed, deleted, or first meets a
 filter; when a form is submitted; when a button on a row is clicked;
@@ -133,13 +134,13 @@ when a row takes a step of its circuit; on a schedule; or when another
 program posts to its own secret address.
 
 Each run is listed under the automation: when, what started it, whether
-it succeeded, failed, or was skipped, and who started it. A failed run
-also tells its author. Runs are kept 30 days.
+it succeeded, failed, or was skipped, who started it, and how each of its
+steps went. A failed run also tells its author. Runs are kept 30 days.
 
 A secret belongs to one automation and to one host. Its value is never
-shown again after it is saved. A script writes `{{secret.NAME}}` in a
-call; the instance puts the secret in, and only towards that host. The
-script itself never sees the value.
+shown again after it is saved. A header of a call, or a script, writes
+`{{secret.NAME}}`; the instance puts the secret in, and only towards that
+host. The script itself never sees the value.
 
 Scripts stay off until an administrator allows them, under
 **Administration**, **Security**, **Scripts in automations**. A script
