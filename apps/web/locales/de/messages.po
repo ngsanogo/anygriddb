@@ -601,9 +601,9 @@ msgstr "{0, plural, one {# Zeile darunter} other {# Zeilen darunter}}"
 msgid "{0, plural, one {# row, file available for 24 h} other {# rows, file available for 24 h}}"
 msgstr "{0, plural, one {# Zeile, Datei 24 Std. verfügbar} other {# Zeilen, Datei 24 Std. verfügbar}}"
 
+#. placeholder {0}: Number(detail)
 #. placeholder {0}: counted.data.total
 #. placeholder {0}: item.rows
-#. placeholder {0}: line.count
 #: components/admin/sources-tab.tsx
 #: components/admin/trails.tsx
 #: components/dashboards/view-widget.tsx
@@ -612,6 +612,7 @@ msgstr "{0, plural, one {# Zeile, Datei 24 Std. verfügbar} other {# Zeilen, Dat
 #: components/public/public-view.tsx
 #: components/settings/restore-points.tsx
 #: components/shell/new-base-page.tsx
+#: components/table/automations-page.tsx
 #: components/table/view-print.tsx
 #: components/views/list-view.tsx
 msgid "{0, plural, one {# row} other {# rows}}"
@@ -11664,6 +11665,10 @@ msgid "Others see this name in comments, history, and signatures."
 msgstr "Andere sehen diesen Namen in Kommentaren, im Verlauf und in Signaturen."
 
 #: components/table/automations-page.tsx
+msgid "otherwise"
+msgstr "sonst"
+
+#: components/table/automations-page.tsx
 msgid "Otherwise:"
 msgstr "Sonst:"
 
@@ -15175,6 +15180,10 @@ msgstr "Schritte des Imports"
 msgid "Steps of the new base"
 msgstr "Schritte der neuen Basis"
 
+#: components/table/automations-page.tsx
+msgid "Steps of this run"
+msgstr "Schritte dieses Laufs"
+
 #: components/shell/notices.tsx
 msgid "Stop"
 msgstr "Beenden"
@@ -16958,6 +16967,10 @@ msgstr "Das ganze Anmeldeprotokoll dieses Kontos"
 #: components/shell/user-menu.tsx
 msgid "Theme"
 msgstr "Design"
+
+#: components/table/automations-page.tsx
+msgid "then"
+msgstr "dann"
 
 #: components/table/automations-page.tsx
 msgid "Then ({index})"

@@ -80,9 +80,9 @@ Workspaces sit above bases. A team is a group of one workspace, and can be given
 
 ## Toward 1.0
 
-Until 1.0, no feature starts unless someone who uses TableurDB asks for it.
-What goes in is corrections, speed, what keeps someone from adopting it,
-and what 1.0 asks for:
+1.0 has no date. Until then, development continues: corrections, speed,
+what keeps someone from adopting TableurDB, and features that improve it.
+What 1.0 still asks, when it comes:
 
 | 1.0 asks                                             | Shown by                                                                                                                                            | State                       |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -98,7 +98,7 @@ correction as soon as it is ready.
 
 ## Next
 
-Once 1.0 is out. What is still missing comes in three tracks: what an instance
+What is still missing comes in three tracks: what an instance
 administrator cannot yet do from Administration, the applications and
 languages around an instance, and the views and organisation people miss.
 Inside a table, the order is the priority; across tracks, the order of
