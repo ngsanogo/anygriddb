@@ -1,6 +1,6 @@
 import { endField, rowsAcross, startField } from "@tableurdb/core";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { KeptMonths } from "../../lib/kept-places";
 import { useChannel, useTableChanges } from "../../lib/realtime";
 import { useTRPC } from "../../lib/trpc";
@@ -144,7 +144,7 @@ export function useViewRows(input: {
     [query, stack],
   );
   const layout = rowsLayout({ viewType, grouped, stacked: Boolean(stack) });
-  const rows = useRows(tableId, readQuery, layout, ready);
+  const rows = useRows(tableId, readQuery, asked, layout, ready);
 
   // A calendar shows a page of rows. While the page holds every row of
   // its six weeks, a day counts those it has: what a row carried to
@@ -185,6 +185,12 @@ export function useViewRows(input: {
   // changed, or a day went on counting a row that had left it.
   const countAgain = dayCounts.refetch;
   useTableChanges(dayField ? tableId : undefined, () => void countAgain());
+  // So they are once someone else filters the view: the query names the view
+  // alone, and does not say it.
+  const counted = dayField !== undefined;
+  useEffect(() => {
+    if (counted) void countAgain({ cancelRefetch: false });
+  }, [counted, asked, countAgain]);
 
   // A row added from the view's bar takes a day the view shows: without
   // one, a calendar or a timeline would not show the row it just made.

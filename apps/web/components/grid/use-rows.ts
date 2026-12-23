@@ -733,10 +733,15 @@ export function readAfter(
  * Nothing is read while `ready` is false: what the read will ask is not
  * settled (a table's views are on their way), and rows read now would be
  * read again.
+ *
+ * `asked` is what the read comes down to, the view's stored settings
+ * included: the query names the view alone, and stays the same when someone
+ * else sorts or filters it.
  */
 export function useRows(
   tableId: string,
   query: RowsQuery,
+  asked: string,
   layout: RowsLayout,
   ready = true,
 ): RowsState {
@@ -744,7 +749,7 @@ export function useRows(
     layout === "onePage" ? ceilingOf("display.calendar_rows") : PAGE_SIZE;
   const groups =
     layout === "grouped" || layout === "stacks" ? "starts" : "none";
-  const key = JSON.stringify([tableId, query, pageSize, groups]);
+  const key = JSON.stringify([tableId, query, asked, pageSize, groups]);
   const [store, setStore] = useState(
     () => new RowPages(key, tableId, query, pageSize, groups),
   );
