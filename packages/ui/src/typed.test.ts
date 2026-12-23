@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { isTypedField, TypedText } from "./typed";
+import { DialogWork, isTypedField } from "./typed";
 
-describe("what was typed in a dialog", () => {
+describe("what a dialog holds", () => {
   const field = (value: string) => ({ value, isConnected: true });
 
   it("is held while a field holds other text than it did", () => {
-    const typed = new TypedText();
+    const typed = new DialogWork();
     const name = field("Old");
     typed.meet(name);
     expect(typed.held()).toBe(false);
@@ -16,7 +16,7 @@ describe("what was typed in a dialog", () => {
   });
 
   it("is not held once taken back, or with its field", () => {
-    const typed = new TypedText();
+    const typed = new DialogWork();
     const name = field("");
     typed.meet(name);
     name.value = "x";
@@ -28,7 +28,7 @@ describe("what was typed in a dialog", () => {
   });
 
   it("is not held once saved, until it changes again", () => {
-    const typed = new TypedText();
+    const typed = new DialogWork();
     const name = field("Old");
     typed.meet(name);
     name.value = "New";
@@ -42,6 +42,19 @@ describe("what was typed in a dialog", () => {
     search.value = "south";
     name.value = "New";
     expect(typed.held()).toBe(false);
+  });
+
+  it("is held while a draft is, whatever its fields hold", () => {
+    const work = new DialogWork();
+    const letGoFormula = work.hold();
+    const letGoRules = work.hold();
+    expect(work.held()).toBe(true);
+    letGoFormula();
+    // Let go twice, it takes nothing from the other.
+    letGoFormula();
+    expect(work.held()).toBe(true);
+    letGoRules();
+    expect(work.held()).toBe(false);
   });
 
   it("counts neither a search, a password, nor a box", () => {

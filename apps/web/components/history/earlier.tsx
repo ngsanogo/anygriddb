@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { LoadFailed } from "../shell/load-failed";
 import { useLocale } from "../../lib/i18n";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -263,7 +264,7 @@ export function Earlier(props: {
       </Loading>
     );
   }
-  if (earlier.isError) {
+  if (unreadable(earlier)) {
     return <LoadFailed error={earlier.error} />;
   }
   return (

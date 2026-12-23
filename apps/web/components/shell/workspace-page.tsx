@@ -68,8 +68,9 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
   );
 
   if (!workspace) {
-    if (query.isError) return <LoadFailed error={query.error} />;
-    return (
+    return query.isError ? (
+      <LoadFailed error={query.error} />
+    ) : (
       <Loading className="p-8">
         <span className="sr-only">{t`Loading`}</span>
       </Loading>

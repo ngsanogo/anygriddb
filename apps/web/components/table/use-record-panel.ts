@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { unsentWords, type CommentDraft } from "../../lib/unsent-words";
 import type { RowItem } from "../../lib/types";
 import type { RowsState } from "../grid/use-rows";
@@ -24,36 +24,40 @@ export function neighbourPlace(
 }
 
 /**
- * The row open in the side panel, and the rows before and after it in
- * the view's order. A row the view has not read (one opened by its link)
- * is kept beside its pages, and follows what changes as they do.
+ * The row open in the side panel, which the page's address names, and the
+ * rows before and after it in the view's order. A row the view has not read
+ * (one opened by its link) is kept beside its pages, and follows what
+ * changes as they do.
  */
 export function useRecordPanel(input: {
   /** Who writes: the comments they had begun are found again. */
   person: string | undefined;
-  /** The row the page's address names: opened on arrival, and each time it changes. */
-  initial: string | undefined;
-  /**
-   * The panel closed, or went to another row: the address no longer names
-   * what it shows, and must let go of it, or asking for the same row again
-   * would change nothing.
-   */
-  onLeaveInitial: () => void;
+  /** The row the page's address names. */
+  rowId: string | undefined;
+  /** Has the address name another row than `from`, or none. */
+  nameRow: (rowId: string | null, from: string | null) => void;
   rowsById: ReadonlyMap<string, RowItem>;
   rows: RowsState;
 }) {
-  const { rowsById, rows, initial, onLeaveInitial } = input;
-  const [recordId, setRecordId] = useState<string | null>(initial ?? null);
-  // The table stays mounted when only `?row=` changes (the palette, a
-  // notification, a link to another row of the same table).
-  const [seenInitial, setSeenInitial] = useState(initial);
-  if (initial !== seenInitial) {
-    setSeenInitial(initial);
-    if (initial) setRecordId(initial);
-  }
+  const { rowsById, rows, nameRow } = input;
+  const named = input.rowId ?? null;
+  // The panel opens and closes at once, while what was clicked still has the
+  // keyboard to give back; the address follows, a moment later. Wherever it
+  // goes then, it is what the panel shows.
+  const [asked, setAsked] = useState<{
+    rowId: string | null;
+    named: string | null;
+  } | null>(null);
+  if (asked && asked.named !== named) setAsked(null);
+  const recordId = asked?.named === named ? asked.rowId : named;
+  const shown = useRef(recordId);
+  useEffect(() => {
+    shown.current = recordId;
+  }, [recordId]);
   const show = (rowId: string | null) => {
-    setRecordId(rowId);
-    if (initial && rowId !== initial) onLeaveInitial();
+    if (rowId === recordId) return;
+    setAsked({ rowId, named });
+    nameRow(rowId, recordId);
   };
   const open = (rowId: string) => show(rowId);
   const close = () => show(null);
@@ -73,10 +77,8 @@ export function useRecordPanel(input: {
     return () =>
       void rows.waitFor(place, place).then(() => {
         const next = rows.rowAt(place)?.id;
-        if (!next) return;
         // Not over another row, or a panel, the person closed meanwhile.
-        setRecordId((now) => (now === recordId ? next : now));
-        if (initial && next !== initial) onLeaveInitial();
+        if (next && shown.current === recordId) show(next);
       });
   };
   // What is being written on a row stays that row's, found again when the

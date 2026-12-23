@@ -10,6 +10,7 @@ import {
   Checkbox,
   Dialog,
   DialogContent,
+  DialogDraft,
   DialogFooter,
   DropdownMenu,
   DropdownMenuContent,
@@ -38,6 +39,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 import { useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { raw } from "../../lib/known-text";
 import { FIELD_LABELS } from "../fields/field-meta";
@@ -519,7 +521,7 @@ function SourceTables(props: { source: Source }) {
         <SkeletonRows />
       </Loading>
     );
-  if (tables.isError) return <LoadFailed error={tables.error} part />;
+  if (unreadable(tables)) return <LoadFailed error={tables.error} part />;
   const list = tables.data?.tables ?? [];
   const truncated = tables.data?.truncated ?? false;
   if (list.length === 0 && !search) {
@@ -585,6 +587,8 @@ function SourceTables(props: { source: Source }) {
 
   return (
     <div className="flex flex-col gap-3">
+      {/* Tables ticked one search after another, and not exposed yet. */}
+      <DialogDraft changed={picked.length > 0} />
       {owned.length === 0 && bases.data ? (
         <p role="status" className="text-sm text-warning">
           {t`Create a base first: exposed tables show there.`}

@@ -227,6 +227,8 @@ test("an administrator shows a client's tables in a base, read where they live",
       .click();
     await dialog.getByLabel("Expose public.customers").check();
     await dialog.getByLabel("Expose public.invoices").check();
+    // Tables ticked and not exposed yet are kept from a click beside.
+    await page.mouse.click(4, 4);
     await dialog.getByRole("button", { name: "Expose 2 tables" }).click();
     await expect(page.getByText("2 tables added to Lab")).toBeVisible();
     await expect(dialog.getByLabel("Expose public.invoices")).toBeDisabled();

@@ -200,6 +200,68 @@ describe("realtime connection", () => {
     expect(links).toHaveLength(3);
   });
 
+  it("brings the next try forward once the server answers a call, once per turn", () => {
+    const { connection, links } = setup();
+    /** Cut until the next try is due in 16 s. */
+    for (const wait of [500, 1_000, 2_000, 4_000, 8_000]) {
+      current(links).cut();
+      vi.advanceTimersByTime(wait);
+    }
+    current(links).cut();
+    expect(links).toHaveLength(6);
+    connection.answered();
+    connection.answered();
+    vi.advanceTimersByTime(999);
+    expect(links).toHaveLength(6);
+    vi.advanceTimersByTime(1);
+    expect(links).toHaveLength(7);
+
+    // It failed all the same: the network lets no link through. The next
+    // one waits its turn, whatever the server answers meanwhile.
+    current(links).cut();
+    connection.answered();
+    vi.advanceTimersByTime(29_999);
+    expect(links).toHaveLength(7);
+    vi.advanceTimersByTime(1);
+    expect(links).toHaveLength(8);
+    current(links).cut();
+    connection.answered();
+    vi.advanceTimersByTime(1_000);
+    expect(links).toHaveLength(9);
+
+    // With a link, or one about to be tried, an answer changes nothing.
+    current(links).accept();
+    connection.answered();
+    current(links).cut();
+    connection.answered();
+    vi.advanceTimersByTime(500);
+    expect(links).toHaveLength(10);
+    connection.stop();
+    connection.answered();
+    vi.advanceTimersByTime(60_000);
+    expect(links).toHaveLength(10);
+  });
+
+  it("tells that the server is back when a link opens after one was lost", () => {
+    const { connection, links } = setup();
+    const back = vi.fn();
+    const leave = connection.onBack(back);
+    current(links).accept();
+    expect(back).not.toHaveBeenCalled();
+    current(links).cut();
+    vi.advanceTimersByTime(500);
+    current(links).cut();
+    vi.advanceTimersByTime(1_000);
+    expect(back).not.toHaveBeenCalled();
+    current(links).accept();
+    expect(back).toHaveBeenCalledTimes(1);
+    leave();
+    current(links).cut();
+    vi.advanceTimersByTime(500);
+    current(links).accept();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
   it("asks for the session again when the server says it is over", () => {
     const { links, onUnauthorized } = setup();
     current(links).accept();

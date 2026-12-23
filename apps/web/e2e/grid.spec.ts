@@ -257,22 +257,31 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
   await expect(nameCell(page)).toContainText("alpha");
   await expect(tips).toHaveCount(0);
 
-  // Tab reaches the sheet before any cell: the sheet is framed, and the
-  // first arrow takes its first cell, which then shows where the keys are.
-  const frame = page.getByTestId("grid-focus");
-  await page.getByRole("button", { name: "Rules", exact: true }).focus();
-  await page.keyboard.press("Tab");
-  await expect(grid).toBeFocused();
-  await expect(grid).not.toHaveAttribute("aria-activedescendant", /./);
+  // The page drawn again is on the cell it was on.
+  await expect(cell).toHaveAttribute("aria-selected", "true");
+
+  // In a tab that never opened the view, Tab reaches the sheet before any
+  // cell: the sheet is framed, and the first arrow takes its first cell,
+  // which then shows where the keys are.
+  const anew = await page.context().newPage();
+  await anew.goto(page.url());
+  await expect(nameCell(anew)).toContainText("alpha");
+  const sheet = anew.getByRole("grid");
+  const frame = anew.getByTestId("grid-focus");
+  await anew.getByRole("button", { name: "Rules", exact: true }).focus();
+  await anew.keyboard.press("Tab");
+  await expect(sheet).toBeFocused();
+  await expect(sheet).not.toHaveAttribute("aria-activedescendant", /./);
   await expect(frame).toBeVisible();
-  await page.keyboard.press("ArrowDown");
-  await expect(grid).toHaveAttribute("aria-activedescendant", /./);
-  const entered = await grid.getAttribute("aria-activedescendant");
-  await expect(page.locator(`[id="${entered ?? ""}"]`)).toHaveAttribute(
+  await anew.keyboard.press("ArrowDown");
+  await expect(sheet).toHaveAttribute("aria-activedescendant", /./);
+  const entered = await sheet.getAttribute("aria-activedescendant");
+  await expect(anew.locator(`[id="${entered ?? ""}"]`)).toHaveAttribute(
     "data-column",
     "name",
   );
   await expect(frame).toBeHidden();
+  await anew.close();
 
   // Realtime (ADR 0049). A second tab on the table: its link to the
   // server goes through this route, which the journey can cut.

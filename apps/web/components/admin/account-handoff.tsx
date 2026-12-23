@@ -16,6 +16,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { unreadable } from "../../lib/failed-reads";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { Refusal, useRefusal } from "../shell/dialogs";
@@ -187,7 +188,7 @@ function HandoffForm({
       title={t`Hand over what ${name} owns?`}
       description={t`Someone who stays becomes an owner of the bases ${name} alone owns, and the author of the automations and webhooks ${name} made, where they may manage them. ${name}'s account and roles are left as they are.`}
     >
-      {info.isError ? (
+      {unreadable(info) ? (
         <LoadFailed error={info.error} part />
       ) : !data ? (
         <Loading>

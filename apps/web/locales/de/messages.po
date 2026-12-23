@@ -6126,8 +6126,8 @@ msgid "Discard"
 msgstr "Verwerfen"
 
 #: app/providers.tsx
-msgid "Discard what you typed?"
-msgstr "Ihre Eingaben verwerfen?"
+msgid "Discard your changes?"
+msgstr "Ihre Änderungen verwerfen?"
 
 #: components/admin/health-tab.tsx
 msgid "Disk"
@@ -16696,6 +16696,10 @@ msgstr "Die Sekunden."
 msgid "The server could not be reached. Check your connection, then try again."
 msgstr "Der Server war nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
 
+#: components/shell/route-failed.tsx
+msgid "The server does not answer"
+msgstr "Der Server antwortet nicht"
+
 #: lib/errors.ts
 msgid "The server does not let TableurDB in: allow this account there, on this database, from TableurDB's address"
 msgstr "Der Server lässt TableurDB nicht zu: Erlauben Sie dort dieses Konto, für diese Datenbank, von der Adresse von TableurDB aus"
@@ -17592,6 +17596,10 @@ msgstr "Diese Seite ist Administratoren der Instanz vorbehalten."
 msgid "This page is not open to you."
 msgstr "Diese Seite steht Ihnen nicht offen."
 
+#: components/shell/route-failed.tsx
+msgid "This page opens by itself once it is back."
+msgstr "Diese Seite öffnet sich von selbst, sobald er wieder erreichbar ist."
+
 #: components/shell/page-crashed.tsx
 msgid "This page stopped working"
 msgstr "Diese Seite funktioniert nicht mehr"
@@ -18237,6 +18245,7 @@ msgstr "Vertrauenswürdige Proxys"
 #: components/dashboards/view-widget.tsx
 #: components/grid/rows-error.tsx
 #: components/shell/load-failed.tsx
+#: components/shell/route-failed.tsx
 #: components/table/use-row-writes.ts
 msgid "Try again"
 msgstr "Erneut versuchen"

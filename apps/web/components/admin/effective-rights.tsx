@@ -1,6 +1,7 @@
 import { Loading, SkeletonRows } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
+import { unreadable } from "../../lib/failed-reads";
 import { useWhen } from "../../lib/i18n";
 import { useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { useRoleLabel } from "../settings/role-label";
@@ -92,7 +93,7 @@ export function EffectiveRights({
     api.admin.access.effective.queryOptions({ userId, baseId }),
   );
 
-  if (rights.isError) {
+  if (unreadable(rights)) {
     return <LoadFailed error={rights.error} />;
   }
   if (!rights.data) {

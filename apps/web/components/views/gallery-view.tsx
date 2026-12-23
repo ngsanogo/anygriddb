@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useRowDrag, useRowPlaceDrop } from "../../lib/drag";
 import { placeBetween, type RowPlace } from "../../lib/row-place";
 import { attachmentList } from "../../lib/format";
+import { useKeptPlace } from "../../lib/kept-places";
 import type { RowItem } from "../../lib/types";
 import { cardsOf } from "./gallery-lines";
 import { useTable } from "../table/table-context";
@@ -104,6 +105,12 @@ function MovableCard(props: {
 
 const CARD_MIN = 240;
 const CARD_GAP = 16;
+
+/** How many cards a row takes in what shows them, its margins aside. */
+function lanesIn(element: HTMLElement): number {
+  const width = element.clientWidth - 32;
+  return Math.max(1, Math.floor((width + CARD_GAP) / (CARD_MIN + CARD_GAP)));
+}
 const ADD_CARD = "__add__";
 
 export function GalleryView(props: ViewProps) {
@@ -127,12 +134,7 @@ export function GalleryView(props: ViewProps) {
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
-    const measure = () => {
-      const width = element.clientWidth - 32;
-      setLanes(
-        Math.max(1, Math.floor((width + CARD_GAP) / (CARD_MIN + CARD_GAP))),
-      );
-    };
+    const measure = () => setLanes(lanesIn(element));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -161,6 +163,23 @@ export function GalleryView(props: ViewProps) {
   useEffect(() => {
     ensure(firstCard, lastCard);
   }, [ensure, firstCard, lastCard]);
+  useKeptPlace({
+    at: props.placeOf,
+    scroller: scrollRef,
+    topLine: () =>
+      (virtualizer.getVirtualItemForOffset(scrollRef.current?.scrollTop ?? 0)
+        ?.index ?? 0) * lanes,
+    goTo: (card) => {
+      // The first drawing has not measured how many cards a row takes.
+      if (scrollRef.current && lanesIn(scrollRef.current) !== lanes) {
+        return false;
+      }
+      const line = Math.floor(card / lanes);
+      if (line > 0) virtualizer.scrollToIndex(line, { align: "start" });
+      else virtualizer.scrollToOffset(0);
+      return true;
+    },
+  });
   const onMoveRows = props.canEdit ? props.onMoveRows : undefined;
   const place = onMoveRows
     ? (rowId: string, to: RowPlace, from: number | undefined) => {

@@ -111,6 +111,26 @@ export function viewItems(input: {
   return list;
 }
 
+/** The row on a line, or on the first line after it that holds one. */
+export function rowFrom(items: readonly GridItem[], line: number): number {
+  for (let at = Math.max(0, line); at < items.length; at += 1) {
+    const item = items[at];
+    if (item?.type === "row") return item.index;
+  }
+  return 0;
+}
+
+/**
+ * The line that holds a row, or the next one shown when its group is
+ * folded; the last line when the view ends before it.
+ */
+export function lineOfRow(items: readonly GridItem[], row: number): number {
+  const at = items.findIndex(
+    (item) => item.type === "row" && item.index >= row,
+  );
+  return at < 0 ? items.length - 1 : at;
+}
+
 /** True when the read said where every one of its groups starts. */
 export function hasStarts(groups: Groups): boolean {
   return (

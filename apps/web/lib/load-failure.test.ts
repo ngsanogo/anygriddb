@@ -84,7 +84,7 @@ describe("afterFailedLoad", () => {
   it("leaves alone a piece that failed as the page began to leave", () => {
     expect(
       afterFailedLoad({
-        online: true,
+        answers: true,
         reloadedAt: 0,
         leavingAt: now - 200,
         now,
@@ -92,7 +92,7 @@ describe("afterFailedLoad", () => {
     ).toBe("leave");
     expect(
       afterFailedLoad({
-        online: false,
+        answers: false,
         reloadedAt: 0,
         leavingAt: now - 200,
         now,
@@ -101,7 +101,7 @@ describe("afterFailedLoad", () => {
     // The leave was given up: a piece that fails later is the update's.
     expect(
       afterFailedLoad({
-        online: true,
+        answers: true,
         reloadedAt: 0,
         leavingAt: now - 6_000,
         now,
@@ -111,12 +111,12 @@ describe("afterFailedLoad", () => {
 
   it("reloads a tab opened before an update, once", () => {
     expect(
-      afterFailedLoad({ online: true, reloadedAt: 0, leavingAt: 0, now }),
+      afterFailedLoad({ answers: true, reloadedAt: 0, leavingAt: 0, now }),
     ).toBe("reload");
     // It just did, and the piece still fails: not in a loop.
     expect(
       afterFailedLoad({
-        online: true,
+        answers: true,
         reloadedAt: now - 5_000,
         leavingAt: 0,
         now,
@@ -124,7 +124,7 @@ describe("afterFailedLoad", () => {
     ).toBe("leave");
     expect(
       afterFailedLoad({
-        online: true,
+        answers: true,
         reloadedAt: now - 31_000,
         leavingAt: 0,
         now,
@@ -132,13 +132,13 @@ describe("afterFailedLoad", () => {
     ).toBe("reload");
   });
 
-  it("waits for the network rather than reload onto the browser's error page", () => {
+  it("waits for the server rather than reload onto the browser's error page", () => {
     expect(
-      afterFailedLoad({ online: false, reloadedAt: 0, leavingAt: 0, now }),
+      afterFailedLoad({ answers: false, reloadedAt: 0, leavingAt: 0, now }),
     ).toBe("wait");
     expect(
       afterFailedLoad({
-        online: false,
+        answers: false,
         reloadedAt: now - 5_000,
         leavingAt: 0,
         now,

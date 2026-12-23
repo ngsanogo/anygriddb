@@ -8,6 +8,57 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A page left open lets its session end.** The time a session may stay
+  idle counted from the last call of the page, and a page makes some by
+  itself: the administration's overview every half minute, a table each
+  time someone else changes it. A screen left open on one of them stayed
+  signed in up to the session's longest life. The time now runs from the
+  last sign of its person, a key, a click, a scroll or the pointer moved.
+  For a dashboard kept on a wall, which nobody touches, set the idle time
+  under Administration > Security: up to eight hours.
+- **A page already read stays while the server is away.** The overview of
+  Administration reads itself again every half minute: during a restart or
+  a maintenance it gave way to "This page could not be loaded". It keeps
+  what it showed, under the line that says the connection is lost, and so
+  do the other pages and the dashboards. What is refused, or was never
+  read, says so as before.
+- **A window asks before it loses a formula, a rule or a chart.** A click
+  beside a window, or Escape, kept or asked about what was typed in its text
+  fields alone: a formula, colour and format rules, a widget, a new row's
+  choices, the bases of an access review or the tables ticked in a source
+  went without a word. They are kept as text is, and the question reads
+  "Discard your changes?".
+- **A page opened while the server is away keeps the app.** During a restart
+  or an upgrade, a link to a page not opened before put the browser's own
+  error page in place of TableurDB. The app stays, the page says that the
+  server does not answer, and opens by itself once it is back; whoever went
+  elsewhere meanwhile is left there.
+- **A page comes back with the server.** What could not be read during a
+  restart waited for "Try again" long after the connection was restored: it
+  is read as soon as it is. And the line "Connection lost" stayed up to half
+  a minute while changes were being saved again: the server's first answer
+  now brings the next try forward.
+- **A view keeps its place.** Coming back to a table, by the browser's
+  button, from the navigation or once the page was drawn again, always
+  started from its first row, and a calendar from the current month. Each
+  view now keeps its rows, its cell and its month for as long as the tab
+  is open, as each sheet of a workbook does. A second grid of the same
+  table opened as far down as the first had been left, with its cell
+  chosen: it opens at its own top. And a search made far down a table
+  showed the end of what it found: it shows the first row, and clearing it
+  leads back to where one was.
+- **Back closes the row's panel** instead of leaving the table, on a phone
+  above all, where the panel covers the whole screen. The address now names
+  the row that is open: the page drawn again opens it, and the address
+  copied leads to it. Going from row to row adds no step to the browser's
+  history, and closing the panel leaves none behind.
+- **What is being typed is kept when one goes back:** a cell, or a field of
+  the row's panel, still open when the browser's Back or Forward was
+  pressed lost its text without a word. It is saved, as it is by a click
+  elsewhere.
+
 ## 0.32.0 - 2026-12-22
 
 **AnyGridDB is now TableurDB, and this version begins anew.** Same product,

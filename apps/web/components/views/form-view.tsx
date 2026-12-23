@@ -134,9 +134,7 @@ export function FormView(props: ViewProps) {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   // An answer begun and not sent: leaving the form asks first.
-  const leave = useLeaveGuard(
-    !done && JSON.stringify(answers.values) !== JSON.stringify(prefill.values),
-  );
+  const leave = useLeaveGuard(!done && answers.changed);
   const [badRedirect, setBadRedirect] = useState(false);
   const patchForm = (next: Partial<FormConfig>) =>
     props.onPatch({ form: { ...form, ...next } });

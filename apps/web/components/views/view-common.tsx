@@ -12,6 +12,7 @@ import {
 import { LayoutList, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { cellDisplay } from "../../lib/format";
+import type { PlaceOf } from "../../lib/kept-places";
 import type { RowPlace } from "../../lib/row-place";
 import type { CatalogColumn, RowItem, ViewConfig } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
@@ -32,6 +33,8 @@ export const VIEW_BODY =
   "min-h-0 flex-1 max-md:low:h-[calc(100dvh-2.75rem)] max-md:low:flex-none";
 
 export type ViewProps = {
+  /** The view and what it reads, where the tab keeps its place. */
+  placeOf?: PlaceOf;
   /** The rows read so far, in the view's order. */
   rows: readonly RowItem[];
   total: number;

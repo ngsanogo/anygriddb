@@ -21,6 +21,7 @@ import { ImageUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { BrandMark } from "../brand/brand-mark";
 import { instanceLogoUrl } from "../brand/instance-mark";
@@ -68,7 +69,7 @@ export function IdentityTab() {
     });
   }
 
-  if (settings.isError) {
+  if (unreadable(settings)) {
     return <LoadFailed error={settings.error} />;
   }
   if (!settings.data)

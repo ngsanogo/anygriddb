@@ -4,8 +4,19 @@
  * it groups. What each list shows, and what is saved, is the model's
  * (`widget-form-model.ts`).
  */
-import { MAX_CHART_CATEGORIES, MAX_HISTOGRAM_BINS } from "@tableurdb/core";
-import { Button, Input, Label, Select, Spinner } from "@tableurdb/ui";
+import {
+  MAX_CHART_CATEGORIES,
+  MAX_HISTOGRAM_BINS,
+  sameDocument,
+} from "@tableurdb/core";
+import {
+  Button,
+  DialogDraft,
+  Input,
+  Label,
+  Select,
+  Spinner,
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -56,9 +67,8 @@ export function WidgetForm(props: {
   const api = useTRPC();
   const tables =
     catalog.data?.find((item) => item.id === props.baseId)?.tables ?? [];
-  const [choice, setChoice] = useState(() =>
-    choiceOf(props.initial, tables[0]?.id ?? ""),
-  );
+  const [opened] = useState(() => choiceOf(props.initial, tables[0]?.id ?? ""));
+  const [choice, setChoice] = useState(opened);
   const choose: Choose = (change) =>
     setChoice((current) => ({ ...current, ...change }));
   const [busy, setBusy] = useState(false);
@@ -104,6 +114,7 @@ export function WidgetForm(props: {
         submit();
       }}
     >
+      <DialogDraft changed={!sameDocument(choice, opened)} />
       <div className="flex flex-col gap-1 sm:col-span-2">
         <Label htmlFor="widget-title">{t`Title`}</Label>
         <Input

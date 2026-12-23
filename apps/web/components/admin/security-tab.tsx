@@ -12,6 +12,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { unreadable } from "../../lib/failed-reads";
 import { intlLocale } from "../../lib/format";
 import { ConfirmDialog } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
@@ -76,7 +77,7 @@ function TrailCopyStatus() {
     ...api.admin.trailShipping.status.queryOptions(),
     refetchInterval: 60_000,
   });
-  if (status.isError) {
+  if (unreadable(status)) {
     return <LoadFailed error={status.error} />;
   }
   const data = status.data;
@@ -165,7 +166,7 @@ function SecurityTab() {
     });
   }
   const data = settings.data;
-  if (!data && settings.isError) return <LoadFailed error={settings.error} />;
+  if (unreadable(settings)) return <LoadFailed error={settings.error} />;
   if (!data)
     return (
       <Loading>

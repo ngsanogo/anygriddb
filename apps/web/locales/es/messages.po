@@ -6126,8 +6126,8 @@ msgid "Discard"
 msgstr "Descartar"
 
 #: app/providers.tsx
-msgid "Discard what you typed?"
-msgstr "¿Descartar lo que ha escrito?"
+msgid "Discard your changes?"
+msgstr "¿Descartar los cambios?"
 
 #: components/admin/health-tab.tsx
 msgid "Disk"
@@ -16696,6 +16696,10 @@ msgstr "Los segundos."
 msgid "The server could not be reached. Check your connection, then try again."
 msgstr "No se ha podido acceder al servidor. Compruebe su conexión y vuelva a intentarlo."
 
+#: components/shell/route-failed.tsx
+msgid "The server does not answer"
+msgstr "El servidor no responde"
+
 #: lib/errors.ts
 msgid "The server does not let TableurDB in: allow this account there, on this database, from TableurDB's address"
 msgstr "El servidor no deja entrar a TableurDB: permita allí esta cuenta, en esta base de datos, desde la dirección de TableurDB"
@@ -17592,6 +17596,10 @@ msgstr "Esta página es para los administradores de la instancia."
 msgid "This page is not open to you."
 msgstr "No tiene acceso a esta página."
 
+#: components/shell/route-failed.tsx
+msgid "This page opens by itself once it is back."
+msgstr "Esta página se abrirá sola en cuanto vuelva."
+
 #: components/shell/page-crashed.tsx
 msgid "This page stopped working"
 msgstr "Esta página ha dejado de funcionar"
@@ -18237,6 +18245,7 @@ msgstr "Proxies de confianza"
 #: components/dashboards/view-widget.tsx
 #: components/grid/rows-error.tsx
 #: components/shell/load-failed.tsx
+#: components/shell/route-failed.tsx
 #: components/table/use-row-writes.ts
 msgid "Try again"
 msgstr "Reintentar"

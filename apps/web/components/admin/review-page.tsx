@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { datedName, downloadCsv } from "../../lib/download";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { useWhen } from "../../lib/i18n";
 import { trpc, useTRPC } from "../../lib/trpc";
 import {
@@ -48,7 +49,7 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
     }),
     placeholderData: (previous) => previous,
   });
-  if (review.isError) {
+  if (unreadable(review)) {
     return <LoadFailed error={review.error} />;
   }
   if (!review.data)
@@ -124,7 +125,7 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
             pages.reset();
           }}
         />
-        {lines.isError ? (
+        {unreadable(lines) ? (
           <LoadFailed error={lines.error} />
         ) : lines.data ? (
           <>
