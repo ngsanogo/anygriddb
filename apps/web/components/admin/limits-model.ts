@@ -262,6 +262,8 @@ export const FAMILY_OF = {
   "import.parse_heap_mb": "files",
   "import.scan_ms": "files",
   "import.batch_ms": "files",
+  "import.calendar_dates": "files",
+  "import.calendar_days": "files",
   "import.zip_entries": "files",
   "import.reads_at_once": "files",
   "import.zip_entry_bytes": "files",

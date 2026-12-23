@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32, deflateRawSync } from "node:zlib";
-import type { ImportFormat } from "@tableurdb/core";
+import { type ImportFormat, madeNames } from "@tableurdb/core";
 import {
   type ImportPreview,
   type ReadChoice,
@@ -39,7 +39,7 @@ export function readImport(
       format,
       path,
       maxRows,
-      "Field",
+      madeNames(),
       undefined,
       options.choice,
     );

@@ -29,6 +29,21 @@ export type MadeNames = {
   automation: (name: string) => string;
   /** An account whose provider sent no name it could keep. */
   account: string;
+  /** What a calendar file says of its events: an import's columns. */
+  event: {
+    title: string;
+    start: string;
+    end: string;
+    allDay: string;
+    location: string;
+    description: string;
+    status: string;
+    organizer: string;
+    attendees: string;
+    categories: string;
+    link: string;
+    identifier: string;
+  };
 };
 
 const NAMES: Record<NameLocale, MadeNames> = {
@@ -43,6 +58,20 @@ const NAMES: Record<NameLocale, MadeNames> = {
     view: "View",
     automation: (name) => `Automation “${name}”`,
     account: "Account",
+    event: {
+      title: "Title",
+      start: "Start",
+      end: "End",
+      allDay: "All day",
+      location: "Location",
+      description: "Description",
+      status: "Status",
+      organizer: "Organizer",
+      attendees: "Attendees",
+      categories: "Categories",
+      link: "Link",
+      identifier: "Identifier",
+    },
   },
   fr: {
     locale: "fr",
@@ -55,6 +84,20 @@ const NAMES: Record<NameLocale, MadeNames> = {
     view: "Vue",
     automation: (name) => `Automatisation «\u00a0${name}\u00a0»`,
     account: "Compte",
+    event: {
+      title: "Titre",
+      start: "Début",
+      end: "Fin",
+      allDay: "Journée entière",
+      location: "Lieu",
+      description: "Description",
+      status: "État",
+      organizer: "Organisateur",
+      attendees: "Participants",
+      categories: "Catégories",
+      link: "Lien",
+      identifier: "Identifiant",
+    },
   },
   de: {
     locale: "de",
@@ -67,6 +110,20 @@ const NAMES: Record<NameLocale, MadeNames> = {
     view: "Ansicht",
     automation: (name) => `Automatisierung „${name}“`,
     account: "Konto",
+    event: {
+      title: "Titel",
+      start: "Beginn",
+      end: "Ende",
+      allDay: "Ganztägig",
+      location: "Ort",
+      description: "Beschreibung",
+      status: "Status",
+      organizer: "Organisator",
+      attendees: "Teilnehmer",
+      categories: "Kategorien",
+      link: "Link",
+      identifier: "Kennung",
+    },
   },
   es: {
     locale: "es",
@@ -79,6 +136,20 @@ const NAMES: Record<NameLocale, MadeNames> = {
     view: "Vista",
     automation: (name) => `Automatización «${name}»`,
     account: "Cuenta",
+    event: {
+      title: "Título",
+      start: "Inicio",
+      end: "Fin",
+      allDay: "Todo el día",
+      location: "Lugar",
+      description: "Descripción",
+      status: "Estado",
+      organizer: "Organizador",
+      attendees: "Asistentes",
+      categories: "Categorías",
+      link: "Enlace",
+      identifier: "Identificador",
+    },
   },
   pt: {
     locale: "pt",
@@ -91,6 +162,20 @@ const NAMES: Record<NameLocale, MadeNames> = {
     view: "Vista",
     automation: (name) => `Automatização «${name}»`,
     account: "Conta",
+    event: {
+      title: "Título",
+      start: "Início",
+      end: "Fim",
+      allDay: "Dia inteiro",
+      location: "Local",
+      description: "Descrição",
+      status: "Estado",
+      organizer: "Organizador",
+      attendees: "Participantes",
+      categories: "Categorias",
+      link: "Ligação",
+      identifier: "Identificador",
+    },
   },
 };
 

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { coerceCellValue } from "@tableurdb/core";
+import { coerceCellValue, madeNames } from "@tableurdb/core";
 import ExcelJS from "exceljs";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -35,6 +35,7 @@ describe("detectImportFormat", () => {
     expect(detectImportFormat("export.tsv")).toBe("tsv");
     expect(detectImportFormat("dump.json")).toBe("json");
     expect(detectImportFormat("budget.xlsx")).toBe("xlsx");
+    expect(detectImportFormat("Vacances.ics")).toBe("ics");
   });
 
   it("rejects other files", () => {
@@ -1241,7 +1242,7 @@ describe("a workbook that cannot be read to its end", () => {
   ] as const;
   const scan = (bytes: Buffer, entryBytes = 1_000_000) =>
     onDisk(bytes, (path) =>
-      scanImportFile("xlsx", path, 100, "Field", {
+      scanImportFile("xlsx", path, 100, madeNames(), {
         entryBytes,
         totalBytes: 10_000_000,
       }),
@@ -1331,7 +1332,12 @@ describe("the worksheet an import reads", () => {
     syncBuiltinESMExports();
     try {
       await onDisk(bytes, async (path) => {
-        const { preview } = await scanImportFile("xlsx", path, 1_000, "Field");
+        const { preview } = await scanImportFile(
+          "xlsx",
+          path,
+          1_000,
+          madeNames(),
+        );
         expect(preview.sheet).toBe("Last");
         expect(preview.total).toBe(1);
         // Its parts are kept apart while it is unzipped: they are not it.

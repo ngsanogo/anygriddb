@@ -22,12 +22,19 @@ import {
   isAmbiguousPoint,
   isFormulaBare,
   isFormulaGuarded,
+  type MadeNames,
   type InferredField,
   MAX_WORKBOOK_SHEETS,
   ceilingOf,
   ownValue,
 } from "@tableurdb/core";
 import ExcelJS from "exceljs";
+import {
+  calendarRows,
+  datesUntil,
+  EVENT_COLUMNS,
+  EVENT_TYPES,
+} from "./calendar-file.js";
 import { dateText, ShownNumbers } from "./workbook-format.js";
 
 export const IMPORT_LIMITS = {
@@ -82,6 +89,8 @@ export type SheetShape = {
   sheet?: number;
   /** A text file that is not UTF-8. */
   encoding?: "windows-1252";
+  /** A calendar's: until when the events that repeat are read. */
+  until?: string;
 };
 
 /** What a person says of a file, where its first pass took it for granted. */
@@ -91,6 +100,9 @@ export type ReadChoice = {
   /** The first row is data: the columns are named by their place. */
   noHeader?: boolean;
 };
+
+/** What names the columns a file leaves without a name of their own. */
+export type FileNames = Pick<MadeNames, "field" | "event">;
 
 export type ImportPreview = {
   /** A workbook's worksheets that are shown, as its tabs order them. */
@@ -126,6 +138,8 @@ const EXTENSIONS: Record<string, ImportFormat> = {
   txt: "csv",
   json: "json",
   xlsx: "xlsx",
+  ics: "ics",
+  ical: "ics",
 };
 
 /** Picks the format from the file extension; the content is checked by the parser. */
@@ -173,6 +187,7 @@ const LINKED_TYPES: Record<string, ImportFormat> = {
   "application/csv": "csv",
   "text/tab-separated-values": "tsv",
   "application/json": "json",
+  "text/calendar": "ics",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
 };
 
@@ -235,7 +250,9 @@ export function maxImportBytes(format: ImportFormat): number {
       return IMPORT_LIMITS.maxTextBytes;
     case "xlsx":
       return IMPORT_LIMITS.maxXlsxBytes;
+    // Both are parsed whole.
     case "json":
+    case "ics":
       return IMPORT_LIMITS.maxJsonBytes;
   }
 }
@@ -659,6 +676,25 @@ function jsonKeys(records: ReadonlyArray<Record<string, unknown>>): string[] {
 
 /** A character a workbook's XML cannot hold, as the format escapes it. */
 const EXCEL_ESCAPE = /_x([0-9A-Fa-f]{4})_/g;
+
+/** A calendar's rows. The format is UTF-8, as JSON is. */
+async function calendarRecords(
+  path: string,
+  until: string,
+): Promise<ReturnType<typeof calendarRows>> {
+  const bytes = await readFile(path);
+  if (bytes.length > IMPORT_LIMITS.maxJsonBytes) {
+    throw new AppError("invalid_import");
+  }
+  try {
+    return calendarRows(
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      until,
+    );
+  } catch (error) {
+    throw new AppError("import_encoding", { cause: error });
+  }
+}
 
 /** Text of one ExcelJS cell value. */
 export function excelText(value: unknown): string {
@@ -1158,17 +1194,19 @@ async function scanChosenSheet(
 /**
  * Reads the whole file once: its columns, how many rows it holds, and its
  * first rows. Refuses a file past `maxRows` as soon as it gets there. A
- * blank header is named `blank` and its position.
+ * blank header is named `names.field` and its position; a calendar's
+ * columns are named by `names.event`.
  */
 export async function scanImportFile(
   format: ImportFormat,
   path: string,
   maxRows: number,
-  blank: string,
+  names: FileNames,
   inflated: Inflation = INFLATION,
   choice: ReadChoice = {},
 ): Promise<{ shape: SheetShape; preview: ImportPreview }> {
   const count = rowCounter(maxRows);
+  const blank = names.field;
   switch (format) {
     case "csv":
     case "tsv": {
@@ -1212,6 +1250,22 @@ export async function scanImportFile(
         if (!isBlank(cells)) keepRow(found, cells, count, INFER_SAMPLE);
       }
       return scanResult(format, found, blank);
+    }
+    case "ics": {
+      const until = datesUntil(new Date());
+      const found = { ...nothingFound(), headerLine: 1 };
+      found.rawHeader = EVENT_COLUMNS.map((column) => names.event[column]);
+      found.width = EVENT_COLUMNS.length;
+      for (const { cells } of await calendarRecords(path, until)) {
+        keepRow(found, cells.map(clip), count, INFER_SAMPLE);
+      }
+      if (found.total === 0) throw new AppError("import_file_empty");
+      const { shape, preview } = scanResult(format, found, blank);
+      const inferred = preview.inferred.map((guess, index) => {
+        const column = EVENT_COLUMNS[index];
+        return (column && EVENT_TYPES[column]) ?? guess;
+      });
+      return { shape: { ...shape, until }, preview: { ...preview, inferred } };
     }
   }
 }
@@ -1371,6 +1425,16 @@ export async function* readImportFile(
       for (const [index, record] of records.entries()) {
         const { cells, ...about } = jsonCells(record, keys);
         const full = take(index + 2, cells, about);
+        if (full) yield full;
+      }
+      break;
+    }
+    case "ics": {
+      const until = shape.until ?? datesUntil(new Date());
+      let line = 1;
+      for (const { cells, ...about } of await calendarRecords(path, until)) {
+        line += 1;
+        const full = take(line, cells, about);
         if (full) yield full;
       }
       break;

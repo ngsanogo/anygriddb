@@ -85,6 +85,17 @@ describe("shareFileAddress", () => {
     ).toBe(`${file}&resourcekey=0-k`);
   });
 
+  it("reads a calendar's subscription address over HTTPS", () => {
+    for (const scheme of ["webcal", "WEBCAL", "webcals"]) {
+      expect(
+        shareFileAddress(`${scheme}://cal.example.org/team.ics?k=1`, "sheet"),
+      ).toBe("https://cal.example.org/team.ics?k=1");
+    }
+    expect(shareFileAddress("webcalendar://cal.example.org/a", "sheet")).toBe(
+      "webcalendar://cal.example.org/a",
+    );
+  });
+
   it("asks Dropbox and SharePoint for the file, not its page", () => {
     expect(
       shareFileAddress(

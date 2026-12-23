@@ -51,6 +51,8 @@ describe("the catalogue of limits", () => {
       "import.parse_heap_mb": 512,
       "import.scan_ms": 300_000,
       "import.batch_ms": 60_000,
+      "import.calendar_dates": 50_000,
+      "import.calendar_days": 366,
       "import.zip_entries": 2000,
       "import.zip_entry_bytes": 1_073_741_824,
       "import.zip_total_bytes": 2_147_483_648,
