@@ -19,13 +19,18 @@ describe("followKey", () => {
 });
 
 describe("followedAutomation", () => {
-  const made = (every: "day" | "week", url: string) =>
+  const made = (
+    every: "day" | "week",
+    url: string,
+    gone: "stay" | "trash" = "stay",
+  ) =>
     followedAutomation({
       name: (host) => `Follow ${host}`,
       address: { url, sheet: "Stock" },
       fields: FIELDS,
       key: "ref",
       reading: { addOptions: false, decimalMark: ",", locale: "fr" },
+      gone,
       every,
       now: new Date(2026, 5, 3, 8, 5),
       timeZone: "Europe/Paris",
@@ -44,6 +49,12 @@ describe("followedAutomation", () => {
         ...automation,
       }).success,
     ).toBe(true);
+  });
+
+  it("takes out what left the file only when asked", () => {
+    const url = "https://files.example.org/stock.csv";
+    expect(made("day", url).actions[0]).not.toHaveProperty("gone");
+    expect(made("day", url, "trash").actions[0]?.gone).toBe("trash");
   });
 
   it("names the host of a calendar's own address", () => {

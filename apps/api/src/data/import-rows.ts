@@ -1,4 +1,5 @@
 import {
+  AppError,
   cellText,
   type CellValue,
   type EngineCatalog,
@@ -9,6 +10,7 @@ import {
   readCellValue,
   refusalDetail,
   sameAsSeen,
+  type WriteColumn,
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { refusedFileCells } from "../attachments.js";
@@ -37,8 +39,84 @@ export type ImportRows = {
   keyed: KeyedLine[];
 };
 
-/** A row found by its key; `existing`: it was there before the import. */
-export type KnownRow = { id: string; locked: boolean; existing: boolean };
+/**
+ * A row found by its key; `existing`: it was there before the import.
+ * `twins` are the rows after it with the same key: no line finds them, and
+ * they leave with it.
+ */
+export type KnownRow = {
+  id: string;
+  locked: boolean;
+  existing: boolean;
+  twins?: string[];
+};
+
+/** One cell of a line, as its field reads it. */
+function readCell(
+  input: ImportRequest,
+  column: WriteColumn,
+  row: SheetRow,
+  index: number,
+): ReturnType<typeof readCellValue> {
+  // A list of the file is read as its items, never split again.
+  const cell =
+    row.lists?.[index] ??
+    unguardedCell(
+      column,
+      row.cells[index] ?? "",
+      input.stripTextGuard === true,
+      input.source.guarded === true,
+    );
+  return readCellValue(column, cell, {
+    ...(input.resolveUser ? { resolveUser: input.resolveUser } : {}),
+    ...(input.decimalMark ? { decimalMark: input.decimalMark } : {}),
+    ...(input.dayOrder ? { dayOrder: input.dayOrder } : {}),
+    ...(input.timeZone ? { timeZone: input.timeZone } : {}),
+  });
+}
+
+/**
+ * The keys of a file, those of its refused lines included: a row whose line
+ * holds a bad cell elsewhere has not left the file. Once a key cannot be
+ * read, nothing tells whose it was, and no row is said to be gone.
+ */
+export class FileKeys {
+  private readonly seen = new Set<string>();
+  private whole = true;
+
+  constructor(
+    private readonly input: ImportRequest,
+    private readonly column: WriteColumn,
+  ) {}
+
+  read(rows: readonly SheetRow[]): void {
+    const index = this.input.upsertSource ?? 0;
+    for (const row of rows) {
+      const reading = row.unreadable?.includes(index)
+        ? undefined
+        : readCell(this.input, this.column, row, index);
+      if (!reading || "refused" in reading) {
+        this.whole = false;
+        continue;
+      }
+      const key = cellText(reading.value).trim();
+      if (key !== "") this.seen.add(key);
+    }
+  }
+
+  /** The rows there before the import that no line of the file names. */
+  gone(known: ReadonlyMap<string, KnownRow>): string[] {
+    if (!this.whole) return [];
+    const left = [...known].filter(
+      ([key, row]) => row.existing && !this.seen.has(key),
+    );
+    // A file that names no row is a file cut short or served empty.
+    if (left.length > 0 && this.seen.size === 0) {
+      throw new AppError("import_file_empty");
+    }
+    return left.flatMap(([, row]) => [row.id, ...(row.twins ?? [])]);
+  }
+}
 
 /** Reads each line's cells; a line with a bad one is refused, each named. */
 export function readLines(
@@ -66,21 +144,7 @@ export function readLines(
         refuse(index);
         continue;
       }
-      // A list of the file is read as its items, never split again.
-      const cell =
-        row.lists?.[index] ??
-        unguardedCell(
-          column,
-          row.cells[index] ?? "",
-          input.stripTextGuard === true,
-          source.guarded === true,
-        );
-      const reading = readCellValue(column, cell, {
-        ...(input.resolveUser ? { resolveUser: input.resolveUser } : {}),
-        ...(input.decimalMark ? { decimalMark: input.decimalMark } : {}),
-        ...(input.dayOrder ? { dayOrder: input.dayOrder } : {}),
-        ...(input.timeZone ? { timeZone: input.timeZone } : {}),
-      });
+      const reading = readCell(input, column, row, index);
       if ("refused" in reading) {
         const { refused } = reading;
         const detail = refusalDetail(refused);

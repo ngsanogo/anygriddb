@@ -67,7 +67,11 @@ import { reachOf } from "./auth/access.js";
 import { decryptSecret, encryptSecret } from "./auth/crypto.js";
 import type { KeyRing } from "./auth/key-ring.js";
 import { type ScriptSecret, scriptHost } from "./automation-scripts/host.js";
-import { type FollowedReport, importFollowed } from "./automation-import.js";
+import {
+  allRefused,
+  type FollowedReport,
+  importFollowed,
+} from "./automation-import.js";
 import { ScriptFailure, ScriptRunner } from "./automation-scripts/sandbox.js";
 import { hiddenFrom, readerEngine } from "./data/acl.js";
 import { withAudit, type AuditTx } from "./data/audit-context.js";
@@ -1963,18 +1967,14 @@ async function runImportFile(
       userId: run.creatorId,
       scope: own,
       action,
-      reason: run.origin.fixedReason,
+      origin: run.origin,
       resolveUser: run.resolveUser,
       trial: run.request.trial === true,
     });
     const said = report ? { report } : {};
     // Some lines refused are said beside the others; all of them is a
     // failure, which its author is told of.
-    const none =
-      report !== undefined &&
-      report.failed > 0 &&
-      report.inserted + report.updated + report.unchanged === 0;
-    if (!none) {
+    if (!report || !allRefused(report)) {
       run.steps.push({ type, ok: true, ...said });
       return null;
     }

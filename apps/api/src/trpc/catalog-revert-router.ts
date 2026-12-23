@@ -171,6 +171,7 @@ const KINDS_ALSO = [
   "rows.read",
   "views.manage",
   "publish",
+  "rows.delete",
   "data.import",
   "data.export",
   "members.manage",

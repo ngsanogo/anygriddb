@@ -128,7 +128,7 @@ and the rows already there are updated instead of added twice.
 A table can follow a file or a calendar that has an address. Import it from its
 link: once its rows are in, choose the column that finds each row again, and how
 often to read it. A row found is updated, another is added, and a row gone from
-the file stays in the table. A cell changed by hand in a field the file fills
+the file stays in the table, or goes to the trash if you choose so. A cell changed by hand in a field the file fills
 takes the file's value again at the next reading. What follows is an automation
 of the table, where it is changed, paused, or deleted.
 

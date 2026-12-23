@@ -968,7 +968,7 @@ function ImportFileEditor(props: {
       />
       <PartMissing at={at} part="fileUrl" />
       <p className="text-muted-foreground">
-        {t`Read again at each run. A row found by its key is updated, another is added, and a row gone from the file stays in the table.`}
+        {t`Read again at each run. A row found by its key is updated, another is added.`}
       </p>
       {action.fields.map((field, index) => (
         <div key={field.column} className="flex items-center gap-1">
@@ -995,7 +995,7 @@ function ImportFileEditor(props: {
           <Button
             size="icon"
             variant="ghost"
-            aria-label={t`Remove`}
+            aria-label={t`Stop filling ${{ field: labelOf(field.column) }}`}
             onClick={() =>
               onChange({
                 ...action,
@@ -1060,6 +1060,21 @@ function ImportFileEditor(props: {
         />
         {t`Add missing select options`}
       </label>
+      <label className="flex items-center gap-2">
+        <Checkbox
+          checked={action.gone === "trash"}
+          onChange={(event) =>
+            onChange({
+              ...action,
+              gone: event.target.checked ? "trash" : undefined,
+            })
+          }
+        />
+        {t`Put the rows gone from the file in the trash`}
+      </label>
+      <p className="text-muted-foreground">
+        {t`A row without a key stays, and so does every row when the file is empty or one of its keys cannot be read.`}
+      </p>
     </div>
   );
 }
