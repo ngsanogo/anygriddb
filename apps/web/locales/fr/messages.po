@@ -6034,7 +6034,7 @@ msgstr "Supprimer l’équipe {name} ?"
 
 #: components/table/row-templates.tsx
 msgid "Delete the template \"{name}\"?"
-msgstr "Supprimer le modèle « {name} » ?"
+msgstr "Supprimer le modèle « {name} » ?"
 
 #: components/table/view-tabs.tsx
 msgid "Delete the view “{name}”?"
@@ -18074,7 +18074,7 @@ msgstr "Cette table n’existe pas ou ne vous est pas partagée."
 
 #: lib/errors.ts
 msgid "This table has as many row templates as it can hold: delete one first"
-msgstr "Cette table a autant de modèles de ligne qu’elle peut en contenir : supprimez-en un d’abord"
+msgstr "Cette table a autant de modèles de ligne qu’elle peut en contenir : supprimez-en un d’abord"
 
 #: components/dashboards/widget-form.tsx
 msgid "This table has no date or number field to put its rows in order."

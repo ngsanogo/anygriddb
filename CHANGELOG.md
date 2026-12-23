@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **A new row can start from a template.** Beside **Add a row**, a menu lists
+  the table's templates: a name, and the values it puts in the fields. One is
+  written there, or made from a row by its menu, by those who may change the
+  views (`views.manage`); everyone who adds rows can use it, less the fields
+  hidden from them. Files and links are not kept (ADR 0228).
+
 ## 0.33.0 - 2026-12-24
 
 ### Added
@@ -38,12 +46,6 @@ first.
   they stay otherwise, as before. It asks `rows.delete` too, and takes nothing
   out when the file comes empty, when all its lines are refused, or when one of
   its keys cannot be read (ADR 0227).
-
-- **A new row can start from a template.** Beside **Add a row**, a menu lists
-  the table's templates: a name, and the values it puts in the fields. One is
-  written there, or made from a row by its menu, by those who may change the
-  views (`views.manage`); everyone who adds rows can use it, less the fields
-  hidden from them. Files and links are not kept (ADR 0228).
 
 ### Changed
 
