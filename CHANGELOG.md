@@ -35,6 +35,10 @@ first.
   last sign of its person, a key, a click, a scroll or the pointer moved.
   For a dashboard kept on a wall, which nobody touches, set the idle time
   under Administration > Security: up to eight hours.
+- **A reason given to a change is always kept.** The API and an assistant may
+  say why they write. Where no field changed asked for a reason, theirs was
+  left out of the history without a word. It is now recorded, and one longer
+  than 500 characters is refused (`invalid_reason`).
 - **A page already read stays while the server is away.** The overview of
   Administration reads itself again every half minute: during a restart or
   a maintenance it gave way to "This page could not be loaded". It keeps

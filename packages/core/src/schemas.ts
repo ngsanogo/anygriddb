@@ -766,6 +766,10 @@ export const madeRoleInputSchema = z.object({
   permissions: z.array(z.enum(PERMISSIONS)).min(1).max(PERMISSIONS.length),
 });
 
+/**
+ * The reason a change is recorded with: the one given, whether a field asks
+ * for it or not. A change to a field that asks for one is refused without.
+ */
 export function resolveChangeReason(
   columns: readonly { name: string; requireReason: boolean }[],
   touched: readonly string[] | "all",
@@ -776,16 +780,15 @@ export function resolveChangeReason(
   const needed = names.some((name) =>
     columns.some((column) => column.name === name && column.requireReason),
   );
-  if (!needed) {
+  const given = reason?.trim() ?? "";
+  if (given === "") {
+    if (needed) throw new AppError("reason_required");
     return null;
   }
-  if (!reason || reason.trim() === "") {
-    throw new AppError("reason_required");
-  }
-  if (reason.trim().length > 500) {
+  if (given.length > 500) {
     throw new AppError("invalid_reason");
   }
-  return reason.trim();
+  return given;
 }
 
 /** A cell that holds nothing: no value, blank text, or an empty list. */
