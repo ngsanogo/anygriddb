@@ -1,10 +1,12 @@
 import {
   automationSecretInputSchema,
   filterGap,
+  IMPORT_TRIGGERS,
   type AutomationAction,
   type AutomationStep,
   type AutomationTrigger,
   type FilterGroup,
+  type ImportFileAction,
 } from "@tableurdb/core";
 
 /** A part of an automation that can still be missing. */
@@ -18,6 +20,10 @@ export type AutomationPart =
   | "users"
   | "code"
   | "row"
+  | "clock"
+  | "fileUrl"
+  | "columns"
+  | "key"
   | "secretName"
   | "secretHost"
   | "secretValue"
@@ -75,6 +81,32 @@ export function isPostAddress(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed.startsWith("https://") || !URL.canParse(trimmed)) return false;
   return new URL(trimmed).hostname !== "";
+}
+
+/** Whether an address may be read for a file: HTTPS, or a calendar's own. */
+function isFileAddress(url: string): boolean {
+  return isPostAddress(url.trim().replace(/^webcals?:\/\//i, "https://"));
+}
+
+/** What an import of a file at an address still needs. */
+function importProblems(
+  { url, fields, key }: ImportFileAction,
+  at: string,
+): AutomationProblem[] {
+  const headers = fields.map((field) => field.header.trim());
+  const problems: AutomationProblem[] = [];
+  if (!isFileAddress(url)) problems.push({ at, part: "fileUrl" });
+  if (
+    fields.length === 0 ||
+    headers.includes("") ||
+    new Set(headers).size < headers.length
+  ) {
+    problems.push({ at, part: "columns" });
+  }
+  if (!fields.some((field) => field.column === key)) {
+    problems.push({ at, part: "key" });
+  }
+  return problems;
 }
 
 function stepProblems(
@@ -189,6 +221,14 @@ export function automationProblems(
         (NO_ROW.has(draft.trigger.type) && tellsRowPeople(action)))
     ) {
       found.push({ at, part: "row" });
+      return;
+    }
+    if (action.type === "import_file") {
+      if (draft.trigger && !IMPORT_TRIGGERS.has(draft.trigger.type)) {
+        found.push({ at, part: "clock" });
+        return;
+      }
+      found.push(...importProblems(action, at));
       return;
     }
     const steps = (list: readonly AutomationStep[], where: string) =>

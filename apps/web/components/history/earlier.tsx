@@ -1,5 +1,5 @@
 import type { EarlierChange } from "@tableurdb/core";
-import { Button, Loading, SkeletonText } from "@tableurdb/ui";
+import { Button, Loading, SkeletonText, TableScroll } from "@tableurdb/ui";
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -72,89 +72,91 @@ function EarlierList(props: {
     }
   }
   return (
-    <ul className="flex max-h-64 flex-col gap-3 overflow-auto">
-      {props.events.map((event) => (
-        <li key={event.id} className="text-sm">
-          <p className="text-xs">
-            <span className="font-medium">
-              {event.actingName
-                ? t`${event.displayName ?? "TableurDB"}, acting as ${event.actingName}`
-                : (event.displayName ?? "TableurDB")}
-            </span>{" "}
-            {event.verb === "created"
-              ? t({ message: "created", context: "what someone did" })
-              : event.verb === "removed"
-                ? t({ message: "removed", context: "what someone did" })
-                : t({ message: "edited", context: "what someone did" })}{" "}
-            <span className="text-muted-foreground">
-              {formatInstant(event.occurredAt, locale)}
-              {event.source === "revert" ? ` · ${t`put back`}` : ""}
-            </span>
-          </p>
-          {event.changes.length > 0 ? (
-            <ul className="mt-1 flex flex-col gap-1">
-              {event.changes.map((change) => {
-                return (
-                  <li
-                    key={change.field}
-                    className="rounded bg-muted px-2 py-1 text-xs"
-                  >
-                    <span className="font-medium">
-                      {t`${{ field: label(change.field) }}:`}
-                    </span>{" "}
-                    {change.parts?.length ? (
-                      <ul className="pl-3">
-                        {change.parts.map((part) => (
-                          <li key={part.path.join(".")}>
-                            <span className="text-muted-foreground">
-                              {part.path.join(" › ")}
-                            </span>{" "}
-                            <Shown verb={event.verb} change={part} />
-                          </li>
-                        ))}
-                        {change.partsLeft ? (
-                          <li className="text-muted-foreground">
-                            <Plural
-                              value={change.partsLeft}
-                              one="and # more"
-                              other="and # more"
-                            />
-                          </li>
-                        ) : null}
-                      </ul>
-                    ) : (
-                      <Shown verb={event.verb} change={change} />
-                    )}
-                    {change.canRevert ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="ml-1 h-6 px-1 text-xs"
-                        disabled={busy !== null}
-                        onClick={() => void revert(event.id, change.field)}
-                      >
-                        {t`Put this value back`}
-                      </Button>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-          {event.canRevertAll ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="mt-1 h-6 px-1 text-xs"
-              disabled={busy !== null}
-              onClick={() => void revert(event.id)}
-            >
-              {props.allLabel ?? t`Put this back`}
-            </Button>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <TableScroll label={t`Earlier`} both className="max-h-64">
+      <ul className="flex flex-col gap-3">
+        {props.events.map((event) => (
+          <li key={event.id} className="text-sm">
+            <p className="text-xs">
+              <span className="font-medium">
+                {event.actingName
+                  ? t`${event.displayName ?? "TableurDB"}, acting as ${event.actingName}`
+                  : (event.displayName ?? "TableurDB")}
+              </span>{" "}
+              {event.verb === "created"
+                ? t({ message: "created", context: "what someone did" })
+                : event.verb === "removed"
+                  ? t({ message: "removed", context: "what someone did" })
+                  : t({ message: "edited", context: "what someone did" })}{" "}
+              <span className="text-muted-foreground">
+                {formatInstant(event.occurredAt, locale)}
+                {event.source === "revert" ? ` · ${t`put back`}` : ""}
+              </span>
+            </p>
+            {event.changes.length > 0 ? (
+              <ul className="mt-1 flex flex-col gap-1">
+                {event.changes.map((change) => {
+                  return (
+                    <li
+                      key={change.field}
+                      className="rounded bg-muted px-2 py-1 text-xs"
+                    >
+                      <span className="font-medium">
+                        {t`${{ field: label(change.field) }}:`}
+                      </span>{" "}
+                      {change.parts?.length ? (
+                        <ul className="pl-3">
+                          {change.parts.map((part) => (
+                            <li key={part.path.join(".")}>
+                              <span className="text-muted-foreground">
+                                {part.path.join(" › ")}
+                              </span>{" "}
+                              <Shown verb={event.verb} change={part} />
+                            </li>
+                          ))}
+                          {change.partsLeft ? (
+                            <li className="text-muted-foreground">
+                              <Plural
+                                value={change.partsLeft}
+                                one="and # more"
+                                other="and # more"
+                              />
+                            </li>
+                          ) : null}
+                        </ul>
+                      ) : (
+                        <Shown verb={event.verb} change={change} />
+                      )}
+                      {change.canRevert ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="ml-1 h-6 px-1 text-xs"
+                          disabled={busy !== null}
+                          onClick={() => void revert(event.id, change.field)}
+                        >
+                          {t`Put this value back`}
+                        </Button>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {event.canRevertAll ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="mt-1 h-6 px-1 text-xs"
+                disabled={busy !== null}
+                onClick={() => void revert(event.id)}
+              >
+                {props.allLabel ?? t`Put this back`}
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </TableScroll>
   );
 }
 

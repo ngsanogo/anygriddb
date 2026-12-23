@@ -14,7 +14,12 @@ import { writeToClientTable, writeToTable } from "./import-writes.js";
 import { readPage } from "./rows.js";
 import { closedStates } from "./status-circuits.js";
 
-type ImportResult = ImportCounts & { tableId: string; createdColumns: number };
+type ImportResult = ImportCounts & {
+  tableId: string;
+  createdColumns: number;
+  /** The field each source of the mapping went to, in its order. */
+  columns: string[];
+};
 
 /** A client table's rows in a state that takes no change (ADR 0137). */
 async function sealedRows(
@@ -134,6 +139,9 @@ export async function importIntoTable(
   return {
     tableId: table.id,
     createdColumns: columns.created,
+    columns: input.mapping.flatMap(
+      ({ source: from }) => columns.targets.get(from) ?? [],
+    ),
     ...report.counts(),
   };
 }

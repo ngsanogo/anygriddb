@@ -8,6 +8,8 @@ export type RunStepShown = {
   type: string;
   ok: boolean;
   error?: string;
+  /** What an import wrote and refused, as `importReport` reads it. */
+  report?: Record<string, unknown>;
 };
 
 /** Steps the runs query returned, ignoring anything that is not a step. */
@@ -15,10 +17,11 @@ export function readRunSteps(steps: unknown): RunStepShown[] {
   if (!Array.isArray(steps)) return [];
   return steps.flatMap((step) => {
     if (!step || typeof step !== "object") return [];
-    const { type, ok, error } = step as {
+    const { type, ok, error, report } = step as {
       type?: unknown;
       ok?: unknown;
       error?: unknown;
+      report?: unknown;
     };
     if (typeof type !== "string" || typeof ok !== "boolean") return [];
     return [
@@ -26,6 +29,9 @@ export function readRunSteps(steps: unknown): RunStepShown[] {
         type,
         ok,
         ...(typeof error === "string" && error.length > 0 ? { error } : {}),
+        ...(report && typeof report === "object"
+          ? { report: report as Record<string, unknown> }
+          : {}),
       },
     ];
   });

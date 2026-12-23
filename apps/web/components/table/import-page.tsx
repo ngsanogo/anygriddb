@@ -42,6 +42,7 @@ import {
   writableColumns,
 } from "./import-choices";
 import {
+  importedFields,
   importNotes,
   importReport,
   type ImportReport,
@@ -49,6 +50,7 @@ import {
   ImportTables,
   keptSentence,
 } from "./import-report";
+import { FollowAddress } from "./follow-address";
 import { pastedFile } from "./pasted-data";
 import { Refusal, useRefusal } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
@@ -112,6 +114,8 @@ export function ImportPage(props: {
   target: ImportTarget;
   /** The step the address asks for. */
   step: ImportStep | undefined;
+  /** Whether the reader may make automations on the table. */
+  mayFollow: boolean;
   onStep: (step: ImportStep) => void;
   /** Called once the import is queued: a new table already exists then. */
   onStarted?: (started: Started) => void;
@@ -143,6 +147,10 @@ export function ImportPage(props: {
   const [dayOrder, setDayOrder] = useState<"" | DayOrder>("");
   const [reason, setReason] = useState("");
   const [result, setResult] = useState<ImportReport | null>(null);
+  /** The field each column of the file went to, once it is in. */
+  const [fields, setFields] = useState<
+    Array<{ header: string; column: string }>
+  >([]);
   const [running, setRunning] = useState<{
     jobId: string;
     update: JobUpdate | null;
@@ -150,6 +158,10 @@ export function ImportPage(props: {
   const [busy, setBusy] = useState(false);
   const [pasted, setPasted] = useState("");
   const [link, setLink] = useState("");
+  /** The address the file was read from, and the sheet asked of it. */
+  const [from, setFrom] = useState<{ url: string; sheet?: string } | null>(
+    null,
+  );
   const [dragging, setDragging] = useState(false);
 
   const { target } = props;
@@ -214,6 +226,8 @@ export function ImportPage(props: {
     setReason("");
     setPasted("");
     setLink("");
+    setFrom(null);
+    setFields([]);
   }
 
   // A file read and not yet imported is lost if the page is left.
@@ -322,15 +336,20 @@ export function ImportPage(props: {
     if (!parsed) return;
     show(parsed);
     setNoHeader(said.noHeader);
+    if (said.sheet !== undefined) {
+      setFrom((current) => current && { ...current, sheet: said.sheet });
+    }
   }
 
   function upload(file: File) {
     const body = new FormData();
     body.append("file", file, file.name);
+    setFrom(null);
     return read("/api/import/preview", { body });
   }
 
   function readLink() {
+    setFrom({ url: link.trim() });
     return read("/api/import/link", {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ url: link.trim() }),
@@ -400,6 +419,12 @@ export function ImportPage(props: {
       setRunning(null);
       if (job.status === "done") {
         setResult(importReport(job.result));
+        setFields(
+          importedFields(
+            job.result,
+            mapped.map(({ source }) => preview.headers[source] ?? ""),
+          ),
+        );
         props.onDone?.();
       } else if (job.status === "cancelled") {
         toast.message(
@@ -523,6 +548,30 @@ export function ImportPage(props: {
             </p>
           ))}
           <ImportTables result={result} />
+          {props.mayFollow && from && !noHeader && made ? (
+            <FollowAddress
+              tableId={made}
+              address={from}
+              fields={fields}
+              header={
+                // A calendar's last column names each of its dates.
+                upsertSource === ""
+                  ? preview?.format === "ics"
+                    ? preview.headers.at(-1)
+                    : undefined
+                  : preview?.headers[Number(upsertSource)]
+              }
+              reading={{
+                addOptions,
+                locale,
+                ...(decimalMark === "" ? {} : { decimalMark }),
+                ...(dayOrder === "" ? {} : { dayOrder }),
+                ...(guardedInText > 0 && stripTextGuard
+                  ? { stripTextGuard }
+                  : {}),
+              }}
+            />
+          ) : null}
           <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="ghost"
@@ -608,7 +657,7 @@ export function ImportPage(props: {
               id="import-link-hint"
               className="text-xs text-muted-foreground"
             >
-              {t`A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it.`}
+              {t`A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read now; once its rows are in, the table can follow it.`}
             </span>
           </form>
           <div className="mt-3 flex flex-col gap-2">

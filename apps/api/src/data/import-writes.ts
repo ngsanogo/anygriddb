@@ -105,7 +105,7 @@ function eventAfter(
       event: "import",
       count: report.inserted + report.updated + more,
       actorId: input.userId,
-      source: "import",
+      source: input.origin ?? "import",
     },
     key: input.eventKey,
     delayMs: IMPORT_EVENT_DELAY_MS,
@@ -143,7 +143,7 @@ export async function writeToTable(
     physicalName: table.physicalName,
     baseId: table.baseId,
     reason: columns.reason,
-    source: "import",
+    source: input.origin ?? "import",
     events: { summary: eventAfter(input, report, more) },
     ...(checkpoint ? { also: (tx: AuditTx) => checkpoint(tx, state) } : {}),
   });
@@ -217,7 +217,7 @@ export async function writeToClientTable(
     engine: columns.writer,
     catalog: columns.catalog,
     reason: columns.reason,
-    source: "import",
+    source: input.origin ?? "import",
     depth: 0,
     summary: eventAfter(input, report, more),
   });

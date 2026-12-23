@@ -833,6 +833,9 @@ refusal download_unreadable 400
 refusal download_too_large 413
 refusal download_address_refused 400
 refusal download_is_a_page 400
+refusal import_column_gone 400
+refusal import_all_refused 400
+refusal import_still_running 400
 refusal too_many_jobs 400
 refusal unknown_job 400
 refusal invalid_job 400

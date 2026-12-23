@@ -346,6 +346,8 @@ export {
   createAutomationInputSchema,
   fillSecrets,
   hasScript,
+  IMPORT_TRIGGERS,
+  importsFile,
   nextScheduleRun,
   renderBodyTemplate,
   renderTemplate,
@@ -363,6 +365,7 @@ export {
   type AutomationSecretInput,
   type AutomationStep,
   type AutomationTrigger,
+  type ImportFileAction,
 } from "./automation";
 export {
   automationFieldsGone,

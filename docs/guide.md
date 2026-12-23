@@ -125,12 +125,19 @@ each of its weeks, up to a year ahead. Its columns are always the same, the
 last one an identifier. Import the calendar again with that field as the key,
 and the rows already there are updated instead of added twice.
 
+A table can follow a file or a calendar that has an address. Import it from its
+link: once its rows are in, choose the column that finds each row again, and how
+often to read it. A row found is updated, another is added, and a row gone from
+the file stays in the table. A cell changed by hand in a field the file fills
+takes the file's value again at the next reading. What follows is an automation
+of the table, where it is changed, paused, or deleted.
+
 ## Run an automation
 
 An automation starts when something happens on a table, then does what
 its author asked: change a row, create or delete one, send mail, notify
-people, call an HTTPS address, post to Slack or to Teams, take a branch,
-go through other rows, or run a script.
+people, call an HTTPS address, post to Slack or to Teams, import a file
+from an address, take a branch, go through other rows, or run a script.
 
 Open the table, then **Rules**, then **Automations**. Name it, choose
 when it starts, and what it does. A text can take a field of the row as
