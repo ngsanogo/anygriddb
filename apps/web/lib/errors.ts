@@ -312,6 +312,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   scripts_disabled: msg`Scripts in automations are turned off on this instance`,
   unknown_secret: msg`This automation keeps no secret of that name`,
   secret_for_another_host: msg`A secret is sent only to the host it is kept for`,
+  header_value: msg`A header of a call cannot carry this value: line breaks and some characters are not allowed there`,
   secret_value_required: msg`Type the value of a new secret, and of one sent to another host`,
   invalid_script_request: msg`A script calls public https:// addresses only, with headers of its own`,
   trial_does_not_write: msg`A trial does not write`,

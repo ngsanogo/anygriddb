@@ -25,6 +25,11 @@ first.
   reads the row, evaluates filters, branches, and texts, and shows the
   result as a trial, step by step. Nothing is written, mailed, posted, or
   notified, and no run is kept in the history.
+- **A call of an automation may set headers, and a header may name a
+  secret of that automation.** The instance puts the secret in, only
+  for the host it is kept for, and never shows it again. The change
+  trail names the headers and holds none of their values (ADR 0223).
+  An automation already saved keeps its address and its body.
 
 ### Fixed
 

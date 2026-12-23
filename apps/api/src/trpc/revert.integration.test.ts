@@ -4,6 +4,7 @@
  * is hidden, and when a field's type has changed.
  */
 import { randomBytes } from "node:crypto";
+import type { AutomationAction } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -517,6 +518,52 @@ describe("putting a value back", () => {
         actions: [{ type: "update_record", values: { title: "one" } }],
       },
     });
+
+    // The trail holds no value of a call's header: the automation's own is
+    // put back with the actions, or nothing is.
+    const call = {
+      type: "call_webhook" as const,
+      url: "https://1.1.1.1/keyed",
+      headers: { "X-Desk": "orders" },
+    };
+    const calling = await owner.call().automations.create({
+      tableId,
+      name: "Calling",
+      enabled: false,
+      trigger: { type: "row_created" },
+      actions: [{ ...call, body: "first" }],
+    });
+    const actionsNow = async () =>
+      (await owner.call().automations.list({ tableId })).automations.find(
+        (item) => item.id === calling.id,
+      )?.actions;
+    const undoActions = async (actions: AutomationAction[]) => {
+      await owner.call().automations.update({
+        automationId: calling.id,
+        name: "Calling",
+        enabled: false,
+        trigger: { type: "row_created" },
+        actions,
+      });
+      const { events } = await owner
+        .call()
+        .catalog.earlier({ kind: "automation", id: calling.id });
+      return owner.call().catalog.revert({
+        kind: "automation",
+        id: calling.id,
+        eventId:
+          events.find((event) =>
+            event.changes.some((change) => change.field === "actions"),
+          )?.id ?? "",
+        field: "actions",
+        seen: { actions: await actionsNow() },
+      });
+    };
+    await undoActions([{ ...call, body: "second" }]);
+    expect(await actionsNow()).toEqual([{ ...call, body: "first" }]);
+    await expect(
+      undoActions([{ type: "call_webhook", url: call.url }]),
+    ).rejects.toThrow("This cannot be put back");
 
     const hook = await owner.call().catalog.createWebhook({
       tableId,

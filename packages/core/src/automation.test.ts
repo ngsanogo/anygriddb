@@ -10,6 +10,7 @@ import {
   renderBodyTemplate,
   renderTemplate,
   scriptTemplateValues,
+  restoreCallHeaders,
   secretNames,
   slackEscaped,
   teamsEscaped,
@@ -264,6 +265,34 @@ describe("createAutomationInputSchema", () => {
         name: "x",
         trigger: { type: "row_created" },
         actions: [{ type: "call_webhook", url: "http://example.com" }],
+      }).success,
+    ).toBe(false);
+    expect(
+      createAutomationInputSchema.safeParse({
+        tableId: TABLE,
+        name: "x",
+        trigger: { type: "row_created" },
+        actions: [
+          {
+            type: "call_webhook",
+            url: "https://hooks.example.com/x",
+            headers: { Authorization: "Bearer {{secret.TOKEN}}" },
+          },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      createAutomationInputSchema.safeParse({
+        tableId: TABLE,
+        name: "x",
+        trigger: { type: "row_created" },
+        actions: [
+          {
+            type: "call_webhook",
+            url: "https://hooks.example.com/x",
+            headers: { Host: "other.example.org" },
+          },
+        ],
       }).success,
     ).toBe(false);
     expect(
@@ -795,6 +824,46 @@ describe("the secrets an automation keeps for its scripts", () => {
     expect(
       fillSecrets("{{secret.A}}", new Map([["A", "{{secret.B}} $& $1"]])),
     ).toEqual({ text: "{{secret.B}} $& $1" });
+  });
+});
+
+describe("restoreCallHeaders", () => {
+  const url = "https://hooks.example.org/orders";
+  const call = (headers?: Record<string, string>, to = url) =>
+    ({
+      type: "call_webhook",
+      url: to,
+      ...(headers ? { headers } : {}),
+    }) satisfies AutomationAction;
+
+  it("takes a header's value from the same address, in a branch too", () => {
+    const earlier: AutomationAction[] = [
+      {
+        type: "branch",
+        when: { conjunction: "and", conditions: [] },
+        then: [call({ Authorization: "" })],
+      },
+      call(),
+    ];
+    expect(
+      restoreCallHeaders(earlier, [
+        call({ authorization: "Bearer {{secret.TOKEN}}" }),
+      ]),
+    ).toBe(true);
+    expect(earlier).toMatchObject([
+      { then: [{ headers: { Authorization: "Bearer {{secret.TOKEN}}" } }] },
+      { url },
+    ]);
+  });
+
+  it("refuses a value it cannot tell: gone, of another address, or of two", () => {
+    for (const current of [
+      [call()],
+      [call({ "X-Key": "a" }, "https://other.example.org/")],
+      [call({ "X-Key": "a" }), call({ "X-Key": "b" })],
+    ]) {
+      expect(restoreCallHeaders([call({ "X-Key": "" })], current)).toBe(false);
+    }
   });
 });
 

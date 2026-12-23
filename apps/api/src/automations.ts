@@ -49,6 +49,9 @@ import {
   fieldsHolding,
   keysIn,
   forgetFieldInAutomation,
+  fillSecrets,
+  isHeaderValue,
+  secretNames,
   type AutomationParts,
 } from "@tableurdb/core";
 import { granted } from "./access/declaration.js";
@@ -754,6 +757,50 @@ async function assertPublicWebhookActions(
   }
 }
 
+/** The host a call goes to, or nothing when its address is not HTTPS. */
+function callHost(address: string): string | undefined {
+  try {
+    const url = new URL(address);
+    return url.protocol === "https:" ? url.hostname.toLowerCase() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A header may name a secret of this automation, sent only to the host
+ * the call goes to (ADR 0101, 0223).
+ */
+function assertHeaderSecrets(
+  actions: readonly (AutomationAction | AutomationStep)[],
+  hosts: ReadonlyMap<string, string>,
+): void {
+  for (const action of actions) {
+    if (action.type === "call_webhook") {
+      const host = callHost(action.url);
+      if (!host) throw new AppError("invalid_automation");
+      for (const value of Object.values(action.headers ?? {})) {
+        for (const name of secretNames(value)) {
+          const kept = hosts.get(name);
+          if (!kept) throw new AppError("unknown_secret", name);
+          if (kept !== host) {
+            throw new AppError("secret_for_another_host", name);
+          }
+        }
+      }
+      continue;
+    }
+    if (action.type === "branch") {
+      assertHeaderSecrets(action.then, hosts);
+      if (action.otherwise) assertHeaderSecrets(action.otherwise, hosts);
+      continue;
+    }
+    if (action.type === "for_each") {
+      assertHeaderSecrets(action.actions, hosts);
+    }
+  }
+}
+
 export async function saveAutomation(
   db: Database,
   input: {
@@ -791,6 +838,13 @@ export async function saveAutomation(
         .executeTakeFirst()
     : undefined;
   const secrets = sealSecrets(input.secrets, current, key);
+  // Names and hosts are on the row; a revert may save without the key.
+  const keptHosts = new Map(
+    secretInfo(
+      secrets.secrets !== undefined ? secrets.secrets : current?.secrets,
+    ).map((item) => [item.name, item.host]),
+  );
+  assertHeaderSecrets(input.actions, keptHosts);
   const values = {
     ...secrets,
     name: input.name,
@@ -1210,13 +1264,52 @@ async function postFromAutomation(
   url: string,
   body: string,
   json: boolean,
+  extra: Readonly<Record<string, string>> = {},
 ): Promise<void> {
   const status = await postOutbound(url, body, {
     "content-type": json ? "application/json" : "text/plain; charset=utf-8",
     "user-agent": "TableurDB-Automation/1",
     "x-tableurdb-automation": automationId,
+    ...extra,
   });
   if (status < 200 || status >= 300) throw new Error(`HTTP ${status}`);
+}
+
+/** Headers of a call: this automation's secrets first, then the row's values. */
+function filledCallHeaders(
+  run: Run,
+  action: StepOf<"call_webhook">,
+  frame: Frame,
+): Record<string, string> {
+  const headers = action.headers ?? {};
+  if (Object.keys(headers).length === 0) return {};
+  const host = callHost(action.url);
+  if (!host) throw new AppError("invalid_automation");
+  const opened =
+    run.deps.key !== undefined
+      ? openSecrets(run.automation, run.deps.key)
+      : new Map<string, ScriptSecret>();
+  const filled: Record<string, string> = {};
+  for (const [name, written] of Object.entries(headers)) {
+    // Secrets first: a row's value must not name a secret of its own.
+    const allowed = new Map<string, string>();
+    for (const secretName of secretNames(written)) {
+      const secret = opened.get(secretName);
+      if (!secret) throw new AppError("unknown_secret", secretName);
+      if (secret.host !== host) {
+        throw new AppError("secret_for_another_host", secretName);
+      }
+      allowed.set(secretName, secret.value);
+    }
+    const withSecrets = fillSecrets(written, allowed);
+    if ("missing" in withSecrets) {
+      throw new AppError("unknown_secret", withSecrets.missing);
+    }
+    const value = renderTemplate(withSecrets.text, frame.values);
+    if (!isHeaderValue(value)) throw new AppError("header_value", name);
+    filled[name] = value;
+  }
+  return filled;
 }
 
 /** What a run is asked to do, and where it came from. */
@@ -2065,11 +2158,20 @@ async function callWebhookStep(
           row: frame.row ? { id: frame.row.id, fields: frame.values } : null,
         })
       : renderBodyTemplate(action.body, frame.values);
+  // Filled for a trial too: it says that a secret lacks, or that a row's
+  // value cannot go in a header.
+  const headers = filledCallHeaders(run, action, frame);
   if (run.request.trial) {
     await assertPublicHttps(action.url);
     return;
   }
-  await postFromAutomation(automation.id, action.url, body, isJson(body));
+  await postFromAutomation(
+    automation.id,
+    action.url,
+    body,
+    isJson(body),
+    headers,
+  );
 }
 
 function isJson(text: string): boolean {

@@ -101,6 +101,7 @@ describe("a trial of an automation", () => {
           type: "call_webhook",
           url: "https://hooks.example.org/in",
           body: "{}",
+          headers: { "X-Title": "{{title}}" },
         },
       ],
     });
@@ -121,6 +122,16 @@ describe("a trial of an automation", () => {
     ).toEqual([]);
     expect(smtp.received).toEqual([]);
     expect(posts).not.toHaveBeenCalled();
+
+    // What the real call would refuse, the trial says.
+    await owner.call().rows.updateMany({
+      tableId,
+      updates: [{ rowId, values: { title: "Łódź" } }],
+    });
+    const refused = await owner.call().automations.try({ automationId: id });
+    expect(refused.status).toBe("failed");
+    expect(refused.steps.map((step) => step.ok)).toEqual([true, true, false]);
+    expect(refused.error).toContain("header");
   });
 
   it.each([

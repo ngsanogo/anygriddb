@@ -79,6 +79,7 @@ export const FAMILY_OF = {
   "automation.max_loop_rows": "automations",
   "automation.max_script_chars": "automations",
   "automation.max_secrets": "automations",
+  "call.headers": "outside",
   "sync.max_rows": "outside",
   "webhook.failures_before_off": "outside",
   "channel.failures_before_pause": "outside",

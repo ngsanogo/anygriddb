@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { ceilingOf } from "./limits";
+
+const HEADER_VALUE = /^[\t\x20-\x7e\x80-\xff]*$/;
 
 /**
  * What a header may hold on the way out: a tab and the printable
@@ -7,8 +10,22 @@ import { z } from "zod";
  * carry it.
  */
 export function headerValueSchema(maxLength: number) {
-  return z
-    .string()
-    .max(maxLength)
-    .regex(/^[\t\x20-\x7e\x80-\xff]*$/);
+  return z.string().max(maxLength).regex(HEADER_VALUE);
 }
+
+/** Whether a call can carry `value` in a header. */
+export function isHeaderValue(value: string): boolean {
+  return HEADER_VALUE.test(value);
+}
+
+/** Headers a call may not set: transport, framing, and our own marks. */
+const RESERVED_HEADERS =
+  /^(host|content-length|content-type|connection|transfer-encoding|te|upgrade|expect|proxy-.*|webhook-(id|timestamp|signature)|x-tableurdb-.*)$/i;
+
+/** Whether a webhook or an automation may set a header of this name. */
+export function isAllowedCallHeader(name: string): boolean {
+  return /^[A-Za-z0-9-]{1,64}$/.test(name) && !RESERVED_HEADERS.test(name);
+}
+
+/** How many headers of its own one call may set. */
+export const MAX_CALL_HEADERS = ceilingOf("call.headers");
