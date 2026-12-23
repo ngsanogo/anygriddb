@@ -10,6 +10,12 @@ first.
 
 ### Added
 
+- **The user guide covers automations, and a formulas reference lists every
+  function.**
+  [`docs/guide.md`](docs/guide.md) says how to start an automation, run it,
+  read a run, keep a secret, and wait for an administrator before a script
+  runs. [`docs/formulas.md`](docs/formulas.md) names each function with its
+  arguments, what it gives, and an example.
 - **A run lists each of its steps.** Under the result, each action is
   named, whether it held, and why it failed. Someone who may not read the
   row still sees only the kind and whether it held. No value of a cell and
@@ -41,6 +47,9 @@ first.
   what it showed, under the line that says the connection is lost, and so
   do the other pages and the dashboards. What is refused, or was never
   read, says so as before.
+- **A view someone else sorts or filters shows its rows so at once.** The new
+  setting was shown over the rows in their former order, until something else
+  had them read again.
 - **A window asks before it loses a formula, a rule or a chart.** A click
   beside a window, or Escape, kept or asked about what was typed in its text
   fields alone: a formula, colour and format rules, a widget, a new row's
@@ -75,6 +84,9 @@ first.
   the row's panel, still open when the browser's Back or Forward was
   pressed lost its text without a word. It is saved, as it is by a click
   elsewhere.
+- **A map's buttons no longer cover its pins.** They stood over its top
+  right corner, and a place there was hidden until the map was moved. They
+  are now in one line above it, as they were already under it on a phone.
 
 ## 0.32.0 - 2026-12-22
 

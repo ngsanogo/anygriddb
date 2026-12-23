@@ -1983,7 +1983,7 @@ msgstr "Celui d’un groupe seul ({role})"
 
 #: lib/errors.ts
 msgid "A header of a call cannot carry this value: line breaks and some characters are not allowed there"
-msgstr "Un en-tête d’appel ne peut pas contenir cette valeur : les retours à la ligne et certains caractères n’y sont pas permis"
+msgstr "Un en-tête d’appel ne peut pas contenir cette valeur : les retours à la ligne et certains caractères n’y sont pas permis"
 
 #: components/fields/formula-docs.ts
 msgid "A JSON document's value at a path, such as $.client.name or $.lines[0]."
