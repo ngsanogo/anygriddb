@@ -2529,6 +2529,39 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await expect(page.getByText("Seen", { exact: true })).toBeVisible();
   });
 
+  test("a ? typed on a cell is its text, and the help is a key away without touching it", async ({
+    page,
+  }) => {
+    await signUpWithTable(page, "Question Mark");
+    const tableId = tableOf(page);
+    const rowId = await addRow(page, tableId, { name: "Kept" });
+    await page.reload();
+    const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    const held = async () => (await rowById(page, tableId, rowId)).name;
+
+    await nameCell(page).click();
+    await page.keyboard.press("?");
+    await expect(nameCell(page).getByRole("textbox")).toHaveValue("?");
+    await expect(help).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(nameCell(page)).toHaveText("Kept");
+
+    await page.keyboard.press("Control+/");
+    await expect(help).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(help).toHaveCount(0);
+    await expect(page.getByRole("grid")).toBeFocused();
+    await expect(nameCell(page)).toHaveText("Kept");
+    expect(await held()).toBe("Kept");
+
+    // No cell chosen: the key asks for the help, as it says.
+    await page.reload();
+    await expect(nameCell(page)).toHaveText("Kept");
+    await page.keyboard.press("?");
+    await expect(help).toBeFocused();
+    expect(await held()).toBe("Kept");
+  });
+
   test("a paste of more rows than one request is one step, kept up to a refusal", async ({
     page,
     browserName,

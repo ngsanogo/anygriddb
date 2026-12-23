@@ -1,6 +1,7 @@
 import { Dialog, DialogContent, Kbd } from "@tableurdb/ui";
 import { useEffect, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
+import { asksForHelp } from "./help-key";
 import { useShortcutList } from "./shortcut-list";
 
 /** Opens the shortcut help from anywhere, e.g. a menu item. */
@@ -16,19 +17,14 @@ function typing(target: EventTarget | null): boolean {
   );
 }
 
-/** Keyboard help, opened with `?` outside text fields. */
+/** Keyboard help, opened from anywhere by its key (`asksForHelp`). */
 export function ShortcutsDialog() {
   const { t } = useLingui();
   const groups = useShortcutList();
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (
-        event.key === "?" &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !typing(event.target)
-      ) {
+      if (asksForHelp(event, typing(event.target))) {
         event.preventDefault();
         setOpen(true);
       }

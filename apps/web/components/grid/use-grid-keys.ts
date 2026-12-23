@@ -31,7 +31,8 @@ export function useGridKeys(input: {
   fillDown: (range: Range) => Promise<void>;
   openFieldMenu: (cell: Cell) => void;
 }): {
-  startEdit: (cell: Cell, text?: string) => void;
+  /** Says whether the cell answered: a field only read has nothing to say. */
+  startEdit: (cell: Cell, text?: string) => boolean;
   endEdit: (done: Cell, direction: EditDirection) => void;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 } {
@@ -52,7 +53,7 @@ export function useGridKeys(input: {
     scrollTo(next);
   }
 
-  function startEdit(cell: Cell, text?: string) {
+  function startEdit(cell: Cell, text?: string): boolean {
     const column = columns[cell.c];
     const row = rowAt(cell.r);
     if (
@@ -62,20 +63,20 @@ export function useGridKeys(input: {
       !fieldTakesChanges(column) ||
       rowHidden(row, column.name)
     )
-      return;
+      return false;
     if (!cellLets(row, column, table.states)) {
       toast.error(t`Row locked`);
-      return;
+      return true;
     }
     if (editingOf(column.fieldType).by === "checkbox") {
-      if (!togglesCheckbox(text)) return;
+      if (!togglesCheckbox(text)) return false;
       void table.updateCells([
         {
           rowId: row.id,
           values: { [column.name]: !row[column.name as keyof RowItem] },
         },
       ]);
-      return;
+      return true;
     }
     selection.update({
       editing: {
@@ -85,6 +86,7 @@ export function useGridKeys(input: {
         text,
       },
     });
+    return true;
   }
 
   function endEdit(done: Cell, direction: EditDirection) {
@@ -134,9 +136,11 @@ export function useGridKeys(input: {
         return;
       case "edit":
         // The editor opens on what was typed, a panel's search included: not
-        // every browser writes the key in the field that has just opened.
-        event.preventDefault();
-        startEdit(active, action.text);
+        // every browser writes the key in the field that has just opened. A
+        // character no editor took is left to the page: ? opens its help.
+        if (startEdit(active, action.text) || action.text === undefined) {
+          event.preventDefault();
+        }
         return;
       case "open": {
         event.preventDefault();

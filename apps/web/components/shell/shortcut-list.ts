@@ -31,7 +31,11 @@ export function useShortcutList(): readonly ShortcutGroup[] {
           keys: [mod, "K"],
           label: t`Find a base, a table, or an action`,
         },
-        { id: "help", keys: ["?"], label: t`Show this help` },
+        {
+          id: "help",
+          keys: [mod, "/"],
+          label: t`Show this help (or ?, outside a cell)`,
+        },
       ],
     },
     {
