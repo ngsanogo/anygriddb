@@ -19,10 +19,12 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { storeAttachment } from "./attachments.js";
 import { loadBindings } from "./auth/access.js";
+import { keyRing } from "./auth/key-ring.js";
 import {
   assertAutomation,
   queueWebhookRun,
   renewAutomationWebhook,
+  listAutomations,
   saveAutomation,
   setAutomationEnabled,
 } from "./automations.js";
@@ -45,7 +47,13 @@ import {
 import { applicationPool, createTestDatabase } from "./test-database.js";
 
 /** What an action posts, kept here: its receiver's name is public. */
-const posted = vi.hoisted((): Array<{ url: string; body: string }> => []);
+const posted = vi.hoisted(
+  (): Array<{
+    url: string;
+    body: string;
+    headers: Record<string, string>;
+  }> => [],
+);
 
 vi.mock("./outbound/index.js", async (original) => {
   const actual = await original<typeof import("./outbound/index.js")>();
@@ -57,8 +65,12 @@ vi.mock("./outbound/index.js", async (original) => {
       target: string,
       options: Parameters<typeof actual.assertOutboundTarget>[1],
     ) => actual.assertOutboundTarget(target, { ...options, resolve }),
-    postOutbound: (url: string, body: string) => {
-      posted.push({ url, body });
+    postOutbound: (
+      url: string,
+      body: string,
+      headers: Record<string, string>,
+    ) => {
+      posted.push({ url, body, headers });
       return Promise.resolve(200);
     },
   };
@@ -901,6 +913,134 @@ describe("automations run by the queue", () => {
     expect(
       card.attachments[0]?.content.body.map((block) => block.text),
     ).toEqual([named, `[Order](https://shop.example.org/?a=1&b=2) ${named}`]);
+  });
+
+  it("sends a call's secret to its host, and keeps it out of the list and the trail", async () => {
+    const hook = "https://hooks.example.org/keyed";
+    const ring = keyRing(key);
+    const saved = await saveAutomation(
+      db,
+      {
+        tableId: tasksId,
+        createdBy: owner,
+        name: "Call with a key",
+        enabled: true,
+        trigger: { type: "row_created" },
+        actions: [
+          {
+            type: "call_webhook",
+            url: hook,
+            headers: {
+              Authorization: "Bearer {{secret.TOKEN}}",
+              "X-Name": "{{name}}",
+            },
+          },
+        ],
+        secrets: [
+          { name: "TOKEN", host: "hooks.example.org", value: "s3cr3t-call" },
+        ],
+      },
+      ring,
+    );
+    await expect(
+      saveAutomation(
+        db,
+        {
+          tableId: tasksId,
+          createdBy: owner,
+          name: "Call elsewhere",
+          enabled: true,
+          trigger: { type: "row_created" },
+          actions: [
+            {
+              type: "call_webhook",
+              url: "https://other.example.org/orders",
+              headers: { Authorization: "Bearer {{secret.TOKEN}}" },
+            },
+          ],
+          secrets: [
+            { name: "TOKEN", host: "hooks.example.org", value: "s3cr3t-call" },
+          ],
+        },
+        ring,
+      ),
+    ).rejects.toMatchObject({ code: "secret_for_another_host" });
+    await expect(
+      saveAutomation(
+        db,
+        {
+          tableId: tasksId,
+          createdBy: owner,
+          name: "Call without a key",
+          enabled: true,
+          trigger: { type: "row_created" },
+          actions: [
+            {
+              type: "call_webhook",
+              url: hook,
+              headers: { Authorization: "Bearer {{secret.MISSING}}" },
+            },
+          ],
+        },
+        ring,
+      ),
+    ).rejects.toMatchObject({ code: "unknown_secret" });
+
+    const listed = (await listAutomations(db, tasksId)).find(
+      (item) => item.id === saved.id,
+    );
+    expect(JSON.stringify(listed)).not.toContain("s3cr3t-call");
+    expect(listed?.secrets).toEqual([
+      {
+        name: "TOKEN",
+        host: "hooks.example.org",
+        setAt: expect.any(String),
+      },
+    ]);
+
+    const events = await db
+      .selectFrom("auditEvents")
+      .select(["newValue", "oldValue"])
+      .where("catalogTable", "=", "automations")
+      .execute();
+    const written = JSON.stringify(events);
+    expect(written).toContain('"Authorization"');
+    expect(written).toContain('"X-Name"');
+    expect(written).not.toContain("s3cr3t-call");
+    expect(written).not.toContain("Bearer {{secret.TOKEN}}");
+
+    posted.length = 0;
+    await createRows(
+      { db, bus, log: () => undefined },
+      await scope(tasksId),
+      [{ values: { name: "Ada" } }],
+      meta,
+    );
+    await work();
+    const call = posted.find((post) => post.url === hook);
+    expect(call?.headers.Authorization).toBe("Bearer s3cr3t-call");
+    expect(call?.headers["X-Name"]).toBe("Ada");
+
+    // A value no header can carry: the call does not leave, and the run
+    // says which header.
+    posted.length = 0;
+    await createRows(
+      { db, bus, log: () => undefined },
+      await scope(tasksId),
+      [{ values: { name: "Zoë → Łódź" } }],
+      meta,
+    );
+    await work();
+    expect(posted.filter((post) => post.url === hook)).toEqual([]);
+    const failed = await db
+      .selectFrom("automationRuns")
+      .select(["status", "error"])
+      .where("automationId", "=", saved.id)
+      .where("status", "=", "failed")
+      .execute();
+    expect(failed).toEqual([
+      { status: "failed", error: expect.stringContaining("header") },
+    ]);
   });
 
   describe("a notification to whoever a row names", () => {

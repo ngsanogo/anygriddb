@@ -15,6 +15,7 @@ import {
   type FilterGroup,
   filterGroupSchema,
   normalizeViewConfig,
+  restoreCallHeaders,
   REVERT_CATALOG_TABLE,
   type RevertKind,
   sameDocument,
@@ -656,6 +657,15 @@ async function applyRevert(
       };
       const parsed = updateAutomationInputSchema.safeParse(body);
       if (!parsed.success) throw new AppError("revert_unavailable");
+      if (
+        fields.includes("actions") &&
+        !restoreCallHeaders(
+          parsed.data.actions,
+          loaded.current.actions as AutomationAction[],
+        )
+      ) {
+        throw new AppError("revert_unavailable");
+      }
       await checks.automation(table, parsed.data);
       await saveAutomation(db, {
         id,

@@ -10,6 +10,11 @@ first.
 
 ### Added
 
+- **A call of an automation may set headers, and a header may name a
+  secret of that automation.** The instance puts the secret in, only
+  for the host it is kept for, and never shows it again. The change
+  trail names the headers and holds none of their values (ADR 0223).
+  An automation already saved keeps its address and its body.
 - **A run lists each of its steps.** Under the result, each action is
   named, whether it held, and why it failed. Someone who may not read the
   row still sees only the kind and whether it held. No value of a cell and

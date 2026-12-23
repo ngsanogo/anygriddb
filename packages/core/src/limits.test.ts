@@ -220,6 +220,7 @@ describe("the catalogue of limits", () => {
       "automation.max_nested_actions": 10,
       "automation.max_script_chars": 20_000,
       "automation.max_secrets": 10,
+      "call.headers": 10,
       "automation.runs_per_minute": 300,
       "copy.max_rows": 100_000,
       "display.calendar_rows": 1_000,

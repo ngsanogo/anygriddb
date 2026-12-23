@@ -1922,6 +1922,37 @@ test("an automation keeps its actions, says what they lack, and tells its author
   await expect(steps.getByText(/Invalid value.*amount/)).toBeVisible();
 });
 
+test("an automation keeps a call's headers and a secret's name", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Call Author");
+  const main = page.getByRole("main");
+  await page.getByRole("button", { name: "Rules", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Automations" }).click();
+  await main.getByRole("button", { name: "New automation" }).click();
+  await main.getByLabel("Name").fill("Call the desk");
+  await main
+    .getByLabel("Action", { exact: true })
+    .selectOption({ label: "Call a URL" });
+  await main.getByLabel("URL").fill("https://example.org/hook");
+  await main.getByRole("button", { name: "Add a header" }).click();
+  await main.getByLabel("HTTP header").fill("Authorization");
+  await main.getByLabel("Header value").fill("Bearer {{secret.TOKEN}}");
+  await main.getByRole("button", { name: "Add a secret" }).click();
+  await main.getByLabel("Secret name").fill("TOKEN");
+  await main.getByLabel("Host the secret is sent to").fill("example.org");
+  await main.getByLabel("Secret value").fill("never-shown");
+  await main.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/automations\/[0-9a-f-]{36}$/);
+  await expect(main.getByLabel("HTTP header")).toHaveValue("Authorization");
+  await expect(main.getByLabel("Header value")).toHaveValue(
+    "Bearer {{secret.TOKEN}}",
+  );
+  await expect(main.getByLabel("Secret name")).toHaveValue("TOKEN");
+  await expect(main.getByLabel("Secret value")).toHaveValue("");
+  await expect(main.getByText("never-shown")).toHaveCount(0);
+});
+
 test("an automation tells whoever its row names, where a row starts it", async ({
   page,
   browser,

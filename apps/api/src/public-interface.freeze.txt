@@ -887,6 +887,7 @@ refusal button_unused 400
 refusal scripts_disabled 403
 refusal unknown_secret 400
 refusal secret_for_another_host 400
+refusal header_value 400
 refusal secret_value_required 400
 refusal invalid_script_request 400
 refusal script_requests_exhausted 429

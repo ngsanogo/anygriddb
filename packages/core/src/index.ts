@@ -324,11 +324,14 @@ export {
   type MadeNames,
   type NameLocale,
 } from "./made-names";
+export { isHeaderValue } from "./http-header";
 export { ownValue } from "./own-value";
 
 export {
   MAX_AUTOMATION_ACTIONS,
   MAX_AUTOMATION_SECRETS,
+  MAX_CALL_HEADERS,
+  restoreCallHeaders,
   MAX_LOOP_ROWS,
   MAX_NOTIFIED_PEOPLE,
   MAX_NESTED_ACTIONS,

@@ -1981,6 +1981,10 @@ msgstr "Un grupo da a {name} su rol en la base, que da esta tabla completa: una 
 msgid "A group's alone ({role})"
 msgstr "Solo el de un grupo ({role})"
 
+#: lib/errors.ts
+msgid "A header of a call cannot carry this value: line breaks and some characters are not allowed there"
+msgstr "Una cabecera de una llamada no puede llevar este valor: los saltos de línea y algunos caracteres no están permitidos"
+
 #: components/fields/formula-docs.ts
 msgid "A JSON document's value at a path, such as $.client.name or $.lines[0]."
 msgstr "El valor de un documento JSON en una ruta, como $.client.name o $.lines[0]."
@@ -2320,8 +2324,8 @@ msgstr "Al guardar se crea una dirección secreta. Un POST con JSON (64 KiB como
 
 #. placeholder {0}: "{{secret.NAME}}"
 #: components/table/automations-page.tsx
-msgid "A secret is kept sealed and never shown again. A script writes {0} in a call's address, headers, or body: the instance puts the secret there, and only in a call to its own host."
-msgstr "Un secreto se guarda cifrado y no se vuelve a mostrar. Un script escribe {0} en la dirección, las cabeceras o el cuerpo de una llamada: la instancia pone ahí el secreto, y solo en una llamada a su propio host."
+msgid "A secret is kept sealed and never shown again. A call's header, or a script, writes {0}: the instance puts the secret there, and only in a call to its own host."
+msgstr "Un secreto se guarda cifrado y no se vuelve a mostrar. La cabecera de una llamada, o un script, escribe {0}: la instancia pone ahí el secreto, y solo en una llamada a su propio host."
 
 #: lib/errors.ts
 msgid "A secret is sent only to the host it is kept for"
@@ -2920,6 +2924,10 @@ msgstr "Añadir una regla de formato"
 #: components/table/filter-builder.tsx
 msgid "Add a group"
 msgstr "Añadir un grupo"
+
+#: components/table/automations-page.tsx
+msgid "Add a header"
+msgstr "Añadir una cabecera"
 
 #: components/table/view-toolbar.tsx
 msgid "Add a level"
@@ -8000,12 +8008,17 @@ msgid "has none of"
 msgstr "no contiene ninguno de"
 
 #: components/settings/webhooks-panel.tsx
+#: components/table/automations-page.tsx
 msgid "Header value"
 msgstr "Valor de la cabecera"
 
 #: components/admin/notify-common.tsx
 msgid "Headers"
 msgstr "Cabeceras"
+
+#: components/admin/limits-tab.tsx
+msgid "Headers of a call"
+msgstr "Cabeceras de una llamada"
 
 #: components/admin/admin-sections.ts
 msgid "Health"
@@ -8162,6 +8175,7 @@ msgid "How to check a call"
 msgstr "Cómo comprobar una llamada"
 
 #: components/settings/webhooks-panel.tsx
+#: components/table/automations-page.tsx
 msgid "HTTP header"
 msgstr "Cabecera HTTP"
 
@@ -13993,8 +14007,8 @@ msgid "secrets"
 msgstr "secretos"
 
 #: components/table/automations-page.tsx
-msgid "Secrets for scripts"
-msgstr "Secretos para los scripts"
+msgid "Secrets"
+msgstr "Secretos"
 
 #: components/admin/limits-tab.tsx
 msgid "Secrets of an automation"

@@ -4,7 +4,11 @@ import { z } from "zod";
 import { cellValueSchema } from "./cell-values";
 import { rollupFnSchema } from "./field-config";
 import { formulaExprSchema } from "./formula";
-import { headerValueSchema } from "./http-header";
+import {
+  headerValueSchema,
+  isAllowedCallHeader,
+  MAX_CALL_HEADERS,
+} from "./http-header";
 import { FIELD_TYPES, type FieldType } from "./field-types";
 import { filterInputSchema } from "./filter";
 import { zonedInstantSchema } from "./iso-date";
@@ -915,22 +919,12 @@ export const WEBHOOK_EVENTS = [
 
 const webhookEventSchema = z.enum(WEBHOOK_EVENTS);
 
-/**
- * Headers a webhook may not set: transport, framing, and our own.
- */
-const RESERVED_HEADERS =
-  /^(host|content-length|content-type|connection|transfer-encoding|te|upgrade|expect|proxy-.*|webhook-(id|timestamp|signature)|x-tableurdb-.*)$/i;
-
-function isAllowedWebhookHeader(name: string): boolean {
-  return /^[A-Za-z0-9-]{1,64}$/.test(name) && !RESERVED_HEADERS.test(name);
-}
-
 const webhookHeadersSchema = z
   .record(z.string(), headerValueSchema(1_000))
   .refine(
     (headers) =>
-      Object.keys(headers).length <= 10 &&
-      Object.keys(headers).every(isAllowedWebhookHeader),
+      Object.keys(headers).length <= MAX_CALL_HEADERS &&
+      Object.keys(headers).every(isAllowedCallHeader),
     { error: "Invalid webhook" },
   );
 

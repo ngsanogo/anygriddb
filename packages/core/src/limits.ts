@@ -249,6 +249,7 @@ export const LIMITS = {
   "automation.max_loop_rows": enforce("rows", 100, "automation"),
   "automation.max_script_chars": enforce("characters", 20_000, "automation"),
   "automation.max_secrets": enforce("secrets", 10, "automation"),
+  "call.headers": enforce("items", 10, "request"),
   // More of the work in the background and live connections.
   "alerts.reminder_hours": fixed("hours", 24, "instance"),
   "sockets.message_chars": fixed("characters", 16_384, "socket"),

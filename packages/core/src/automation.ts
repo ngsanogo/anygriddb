@@ -1,9 +1,16 @@
 import { z } from "zod";
 import { filterGroupSchema } from "./filter";
 import { isTimeZone } from "./field-config";
+import {
+  headerValueSchema,
+  isAllowedCallHeader,
+  MAX_CALL_HEADERS,
+} from "./http-header";
 import { columnNameSchema } from "./names";
 import { AppError } from "./errors";
 import { ceilingOf } from "./limits";
+
+export { MAX_CALL_HEADERS };
 
 /** Actions at the top of an automation. */
 export const MAX_AUTOMATION_ACTIONS = ceilingOf("automation.max_actions");
@@ -19,6 +26,16 @@ export const MAX_AUTOMATION_SECRETS = ceilingOf("automation.max_secrets");
 export const MAX_NOTIFIED_PEOPLE = ceilingOf("automation.notified_people");
 
 const templateSchema = z.string().max(10_000);
+
+/** Headers one HTTPS call of an automation may set (ADR 0223). */
+const automationHeadersSchema = z
+  .record(z.string(), headerValueSchema(1_000))
+  .refine(
+    (headers) =>
+      Object.keys(headers).length <= MAX_CALL_HEADERS &&
+      Object.keys(headers).every(isAllowedCallHeader),
+    { error: "Invalid automation" },
+  );
 const valuesSchema = z
   .record(columnNameSchema, z.string().max(4_000))
   .refine((values) => Object.keys(values).length <= 50, {
@@ -123,6 +140,11 @@ const automationStepSchema = z.discriminatedUnion("type", [
       url: postAddressSchema,
       /** Sent as is after templating; a JSON summary of the row when absent. */
       body: templateSchema.optional(),
+      /**
+       * Headers of the call. A value may name a secret of this automation
+       * (`{{secret.NAME}}`); the instance puts the secret in, for that host.
+       */
+      headers: automationHeadersSchema.optional(),
     })
     .strict(),
   // A message to a channel of Slack or Teams: the address of a webhook
@@ -577,6 +599,55 @@ export function fillSecrets(
       (_, name: string) => values.get(name) ?? "",
     ),
   };
+}
+
+type Step = AutomationAction | AutomationStep;
+
+/** The calls among these actions, those of a branch and a loop included. */
+function callsIn(
+  actions: readonly Step[],
+): Array<Extract<Step, { type: "call_webhook" }>> {
+  return actions.flatMap((action) =>
+    action.type === "call_webhook"
+      ? [action]
+      : action.type === "branch"
+        ? callsIn([...action.then, ...(action.otherwise ?? [])])
+        : action.type === "for_each"
+          ? callsIn(action.actions)
+          : [],
+  );
+}
+
+/**
+ * Gives the headers of `earlier`, actions read on the change trail, the
+ * values the trail does not hold (ADR 0223), as `current` has them for the
+ * same address. False when a value cannot be told: put back as it is, the
+ * call would go out without its key.
+ */
+export function restoreCallHeaders(
+  earlier: readonly Step[],
+  current: readonly Step[],
+): boolean {
+  const known = new Map<string, Set<string>>();
+  const place = (url: string, name: string) =>
+    JSON.stringify([url, name.toLowerCase()]);
+  for (const { url, headers } of callsIn(current)) {
+    for (const [name, value] of Object.entries(headers ?? {})) {
+      const at = place(url, name);
+      known.set(at, (known.get(at) ?? new Set()).add(value));
+    }
+  }
+  for (const call of callsIn(earlier)) {
+    if (!call.headers) continue;
+    const filled: Record<string, string> = {};
+    for (const name of Object.keys(call.headers)) {
+      const [value, ...others] = known.get(place(call.url, name)) ?? [];
+      if (value === undefined || others.length > 0) return false;
+      filled[name] = value;
+    }
+    call.headers = filled;
+  }
+  return true;
 }
 
 /** Keys every template may use besides column names. */
