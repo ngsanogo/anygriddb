@@ -14,6 +14,7 @@ import {
   EyeOff,
   Filter,
   Group,
+  LayoutTemplate,
   Palette,
   Plus,
   Printer,
@@ -34,6 +35,7 @@ import { ColorRulesEditor } from "./color-rules-editor";
 import { FormatRulesEditor } from "./format-rules-editor";
 import { SaveState } from "../shell/save-state";
 import { useScreenActions, type ScreenAction } from "../shell/screen-actions";
+import { type OfferedTemplates, RowTemplateMenu } from "./row-template-menu";
 import { DataMenu, LocalSettings, RulesMenu } from "./view-actions";
 import {
   ActiveFilters,
@@ -82,6 +84,8 @@ export function ViewToolbar(props: {
   onEditField?: ((column: CatalogColumn) => void) | undefined;
   /** Shown to those who may add rows. */
   onNewRow?: () => void;
+  /** What a new row may start from; set with `onNewRow`. */
+  templates?: OfferedTemplates | undefined;
   /**
    * What the view draws, which says the tools it takes: a grid, all of
    * them; another view of rows, all but groups and the rows' height; a
@@ -246,6 +250,15 @@ export function ViewToolbar(props: {
       run: onNewRow,
     },
   );
+  const manageTemplates = onNewRow && props.templates?.onManage;
+  offer(
+    manageTemplates && {
+      id: "table.row-templates",
+      label: t`Row templates`,
+      icon: LayoutTemplate,
+      run: manageTemplates,
+    },
+  );
   if (drawsRows) {
     offer({
       id: "table.fields",
@@ -400,6 +413,7 @@ export function ViewToolbar(props: {
                 <span className="max-md:hidden">{t`Add a row`}</span>
               </ToolButton>
             </Tooltip>
+            {props.templates ? <RowTemplateMenu {...props.templates} /> : null}
             <span
               aria-hidden
               className="mx-1 h-4 w-px shrink-0 bg-border max-md:mx-0"
@@ -488,7 +502,7 @@ export function ViewToolbar(props: {
             <Redo2 className="h-3.5 w-3.5" aria-hidden />
           </ToolButton>
           {drawsRows ? (
-            <div className="relative min-w-16 flex-1 md:flex-none">
+            <div className="relative min-w-16 flex-1 md:min-w-32 md:max-w-44">
               <Search
                 className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 opacity-50"
                 aria-hidden
@@ -497,7 +511,7 @@ export function ViewToolbar(props: {
                 id={searchId}
                 aria-label={t`Search this view`}
                 placeholder={t`Search`}
-                className="h-7 w-full pl-7 text-xs md:w-44"
+                className="h-7 w-full pl-7 text-xs"
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
               />

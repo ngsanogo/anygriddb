@@ -268,6 +268,8 @@ export const LIMITS = {
   "snapshot.line_bytes": fixed("bytes", 4_194_304, "file"),
   "snapshot.tables": fixed("items", 100, "file"),
   "snapshot.views": fixed("items", 1_000, "table"),
+  // What a new row may start from (ADR 0228): each is a line of a menu.
+  "table.row_templates": fixed("items", 50, "table"),
   "snapshot.links": fixed("items", 5_000, "file"),
   "snapshot.folders": fixed("items", 500, "file"),
   "snapshot.bytes": fixed("bytes", 41_943_040, "file"),

@@ -144,6 +144,7 @@ export function ChangesTrail({
           external_syncs: t`Synced table`,
           bases: t`Base`,
           views: t`View`,
+          row_templates: t`Row template`,
           dashboards: t`Dashboard`,
           dashboard_widgets: t`Dashboard widget`,
           table_folders: t`Folder`,

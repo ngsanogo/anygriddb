@@ -27,6 +27,7 @@ import {
 } from "./schemas";
 import { snapshotViewConfigSchema, viewTypeSchema } from "./view-config";
 import { PERMISSIONS, ROLES } from "./rbac";
+import { MAX_ROW_TEMPLATES, rowTemplateValuesSchema } from "./row-template";
 import { trimRuns } from "./plain-text";
 
 /**
@@ -327,6 +328,14 @@ const snapshotTableSchema = z
      * so that the version before reads the others.
      */
     trailReads: z.literal(true).optional(),
+    /**
+     * What a new row may start from (ADR 0228), people left out. Written
+     * only when the table has some, for the same reason.
+     */
+    rowTemplates: listOf(
+      z.strictObject({ name: labelSchema, values: rowTemplateValuesSchema }),
+      { max: MAX_ROW_TEMPLATES },
+    ).optional(),
     /**
      * The fields in their order, links and computed ones with the others.
      * Written only when it is not the order an import gives them by itself

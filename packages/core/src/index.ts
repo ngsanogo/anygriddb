@@ -658,6 +658,19 @@ export {
 } from "./schemas";
 
 export {
+  assertTemplateValues,
+  createRowTemplateInputSchema,
+  deleteRowTemplateInputSchema,
+  isTemplateField,
+  listRowTemplatesInputSchema,
+  MAX_ROW_TEMPLATES,
+  rowTemplateValuesSchema,
+  type RowTemplateValues,
+  templateValuesTaken,
+  updateRowTemplateInputSchema,
+} from "./row-template";
+
+export {
   BASE_TEMPLATES,
   findTemplate,
   templateOn,

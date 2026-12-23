@@ -1055,6 +1055,14 @@ export interface RoleEndNotices {
   toldAt: Generated<Timestamp>;
 }
 
+export interface RowTemplates {
+  createdAt: Generated<Timestamp>;
+  fieldValues: Json;
+  id: Generated<string>;
+  name: string;
+  tableId: string;
+}
+
 export interface RowSignatures {
   displayName: string;
   fingerprint: string | null;
@@ -1422,6 +1430,7 @@ export interface DB {
   restorePoints: RestorePoints;
   roleEndNotices: RoleEndNotices;
   rowSignatures: RowSignatures;
+  rowTemplates: RowTemplates;
   sessions: Sessions;
   signInFailures: SignInFailures;
   signInFeeds: SignInFeeds;

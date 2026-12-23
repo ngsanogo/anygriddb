@@ -849,6 +849,12 @@ async function forgetColumn(
       .where("id", "=", view.id)
       .execute();
   }
+  await tx
+    .updateTable("rowTemplates")
+    .set({ fieldValues: sqlTag`field_values - ${name}::text` })
+    .where("tableId", "=", tableId)
+    .where(sqlTag<boolean>`field_values ? ${name}`)
+    .execute();
   const hooks = await tx
     .selectFrom("webhooks")
     .select(["id", "filter"])

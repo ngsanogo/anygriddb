@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn } from "../../lib/types";
-import { newRowFields } from "./new-row-dialog";
+import { answersHolding, newRowFields } from "./new-row-fields";
 
 function column(name: string, more: Record<string, unknown>): CatalogColumn {
   return {
@@ -43,5 +43,37 @@ describe("newRowFields", () => {
     expect(
       newRowFields([must, person, file, total], false).map((item) => item.name),
     ).toEqual(["must", "who", "doc"]);
+  });
+});
+
+describe("answersHolding", () => {
+  const columns = [
+    column("title", {}),
+    column("effort", { fieldType: "number" }),
+    column("spent", { fieldType: "duration" }),
+    column("done", { fieldType: "boolean" }),
+    person,
+  ];
+
+  it("writes what is typed in the reader's language, and keeps the rest", () => {
+    expect(
+      answersHolding(
+        columns,
+        { title: "New", effort: 1234.5, spent: 5400, done: false, who: ["a"] },
+        "fr",
+      ),
+    ).toEqual({
+      title: "New",
+      effort: "1234,5",
+      spent: "1:30",
+      done: false,
+      who: ["a"],
+    });
+  });
+
+  it("leaves out an empty value and a field that is not there", () => {
+    expect(
+      answersHolding(columns, { title: null, gone: "x", constructor: 1 }, "en"),
+    ).toEqual({});
   });
 });

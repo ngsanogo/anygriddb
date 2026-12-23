@@ -112,6 +112,7 @@ type GridProps = {
   /** Both give the rows it was done to: a refusal midway leaves the others. */
   onDeleteRows: (rowIds: string[]) => Promise<string[]>;
   onDuplicateRows: (rowIds: string[]) => Promise<string[]>;
+  onSaveTemplate: ((row: RowItem) => void) | undefined;
   /** A new row just above or just below another; unset where rows have no order of their own. */
   onInsertBeside?: (place: RowPlace) => Promise<string | undefined>;
   /**
@@ -924,6 +925,7 @@ export function GridView(props: GridProps) {
             onReplace={openReplace}
             count={tickedUnder()?.length ?? selectedCount()}
             onDuplicate={() => void onMenuRows(duplicate)}
+            onSaveTemplate={props.onSaveTemplate}
             onDelete={() => void onMenuRows(remove)}
           />
         </ContextMenuContent>

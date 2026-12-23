@@ -9,6 +9,7 @@ import {
   Copy,
   CopyPlus,
   Expand,
+  LayoutTemplate,
   Link as LinkIcon,
   ListOrdered,
   Replace,
@@ -45,6 +46,8 @@ export function GridMenuItems(props: {
   /** How many rows "Duplicate" and "Delete" act on: their names say it. */
   count: number;
   onDuplicate: () => void;
+  /** Unset for who may not write what a new row starts from. */
+  onSaveTemplate: ((row: RowItem) => void) | undefined;
   onDelete: () => void;
 }) {
   const { t } = useLingui();
@@ -57,7 +60,7 @@ export function GridMenuItems(props: {
   const back = placeBetween(above?.id, below?.id);
   const onInsertBeside = props.canAdd ? props.onInsertBeside : undefined;
   const onMove = row && !isFixed(row, table.states) ? props.onMove : undefined;
-  const onContinueSeries = props.onContinueSeries;
+  const { onContinueSeries, onSaveTemplate } = props;
   const room = props.seriesRoom();
   return (
     <>
@@ -135,6 +138,12 @@ export function GridMenuItems(props: {
                 other: "Duplicate # rows",
               })
             : t`Duplicate row`}
+        </ContextMenuItem>
+      ) : null}
+      {row && onSaveTemplate && props.count === 1 ? (
+        <ContextMenuItem onSelect={() => onSaveTemplate(row)}>
+          <LayoutTemplate className="h-4 w-4" aria-hidden />
+          {t`Save as a template…`}
         </ContextMenuItem>
       ) : null}
       {props.canDelete ? (
