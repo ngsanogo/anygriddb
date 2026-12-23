@@ -1,6 +1,6 @@
 # 0072 — The instance's own name, logo, and mail voice
 
-- Status: Accepted
+- Status: Accepted; amended by 0225
 - Date: 2026-11-14
 
 ## Context

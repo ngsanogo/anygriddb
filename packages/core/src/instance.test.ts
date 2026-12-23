@@ -13,6 +13,8 @@ import {
   inactivityDates,
   INSTANCE_DEFAULTS,
   instanceSettingsPatchSchema,
+  MAIL_INVITATION_KEYS,
+  MAIL_SIGNATURE_KEYS,
   instanceSettingsSchema,
   lockState,
   mapTileOrigin,
@@ -324,12 +326,20 @@ describe("how the instance presents itself (ADR 0072)", () => {
     expect(INSTANCE_DEFAULTS.mailSignatureFr).toBeNull();
   });
 
+  it("keeps a signature and an invitation note for each language", () => {
+    for (const locale of LOCALES) {
+      expect(INSTANCE_DEFAULTS[MAIL_SIGNATURE_KEYS[locale]]).toBeNull();
+      expect(INSTANCE_DEFAULTS[MAIL_INVITATION_KEYS[locale]]).toBeNull();
+    }
+  });
+
   it("takes a name, a message of several lines, and mail text", () => {
     const patch = instanceSettingsPatchSchema.parse({
       instanceName: "  Registre des essais  ",
       signInMessage: "Réservé au personnel.\r\nUn souci ? Écrivez au support.",
       mailSenderName: "Registre",
       mailSignatureFr: "L’équipe données",
+      mailSignatureDe: "Das Datenteam",
       mailInvitationEn: "Ask your team lead before sharing a link.",
     });
     expect(patch.instanceName).toBe("Registre des essais");
@@ -411,7 +421,9 @@ describe("the settings a token of the administration API may change", () => {
       "signInMessage",
       "mailSenderName",
       "mailSignatureEn",
+      "mailSignatureDe",
       "mailInvitationEn",
+      "mailInvitationDe",
       // The server every map asks for its tiles learns which places the
       // instance's people look at (ADR 0068).
       "mapTileUrl",

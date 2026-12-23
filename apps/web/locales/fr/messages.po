@@ -9124,6 +9124,7 @@ msgstr "Libellé"
 msgid "Label for {field}"
 msgstr "Libellé de {field}"
 
+#: components/admin/identity-tab.tsx
 #: components/admin/settings-tab.tsx
 #: components/shell/user-menu.tsx
 msgid "Language"
@@ -11101,15 +11102,29 @@ msgstr "Non suivis"
 msgid "Note (optional)"
 msgstr "Note (facultative)"
 
-#: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
+msgid "Note in invitations"
+msgstr "Note dans les invitations"
+
+#: components/admin/auth-labels.ts
 msgid "Note in invitations, in English"
 msgstr "Note dans les invitations, en anglais"
 
 #: components/admin/auth-labels.ts
-#: components/admin/identity-tab.tsx
 msgid "Note in invitations, in French"
 msgstr "Note dans les invitations, en français"
+
+#: components/admin/auth-labels.ts
+msgid "Note in invitations, in German"
+msgstr "Note dans les invitations, en allemand"
+
+#: components/admin/auth-labels.ts
+msgid "Note in invitations, in Portuguese"
+msgstr "Note dans les invitations, en portugais"
+
+#: components/admin/auth-labels.ts
+msgid "Note in invitations, in Spanish"
+msgstr "Note dans les invitations, en espagnol"
 
 #: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
@@ -14780,19 +14795,30 @@ msgid "Sign-ups waiting at one address"
 msgstr "Inscriptions en attente pour une adresse"
 
 #: components/admin/change-labels.ts
+#: components/admin/identity-tab.tsx
 #: components/table/circuit-editor.tsx
 msgid "Signature"
 msgstr "Signature"
 
 #: components/admin/auth-labels.ts
-#: components/admin/identity-tab.tsx
 msgid "Signature, in English"
 msgstr "Signature, en anglais"
 
 #: components/admin/auth-labels.ts
-#: components/admin/identity-tab.tsx
 msgid "Signature, in French"
 msgstr "Signature, en français"
+
+#: components/admin/auth-labels.ts
+msgid "Signature, in German"
+msgstr "Signature, en allemand"
+
+#: components/admin/auth-labels.ts
+msgid "Signature, in Portuguese"
+msgstr "Signature, en portugais"
+
+#: components/admin/auth-labels.ts
+msgid "Signature, in Spanish"
+msgstr "Signature, en espagnol"
 
 #: components/record/record-panel.tsx
 msgid "signed"
@@ -16821,6 +16847,10 @@ msgstr "Le journal des connexions"
 #: components/admin/trails.tsx
 msgid "The sign-in trail, as {format}"
 msgstr "Le journal des connexions, en {format}"
+
+#: components/admin/identity-tab.tsx
+msgid "The signature and the invitation note of this language. Saving keeps every language."
+msgstr "La signature et la note d’invitation de cette langue. L’enregistrement conserve chaque langue."
 
 #: components/fields/formula-docs.ts
 msgid "The smallest value, number or date."

@@ -9124,6 +9124,7 @@ msgstr "Bezeichnung"
 msgid "Label for {field}"
 msgstr "Beschriftung von {field}"
 
+#: components/admin/identity-tab.tsx
 #: components/admin/settings-tab.tsx
 #: components/shell/user-menu.tsx
 msgid "Language"
@@ -11101,15 +11102,29 @@ msgstr "Nicht überwacht"
 msgid "Note (optional)"
 msgstr "Notiz (optional)"
 
-#: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
+msgid "Note in invitations"
+msgstr "Text in Einladungen"
+
+#: components/admin/auth-labels.ts
 msgid "Note in invitations, in English"
 msgstr "Text in Einladungen, auf Englisch"
 
 #: components/admin/auth-labels.ts
-#: components/admin/identity-tab.tsx
 msgid "Note in invitations, in French"
 msgstr "Text in Einladungen, auf Französisch"
+
+#: components/admin/auth-labels.ts
+msgid "Note in invitations, in German"
+msgstr "Text in Einladungen, auf Deutsch"
+
+#: components/admin/auth-labels.ts
+msgid "Note in invitations, in Portuguese"
+msgstr "Text in Einladungen, auf Portugiesisch"
+
+#: components/admin/auth-labels.ts
+msgid "Note in invitations, in Spanish"
+msgstr "Text in Einladungen, auf Spanisch"
 
 #: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
@@ -14780,19 +14795,30 @@ msgid "Sign-ups waiting at one address"
 msgstr "Wartende Registrierungen für eine Adresse"
 
 #: components/admin/change-labels.ts
+#: components/admin/identity-tab.tsx
 #: components/table/circuit-editor.tsx
 msgid "Signature"
 msgstr "Signatur"
 
 #: components/admin/auth-labels.ts
-#: components/admin/identity-tab.tsx
 msgid "Signature, in English"
 msgstr "Signatur, auf Englisch"
 
 #: components/admin/auth-labels.ts
-#: components/admin/identity-tab.tsx
 msgid "Signature, in French"
 msgstr "Signatur, auf Französisch"
+
+#: components/admin/auth-labels.ts
+msgid "Signature, in German"
+msgstr "Signatur, auf Deutsch"
+
+#: components/admin/auth-labels.ts
+msgid "Signature, in Portuguese"
+msgstr "Signatur, auf Portugiesisch"
+
+#: components/admin/auth-labels.ts
+msgid "Signature, in Spanish"
+msgstr "Signatur, auf Spanisch"
 
 #: components/record/record-panel.tsx
 msgid "signed"
@@ -16821,6 +16847,10 @@ msgstr "Das Anmeldeprotokoll"
 #: components/admin/trails.tsx
 msgid "The sign-in trail, as {format}"
 msgstr "Das Anmeldeprotokoll, als {format}"
+
+#: components/admin/identity-tab.tsx
+msgid "The signature and the invitation note of this language. Saving keeps every language."
+msgstr "Die Signatur und der Einladungstext dieser Sprache. Speichern behält jede Sprache."
 
 #: components/fields/formula-docs.ts
 msgid "The smallest value, number or date."

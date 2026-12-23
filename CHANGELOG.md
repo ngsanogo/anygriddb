@@ -19,6 +19,11 @@ first.
 
 ### Changed
 
+- **A mail's signature and invitation note follow its language.** An
+  administrator writes them, under Identity, in each language the instance
+  speaks. A mail in German, Spanish or Portuguese no longer takes the
+  English texts: until those languages have their own, it carries none.
+  English and French keep what was already written.
 - **The home lists each base with the tables it holds.** A base was a name
   and a count of tables; its tables are links now, in the folders they sit
   in, eight at most, then how many more the base holds. A workspace's page
