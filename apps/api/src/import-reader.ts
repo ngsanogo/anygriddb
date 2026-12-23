@@ -49,7 +49,7 @@ async function run(task: ReaderTask): Promise<void> {
       task.format,
       task.path,
       task.maxRows,
-      task.blank,
+      task.names,
       task.inflated,
       task.choice,
     );

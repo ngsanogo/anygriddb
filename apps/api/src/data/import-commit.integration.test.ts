@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { carriesGuard, type ImportFormat } from "@tableurdb/core";
+import { carriesGuard, type ImportFormat, madeNames } from "@tableurdb/core";
 import ExcelJS from "exceljs";
 import { exportWriter } from "../data-transfer.js";
 import { readImportFile, scanImportFile } from "../import-file.js";
@@ -73,7 +73,12 @@ describe("an import read as it is written", () => {
   /** The file read from disk in batches of `batch`, as the job reads it. */
   function fileSource(path: string, batch: number) {
     return async (): Promise<ImportSource> => {
-      const { shape } = await scanImportFile("csv", path, 1_000_000, "Field");
+      const { shape } = await scanImportFile(
+        "csv",
+        path,
+        1_000_000,
+        madeNames(),
+      );
       return {
         headers: shape.headers,
         total: shape.total,
@@ -173,7 +178,12 @@ describe("an import read as it is written", () => {
     },
   ) {
     return onDisk(bytes, async (path) => {
-      const { shape } = await scanImportFile(format, path, 1_000_000, "Field");
+      const { shape } = await scanImportFile(
+        format,
+        path,
+        1_000_000,
+        madeNames(),
+      );
       return importIntoTable(db, {
         userId: owner,
         table: target,

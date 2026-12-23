@@ -103,7 +103,8 @@ shows the field it stacks by.
 
 ## Import and export
 
-Bring rows in from a CSV, a TSV, a JSON file, or an Excel workbook, and
+Bring rows in from a CSV, a TSV, a JSON file, an Excel workbook, or a
+calendar (`.ics`), and
 send a view back out as CSV, JSON, or Excel. A workbook can also be made
 a base, one table for each sheet.
 
@@ -118,6 +119,11 @@ is a duration; `20%` is 20, as when it is typed; a code keeps its zeros,
 `01000`; a formula brings the result the file holds. An exported workbook
 shows durations, percentages and amounts as the grid does, in cells that
 still add up. CSV and JSON carry the stored value, a duration in seconds.
+
+A calendar gives one row per date: a meeting held every week is a row for
+each of its weeks, up to a year ahead. Its columns are always the same, the
+last one an identifier. Import the calendar again with that field as the key,
+and the rows already there are updated instead of added twice.
 
 ## Run an automation
 

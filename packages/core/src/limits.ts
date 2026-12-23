@@ -552,6 +552,8 @@ export const LIMITS = {
   "import.parse_heap_mb": fixed("mebibytes", 512, "file"),
   "import.scan_ms": fixed("milliseconds", 300_000, "file"),
   "import.batch_ms": fixed("milliseconds", 60_000, "file"),
+  "import.calendar_dates": fixed("items", 50_000, "file"),
+  "import.calendar_days": fixed("days", 366, "file"),
   "import.zip_entries": fixed("items", 2000, "file"),
   "import.zip_entry_bytes": fixed("bytes", 1_073_741_824, "file"),
   "import.zip_total_bytes": fixed("bytes", 2_147_483_648, "file"),

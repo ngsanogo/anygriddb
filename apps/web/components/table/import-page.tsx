@@ -97,7 +97,7 @@ type ImportTarget =
     };
 
 const CREATE_TYPES = WRITABLE_TYPES.filter((type) => type !== "attachment");
-const ACCEPT = ".csv,.tsv,.txt,.json,.xlsx";
+const ACCEPT = ".csv,.tsv,.txt,.json,.xlsx,.ics";
 
 const IMPORT_STEPS = ["file", "fields", "preview", "result"] as const;
 export type ImportStep = (typeof IMPORT_STEPS)[number];
@@ -263,7 +263,7 @@ export function ImportPage(props: {
       if (!response.ok) {
         refusal.show(
           response.status === 413
-            ? t`File too large (256 MB, 64 MB for Excel, 20 MB for JSON).`
+            ? t`File too large (256 MB, 64 MB for Excel, 20 MB for JSON or a calendar).`
             : unreadable !== undefined && refusedAs(json, "invalid_import")
               ? unreadable
               : errorText(json),
@@ -560,7 +560,7 @@ export function ImportPage(props: {
               {t`Drop a file or click to choose one`}
             </span>
             <span className="text-xs text-muted-foreground">
-              {t`CSV, TSV, JSON, or Excel (.xlsx). The first row names the columns.`}
+              {t`CSV, TSV, JSON, or Excel (.xlsx), whose first row names the columns, or a calendar (.ics), read as one row per date.`}
             </span>
             <input
               type="file"
@@ -659,7 +659,7 @@ export function ImportPage(props: {
               </Select>
             </div>
           ) : null}
-          {preview.format === "json" ? null : (
+          {preview.format === "json" || preview.format === "ics" ? null : (
             <label className="flex items-center gap-2">
               <Checkbox
                 checked={!noHeader}

@@ -228,7 +228,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   people_file_columns: msg`The first line of the file must name the columns email and name`,
   people_file_too_long: msg`This file is too long: at most 200 people in one file`,
   invalid_import: msg`This file could not be read: it may be damaged or cut short. Open it, save it again as CSV or Excel (.xlsx), then try again`,
-  import_format_unknown: msg`This kind of file is not imported: use a CSV, TSV, JSON, or Excel (.xlsx) file`,
+  import_format_unknown: msg`This kind of file is not imported: use a CSV, TSV, JSON, Excel (.xlsx), or calendar (.ics) file`,
   import_old_excel: msg`This Excel file is of the older format (.xls), or has a password. Save it as .xlsx, without a password`,
   import_file_empty: msg`Nothing to import: this file holds no header row`,
   import_encoding: msg`The text of this file is not in an encoding read here. Save it as “CSV UTF-8”`,

@@ -789,6 +789,71 @@ test.describe("a file of more rows than one batch", () => {
     expect(blocked).toEqual([]);
   });
 
+  test("brings a calendar in, a row per date, and follows its changes", async ({
+    page,
+  }) => {
+    await signUpWithTable(page, "Cleo Calendar");
+    const calendar = (...events: string[][]) => ({
+      name: "team.ics",
+      mimeType: "text/calendar",
+      buffer: Buffer.from(
+        [
+          "BEGIN:VCALENDAR",
+          ...events.flatMap((lines) => [
+            "BEGIN:VEVENT",
+            ...lines,
+            "END:VEVENT",
+          ]),
+          "END:VCALENDAR",
+          "",
+        ].join("\r\n"),
+      ),
+    });
+    const weekly = [
+      "UID:weekly",
+      "SUMMARY:Standup",
+      "DTSTART:20270104T090000Z",
+      "RRULE:FREQ=WEEKLY;COUNT=6",
+    ];
+    await page.goto(page.url().replace(/\/t\/.*$/, "/import"));
+    const main = page.getByRole("main");
+    await main.locator('input[type="file"]').setInputFiles(calendar(weekly));
+    await expect(main.getByText("team.ics: 6 rows found.")).toBeVisible();
+    await main.getByRole("button", { name: "See the preview" }).click();
+    await main.getByRole("button", { name: /^Import 6 rows/ }).click();
+    await expect(
+      main.getByText("6 rows added, 0 updated, 0 rejected."),
+    ).toBeVisible({ timeout: 30_000 });
+    await main.getByRole("button", { name: "Open the table" }).click();
+    const titles = page.locator('[role="gridcell"][data-column="title"]');
+    await expect(titles).toHaveCount(6);
+
+    // The second date moves: its row follows it, none is added.
+    await page.getByRole("button", { name: "Data", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Import a file" }).click();
+    await main
+      .locator('input[type="file"]')
+      .setInputFiles(
+        calendar(weekly, [
+          "UID:weekly",
+          "RECURRENCE-ID:20270111T090000Z",
+          "SUMMARY:Standup, moved",
+          "DTSTART:20270112T140000Z",
+        ]),
+      );
+    await main.getByRole("button", { name: "See the preview" }).click();
+    await main
+      .getByLabel("Existing rows")
+      .selectOption({ label: "Update when “Identifier” matches" });
+    await main.getByRole("button", { name: /^Import 6 rows/ }).click();
+    await expect(main.getByText(/^0 rows added, \d updated/)).toBeVisible({
+      timeout: 30_000,
+    });
+    await main.getByRole("button", { name: "Open the table" }).click();
+    await expect(titles).toHaveCount(6);
+    await expect(titles.nth(1)).toContainText("Standup, moved");
+  });
+
   test("says how it read a file, and keeps what it holds", async ({ page }) => {
     await signUpWithTable(page, "Elsa Encodings");
     const openImport = async () => {

@@ -168,11 +168,14 @@ function fileOf(url: URL, want: LinkWant): string | undefined {
 }
 
 /**
- * The address to read for `address`: the file a known service's share
- * link shows, else `address` itself. Only an HTTPS address on its default
+ * The address to read for `given`: the file a known service's share
+ * link shows, else `given` itself. Only an HTTPS address on its default
  * port is read as a service's: any other is left for the checks to judge.
  */
-export function shareFileAddress(address: string, want: LinkWant): string {
+export function shareFileAddress(given: string, want: LinkWant): string {
+  // What a calendar's "Subscribe" gives: the same address, for a calendar
+  // application to open.
+  const address = given.replace(/^webcals?:\/\//i, "https://");
   if (!URL.canParse(address)) return address;
   const url = new URL(address);
   if (url.protocol !== "https:" || url.port !== "") return address;

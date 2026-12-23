@@ -1015,7 +1015,7 @@ export const duplicateColumnInputSchema = z.object({
   name: columnNameSchema,
 });
 
-export const IMPORT_FORMATS = ["csv", "tsv", "json", "xlsx"] as const;
+export const IMPORT_FORMATS = ["csv", "tsv", "json", "xlsx", "ics"] as const;
 export type ImportFormat = (typeof IMPORT_FORMATS)[number];
 
 export const EXPORT_FORMATS = ["csv", "json", "xlsx"] as const;
