@@ -3,7 +3,7 @@
  * and an identity provider that provisions the account keeps it.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "./key-ring.js";
 import type { Env } from "../env.js";

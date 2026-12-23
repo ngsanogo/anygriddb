@@ -4,7 +4,7 @@
  * it silenced reaches the person again, and no one lifts another's. And
  * the bell: its count is of what its list shows.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
 import {

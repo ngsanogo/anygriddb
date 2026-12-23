@@ -1,4 +1,4 @@
-import { Loading, SkeletonRows } from "@anygriddb/ui";
+import { Loading, SkeletonRows } from "@tableurdb/ui";
 import { RowsError } from "../grid/rows-error";
 import { CalendarView } from "../views/calendar-view";
 import { FormView } from "../views/form-view";

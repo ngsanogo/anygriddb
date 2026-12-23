@@ -1,5 +1,5 @@
-import type { FormatStyle } from "@anygriddb/core";
-import { cn } from "@anygriddb/ui";
+import type { FormatStyle } from "@tableurdb/core";
+import { cn } from "@tableurdb/ui";
 
 /** Classes a format rule paints on a value. */
 export function formatClass(style: FormatStyle | undefined): string {

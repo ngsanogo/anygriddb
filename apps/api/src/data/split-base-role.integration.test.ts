@@ -5,8 +5,8 @@
  * a person's own to split.
  */
 import { randomBytes } from "node:crypto";
-import { effectiveTableRole } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { effectiveTableRole } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
 import {

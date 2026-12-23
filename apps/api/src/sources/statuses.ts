@@ -2,9 +2,9 @@
  * States and signatures on a client's rows (ADRs 0007, 0033, 0137).
  *
  * A client's table has no status column: the state of a row that left its
- * circuit's first state lives in AnyGridDB's database, named by the row's
- * key. The circuit is the table's own, as on AnyGridDB's rows (ADR 0124).
- * AnyGridDB refuses its own writes that a row's state forbids; other
+ * circuit's first state lives in TableurDB's database, named by the row's
+ * key. The circuit is the table's own, as on TableurDB's rows (ADR 0124).
+ * TableurDB refuses its own writes that a row's state forbids; other
  * applications are not refused, so a sealed state seals the row: its
  * stored values and their SHA-256 fingerprint are kept, and a job compares
  * the row with them to detect and tell a change made elsewhere.
@@ -39,8 +39,8 @@ import {
   shownSealValue,
   ceilingOf,
   ownValue,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { loadEngine, type TableRow } from "../data/engine.js";
 import { liveBase, liveTable } from "../data/live.js";
@@ -71,7 +71,7 @@ function fingerprintOf(
   format: SealFormat = SEAL_FORMAT,
 ) {
   return createHash("sha256")
-    .update(`anygriddb-seal-${String(format)}\n${sealText(values)}`)
+    .update(`tableurdb-seal-${String(format)}\n${sealText(values)}`)
     .digest("hex");
 }
 
@@ -101,7 +101,7 @@ type StateRules = Pick<
 >;
 
 /**
- * The states of a table's circuit and what each lets AnyGridDB write, in
+ * The states of a table's circuit and what each lets TableurDB write, in
  * one read: what a page and a write need, without the circuit's steps.
  */
 async function statesOf(db: Database, tableId: string): Promise<StateRules[]> {
@@ -139,7 +139,7 @@ function assertKeyed(table: Pick<TableRow, "storage" | "externalKey">): void {
 }
 
 /**
- * Refuses a write through AnyGridDB that the state of one of these rows
+ * Refuses a write through TableurDB that the state of one of these rows
  * forbids: a change of a field it does not let change, or a delete
  * (ADR 0137). A write calls it before anything, and again once its intent
  * is recorded: a step into a sealed state that committed in between then
@@ -220,7 +220,7 @@ export async function attachExternalStatuses(
   const first = firstOf(await statesOf(db, table.id));
   for (const row of rows) {
     const state = found.get(row.id);
-    row.ag_status = state?.status ?? first;
+    row.tableurdb_status = state?.status ?? first;
     const drift = storedDrift(state?.drift);
     if (!state || !drift || !state.driftAt) continue;
     const sealed = (state.sealed ?? {}) as Record<string, unknown>;
@@ -447,7 +447,7 @@ async function queueStatusEvent(
     tableId: input.table.id,
     event: "status",
     rowId: input.rowId,
-    columns: ["ag_status"],
+    columns: ["tableurdb_status"],
     actorId: input.userId,
     source: input.source.slice(0, 100),
     ...(input.depth > 0 ? { depth: input.depth } : {}),
@@ -853,7 +853,7 @@ async function logEvent(
 }
 
 /**
- * A row AnyGridDB deleted takes its state with it, as on its own tables:
+ * A row TableurDB deleted takes its state with it, as on its own tables:
  * the delete was asked of its state first (`assertWritable`).
  */
 export async function forgetStatuses(

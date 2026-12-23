@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 
 type Placed = { id: string; position: number };
 

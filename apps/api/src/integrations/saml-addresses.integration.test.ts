@@ -3,7 +3,7 @@
  * administrator said the provider verifies addresses (ADR 0111).
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { userForIdentity } from "../auth/sso.js";
 import { writeSettings } from "../settings.js";

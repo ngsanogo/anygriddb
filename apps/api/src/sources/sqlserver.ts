@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { Connection, Request, TYPES } from "tedious";
 import { codesOf, connectionError } from "./connection-error.js";
 import type { CheckOptions, SourceCheck, SourceConnection } from "./types.js";
@@ -65,7 +65,7 @@ export function sqlServerExecute(
 /**
  * How every connection to a SQL Server source signs in: TLS with the
  * certificate verified (the pasted one when there is one), the program
- * name AnyGridDB, UTC dates, and the source's time limit. A sysadmin, or
+ * name TableurDB, UTC dates, and the source's time limit. A sysadmin, or
  * an account with CONTROL SERVER, is refused (ADR 0026).
  *
  * A connection, configured as every one to a source is, not yet open. */
@@ -82,7 +82,7 @@ export function sqlServerConnection(
     options: {
       port: source.port,
       database: source.database,
-      appName: "AnyGridDB",
+      appName: "TableurDB",
       connectTimeout: 10_000,
       requestTimeout: source.queryTimeoutMs,
       useUTC: true,

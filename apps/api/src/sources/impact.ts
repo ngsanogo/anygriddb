@@ -3,8 +3,8 @@
  * Administration → Sources: emptying it, or taking a host off it, is not
  * silent.
  */
-import { isHomeTable } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { isHomeTable } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { liveBase, liveTable } from "../data/live.js";
 import type { SourceSettings } from "./types.js";
 

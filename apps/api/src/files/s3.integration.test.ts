@@ -33,17 +33,17 @@ describe("S3 file store", () => {
     return {
       endpoint: `http://${container.getHost()}:${String(container.getMappedPort(9000))}`,
       region: "us-east-1",
-      accessKey: "anygriddbtest",
-      secretKey: "anygriddbtestsecret",
-      bucket: "anygriddb-test",
+      accessKey: "tableurdbtest",
+      secretKey: "tableurdbtestsecret",
+      bucket: "tableurdb-test",
     };
   };
 
   beforeAll(async () => {
     container = await new GenericContainer("rustfs/rustfs:1.0.7")
       .withEnvironment({
-        RUSTFS_ACCESS_KEY: "anygriddbtest",
-        RUSTFS_SECRET_KEY: "anygriddbtestsecret",
+        RUSTFS_ACCESS_KEY: "tableurdbtest",
+        RUSTFS_SECRET_KEY: "tableurdbtestsecret",
         RUSTFS_ADDRESS: ":9000",
         RUSTFS_CONSOLE_ENABLE: "false",
         RUSTFS_VOLUMES: "/data",
@@ -63,7 +63,7 @@ describe("S3 file store", () => {
   });
 
   it("lists a bucket not created yet as empty", async () => {
-    const absent = new S3Store({ ...settings(), bucket: "anygriddb-absent" });
+    const absent = new S3Store({ ...settings(), bucket: "tableurdb-absent" });
     expect(await keysOf(absent)).toEqual([]);
   });
 
@@ -114,7 +114,7 @@ describe("S3 file store", () => {
   });
 
   it("moves files from disk to the bucket and back, byte for byte", async () => {
-    const disk = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-s3-")));
+    const disk = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-s3-")));
     const keys = [`att${"c".repeat(32)}`, `staged/${job}`];
     const big = Buffer.alloc(3 * 1024 * 1024, 7);
     await disk.put(keys[0] ?? "", big, "image/webp");
@@ -130,7 +130,7 @@ describe("S3 file store", () => {
       copied: 0,
       skipped: 2,
     });
-    const back = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-s3-")));
+    const back = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-s3-")));
     await copyFiles(files, back, { onError });
     expect(await readFile(back, keys[0] ?? "", big.length)).toEqual({
       bytes: big,

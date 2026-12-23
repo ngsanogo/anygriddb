@@ -1,4 +1,4 @@
-import { parseDate } from "@anygriddb/ui";
+import { parseDate } from "@tableurdb/ui";
 import { describe, expect, it } from "vitest";
 import { endAfter, lastDayOf } from "./role-end";
 

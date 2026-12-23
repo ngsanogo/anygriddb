@@ -1,5 +1,5 @@
-import { MAX_RESTORE_POINTS, type RestorePoint } from "@anygriddb/core";
-import { Button, Input, Label, Loading, SkeletonRows } from "@anygriddb/ui";
+import { MAX_RESTORE_POINTS, type RestorePoint } from "@tableurdb/core";
+import { Button, Input, Label, Loading, SkeletonRows } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

@@ -1,4 +1,4 @@
-import { BASE_TEMPLATES, OUTBOUND_FAILURES } from "@anygriddb/core";
+import { BASE_TEMPLATES, OUTBOUND_FAILURES } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { known, knownText } from "./known-text";
 

@@ -15,8 +15,8 @@ import {
   type FormulaExpr,
   madeNames,
   REMOVED_FIELD,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
 import { createTestDatabase } from "../test-database.js";
@@ -63,7 +63,7 @@ describe("the fields of a copy", () => {
     const created = await createTestDatabase("field-copies");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     owner = (
       await db
         .insertInto("users")
@@ -520,7 +520,7 @@ describe("the fields of a copy", () => {
 
   it("reads a file whose fields read each other, and says so on each", async () => {
     const snapshot = baseSnapshotSchema.parse({
-      kind: "anygriddb.base",
+      kind: "tableurdb.base",
       version: 3,
       base: { name: "Circle" },
       tables: [
@@ -564,7 +564,7 @@ describe("the fields of a copy", () => {
       formula: col("title"),
     });
     const snapshot = {
-      kind: "anygriddb.base",
+      kind: "tableurdb.base",
       version: 3,
       base: { name: "Wide" },
       tables: [

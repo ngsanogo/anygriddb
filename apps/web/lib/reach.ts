@@ -1,4 +1,4 @@
-import { isErrorCode, type ErrorCode } from "@anygriddb/core";
+import { isErrorCode, type ErrorCode } from "@tableurdb/core";
 
 /**
  * A request that got no answer: the network gone, the instance

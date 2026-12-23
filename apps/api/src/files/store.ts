@@ -4,7 +4,7 @@
  * a folder on disk (the default) and any S3-compatible service.
  */
 import type { Readable } from "node:stream";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 
 /**
  * Every key the application writes. Anything else is refused, so a key

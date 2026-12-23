@@ -130,26 +130,26 @@ describe("nextBackup", () => {
 
 describe("expiredBackups", () => {
   const now = new Date("2026-12-12T02:15:00Z");
-  const made = backupName("anygriddb", now);
-  const options = { stack: "anygriddb", keepDays: 7, made, now };
+  const made = backupName("tableurdb", now);
+  const options = { stack: "tableurdb", keepDays: 7, made, now };
 
   it("names a backup by its stack and its instant", () => {
-    expect(made).toBe("anygriddb-20261212T021500Z");
+    expect(made).toBe("tableurdb-20261212T021500Z");
   });
 
   it("takes the folders older than the days kept", () => {
     expect(
       expiredBackups(
         [
-          "anygriddb-20261204T021500Z",
-          "anygriddb-20261205T021459Z",
-          "anygriddb-20261205T021500Z",
-          "anygriddb-20261211T021500Z",
+          "tableurdb-20261204T021500Z",
+          "tableurdb-20261205T021459Z",
+          "tableurdb-20261205T021500Z",
+          "tableurdb-20261211T021500Z",
           made,
         ],
         options,
       ),
-    ).toEqual(["anygriddb-20261204T021500Z", "anygriddb-20261205T021459Z"]);
+    ).toEqual(["tableurdb-20261204T021500Z", "tableurdb-20261205T021459Z"]);
   });
 
   it("leaves another stack's, and what is no backup", () => {
@@ -157,10 +157,10 @@ describe("expiredBackups", () => {
       expiredBackups(
         [
           "other-20200101T000000Z",
-          "anygriddb-test-20200101T000000Z",
-          "anygriddb-20200101",
-          "anygriddb-before-the-move",
-          ".anygriddb-20200101T000000Z.partial",
+          "tableurdb-test-20200101T000000Z",
+          "tableurdb-20200101",
+          "tableurdb-before-the-move",
+          ".tableurdb-20200101T000000Z.partial",
           "lost+found",
         ],
         options,
@@ -172,7 +172,7 @@ describe("expiredBackups", () => {
     const later = new Date("2027-12-12T02:15:00Z");
     expect(expiredBackups([made], { ...options, now: later })).toEqual([]);
     expect(
-      expiredBackups(["anygriddb-20200101T000000Z"], {
+      expiredBackups(["tableurdb-20200101T000000Z"], {
         ...options,
         keepDays: 0,
       }),

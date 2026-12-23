@@ -1,5 +1,5 @@
-import { AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { chunks } from "../chunks.js";
 import type { SummaryEvent } from "../queue/jobs.js";
 import { insertNativeBatch, updateNativeBatch } from "../services/rows.js";
@@ -124,7 +124,7 @@ function countWritten(
 }
 
 /**
- * Writes a batch, up to `lastLine`, to AnyGridDB's own table. Returns the
+ * Writes a batch, up to `lastLine`, to TableurDB's own table. Returns the
  * id of each row added, or undefined where it was refused.
  */
 export async function writeToTable(

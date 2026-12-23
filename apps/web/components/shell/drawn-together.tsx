@@ -1,4 +1,4 @@
-import { cn, Loading, SkeletonSections } from "@anygriddb/ui";
+import { cn, Loading, SkeletonSections } from "@tableurdb/ui";
 import { useIsFetching } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { useDrawnTogether } from "../../lib/drawn-together";

@@ -5,7 +5,7 @@ import { ageRecipientSchema, backupScheduleSchema } from "./backups";
 import { boundsOf, ceilingOf, limitValuesSchema } from "./limits";
 
 /** The product's name: what an instance is called until it names itself. */
-export const PRODUCT_NAME = "AnyGridDB";
+export const PRODUCT_NAME = "TableurDB";
 
 const SIGNUP_POLICIES = ["open", "invite", "closed"] as const;
 type SignupPolicy = (typeof SIGNUP_POLICIES)[number];
@@ -16,7 +16,7 @@ type SignupPolicy = (typeof SIGNUP_POLICIES)[number];
  */
 const MFA_SCOPES = ["admins", "owners", "everyone"] as const;
 /**
- * After single sign-on: AnyGridDB asks for its own second factor, or
+ * After single sign-on: TableurDB asks for its own second factor, or
  * trusts the identity provider's.
  */
 const SSO_MFA_MODES = ["local", "provider"] as const;

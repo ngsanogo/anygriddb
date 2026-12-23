@@ -18,14 +18,14 @@ import {
   PERMISSIONS,
   type Permission,
   callersHold,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import cookie from "@fastify/cookie";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -830,7 +830,7 @@ describe("every way in refuses whom its declared permission is missing", () => {
     const runners = jobRunners({
       db,
       bus: recordingBus().bus,
-      files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-refused-"))),
+      files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-refused-"))),
       log: () => undefined,
     });
     const inputs: Partial<Record<JobKind, unknown>> = {

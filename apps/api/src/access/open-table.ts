@@ -9,8 +9,8 @@ import {
   effectiveTableRole,
   type Grant,
   type Permission,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { TableRow } from "../data/engine.js";
 import { findLiveTable } from "../services/rows.js";
 import { granted } from "./declaration.js";

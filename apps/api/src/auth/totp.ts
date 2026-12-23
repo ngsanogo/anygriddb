@@ -1,5 +1,5 @@
 import type { KeyRing } from "./key-ring.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { decryptSecret, encryptSecret } from "./crypto.js";
 import { acceptedTotpStep } from "./totp-code.js";
 

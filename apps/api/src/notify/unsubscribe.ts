@@ -10,7 +10,7 @@ import {
   trimEndRun,
   type PersonChannel,
   type PersonEvent,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { sign, verify, type KeyRing } from "../auth/key-ring.js";
 
 const USE = "notify-prefs" as const;

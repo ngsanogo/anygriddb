@@ -3,7 +3,7 @@ import {
   type SignInAction,
   type SignInDetail,
   type SignInMethod,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 
 /** Its words, or the value an older version wrote and that has none. */

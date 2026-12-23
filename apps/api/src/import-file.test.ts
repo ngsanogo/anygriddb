@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { coerceCellValue } from "@anygriddb/core";
+import { coerceCellValue } from "@tableurdb/core";
 import ExcelJS from "exceljs";
 import { describe, expect, it, vi } from "vitest";
 import {

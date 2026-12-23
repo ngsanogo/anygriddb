@@ -67,10 +67,10 @@ export function buildSnapshotKeys(input: {
     throw new AppError("invalid_limit");
   }
   const state = input.state
-    ? `, "ag_status" as "status", ${instant("ag_created_at")} as "createdAt", ${instant("ag_updated_at")} as "updatedAt", "ag_created_by"::text as "createdBy", "ag_updated_by"::text as "updatedBy"`
+    ? `, "tableurdb_status" as "status", ${instant("tableurdb_created_at")} as "createdAt", ${instant("tableurdb_updated_at")} as "updatedAt", "tableurdb_created_by"::text as "createdBy", "tableurdb_updated_by"::text as "updatedBy"`
     : "";
   return {
-    text: `select "id", "ag_seq"::text as "seq", "ag_position"::text as "position"${state} from ${quoteIdent(input.table)} where "ag_seq" > $1::bigint order by "ag_seq" limit $2`,
+    text: `select "id", "tableurdb_seq"::text as "seq", "tableurdb_position"::text as "position"${state} from ${quoteIdent(input.table)} where "tableurdb_seq" > $1::bigint order by "tableurdb_seq" limit $2`,
     values: [input.after, input.limit],
   };
 }
@@ -93,7 +93,7 @@ export function buildCopiedStatus(input: {
   }
   assertSeqs(input.seqs);
   return {
-    text: `with moved as (update ${quoteIdent(input.table)} set "ag_status" = $1 where "ag_seq" = any($2::bigint[]) and "ag_status" = $3 returning 1) select count(*)::int as "count" from moved`,
+    text: `with moved as (update ${quoteIdent(input.table)} set "tableurdb_status" = $1 where "tableurdb_seq" = any($2::bigint[]) and "tableurdb_status" = $3 returning 1) select count(*)::int as "count" from moved`,
     values: [input.to, [...input.seqs], input.from],
   };
 }
@@ -109,7 +109,7 @@ export function buildRowIdsBySeq(input: {
   }
   assertSeqs(input.seqs);
   return {
-    text: `select "id"::text as "id", "ag_seq"::text as "seq" from ${quoteIdent(input.table)} where "ag_seq" = any($1::bigint[])`,
+    text: `select "id"::text as "id", "tableurdb_seq"::text as "seq" from ${quoteIdent(input.table)} where "tableurdb_seq" = any($1::bigint[])`,
     values: [[...input.seqs]],
   };
 }
@@ -127,7 +127,7 @@ export function buildRowSeqs(input: {
     if (!ROW_ID.test(id)) throw new AppError("invalid_row_id");
   }
   return {
-    text: `select "id", "ag_seq"::text as "seq" from ${quoteIdent(input.table)} where "id" = any($1::uuid[])`,
+    text: `select "id", "tableurdb_seq"::text as "seq" from ${quoteIdent(input.table)} where "id" = any($1::uuid[])`,
     values: [[...input.ids]],
   };
 }
@@ -143,7 +143,7 @@ export function buildPositionsAfter(input: {
   table: string;
 }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
-  return ownerCall("ag_advance_row_place", input.table);
+  return ownerCall("tableurdb_advance_row_place", input.table);
 }
 
 /**
@@ -155,7 +155,7 @@ export function buildPlacesInRange(input: { table: string }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
   const table = quoteIdent(input.table);
   return {
-    text: `with bounds as (select coalesce(max("ag_position"), 0) as "top", coalesce(min("ag_position"), 0) as "bottom" from ${table} where "ag_position" between -${FAR_ROW_NUMBER} and ${FAR_ROW_NUMBER}), far as (select "id", "ag_position" > 0 as "high", row_number() over (partition by "ag_position" > 0 order by "ag_position", "ag_seq") as "n", count(*) over (partition by "ag_position" > 0) as "total" from ${table} where "ag_position" > ${FAR_ROW_NUMBER} or "ag_position" < -${FAR_ROW_NUMBER}) update ${table} t set "ag_position" = case when f."high" then b."top" + f."n"::numeric / (f."total" + 1) else b."bottom" - (f."total" - f."n" + 1)::numeric / (f."total" + 1) end from far f, bounds b where t."id" = f."id"`,
+    text: `with bounds as (select coalesce(max("tableurdb_position"), 0) as "top", coalesce(min("tableurdb_position"), 0) as "bottom" from ${table} where "tableurdb_position" between -${FAR_ROW_NUMBER} and ${FAR_ROW_NUMBER}), far as (select "id", "tableurdb_position" > 0 as "high", row_number() over (partition by "tableurdb_position" > 0 order by "tableurdb_position", "tableurdb_seq") as "n", count(*) over (partition by "tableurdb_position" > 0) as "total" from ${table} where "tableurdb_position" > ${FAR_ROW_NUMBER} or "tableurdb_position" < -${FAR_ROW_NUMBER}) update ${table} t set "tableurdb_position" = case when f."high" then b."top" + f."n"::numeric / (f."total" + 1) else b."bottom" - (f."total" - f."n" + 1)::numeric / (f."total" + 1) end from far f, bounds b where t."id" = f."id"`,
     values: [],
   };
 }
@@ -180,7 +180,7 @@ export function buildSnapshotForeignKeys(input: {
   const from = quoteIdent(input.from);
   const to = quoteIdent(input.to);
   return {
-    text: `update ${from} s set ${quoteIdent(input.column)} = t."id" from unnest($1::bigint[], $2::bigint[]) as p ("from_seq", "to_seq") join ${to} t on t."ag_seq" = p."to_seq" where s."ag_seq" = p."from_seq"`,
+    text: `update ${from} s set ${quoteIdent(input.column)} = t."id" from unnest($1::bigint[], $2::bigint[]) as p ("from_seq", "to_seq") join ${to} t on t."tableurdb_seq" = p."to_seq" where s."tableurdb_seq" = p."from_seq"`,
     values: [[...input.fromSeqs], [...input.toSeqs]],
   };
 }
@@ -213,7 +213,7 @@ export function buildSnapshotJunction(input: {
   const from = quoteIdent(input.from);
   const to = quoteIdent(input.to);
   return {
-    text: `with linked as (insert into ${quoteIdent(input.junction)} ("left_id", "right_id") select s."id", t."id" from unnest($1::bigint[], $2::bigint[]) as p ("from_seq", "to_seq") join ${from} s on s."ag_seq" = p."from_seq" join ${to} t on t."ag_seq" = p."to_seq" on conflict do nothing returning "left_id", "right_id") insert into "audit_events" ("user_id", "action", "table_id", "record_id", "old_value", "new_value", "source") select $3::uuid, 'update', $4::uuid, l."left_id", jsonb_build_object($5::text, '[]'::jsonb), jsonb_build_object($5::text, jsonb_agg(l."right_id" order by l."right_id")), 'snapshot' from linked l group by l."left_id"`,
+    text: `with linked as (insert into ${quoteIdent(input.junction)} ("left_id", "right_id") select s."id", t."id" from unnest($1::bigint[], $2::bigint[]) as p ("from_seq", "to_seq") join ${from} s on s."tableurdb_seq" = p."from_seq" join ${to} t on t."tableurdb_seq" = p."to_seq" on conflict do nothing returning "left_id", "right_id") insert into "audit_events" ("user_id", "action", "table_id", "record_id", "old_value", "new_value", "source") select $3::uuid, 'update', $4::uuid, l."left_id", jsonb_build_object($5::text, '[]'::jsonb), jsonb_build_object($5::text, jsonb_agg(l."right_id" order by l."right_id")), 'snapshot' from linked l group by l."left_id"`,
     values: [
       [...input.fromSeqs],
       [...input.toSeqs],

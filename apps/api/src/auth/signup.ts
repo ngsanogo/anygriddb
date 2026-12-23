@@ -1,4 +1,4 @@
-import { labelSchema } from "@anygriddb/core";
+import { labelSchema } from "@tableurdb/core";
 import { z } from "zod";
 
 export const signupInputSchema = z.object({

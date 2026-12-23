@@ -4,7 +4,7 @@
  * type of a result from the types of its operands, not their values:
  * past 38 digits it cuts the scale, rounding, or keeps it and may
  * overflow. Knowing each operand's type, the compiler chooses casts that
- * keep AnyGridDB's results (a quotient to 20 decimals) and finds where the
+ * keep TableurDB's results (a quotient to 20 decimals) and finds where the
  * engine's limit truly applies.
  */
 import { cutAt } from "../plain-text";

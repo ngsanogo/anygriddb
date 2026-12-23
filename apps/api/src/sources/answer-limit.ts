@@ -1,10 +1,10 @@
 /**
- * How much longer than a source's own time limit AnyGridDB waits for its
+ * How much longer than a source's own time limit TableurDB waits for its
  * server to answer a statement, as for its own database. The server's
  * limit answers first, with its own error; this one frees a request whose
  * server, or the network to it, stops answering without closing anything.
  */
-export { ANSWER_GRACE_MS } from "@anygriddb/db";
+export { ANSWER_GRACE_MS } from "@tableurdb/db";
 
 /** A statement its server did not answer within the limit and its grace. */
 export function unanswered(error: unknown): boolean {

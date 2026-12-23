@@ -5,8 +5,8 @@ import {
   transitionsFrom,
   type StatusCircuit,
   type StatusTransition,
-} from "@anygriddb/core";
-import { takesTransition } from "@anygriddb/core";
+} from "@tableurdb/core";
+import { takesTransition } from "@tableurdb/core";
 import { grants, type Grant } from "../../lib/types";
 import type { RowStateChoice } from "../fields/use-row-states";
 
@@ -28,8 +28,8 @@ export function statusShown(
   row: WithStatus,
   circuit?: StatusCircuit | null,
 ): boolean {
-  if (typeof row.ag_status !== "string") return false;
-  return row.ag_status !== circuitInitial(circuit ?? undefined);
+  if (typeof row.tableurdb_status !== "string") return false;
+  return row.tableurdb_status !== circuitInitial(circuit ?? undefined);
 }
 
 /** Transitions the role may take from `fromKey`, in circuit order. */
@@ -50,9 +50,9 @@ export function canSubmitRow(
   circuit?: StatusCircuit | null,
 ): boolean {
   if (!grants(role, "rows.transition")) return false;
-  if (typeof row.ag_status !== "string") return false;
+  if (typeof row.tableurdb_status !== "string") return false;
   const initial = circuitInitial(circuit ?? undefined);
-  if (row.ag_status !== initial) return false;
+  if (row.tableurdb_status !== initial) return false;
   if (circuit) {
     return allowedTransitions(circuit, initial, role).length > 0;
   }
@@ -88,7 +88,7 @@ export function rowLets(
   states: readonly RowStateChoice[],
   act: { delete: true } | { fields: readonly string[] },
 ): boolean {
-  const key = row.ag_status;
+  const key = row.tableurdb_status;
   if (typeof key !== "string") return true;
   const rules = states.find((state) => state.key === key)?.rules;
   if (!rules) return key !== "locked" && key !== "signed";

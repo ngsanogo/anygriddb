@@ -154,7 +154,7 @@ function eventSentence(event: ToldEvent): { title: string; body: string } {
   switch (event.type) {
     case "test":
       return {
-        title: "AnyGridDB test",
+        title: "TableurDB test",
         body: "This is a test from Administration. No action is needed.",
       };
     case "job.failed":
@@ -234,6 +234,6 @@ function eventSentence(event: ToldEvent): { title: string; body: string } {
         body: `Integration ${event.subject}${provider ? ` (${provider})` : ""} has failed repeatedly and was paused.`,
       };
     default:
-      return { title: "AnyGridDB", body: "An event was recorded." };
+      return { title: "TableurDB", body: "An event was recorded." };
   }
 }

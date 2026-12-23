@@ -1,4 +1,4 @@
-import { Loading, Skeleton, SkeletonRows } from "@anygriddb/ui";
+import { Loading, Skeleton, SkeletonRows } from "@tableurdb/ui";
 import type { ReactNode } from "react";
 import { useCatalog } from "../../lib/session";
 import { LoadFailed } from "./load-failed";

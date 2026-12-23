@@ -4,8 +4,8 @@
  * and the totals the server computed over the rows themselves. Its
  * lines are put in order by any of its columns, the totals staying last.
  */
-import { isDecimalString } from "@anygriddb/core";
-import { TableScroll } from "@anygriddb/ui";
+import { isDecimalString } from "@tableurdb/core";
+import { TableScroll } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { AGGREGATE_LABELS } from "../../lib/aggregate-labels";

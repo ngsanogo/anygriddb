@@ -1,6 +1,6 @@
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 import type { KeyRing } from "./key-ring.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { CacheItem, CacheProvider } from "@node-saml/node-saml";
 import { encryptSecret, decryptSecret } from "./crypto.js";
 import { hashSessionToken } from "./session.js";

@@ -13,14 +13,14 @@ type Purpose = "upload" | "import" | "export" | "snapshot" | "parse";
 
 /** A folder made by a process, by its purpose and its process's mark. */
 const MARKED =
-  /^anygriddb-(?:upload|import|export|snapshot|parse)-(\d+)\.([0-9a-f]{8})-/;
+  /^tableurdb-(?:upload|import|export|snapshot|parse)-(\d+)\.([0-9a-f]{8})-/;
 
 /** One made by a version that did not mark them, whose process is gone. */
-const UNMARKED = /^anygriddb-(?:upload|import|export|snapshot|parse)-/;
+const UNMARKED = /^tableurdb-(?:upload|import|export|snapshot|parse)-/;
 
 /** Where a folder for `purpose` is made: the prefix `mkdtemp` completes. */
 export function folderPrefix(purpose: Purpose): string {
-  return join(tmpdir(), `anygriddb-${purpose}-${OWNER}-`);
+  return join(tmpdir(), `tableurdb-${purpose}-${OWNER}-`);
 }
 
 /**

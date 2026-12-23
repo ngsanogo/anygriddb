@@ -1,5 +1,5 @@
-import { metricsSecretsSchema } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { metricsSecretsSchema } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { decryptSecret } from "../auth/crypto.js";
 import type { Env } from "../env.js";
 import { scrapeReader } from "../observability.js";

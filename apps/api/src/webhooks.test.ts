@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { assertPublicHttps, failureText, payloadRow } from "./webhooks.js";
 
@@ -72,8 +72,8 @@ describe("payloadRow", () => {
     expect(
       payloadRow({
         id: "r1",
-        ag_status: "draft",
-        ag_seq: 4,
+        tableurdb_status: "draft",
+        tableurdb_seq: 4,
         nom: "Acme",
         montant: 3,
       }),

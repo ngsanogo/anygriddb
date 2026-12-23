@@ -3,8 +3,8 @@
  * with AUTH_ENCRYPTION_KEY and never returned to the client.
  */
 import type { KeyRing } from "../auth/key-ring.js";
-import { hostSchema, pemCertificateSchema } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { hostSchema, pemCertificateSchema } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { decryptSecret, encryptSecret } from "../auth/crypto.js";
 import { recordAuthEvent } from "../auth/auth-events.js";

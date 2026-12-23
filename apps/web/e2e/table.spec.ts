@@ -597,7 +597,7 @@ test.describe("a field's menu", () => {
     await expect(shown.nth(2)).toHaveClass(/font-semibold/);
     await expect(shown.nth(0)).toHaveClass(/opt-orange/);
     await expect(shown.nth(1)).not.toHaveClass(/opt-/);
-    await expect.poll(() => told.join("\n")).toContain("ag_format");
+    await expect.poll(() => told.join("\n")).toContain("tableurdb_format");
     expect(told.join("\n")).not.toContain('"format"');
     expect(told.join("\n")).not.toContain("gte");
     await visitorContext.close();
@@ -819,6 +819,12 @@ test.describe("a table's rows", () => {
     await searched.fill("Bravo");
     await expect(names).toHaveText(["Bravo"]);
     const amount = panel.getByRole("button", { name: "Edit Amount" });
+    let changesSaved = 0;
+    page.on("response", (response) => {
+      if (response.url().includes("rows.updateMany") && response.ok()) {
+        changesSaved += 1;
+      }
+    });
     for (const value of ["31", "32"]) {
       await amount.click();
       await page.keyboard.press("ControlOrMeta+a");
@@ -826,6 +832,9 @@ test.describe("a table's rows", () => {
       await page.keyboard.press("Enter");
       await expect(panel.getByText(value, { exact: true })).toBeVisible();
     }
+    // Shown before they are saved: written over between the two, the second
+    // would rightly be refused.
+    await expect.poll(() => changesSaved).toBe(2);
     const elsewhere = (path: string, data: object) =>
       send(page, path, { tableId: tableIdOf(page), ...data });
     await elsewhere("rows.updateMany", {
@@ -996,7 +1005,7 @@ test.describe("a table's rows", () => {
     await reason.getByRole("button", { name: "Cancel" }).click();
     await expect(unsaved).toContainText("What you typed: 26");
     const here = page.url();
-    await page.getByRole("link", { name: "AnyGridDB" }).click();
+    await page.getByRole("link", { name: "TableurDB" }).click();
     await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
     await expect(
       unsaved.getByRole("button", { name: "Give a reason" }),
@@ -1623,6 +1632,57 @@ async function scriptsAsked(
 test.describe("a table's page", () => {
   test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.89" } });
 
+  // An upgrade takes the server away for some tens of seconds, and the
+  // browser, whose network is there, says nothing of it.
+  test("keeps the app when it is opened while the server is away, and opens once it is back", async ({
+    page,
+    browser,
+  }) => {
+    await signUpWithTable(page, "Wade Waiting");
+    await threeRows(page);
+    const [, baseId = ""] = /\/b\/([0-9a-f-]{36})/.exec(page.url()) ?? [];
+    // In a browser that never had the table's code.
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      extraHTTPHeaders: { "x-forwarded-for": "198.51.100.90" },
+      storageState: await page.context().storageState(),
+    });
+    const other = await context.newPage();
+    const loads: string[] = [];
+    other.on("request", (request) => {
+      if (request.isNavigationRequest()) loads.push(request.url());
+    });
+    await other.goto(`/b/${baseId}`);
+    const bases = other.getByRole("navigation", { name: "Bases" });
+    const table = bases.getByRole("link", { name: "Samples" });
+    const home = bases.getByRole("link", { name: "Lab", exact: true });
+    await expect(table).toBeVisible();
+    await other.waitForLoadState("networkidle");
+    const away = "**/*";
+    await other.route(away, (route) => route.abort("connectionrefused"));
+
+    await table.click();
+    const said = other.getByRole("alert");
+    await expect(said).toContainText("The server does not answer");
+    await expect(table).toBeVisible();
+    expect(await accessibilityViolations(other)).toEqual([]);
+    await other.getByRole("button", { name: "Try again" }).click();
+    await expect(said).toBeVisible();
+
+    // Someone who went elsewhere meanwhile is left where they are.
+    await home.click();
+    await expect(other).toHaveURL(new RegExp(`/b/${baseId}$`));
+    await expect(said).toBeHidden();
+    await table.click();
+    await expect(said).toBeVisible();
+    expect(loads).toHaveLength(1);
+
+    await other.unroute(away);
+    await expect(cells(other, "name").first()).toHaveText("Bravo");
+    expect(loads).toHaveLength(2);
+    await context.close();
+  });
+
   test("is drawn with no wait shown, reads its rows once it knows its view, comes back after its code was lost, and asks for few files, its code and who asks beside its words", async ({
     page,
     browser,
@@ -1864,6 +1924,7 @@ test("an automation keeps its actions, says what they lack, and tells its author
 
 test("an automation tells whoever its row names, where a row starts it", async ({
   page,
+  browser,
 }) => {
   await signUpWithTable(page, "Row Teller");
   const tableId = tableIdOf(page);
@@ -1935,17 +1996,25 @@ test("an automation tells whoever its row names, where a row starts it", async (
 
   // A network brings the app's files in any order. Whichever runs first,
   // what one draws is there for the others: a page whose own code came
-  // before the shell's lost the icons of this list, and ended with it.
+  // before the shell's lost the icons of this list, and ended with it. In
+  // a browser that never had these files: one that has them may give them
+  // back from its own memory, with no request to hold.
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    storageState: await page.context().storageState(),
+  });
+  const fresh = await context.newPage();
   let held = 0;
-  await page.route(/\/assets\/app-shell-[^/]+\.js$/, async (route) => {
+  await fresh.route(/\/assets\/app-shell-[^/]+\.js$/, async (route) => {
     held += 1;
     // Long enough for every other file to have come, and run.
     await new Promise((resolve) => setTimeout(resolve, 1_000));
     await route.continue();
   });
   const base = /^\/b\/[^/]+/.exec(new URL(page.url()).pathname)?.[0] ?? "";
-  await page.goto(`${base}/settings`);
-  await page.getByRole("button", { name: /^Notifications/ }).click();
-  await expect(told).toBeVisible();
+  await fresh.goto(`${base}/settings`);
+  await fresh.getByRole("button", { name: /^Notifications/ }).click();
+  await expect(fresh.getByText(/Bravo is yours/)).toBeVisible();
   expect(held).toBe(1);
+  await context.close();
 });

@@ -18,21 +18,24 @@ describe("row events from audit entries", () => {
           id: "x",
           title: "A",
           tags: ["a"],
-          ag_updated_at: 1,
-          ag_status: "draft",
+          tableurdb_updated_at: 1,
+          tableurdb_status: "draft",
         },
         {
           id: "x",
           title: "B",
           tags: ["a"],
-          ag_updated_at: 2,
-          ag_status: "draft",
+          tableurdb_updated_at: 2,
+          tableurdb_status: "draft",
         },
       ),
     ).toEqual(["title"]);
     expect(
-      changedColumns({ ag_status: "draft" }, { ag_status: "submitted" }),
-    ).toEqual(["ag_status"]);
+      changedColumns(
+        { tableurdb_status: "draft" },
+        { tableurdb_status: "submitted" },
+      ),
+    ).toEqual(["tableurdb_status"]);
   });
 
   it("turns status actions into status events and keeps the audit id", () => {
@@ -40,14 +43,14 @@ describe("row events from audit entries", () => {
       {
         ...entry,
         action: "lock",
-        old_value: { ag_status: "submitted" },
-        new_value: { ag_status: "locked" },
+        old_value: { tableurdb_status: "submitted" },
+        new_value: { tableurdb_status: "locked" },
       },
       2,
     );
     expect(event).toMatchObject({
       event: "status",
-      columns: ["ag_status"],
+      columns: ["tableurdb_status"],
       depth: 2,
       source: "api",
       auditId: entry.id,
@@ -58,8 +61,8 @@ describe("row events from audit entries", () => {
         {
           ...entry,
           action: "transition",
-          old_value: { ag_status: "draft" },
-          new_value: { ag_status: "in_review" },
+          old_value: { tableurdb_status: "draft" },
+          new_value: { tableurdb_status: "in_review" },
         },
         0,
       ).event,

@@ -18,7 +18,7 @@ import {
   KEEP_ALIVE,
   POOL_WAIT_MS,
   SESSION_OPTIONS,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import pg from "pg";
 
 export type QueueLog = {
@@ -149,7 +149,7 @@ export function openQueuePool(
  * instances started on the same new database make it one after the other.
  */
 const QUEUE_FIRST_TABLE = `
-select pg_advisory_xact_lock(hashtext('ag_queue_install'));
+select pg_advisory_xact_lock(hashtext('tableurdb_queue_install'));
 create schema if not exists graphile_worker;
 create table if not exists graphile_worker.migrations(
   id int primary key,
@@ -235,7 +235,7 @@ export async function startQueue(options: {
   // statement and lock ceilings as the request pool (packages/db client).
   const pool = openQueuePool(options.connectionString, {
     max: total + options.groups.length + 2,
-    application_name: "anygriddb-worker",
+    application_name: "tableurdb-worker",
     options: `${SESSION_OPTIONS} -c idle_in_transaction_session_timeout=60s`,
     statement_timeout: 60_000,
     lock_timeout: 15_000,

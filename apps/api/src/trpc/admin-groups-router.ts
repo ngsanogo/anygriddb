@@ -1,7 +1,7 @@
 /**
  * Groups, local or kept by the identity provider.
  */
-import { givenRoleSchema } from "@anygriddb/core";
+import { givenRoleSchema } from "@tableurdb/core";
 import { givenKey, resolveGiven } from "../data/made-roles.js";
 import { z } from "zod";
 import {

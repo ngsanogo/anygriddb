@@ -46,7 +46,7 @@ A language is offered once it is complete, never before:
    (`people-file.ts`).
 3. Run `pnpm test`. It names what runs before the app and has no types:
    `apps/web/index.html` and `apps/web/public/theme.js`.
-4. Run `pnpm --filter @anygriddb/web i18n:extract`, then translate
+4. Run `pnpm --filter @tableurdb/web i18n:extract`, then translate
    `apps/web/locales/<code>/messages.po`, after adding its terms to the
    glossary. `i18n:verify` reads every catalog there is.
 

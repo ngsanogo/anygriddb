@@ -1,4 +1,4 @@
-import { TableScroll } from "@anygriddb/ui";
+import { TableScroll } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";

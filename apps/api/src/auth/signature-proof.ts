@@ -5,8 +5,8 @@
  * identity provider signs in or one that signs in with a passkey, has
  * nothing to type: its own sign-in stands instead, when it is recent.
  */
-import { ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { factorMethods } from "./access.js";
 import { verifyPassword } from "./argon2.js";
 import { consumeBackupCode } from "./backup-store.js";

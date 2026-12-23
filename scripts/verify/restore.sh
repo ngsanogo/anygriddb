@@ -16,13 +16,13 @@
 #   scripts/verify/restore.sh instance    the instance's own alone
 #   scripts/verify/restore.sh script      scripts/backup.sh's alone
 #
-# VERIFY_IMAGE names the image (anygriddb:local), VERIFY_PROJECT the prefix
-# of the stacks' projects (anygriddb-verify), VERIFY_PORT their port.
+# VERIFY_IMAGE names the image (tableurdb:local), VERIFY_PROJECT the prefix
+# of the stacks' projects (tableurdb-verify), VERIFY_PORT their port.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 here="$root/scripts/verify"
-prefix="${VERIFY_PROJECT:-anygriddb-verify}"
+prefix="${VERIFY_PROJECT:-tableurdb-verify}"
 work="$root/data/verify/$prefix-backups"
 
 makers=("$@")

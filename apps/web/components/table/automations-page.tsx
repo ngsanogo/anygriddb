@@ -13,7 +13,7 @@ import {
   type AutomationStep,
   type AutomationTrigger,
   type FilterGroup,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
 import {
@@ -30,7 +30,7 @@ import {
   TableScroll,
   Textarea,
   Tooltip,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Copy, Play, Plus, Trash2, X } from "lucide-react";
@@ -1160,7 +1160,7 @@ function TriggerEditor(props: {
     case "row_deleted":
       return (
         <p className="text-xs text-muted-foreground">
-          {t`Texts read the row's id and, for an AnyGridDB table, its values from before the deletion.`}
+          {t`Texts read the row's id and, for a TableurDB table, its values from before the deletion.`}
         </p>
       );
     case "webhook":

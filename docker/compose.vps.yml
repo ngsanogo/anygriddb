@@ -1,4 +1,4 @@
-# Isolated VPS constraint harness. Always use project name anygriddb-vps:
+# Isolated VPS constraint harness. Always use project name tableurdb-vps:
 #
 #   scripts/vps/up.sh <entry|balanced|credits>
 #
@@ -8,37 +8,37 @@
 #   (source scripts/vps/common.sh && VPS_PROFILE=entry compose up -d --build)
 #
 # Publishes https://127.0.0.1:3100. Never share volumes with the developer
-# stack (project anygriddb on :3000). Env file: docker/.env.vps (scripts/vps/up.sh).
+# stack (project tableurdb on :3000). Env file: docker/.env.vps (scripts/vps/up.sh).
 # CPU/RAM envelopes: VPS_{APP,DB}_{CPUS,MEM,MEMSWAP}, from profile_settings.
 # Optional Compose profile `noisy` starts a stress-ng neighbor.
 
-name: anygriddb-vps
+name: tableurdb-vps
 
-x-anygriddb-vps-image: &anygriddb-vps-image
+x-tableurdb-vps-image: &tableurdb-vps-image
   build:
     context: ..
     dockerfile: docker/Dockerfile
     args:
-      ANYGRIDDB_VERSION: ${ANYGRIDDB_VERSION:-}
-      ANYGRIDDB_COMMIT: ${ANYGRIDDB_COMMIT:-}
-      ANYGRIDDB_CREATED: ${ANYGRIDDB_CREATED:-}
-  image: anygriddb:vps
+      TABLEURDB_VERSION: ${TABLEURDB_VERSION:-}
+      TABLEURDB_COMMIT: ${TABLEURDB_COMMIT:-}
+      TABLEURDB_CREATED: ${TABLEURDB_CREATED:-}
+  image: tableurdb:vps
 
 services:
   certs:
-    <<: *anygriddb-vps-image
+    <<: *tableurdb-vps-image
 
   prepare:
-    <<: *anygriddb-vps-image
+    <<: *tableurdb-vps-image
 
   indexes:
-    <<: *anygriddb-vps-image
+    <<: *tableurdb-vps-image
 
   backup:
-    <<: *anygriddb-vps-image
+    <<: *tableurdb-vps-image
 
   app:
-    <<: *anygriddb-vps-image
+    <<: *tableurdb-vps-image
     ports: !override
       - "127.0.0.1:3100:4000"
     environment:
@@ -47,10 +47,10 @@ services:
     mem_limit: ${VPS_APP_MEM:?set VPS_APP_MEM (scripts/vps/up.sh)}
     memswap_limit: ${VPS_APP_MEMSWAP:?set VPS_APP_MEMSWAP (scripts/vps/up.sh)}
     mem_swappiness: 0
-    # Constrained vCPU profiles (especially credits) make `anygriddb health`
+    # Constrained vCPU profiles (especially credits) make `tableurdb health`
     # exceed the stock 5s timeout even when the process is fine.
     healthcheck:
-      test: ["CMD", "anygriddb", "health"]
+      test: ["CMD", "tableurdb", "health"]
       interval: 15s
       timeout: 30s
       retries: 20

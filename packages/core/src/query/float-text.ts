@@ -8,7 +8,7 @@
 import { numberToDecimal, toDecimalString } from "../decimal";
 
 /** The key of a row's exact floats, by field, until they take their place. */
-export const ROW_FLOATS = "ag_floats";
+export const ROW_FLOATS = "tableurdb_floats";
 
 /** The fewest digits that read back as this very single-precision value. */
 function shortestSingle(value: number): string | undefined {

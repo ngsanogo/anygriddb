@@ -7,7 +7,7 @@ import {
   assertKnownMigrations,
   knownMigrations,
   migrateDb,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import { randomBytes } from "node:crypto";
 import type pg from "pg";
 import { loggedError } from "./logged-error.js";
@@ -18,7 +18,7 @@ import { migrateQueue, type QueueLog } from "./queue/worker.js";
 export class DatabaseNotPrepared extends Error {
   constructor() {
     super(
-      "This database has not been brought to this version, and the role AnyGridDB signs in as cannot do it. Run `anygriddb database prepare` with the owner's address (docs/operations.md).",
+      "This database has not been brought to this version, and the role TableurDB signs in as cannot do it. Run `tableurdb database prepare` with the owner's address (docs/operations.md).",
     );
     this.name = "DatabaseNotPrepared";
   }
@@ -34,7 +34,7 @@ export class NoDatabaseConnection extends Error {
   constructor(cause: unknown) {
     const { code } = loggedError(cause);
     super(
-      `AnyGridDB got no connection to its database${code ? ` (${code})` : ""}. Check that PostgreSQL runs and answers at the address in DATABASE_URL, and that the user, the password and the TLS settings given there are the server's.`,
+      `TableurDB got no connection to its database${code ? ` (${code})` : ""}. Check that PostgreSQL runs and answers at the address in DATABASE_URL, and that the user, the password and the TLS settings given there are the server's.`,
       { cause },
     );
     this.name = "NoDatabaseConnection";
@@ -48,7 +48,7 @@ const SESSION_PROBE_MS = 10_000;
 export class PooledConnection extends Error {
   constructor() {
     super(
-      "AnyGridDB needs connections that keep their session on PostgreSQL: a message sent on one did not reach another that listened, as happens behind a pooler that lends a server for each transaction (PgBouncer in transaction mode, a provider's pooled address). Give DATABASE_URL the server's own address, or a pooler's in session mode (docs/operations.md).",
+      "TableurDB needs connections that keep their session on PostgreSQL: a message sent on one did not reach another that listened, as happens behind a pooler that lends a server for each transaction (PgBouncer in transaction mode, a provider's pooled address). Give DATABASE_URL the server's own address, or a pooler's in session mode (docs/operations.md).",
     );
     this.name = "PooledConnection";
   }
@@ -66,7 +66,7 @@ export async function assertSessionConnection(
   pool: { connect(): Promise<pg.PoolClient> },
   waitMs = SESSION_PROBE_MS,
 ): Promise<void> {
-  const channel = `anygriddb_probe_${randomBytes(8).toString("hex")}`;
+  const channel = `tableurdb_probe_${randomBytes(8).toString("hex")}`;
   // The start's first connection: what refuses it is said apart.
   const listener = await pool.connect().catch((error: unknown) => {
     throw new NoDatabaseConnection(error);
@@ -113,7 +113,7 @@ export async function signsInAsOwner(
   pool: Pick<pg.Pool, "query">,
 ): Promise<boolean> {
   const found = await pool.query<{ fn: string | null }>(
-    "select to_regprocedure('public.ag_role_owns_store(name)')::text as fn",
+    "select to_regprocedure('public.tableurdb_role_owns_store(name)')::text as fn",
   );
   if (!found.rows[0]?.fn) {
     const { rows } = await pool.query<{ may: boolean }>(
@@ -123,7 +123,7 @@ export async function signsInAsOwner(
     return rows[0]?.may !== false;
   }
   const { rows } = await pool.query<{ owns: boolean }>(
-    "select public.ag_role_owns_store(current_user) as owns",
+    "select public.tableurdb_role_owns_store(current_user) as owns",
   );
   return rows[0]?.owns === true;
 }
@@ -170,7 +170,7 @@ export async function migrateStore(
 ): Promise<void> {
   // An operator accepts what a migration's check refused by naming it.
   await migrateDb(pool, undefined, {
-    accept: process.env.ANYGRIDDB_ACCEPT_UPGRADE,
+    accept: process.env.TABLEURDB_ACCEPT_UPGRADE,
   });
   await migrateQueue(connectionString, log);
 }

@@ -7,8 +7,8 @@
  * locked; its second step here is.
  */
 import { isAdminOf } from "./instance-roles.js";
-import { AppError, type InstanceSettings, lockState } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type InstanceSettings, lockState } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { signatures, type KeyRing } from "./key-ring.js";
 import { recordAuthEvent } from "./auth-events.js";

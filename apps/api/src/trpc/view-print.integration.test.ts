@@ -5,7 +5,7 @@
  * is stored, nothing of a field hidden from its reader, and a line on the
  * change trail; a view past what one print holds is refused whole.
  */
-import { MAX_PRINT_ROWS } from "@anygriddb/core";
+import { MAX_PRINT_ROWS } from "@tableurdb/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadEngine } from "../data/engine.js";
 import { narrowOn } from "../data/rules.test-helpers.js";

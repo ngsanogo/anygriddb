@@ -1,11 +1,11 @@
-import { Dialog, DialogContent, Kbd } from "@anygriddb/ui";
+import { Dialog, DialogContent, Kbd } from "@tableurdb/ui";
 import { useEffect, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { useShortcutList } from "./shortcut-list";
 
 /** Opens the shortcut help from anywhere, e.g. a menu item. */
 export function openShortcuts(): void {
-  window.dispatchEvent(new Event("ag:shortcuts"));
+  window.dispatchEvent(new Event("tdb:shortcuts"));
 }
 
 function typing(target: EventTarget | null): boolean {
@@ -35,10 +35,10 @@ export function ShortcutsDialog() {
     };
     const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    window.addEventListener("ag:shortcuts", onOpen);
+    window.addEventListener("tdb:shortcuts", onOpen);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("ag:shortcuts", onOpen);
+      window.removeEventListener("tdb:shortcuts", onOpen);
     };
   }, []);
   return (

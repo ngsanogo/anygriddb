@@ -10,8 +10,8 @@ import {
   sortIndexName,
   type RowSort,
   type ViewConfig,
-} from "@anygriddb/core";
-import { type Database, runStatement } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { type Database, runStatement } from "@tableurdb/db";
 import { sql } from "kysely";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -343,7 +343,7 @@ describe("the indexes a view's sort is read by", () => {
     const holder = await ownerPool.connect();
     try {
       await holder.query(
-        "select pg_advisory_lock(hashtext('anygriddb.sort_indexes'))",
+        "select pg_advisory_lock(hashtext('tableurdb.sort_indexes'))",
       );
       const told: string[] = [];
       expect(
@@ -372,7 +372,7 @@ describe("the indexes a view's sort is read by", () => {
       expect(none.rows).toHaveLength(0);
     } finally {
       await holder.query(
-        "select pg_advisory_unlock(hashtext('anygriddb.sort_indexes'))",
+        "select pg_advisory_unlock(hashtext('tableurdb.sort_indexes'))",
       );
       holder.release();
     }

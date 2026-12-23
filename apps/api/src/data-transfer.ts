@@ -35,9 +35,9 @@ import {
   publicError,
   repeatedWallText,
   wallMillis,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { granted, holds } from "./access/declaration.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import ExcelJS from "exceljs";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Bus } from "./realtime/bus.js";
@@ -384,7 +384,7 @@ export function exportWriter(
       useStyles: true,
       useSharedStrings: false,
     });
-    workbook.creator = "AnyGridDB";
+    workbook.creator = "TableurDB";
     const sheet = workbook.addWorksheet(sheetName(tableName), {
       views: [{ state: "frozen", ySplit: 1 }],
     });
@@ -1314,7 +1314,7 @@ export function registerDataTransferRoutes(
             userId: actor.user.id,
             path,
             size,
-            filename: cleanFilename(upload.filename || "base.anygriddb.json"),
+            filename: cleanFilename(upload.filename || "base.tableurdb.json"),
             maxRows: await importCeiling(deps.db, deps.rowsFixed),
           });
         } catch (error) {

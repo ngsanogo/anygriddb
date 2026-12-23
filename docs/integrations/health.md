@@ -25,7 +25,7 @@ Neither address asks for a session.
 ## Administration
 
 Administration, Instance, Health shows the same database check, whether
-realtime is listening, the file store, the size of AnyGridDB's own
+realtime is listening, the file store, the size of TableurDB's own
 database, and, when files are on a disk, how full that volume is. An
 object store has no volume to measure, and the page says so.
 

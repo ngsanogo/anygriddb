@@ -18,9 +18,9 @@ import {
   type DueAlert,
   trimEndRun,
   ceilingOf,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { readBackupSettings } from "./backups/state.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { ERASED_USER_ID } from "./data/erasure.js";
 import { liveTable } from "./data/live.js";

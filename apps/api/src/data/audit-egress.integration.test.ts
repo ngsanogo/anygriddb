@@ -5,7 +5,7 @@
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiToken, revokeApiToken } from "../auth/tokens.js";
 import { saveAutomation, setAutomationEnabled } from "../automations.js";
@@ -28,7 +28,7 @@ const suffix = randomBytes(6).toString("hex");
 
 function secretsIn(value: unknown): boolean {
   const text = JSON.stringify(value);
-  return /token_hash|secret_hash|password_hash|secret_ciphertext|secret_nonce|headers_ciphertext|headers_nonce|webhook_token_hash|ag_[A-Za-z0-9_-]{20,}/i.test(
+  return /token_hash|secret_hash|password_hash|secret_ciphertext|secret_nonce|headers_ciphertext|headers_nonce|webhook_token_hash|\btdb[a-z]*_[A-Za-z0-9_-]{20,}/i.test(
     text,
   );
 }

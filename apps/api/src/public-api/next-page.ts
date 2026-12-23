@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { sign, verify, type KeyRing } from "../auth/key-ring.js";
 
 /**

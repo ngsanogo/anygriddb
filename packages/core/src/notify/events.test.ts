@@ -145,7 +145,7 @@ describe("the events a channel is told", () => {
     [
       "test",
       {},
-      "AnyGridDB test",
+      "TableurDB test",
       "This is a test from Administration. No action is needed.",
     ],
     [
@@ -226,7 +226,7 @@ describe("the events a channel is told", () => {
       "An integration is failing",
       "Integration S has failed repeatedly and was paused.",
     ],
-    ["something.else", {}, "AnyGridDB", "An event was recorded."],
+    ["something.else", {}, "TableurDB", "An event was recorded."],
   ])("tells %s with %j", (type, fields, title, body) => {
     expect(instanceEventText({ type, subject: "S", fields })).toEqual({
       title,

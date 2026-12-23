@@ -8,8 +8,8 @@ import {
   MAX_TABLE_FIELDS,
   type ViewConfig,
   type ViewConfigPatch,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
 import { handleWebhookEvent } from "../webhooks.js";

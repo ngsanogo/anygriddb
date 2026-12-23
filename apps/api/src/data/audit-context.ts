@@ -1,5 +1,5 @@
-import type { ParameterizedSql } from "@anygriddb/core";
-import { runStatement, type Database, type Tx } from "@anygriddb/db";
+import type { ParameterizedSql } from "@tableurdb/core";
+import { runStatement, type Database, type Tx } from "@tableurdb/db";
 import { sql } from "kysely";
 import {
   queueSummaryEvent,
@@ -33,7 +33,7 @@ export type AuditContext = {
   events?: { depth: number } | { summary: SummaryEvent };
 };
 
-/** Runs SQL built by `@anygriddb/core` inside an audited transaction. */
+/** Runs SQL built by `@tableurdb/core` inside an audited transaction. */
 export async function runRows(
   tx: AuditTx,
   statement: ParameterizedSql,
@@ -56,14 +56,14 @@ export async function withAudit<T>(
       db.transaction().execute(async (tx) => {
         await sql`
           select
-            set_config('anygrid.user_id', ${context.userId}, true),
-            set_config('anygrid.table_id', ${context.tableId ?? ""}, true),
-            set_config('anygrid.reason', ${context.reason ?? ""}, true),
-            set_config('anygrid.action', ${context.action ?? ""}, true),
-            set_config('anygrid.unlock', ${context.unlock ? "on" : ""}, true),
-            set_config('anygrid.keep_row_state', ${context.keepRowState ? "on" : ""}, true),
-            set_config('anygrid.source', ${context.source ?? ""}, true),
-            set_config('anygrid.impersonated_user_id', ${actingUserId() ?? ""}, true)
+            set_config('tableurdb.user_id', ${context.userId}, true),
+            set_config('tableurdb.table_id', ${context.tableId ?? ""}, true),
+            set_config('tableurdb.reason', ${context.reason ?? ""}, true),
+            set_config('tableurdb.action', ${context.action ?? ""}, true),
+            set_config('tableurdb.unlock', ${context.unlock ? "on" : ""}, true),
+            set_config('tableurdb.keep_row_state', ${context.keepRowState ? "on" : ""}, true),
+            set_config('tableurdb.source', ${context.source ?? ""}, true),
+            set_config('tableurdb.impersonated_user_id', ${actingUserId() ?? ""}, true)
         `.execute(tx);
         const result = await fn(tx);
         if (context.events && "summary" in context.events) {

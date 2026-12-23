@@ -5,8 +5,8 @@ import {
   DialogFooter,
   Input,
   Label,
-} from "@anygriddb/ui";
-import { NAME_CHARS } from "@anygriddb/core";
+} from "@tableurdb/ui";
+import { NAME_CHARS } from "@tableurdb/core";
 import { useState, type SubmitEvent } from "react";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";

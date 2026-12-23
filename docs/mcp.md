@@ -2,7 +2,7 @@
 
 An assistant that speaks the [Model Context
 Protocol](https://modelcontextprotocol.io) can read and write the rows of
-an instance, with a token you give it. AnyGridDB holds no model and calls
+an instance, with a token you give it. TableurDB holds no model and calls
 none (ADR 0040): the assistant is yours, and comes to the instance.
 
 ## 1. Make a token
@@ -33,8 +33,8 @@ the lines below with your instance's address in them.
 For Claude Code:
 
 ```bash
-claude mcp add --transport http anygriddb https://grid.example.org/mcp \
-  --header "Authorization: Bearer ag_…"
+claude mcp add --transport http tableurdb https://grid.example.org/mcp \
+  --header "Authorization: Bearer tableurdb_…"
 ```
 
 For Cursor, and other clients whose file takes an address:
@@ -42,9 +42,9 @@ For Cursor, and other clients whose file takes an address:
 ```json
 {
   "mcpServers": {
-    "anygriddb": {
+    "tableurdb": {
       "url": "https://grid.example.org/mcp",
-      "headers": { "Authorization": "Bearer ag_…" }
+      "headers": { "Authorization": "Bearer tableurdb_…" }
     }
   }
 }
@@ -56,7 +56,7 @@ For Claude Desktop, and other clients that only start a program,
 ```json
 {
   "mcpServers": {
-    "anygriddb": {
+    "tableurdb": {
       "command": "npx",
       "args": [
         "-y",
@@ -65,7 +65,7 @@ For Claude Desktop, and other clients that only start a program,
         "--header",
         "Authorization:${AUTHORIZATION}"
       ],
-      "env": { "AUTHORIZATION": "Bearer ag_…" }
+      "env": { "AUTHORIZATION": "Bearer tableurdb_…" }
     }
   }
 }
@@ -123,11 +123,11 @@ A tool that fails answers HTTP 200 with `isError: true` and a JSON text:
 one of its records says which in `record`, its place from 0. A tool the token
 is not offered is a JSON-RPC error, `-32602`.
 
-| Answer                | What it means                                                                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| 401 `unauthenticated` | The token is wrong, revoked or past its days, or tokens are kept to administrators. A session cookie and an `aga_…` token are refused too |
-| 405                   | The client opened the address with `GET`: it is set to the older SSE transport, and wants Streamable HTTP                                 |
-| 429                   | More requests in a minute from one address than the instance takes, REST included: 600, unless an administrator changed it                |
+| Answer                | What it means                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 401 `unauthenticated` | The token is wrong, revoked or past its days, or tokens are kept to administrators. A session cookie and an `tdba_…` token are refused too |
+| 405                   | The client opened the address with `GET`: it is set to the older SSE transport, and wants Streamable HTTP                                  |
+| 429                   | More requests in a minute from one address than the instance takes, REST included: 600, unless an administrator changed it                 |
 
 ## Before you give it personal data
 

@@ -77,7 +77,7 @@ export function Checkbox({
     <input
       type="checkbox"
       className={cn(
-        "h-4 w-4 cursor-pointer rounded accent-[var(--ag-primary)] disabled:cursor-not-allowed disabled:opacity-60",
+        "h-4 w-4 cursor-pointer rounded accent-[var(--tdb-primary)] disabled:cursor-not-allowed disabled:opacity-60",
         className,
       )}
       {...props}

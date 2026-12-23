@@ -1,5 +1,5 @@
 /**
- * Fields AnyGridDB adds to a client's table (ADRs 0006, 0032, 0046): a
+ * Fields TableurDB adds to a client's table (ADRs 0006, 0032, 0046): a
  * status, notes, a date of its own. With a side schema they live in a side
  * table of the client's database, joined on read. Without one they live in
  * the control plane. The client's own table is never changed.
@@ -12,8 +12,8 @@ import {
   type FieldType,
   isSideFieldType,
   sideColumnType,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { withAudit } from "../data/audit-context.js";
 import { lockColumnPositions } from "../data/column-lock.js";
 import { loadEngine, type TableRow } from "../data/engine.js";
@@ -21,16 +21,16 @@ import { oracleErrorNumber } from "./oracle.js";
 import { firstSqlServerError } from "./sqlserver.js";
 import { sourcePools } from "./pools.js";
 
-/** The side table of an exposed table: a name only AnyGridDB uses. */
+/** The side table of an exposed table: a name only TableurDB uses. */
 function sideTableName(tableId: string): string {
-  return `ag_t_${tableId.replace(/-/g, "")}`;
+  return `tableurdb_t_${tableId.replace(/-/g, "")}`;
 }
 
 /** A side column's name, apart from every client column's. */
 function sideColumnName(field: string, taken: ReadonlySet<string>): string {
-  let name = `ag_${field}`.slice(0, 60);
+  let name = `tableurdb_${field}`.slice(0, 60);
   for (let suffix = 2; taken.has(name.toLowerCase()); suffix += 1) {
-    name = `ag_${field}`.slice(0, 56) + `_${String(suffix)}`;
+    name = `tableurdb_${field}`.slice(0, 56) + `_${String(suffix)}`;
   }
   return name;
 }
@@ -112,7 +112,7 @@ type SideField = {
 /**
  * Adds a field to a client's table in its side table: the side table first
  * if it has none, then its column, in the client's database; then the
- * field in AnyGridDB's catalog. A side column left by a failure after the
+ * field in TableurDB's catalog. A side column left by a failure after the
  * DDL stays unused, and is taken again by its name.
  */
 export async function addSideField(
@@ -138,7 +138,7 @@ export async function addSideField(
     throw new AppError("external_table_no_key");
   }
   const schema = source.sideSchema;
-  // No side schema: keep the field in AnyGridDB (ADR 0046).
+  // No side schema: keep the field in TableurDB (ADR 0046).
   if (!schema) {
     return withAudit(
       db,

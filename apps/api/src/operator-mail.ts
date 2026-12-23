@@ -4,8 +4,8 @@
  * enqueue time; the worker writes one mail each and queues it, and never
  * logs an address or the body.
  */
-import { AppError, ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { recordAuthEvent } from "./auth/auth-events.js";
 import { ERASED_USER_ID } from "./data/erasure.js";

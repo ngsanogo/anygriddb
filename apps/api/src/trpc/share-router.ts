@@ -25,7 +25,7 @@ import {
   type ViewConfig,
   visibleFormFields,
   ownValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import type { CatalogRows } from "../data/engine.js";
 import { openBaseShare, openShare as openLink } from "../data/open-share.js";
@@ -85,7 +85,7 @@ function publicRows(
   return rows.map((row) =>
     Object.fromEntries(
       Object.entries(row).flatMap(([key, value]) => {
-        if (key === "id" || key === "ag_seq" || fields.includes(key)) {
+        if (key === "id" || key === "tableurdb_seq" || fields.includes(key)) {
           if (files.has(key)) return [[key, []]];
           return [[key, value]];
         }

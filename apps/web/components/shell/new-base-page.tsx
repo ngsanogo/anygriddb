@@ -10,8 +10,8 @@ import {
   Spinner,
   Steps,
   textLink,
-} from "@anygriddb/ui";
-import { NAME_CHARS, type Locale } from "@anygriddb/core";
+} from "@tableurdb/ui";
+import { NAME_CHARS, type Locale } from "@tableurdb/core";
 import { useQuery } from "@tanstack/react-query";
 import { FileUp } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -86,8 +86,8 @@ const ACCEPT: Partial<Record<Source, string>> = {
 /**
  * A new base, at `/bases/new`, in two steps each at its own address: where
  * it starts (empty, a built-in template, a backup, a workbook, an Airtable
- * base), then its name and what it keeps. A snapshot (`.anygriddb.json`,
- * its schema alone or an older file, or `.anygriddb.zip` with its rows and
+ * base), then its name and what it keeps. A snapshot (`.tableurdb.json`,
+ * its schema alone or an older file, or `.tableurdb.zip` with its rows and
  * files) becomes a base, and so does a workbook (`.xlsx`), each sheet kept
  * a table. A user without a second factor is sent to the settings first,
  * as the API would refuse.
@@ -637,7 +637,7 @@ function NewBaseForm(props: {
               if (next) setTemplate("");
             }}
           >
-            <option value="">{t`AnyGridDB`}</option>
+            <option value="">{t`TableurDB`}</option>
             {homes.data?.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
@@ -646,8 +646,8 @@ function NewBaseForm(props: {
           </Select>
           <p id="new-base-home-hint" className="text-xs text-muted-foreground">
             {home
-              ? t`Tables you create, and the columns you add to them, are written in a schema of this source. Members, views, dashboards, files, and history stay in AnyGridDB.`
-              : t`Tables stay in AnyGridDB.`}
+              ? t`Tables you create, and the columns you add to them, are written in a schema of this source. Members, views, dashboards, files, and history stay in TableurDB.`
+              : t`Tables stay in TableurDB.`}
           </p>
         </div>
       ) : null}
@@ -747,7 +747,7 @@ function NewBaseForm(props: {
           >
             <FileUp className="h-4 w-4" aria-hidden />
             <p>
-              {t`Drop a backup (.anygriddb.json or .anygriddb.zip) to import a base.`}
+              {t`Drop a backup (.tableurdb.json or .tableurdb.zip) to import a base.`}
             </p>
             <Button
               type="button"
@@ -966,7 +966,7 @@ function NewBaseForm(props: {
               onChange={(event) => setAirtableToken(event.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              {t`Create it in Airtable with data.records:read and schema.bases:read on this base. AnyGridDB uses it, encrypted, for the import only, then forgets it. Attachments, view filters, and rollup calculations do not come over: the report will say so.`}
+              {t`Create it in Airtable with data.records:read and schema.bases:read on this base. TableurDB uses it, encrypted, for the import only, then forgets it. Attachments, view filters, and rollup calculations do not come over: the report will say so.`}
             </p>
           </div>
           {backToStart}

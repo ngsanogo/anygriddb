@@ -5,8 +5,8 @@
  * Read when a file or a job starts, through the settings' cache, so every
  * process follows a change within seconds.
  */
-import { limitIn } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { limitIn } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { Env } from "./env.js";
 import { readGateSettings } from "./settings.js";
 

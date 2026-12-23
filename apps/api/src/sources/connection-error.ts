@@ -3,7 +3,7 @@
  * the driver's own text, which may quote an account or a name.
  */
 import { isIP } from "node:net";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 
 /** Node's codes for a certificate it refuses, but those in ERR_TLS. */
 const TLS_CODES = new Set([
@@ -105,7 +105,7 @@ export function certificateCode(message: string): string | undefined {
 }
 
 /**
- * A server that lets no such connection in from where AnyGridDB calls: no
+ * A server that lets no such connection in from where TableurDB calls: no
  * line of `pg_hba.conf` for it, no account for this host. The address is
  * the one the server saw, which its administrator has to allow; nothing
  * else of its message is kept.

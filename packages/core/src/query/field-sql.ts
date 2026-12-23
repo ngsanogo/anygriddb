@@ -25,7 +25,7 @@ export type ReadRule =
   | "rollup"
   /** The labels of the rows it links. */
   | "links"
-  /** The row's id, as text: AnyGridDB's uuid, or a client table's key. */
+  /** The row's id, as text: TableurDB's uuid, or a client table's key. */
   | "row_id"
   /** Nothing: a button acts on its row and holds no value. */
   | "none";
@@ -57,7 +57,7 @@ type SideColumns = Readonly<Record<DialectName, string>>;
 export type FieldSql = {
   read: ReadRule;
   holds: SqlValue | null;
-  /** AnyGridDB writes it to a client's column (ADR 0028). */
+  /** TableurDB writes it to a client's column (ADR 0028). */
   writesToClient: boolean;
   /** Its choices: the field's options, or its table's states (ADR 0133). */
   choices: "options" | "states" | null;
@@ -112,8 +112,8 @@ function apart(read: ReadRule) {
 
 /**
  * One entry per FieldType. A document is kept in the engine's JSON type
- * where every version AnyGridDB reaches has one (MariaDB's is a long text
- * it checks), and as the long text AnyGridDB checked itself on SQL Server
+ * where every version TableurDB reaches has one (MariaDB's is a long text
+ * it checks), and as the long text TableurDB checked itself on SQL Server
  * and Oracle.
  */
 export const FIELD_SQL = {
@@ -174,7 +174,7 @@ export const FIELD_SQL = {
     sqlserver: "int",
     oracle: "number(10)",
   }),
-  // A client's duration is read, never written: its unit is AnyGridDB's.
+  // A client's duration is read, never written: its unit is TableurDB's.
   duration: stored("number", null, { writesToClient: false, seconds: true }),
   user: stored(null, null),
   attachment: stored(null, null),
@@ -197,7 +197,7 @@ export const FIELD_SQL = {
   button: apart("none"),
 } as const satisfies Record<FieldType, FieldSql>;
 
-/** Field types a side table keeps: values AnyGridDB writes back exactly. */
+/** Field types a side table keeps: values TableurDB writes back exactly. */
 export type SideFieldType = {
   [T in FieldType]: (typeof FIELD_SQL)[T]["side"] extends null ? never : T;
 }[FieldType];
@@ -245,7 +245,7 @@ export function rollupFnOf(
 }
 
 /**
- * The SQL type AnyGridDB reads a field's value in: its own column's, a
+ * The SQL type TableurDB reads a field's value in: its own column's, a
  * document as its text, anything without a column of its own as text.
  */
 export function readSqlType(fieldType: FieldType): string {

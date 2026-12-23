@@ -6,7 +6,7 @@
  * event at the next run: an outage of any length loses nothing, and an
  * event may arrive twice, with the same `id`.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import type { KeyRing } from "../auth/key-ring.js";
 import {

@@ -5,18 +5,20 @@ import {
   type FieldType,
   isPrimaryType,
   isWritableType,
-} from "@anygriddb/core";
+  sameDocument,
+} from "@tableurdb/core";
 import {
   Button,
   Checkbox,
   cn,
   Dialog,
   DialogContent,
+  DialogDraft,
   DialogFooter,
   Input,
   Label,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
@@ -108,11 +110,12 @@ export function FieldEditor({
   const queryClient = useQueryClient();
   const editing = target.mode === "edit" ? target.column : null;
   const isNew = target.mode === "create";
-  const [draft, setDraft] = useState(() => draftOf(editing, table, tables));
+  const [opened] = useState(() => draftOf(editing, table, tables));
+  const [draft, setDraft] = useState(opened);
   const set = (change: Partial<FieldDraft>) =>
     setDraft((current) => ({ ...current, ...change }));
   const { fieldType } = draft;
-  // A client's table: its columns are the client's; AnyGridDB adds
+  // A client's table: its columns are the client's; TableurDB adds
   // computed fields always, and storage fields when enrichable.
   const external = table.external !== null;
   const enrichable = table.external?.enrichable === true;
@@ -120,7 +123,7 @@ export function FieldEditor({
   const enrichmentMode = table.external?.enrichment ?? null;
   // A client's table says itself what it requires.
   const requirable = canBeRequired(fieldType as FieldType) && !external;
-  // Kept in AnyGridDB's database (ADR 0046): no row label can read it.
+  // Kept in TableurDB's database (ADR 0046): no row label can read it.
   const keptApart = isNew
     ? external &&
       enrichmentMode === "control_plane" &&
@@ -299,6 +302,7 @@ export function FieldEditor({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title={isNew ? t`New field` : t`Edit field`} wide>
+        <DialogDraft changed={!sameDocument(draft, opened)} />
         <div className="flex flex-col gap-3">
           {isNew && external && table.external?.hosted ? (
             <p
@@ -328,7 +332,7 @@ export function FieldEditor({
               role="status"
               className="rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
             >
-              {t`This source has no side schema: the field is kept in AnyGridDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group.`}
+              {t`This source has no side schema: the field is kept in TableurDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group.`}
             </p>
           ) : null}
           {/* Two columns from a tablet up, so the dialog holds on one

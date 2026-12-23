@@ -4,7 +4,7 @@ import {
   isWritableType,
   roleGrants,
   ownValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -14,7 +14,7 @@ import {
   Select,
   SkeletonSections,
   Spinner,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -74,7 +74,7 @@ export function CircuitPage() {
   if (keyless) {
     return (
       <p className="text-sm text-muted-foreground">
-        {t`This table has no primary key: AnyGridDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit.`}
+        {t`This table has no primary key: TableurDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit.`}
       </p>
     );
   }
@@ -119,7 +119,7 @@ function CircuitForm(props: {
   const fields = table.table.columns.filter((column) =>
     isWritableType(column.fieldType),
   );
-  // A client's table: what AnyGridDB holds back, and what it only watches.
+  // A client's table: what TableurDB holds back, and what it only watches.
   const external = table.table.external ?? null;
   const written =
     external !== null &&
@@ -225,10 +225,10 @@ function CircuitForm(props: {
         <legend className="mb-1 text-sm font-medium">{t`States`}</legend>
         {external ? (
           <p className="text-sm text-muted-foreground">
-            {t`This table lives in a client's database: each row's state is kept beside it, and AnyGridDB refuses its own changes a state forbids. Other applications are not stopped; a sealed state keeps a fingerprint of the row, and a change made elsewhere is found and told.`}
+            {t`This table lives in a client's database: each row's state is kept beside it, and TableurDB refuses its own changes a state forbids. Other applications are not stopped; a sealed state keeps a fingerprint of the row, and a change made elsewhere is found and told.`}
             {written
               ? ""
-              : ` ${t`AnyGridDB writes none of its rows: “Rows change” and “Rows are deleted” hold nothing back here.`}`}
+              : ` ${t`TableurDB writes none of its rows: “Rows change” and “Rows are deleted” hold nothing back here.`}`}
           </p>
         ) : null}
         {draft.states.map((state, index) => (

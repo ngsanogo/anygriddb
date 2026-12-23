@@ -4,7 +4,7 @@ import { publicSiem, type SiemRow } from "./siem.js";
 describe("publicSiem", () => {
   it("hides the secret and marks a saved row", () => {
     const row: SiemRow = {
-      url: "https://siem.example.org/hooks/anygriddb",
+      url: "https://siem.example.org/hooks/tableurdb",
       secretCiphertext: Buffer.from("cipher"),
       secretNonce: Buffer.from("nonce"),
       updatedAt: new Date("2026-11-11T00:00:00.000Z"),
@@ -13,7 +13,7 @@ describe("publicSiem", () => {
     const shown = publicSiem(row);
     expect(shown).toEqual({
       configured: true,
-      url: "https://siem.example.org/hooks/anygriddb",
+      url: "https://siem.example.org/hooks/tableurdb",
       hasSecret: true,
       updatedAt: "2026-11-11T00:00:00.000Z",
     });

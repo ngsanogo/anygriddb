@@ -4,7 +4,7 @@
  * the person cannot turn off offers no way out.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";

@@ -40,7 +40,7 @@ const table = {
     } as Partial<EngineColumn>),
     column("total", "formula", { physical: undefined }),
     column("note", "long_text", {
-      physical: { name: "ag_note", type: "text", side: true },
+      physical: { name: "tableurdb_note", type: "text", side: true },
     } as Partial<EngineColumn>),
   ],
 } as unknown as EngineTable;
@@ -147,7 +147,9 @@ describe("seal formats", () => {
   });
 
   it("shows a sealed value as the text or the error it stands for", () => {
-    expect(shownSealValue({ ag_error: "Invalid date" })).toBe("Invalid date");
+    expect(shownSealValue({ tableurdb_error: "Invalid date" })).toBe(
+      "Invalid date",
+    );
     expect(shownSealValue(sealValue(text, "a\u0000b"))).toBe("a\uFFFDb");
     for (const value of ["plain", 7, null, ["7"], { other: 1 }]) {
       expect(shownSealValue(value)).toEqual(value);
@@ -158,7 +160,7 @@ describe("seal formats", () => {
     const row = (held: string) => ({
       note: null,
       amount: null,
-      ag_errors: { amount: held },
+      tableurdb_errors: { amount: held },
     });
     const first = sealRow(sealedTable, row("5"));
     expect(first.amount).not.toBeNull();
@@ -173,7 +175,7 @@ describe("seal formats", () => {
     const dated = { columns: [due] } as unknown as EngineTable;
     const row = (time: string | undefined) => ({
       due: "2026-03-04",
-      ...(time === undefined ? {} : { ag_times: { due: time } }),
+      ...(time === undefined ? {} : { tableurdb_times: { due: time } }),
     });
     const sealed = sealRow(dated, row("15:30:00"));
     expect(sealed.due).toBe("2026-03-04 15:30:00");
@@ -186,16 +188,16 @@ describe("seal formats", () => {
   it("reads errors into a second-format seal", () => {
     const sealed = sealRow(
       sealedTable,
-      { note: null, amount: null, ag_errors: { amount: "5" } },
+      { note: null, amount: null, tableurdb_errors: { amount: "5" } },
       2,
     );
-    expect(sealed.amount).toEqual({ ag_error: "5" });
+    expect(sealed.amount).toEqual({ tableurdb_error: "5" });
   });
 
   it("does not read errors into a first-format seal", () => {
     const sealed = sealRow(
       sealedTable,
-      { note: null, amount: null, ag_errors: { amount: "5" } },
+      { note: null, amount: null, tableurdb_errors: { amount: "5" } },
       1,
     );
     expect(sealed.amount).toBeNull();

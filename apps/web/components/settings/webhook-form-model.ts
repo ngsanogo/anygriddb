@@ -2,7 +2,7 @@ import {
   filterInputSchema,
   type FilterCondition,
   type FilterGroup,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { RouterOutputs } from "../../lib/trpc";
 import { countConditions } from "../table/filter-builder";
 

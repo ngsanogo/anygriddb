@@ -18,8 +18,8 @@ import {
   compareCodeUnits,
   ceilingOf,
   ownValue,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import {
   type AliasedRawBuilder,
   type Selection,
@@ -42,7 +42,7 @@ const ACCOUNT_SUMMARY_RECENT = 20;
 export const accountExportInputSchema = z.object({ userId: z.uuid() }).strict();
 
 /** Columns every write touches: the row's own clock and author. */
-const SYSTEM_KEY = /^(id|ag_[a-z_]+)$/;
+const SYSTEM_KEY = /^(id|tableurdb_[a-z_]+)$/;
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)

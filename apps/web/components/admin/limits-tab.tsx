@@ -5,8 +5,8 @@ import type {
   LimitUnit,
   LimitValues,
   SettableLimitId,
-} from "@anygriddb/core";
-import { Button, Input, Loading, SkeletonRows } from "@anygriddb/ui";
+} from "@tableurdb/core";
+import { Button, Input, Loading, SkeletonRows } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -304,7 +304,7 @@ function useFamilyNames(): Record<
     },
     work: {
       title: t`Work in the background and live connections`,
-      description: t`Set here, each within its bounds; the pages one connection follows, by AnyGridDB.`,
+      description: t`Set here, each within its bounds; the pages one connection follows, by TableurDB.`,
     },
     files: {
       title: t`Imports, exports, copies and files`,
@@ -320,19 +320,19 @@ function useFamilyNames(): Record<
     },
     access: {
       title: t`Signing in, codes and links`,
-      description: t`Set by AnyGridDB. How long a link, a code or a challenge lasts is the exchange's own and never changes.`,
+      description: t`Set by TableurDB. How long a link, a code or a challenge lasts is the exchange's own and never changes.`,
     },
     content: {
       title: t`What a cell, a formula and a view hold`,
-      description: t`Set by AnyGridDB.`,
+      description: t`Set by TableurDB.`,
     },
     outside: {
       title: t`Channels, directories and calls out`,
-      description: t`Set by AnyGridDB: how much a channel, a directory or a store sends or answers, and how long a call out may take.`,
+      description: t`Set by TableurDB: how much a channel, a directory or a store sends or answers, and how long a call out may take.`,
     },
     automations: {
       title: t`An automation's shape`,
-      description: t`Set by AnyGridDB.`,
+      description: t`Set by TableurDB.`,
     },
   };
 }
@@ -388,7 +388,7 @@ function useScopeNames(): Record<LimitScope, string> {
 function useSetByNames(): Record<LimitSetBy, string> {
   const { t } = useLingui();
   return {
-    code: t`AnyGridDB`,
+    code: t`TableurDB`,
     environment: t`The environment`,
     security: t`Security`,
     settings: t`Settings`,

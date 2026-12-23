@@ -1,5 +1,5 @@
 /**
- * What a client's engine computes differently from AnyGridDB's exact
+ * What a client's engine computes differently from TableurDB's exact
  * semantics (ADR 0005). A formula may use it anyway: the field says so,
  * in a sentence that names the engine, and the result is the engine's.
  * What no engine function can reproduce at all is still refused

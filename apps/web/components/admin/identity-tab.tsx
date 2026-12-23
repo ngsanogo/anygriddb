@@ -8,19 +8,20 @@ import {
   Spinner,
   Textarea,
   useReadOnly,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import {
   INSTANCE_LOGO_MAX_BYTES,
   INSTANCE_LOGO_TYPES,
   PRODUCT_NAME,
   type InstanceSettingsPatch,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImageUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { BrandMark } from "../brand/brand-mark";
 import { instanceLogoUrl } from "../brand/instance-mark";
@@ -68,7 +69,7 @@ export function IdentityTab() {
     });
   }
 
-  if (settings.isError) {
+  if (unreadable(settings)) {
     return <LoadFailed error={settings.error} />;
   }
   if (!settings.data)

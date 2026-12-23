@@ -54,6 +54,7 @@ record, whose number and file never change.
 | [0102](0102-more-records-brought-up-to-date.md)              | Errata: statements in seven more records that no longer hold                  | Accepted (amends 0006, 0009, 0012, 0019, 0024, 0026, 0088); amended by 0104, 0107 |
 | [0200](0200-compatibility-and-deprecation-from-1-0.md)       | Compatibility and deprecation policy from 1.0                                 | Accepted (amends 0048)                                                            |
 | [0201](0201-a-release-carries-what-an-install-is-made-of.md) | One archive per release to install and update from                            | Accepted (amends 0048)                                                            |
+| [0222](0222-the-product-is-named-tableurdb.md)               | The product is named TableurDB, and its schema begins anew                    | Accepted (amends 0004, 0090, 0207)                                                |
 
 ## Storage and data model
 
@@ -61,7 +62,7 @@ record, whose number and file never change.
 | ------------------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------- |
 | [0002](0002-two-planes.md)                       | Two planes: the PostgreSQL control plane and the client databases    | Accepted                                     |
 | [0003](0003-postgresql-only-internal-store.md)   | PostgreSQL as the only internal store                                | Accepted; amended by 0119, 0172              |
-| [0004](0004-kysely-and-sql-migrations.md)        | Kysely, `pg`, plain SQL migrations, generated types                  | Accepted; amended by 0097, 0106              |
+| [0004](0004-kysely-and-sql-migrations.md)        | Kysely, `pg`, plain SQL migrations, generated types                  | Accepted; amended by 0097, 0106, 0222        |
 | [0009](0009-no-redis.md)                         | No Redis                                                             | Accepted; amended by 0102, 0104, 0132        |
 | [0010](0010-file-storage.md)                     | File storage: local disk by default, S3 optional                     | Accepted; amended by 0097, 0214              |
 | [0017](0017-schema-per-base.md)                  | One PostgreSQL schema per base                                       | Not built: deferred by 0097; amended by 0161 |
@@ -90,7 +91,7 @@ record, whose number and file never change.
 
 | #                                                   | Decision                                                    | Status                    |
 | --------------------------------------------------- | ----------------------------------------------------------- | ------------------------- |
-| [0036](0036-formula-errors.md)                      | Formula errors returned beside values (`ag_errors`)         | Accepted                  |
+| [0036](0036-formula-errors.md)                      | Formula errors returned beside values (`tableurdb_errors`)  | Accepted                  |
 | [0103](0103-a-write-compared-with-what-was-seen.md) | Optimistic concurrency control on native table writes       | Accepted                  |
 | [0116](0116-a-conversion-keeps-what-fits.md)        | Field type conversion: keep what fits, report what does not | Accepted                  |
 | [0141](0141-a-fields-rules-on-its-values.md)        | Field validation rules: bounds, length, input mask          | Accepted; amended by 0210 |
@@ -110,7 +111,7 @@ record, whose number and file never change.
 | [0046](0046-control-plane-enrichment.md)                | Enrichment fields in the control plane when no side schema exists | Accepted (amends 0032); amended by 0182                               |
 | [0047](0047-oracle-dialect-spike.md)                    | Oracle dialect: thin driver, five-engine conformance suite        | Accepted                                                              |
 | [0088](0088-stores-read-from-a-copy.md)                 | Non-SQL sources read from a copy                                  | Superseded by 0206; amended by 0102, 0104                             |
-| [0090](0090-a-base-held-in-a-source.md)                 | Bases hosted in a schema of a client database                     | Accepted (extends 0006)                                               |
+| [0090](0090-a-base-held-in-a-source.md)                 | Bases hosted in a schema of a client database                     | Accepted (extends 0006); amended by 0222                              |
 | [0104](0104-two-stores-read-from-a-copy.md)             | Non-SQL sources limited to two stores                             | Superseded by 0206                                                    |
 | [0107](0107-sqlite-is-no-longer-a-source.md)            | SQLite sources removed                                            | Accepted (amends 0102)                                                |
 | [0182](0182-a-client-write-holds-no-connection-here.md) | No control-plane connection held during client table writes       | Accepted (amends 0046)                                                |
@@ -242,7 +243,7 @@ record, whose number and file never change.
 | [0030](0030-every-connection-encrypted.md)                  | Verified TLS on every outbound connection              | Accepted; amended by 0139                                       |
 | [0125](0125-one-outbound-service.md)                        | Central outbound request service                       | Accepted (amends 0092); amended by 0135, 0140, 0175, 0188, 0220 |
 | [0135](0135-the-last-calls-through-the-outbound-service.md) | Remaining outbound calls moved to the outbound service | Accepted (amends 0125)                                          |
-| [0207](0207-one-signature-for-what-leaves.md)               | Outbound calls signed as Standard Webhooks             | Accepted (amends 0056)                                          |
+| [0207](0207-one-signature-for-what-leaves.md)               | Outbound calls signed as Standard Webhooks             | Accepted (amends 0056); amended by 0222                         |
 | [0139](0139-plaintext-source-opt-in.md)                     | Opt-in plaintext connections per source                | Accepted (amends 0026, 0030); amended by 0140                   |
 | [0196](0196-the-instances-port-speaks-http2.md)             | HTTP/2 support                                         | Accepted (amends 0029)                                          |
 | [0199](0199-a-declared-proxy-may-forward-in-clear.md)       | Opt-in plain HTTP from a trusted reverse proxy         | Accepted (amends 0029)                                          |

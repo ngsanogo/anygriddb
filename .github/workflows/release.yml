@@ -203,21 +203,21 @@ jobs:
           file: docker/Dockerfile
           platforms: linux/${{ matrix.arch }}
           build-args: |
-            ANYGRIDDB_VERSION=${{ needs.checks.outputs.version }}
-            ANYGRIDDB_COMMIT=${{ github.sha }}
-            ANYGRIDDB_CREATED=${{ needs.checks.outputs.created }}
+            TABLEURDB_VERSION=${{ needs.checks.outputs.version }}
+            TABLEURDB_COMMIT=${{ github.sha }}
+            TABLEURDB_CREATED=${{ needs.checks.outputs.created }}
           labels: |
-            org.opencontainers.image.title=AnyGridDB
+            org.opencontainers.image.title=TableurDB
             org.opencontainers.image.description=Open-source spreadsheet interface on real SQL tables
             org.opencontainers.image.licenses=MIT
-            org.opencontainers.image.url=https://github.com/ngsanogo/anygriddb
-            org.opencontainers.image.source=https://github.com/ngsanogo/anygriddb
+            org.opencontainers.image.url=https://github.com/tableurdb/tableurdb
+            org.opencontainers.image.source=https://github.com/tableurdb/tableurdb
             org.opencontainers.image.version=${{ needs.checks.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ needs.checks.outputs.created }}
           provenance: false
           load: true
-          tags: anygriddb:local
+          tags: tableurdb:local
 
       - name: Start it as an operator would
         env:
@@ -234,7 +234,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
-          image-ref: anygriddb:local
+          image-ref: tableurdb:local
           scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
@@ -247,15 +247,15 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
-          image-ref: anygriddb:local
+          image-ref: tableurdb:local
           format: spdx-json
-          output: anygriddb-${{ matrix.arch }}.spdx.json
+          output: tableurdb-${{ matrix.arch }}.spdx.json
 
       - name: Hand the package list on
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-${{ matrix.arch }}
-          path: anygriddb-${{ matrix.arch }}.spdx.json
+          path: tableurdb-${{ matrix.arch }}.spdx.json
           if-no-files-found: error
           retention-days: 7
 
@@ -277,15 +277,15 @@ jobs:
           file: docker/Dockerfile
           platforms: linux/${{ matrix.arch }}
           build-args: |
-            ANYGRIDDB_VERSION=${{ needs.checks.outputs.version }}
-            ANYGRIDDB_COMMIT=${{ github.sha }}
-            ANYGRIDDB_CREATED=${{ needs.checks.outputs.created }}
+            TABLEURDB_VERSION=${{ needs.checks.outputs.version }}
+            TABLEURDB_COMMIT=${{ github.sha }}
+            TABLEURDB_CREATED=${{ needs.checks.outputs.created }}
           labels: |
-            org.opencontainers.image.title=AnyGridDB
+            org.opencontainers.image.title=TableurDB
             org.opencontainers.image.description=Open-source spreadsheet interface on real SQL tables
             org.opencontainers.image.licenses=MIT
-            org.opencontainers.image.url=https://github.com/ngsanogo/anygriddb
-            org.opencontainers.image.source=https://github.com/ngsanogo/anygriddb
+            org.opencontainers.image.url=https://github.com/tableurdb/tableurdb
+            org.opencontainers.image.source=https://github.com/tableurdb/tableurdb
             org.opencontainers.image.version=${{ needs.checks.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ needs.checks.outputs.created }}
@@ -382,7 +382,7 @@ jobs:
             --tag "$repository:latest" \
             --annotation "index:org.opencontainers.image.description=Open-source spreadsheet interface on real SQL tables" \
             --annotation "index:org.opencontainers.image.licenses=MIT" \
-            --annotation "index:org.opencontainers.image.source=https://github.com/ngsanogo/anygriddb" \
+            --annotation "index:org.opencontainers.image.source=https://github.com/tableurdb/tableurdb" \
             "${sources[@]}"
           image="$repository:$VERSION"
           digest="$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' | jq -r .digest)"
@@ -394,22 +394,22 @@ jobs:
               ;;
           esac
           {
-            echo "# AnyGridDB ${VERSION}, written by the Release workflow (ADR 0048)."
-            echo "# The image that anygriddb.tar.gz installs, by its digest."
-            echo "ANYGRIDDB_VERSION=${VERSION}"
-            echo "ANYGRIDDB_IMAGE=${image}"
-            echo "ANYGRIDDB_DIGEST=${digest}"
+            echo "# TableurDB ${VERSION}, written by the Release workflow (ADR 0048)."
+            echo "# The image that tableurdb.tar.gz installs, by its digest."
+            echo "TABLEURDB_VERSION=${VERSION}"
+            echo "TABLEURDB_IMAGE=${image}"
+            echo "TABLEURDB_DIGEST=${digest}"
           } > "$RUNNER_TEMP/image-pin.env"
-          # AnyGridDB to try in one command (README.md), and what an operator
+          # TableurDB to try in one command (README.md), and what an operator
           # installs (docs/operations.md), both on this very image.
-          scripts/demo-file.sh "$image@$digest" > "$RUNNER_TEMP/anygriddb-demo.yml"
-          scripts/release-archive.sh "$image@$digest" > "$RUNNER_TEMP/anygriddb.tar.gz"
+          scripts/demo-file.sh "$image@$digest" > "$RUNNER_TEMP/tableurdb-demo.yml"
+          scripts/release-archive.sh "$image@$digest" > "$RUNNER_TEMP/tableurdb.tar.gz"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "image=$image" >> "$GITHUB_OUTPUT"
 
       # Which workflow, commit, and run built the image, signed by GitHub
       # for that run alone: `gh attestation verify oci://IMAGE@DIGEST
-      # --repo ngsanogo/anygriddb` (docs/operations.md).
+      # --repo tableurdb/tableurdb` (docs/operations.md).
       - name: Attest its provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -423,8 +423,8 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            ${{ runner.temp }}/anygriddb.tar.gz
-            ${{ runner.temp }}/anygriddb-demo.yml
+            ${{ runner.temp }}/tableurdb.tar.gz
+            ${{ runner.temp }}/tableurdb-demo.yml
 
       - name: Release notes from annotated tag
         env:
@@ -443,12 +443,12 @@ jobs:
             if [ -n "$body" ]; then
               printf '%s\n\n---\n\n' "$body"
             else
-              printf 'AnyGridDB %s\n\n' "$VERSION"
+              printf 'TableurDB %s\n\n' "$VERSION"
             fi
             # shellcheck disable=SC2016 # the backquotes are Markdown's
             printf 'Image: `%s@%s` (linux/amd64, linux/arm64)\n' "$IMAGE" "$DIGEST"
             # shellcheck disable=SC2016 # the backquotes are Markdown's
-            printf '\nPackages in each image (SPDX): `anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`\n'
+            printf '\nPackages in each image (SPDX): `tableurdb-amd64.spdx.json`, `tableurdb-arm64.spdx.json`\n'
           } > "$RUNNER_TEMP/release-notes.md"
 
       - name: Create GitHub Release
@@ -458,7 +458,7 @@ jobs:
           VERSION: ${{ needs.checks.outputs.version }}
         run: |
           set -euo pipefail
-          assets=("$RUNNER_TEMP/anygriddb.tar.gz" "$RUNNER_TEMP/image-pin.env" "$RUNNER_TEMP/anygriddb-demo.yml" "$RUNNER_TEMP"/sbom/anygriddb-*.spdx.json)
+          assets=("$RUNNER_TEMP/tableurdb.tar.gz" "$RUNNER_TEMP/image-pin.env" "$RUNNER_TEMP/tableurdb-demo.yml" "$RUNNER_TEMP"/sbom/tableurdb-*.spdx.json)
           if [ "${#assets[@]}" -ne 5 ]; then
             echo "expected the archive, the pin file, the demo's file and two package lists, got ${#assets[@]} files" >&2
             exit 1
@@ -468,6 +468,6 @@ jobs:
             gh release edit "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
           else
             gh release create "$TAG" "${assets[@]}" \
-              --title "AnyGridDB $VERSION" \
+              --title "TableurDB $VERSION" \
               --notes-file "$RUNNER_TEMP/release-notes.md"
           fi

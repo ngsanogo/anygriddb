@@ -2,7 +2,7 @@ import {
   AppError,
   instanceEventText,
   smtpChannelConfigSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { OutboundResponse } from "../outbound.js";
 import type { NotifyPayload } from "./webhook.js";
 

@@ -6,7 +6,7 @@ import {
   roleFor,
   sourceInputSchema,
   sourceUpdateSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { demand, holds } from "../access/declaration.js";
 import { z } from "zod";
 import {
@@ -291,7 +291,7 @@ export const sourcesRouter = t.router({
       }),
     ),
   /**
-   * Where each exposed table stands (writes, watch, copy), from AnyGridDB's
+   * Where each exposed table stands (writes, watch, copy), from TableurDB's
    * database only: cheap to read again while a refresh runs.
    */
   exposures: asking({ asks: ["sources.manage"] })

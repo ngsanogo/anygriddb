@@ -3,8 +3,8 @@
  * typed, how it is saved, its test and its removal, and the words for
  * its provider and its schedules.
  */
-import type { DeliveredEvent, InstanceEventType } from "@anygriddb/core";
-import { Input, Label, Textarea } from "@anygriddb/ui";
+import type { DeliveredEvent, InstanceEventType } from "@tableurdb/core";
+import { Input, Label, Textarea } from "@tableurdb/ui";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -116,7 +116,7 @@ export function useProviderHelp() {
   const { t } = useLingui();
   return (id: string): string => {
     if (id === "webhook") {
-      return t`AnyGridDB POSTs the event as JSON and signs the call as Standard Webhooks asks: its webhook-signature header says it comes from here.`;
+      return t`TableurDB POSTs the event as JSON and signs the call as Standard Webhooks asks: its webhook-signature header says it comes from here.`;
     }
     if (id === "ntfy") {
       return t`Publishes the message to a topic. The topic is a secret. An optional token is sent as a bearer.`;
@@ -309,7 +309,7 @@ export function ProviderFieldInput({
       )}
       {field.kind === "url" ? (
         <p className="text-xs text-muted-foreground">
-          {t`HTTPS only. Example: https://hooks.example.com/anygriddb`}
+          {t`HTTPS only. Example: https://hooks.example.com/tableurdb`}
         </p>
       ) : null}
     </div>

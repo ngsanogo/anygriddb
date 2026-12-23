@@ -21,7 +21,7 @@ describe("the guides", () => {
     const series = (await registry.getMetricsAsJSON())
       .map((metric) => metric.name)
       // The process's own are named as two families.
-      .filter((name) => /^anygriddb_(?!process_|nodejs_)/.test(name));
+      .filter((name) => /^tableurdb_(?!process_|nodejs_)/.test(name));
     expect(series.length).toBeGreaterThan(10);
     expect(
       series.filter((name) => !operations.includes(`\`${name}\``)),

@@ -6,7 +6,7 @@
 import {
   DEFAULT_CHANNEL_EVENTS,
   type InstanceEventType,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { RouterOutputs } from "../../lib/trpc";
 
 export type Provider = RouterOutputs["admin"]["notify"]["providers"][number];

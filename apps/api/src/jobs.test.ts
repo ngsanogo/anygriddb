@@ -1,5 +1,5 @@
-import { AppError } from "@anygriddb/core";
-import { DatabaseUnreachable } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import { DatabaseUnreachable } from "@tableurdb/db";
 import { describe, expect, it, vi } from "vitest";
 import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
 import {
@@ -138,7 +138,7 @@ describe("job helpers", () => {
     expect(jobError("text")).toMatchObject({ code: "internal_error" });
   });
 
-  it("says what AnyGridDB's database did to the run", () => {
+  it("says what TableurDB's database did to the run", () => {
     const ended = Object.assign(new Error("terminating connection"), {
       code: "57P01",
     });

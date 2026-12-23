@@ -1,11 +1,11 @@
-# AnyGridDB — NOTICE
+# TableurDB — NOTICE
 
-AnyGridDB is free software licensed under the **MIT License**, an
+TableurDB is free software licensed under the **MIT License**, an
 [OSI-approved](https://opensource.org/licenses) license. See [`LICENSE`](LICENSE).
 
 ## Policy
 
-- The AnyGridDB product line does **not** use paid feature locks.
+- The TableurDB product line does **not** use paid feature locks.
 - Features are either available in the open source tree or tracked publicly in
   `ROADMAP.md` as work to implement — not as commercial entitlements.
 - Contributions are under the MIT License, the project's own
@@ -18,7 +18,7 @@ AnyGridDB is free software licensed under the **MIT License**, an
 
 ## Dependencies
 
-Every npm package pnpm installs for AnyGridDB, what it ships and what
+Every npm package pnpm installs for TableurDB, what it ships and what
 only builds or tests it, must state an OSI-approved license of the list in
 `scripts/check-licenses.mjs`: `pnpm check` refuses one that does not. The
 check reads what each package states and nothing else. The one exception,
@@ -30,7 +30,7 @@ which that check does not read: Node.js and the Debian packages of its
 base image (`docker/Dockerfile`), and the prebuilt native libraries some
 packages bring, such as `libvips` (LGPL-3.0-or-later) through `sharp`.
 Each release lists what its image holds in an SPDX file per architecture
-(`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`).
+(`tableurdb-amd64.spdx.json`, `tableurdb-arm64.spdx.json`).
 
 Three of the packages, each under the MIT License, are shipped with
 changes of this project's, kept as patches in [`patches/`](patches/):
@@ -38,8 +38,8 @@ changes of this project's, kept as patches in [`patches/`](patches/):
 
 The whole list, with the text of each license, is written when the app is
 built (`scripts/third-party-licenses.mjs`) from what was installed: every
-instance serves it at `/third-party-licenses.txt`, beside AnyGridDB's own
-license at `/license.txt`, and "About AnyGridDB" in the app links to both.
+instance serves it at `/third-party-licenses.txt`, beside TableurDB's own
+license at `/license.txt`, and "About TableurDB" in the app links to both.
 The main ones:
 
 | Package                                                                                 | License    |
@@ -116,7 +116,7 @@ passwords, which he released to the public domain.
 
 ## Copyright
 
-AnyGridDB is Copyright (c) 2026 Issa Sanogo ([`LICENSE`](LICENSE)).
+TableurDB is Copyright (c) 2026 Issa Sanogo ([`LICENSE`](LICENSE)).
 Copyright notices appearing in source files remain those of their respective
 authors and contributors. Preserve them when you modify or redistribute the
 software, as required by the MIT License.
@@ -125,8 +125,8 @@ software, as required by the MIT License.
 
 PostgreSQL, MySQL, MariaDB, Microsoft SQL Server and Excel, Oracle, Airtable,
 Google Sheets, and the other product and company names in this repository
-belong to their owners. They are used only to say what AnyGridDB connects to,
-imports from, or works with. AnyGridDB is not affiliated with, endorsed by, or
+belong to their owners. They are used only to say what TableurDB connects to,
+imports from, or works with. TableurDB is not affiliated with, endorsed by, or
 sponsored by any of them. The mark shown beside each engine in the app
-(`apps/web/components/admin/engine-mark.tsx`) is AnyGridDB's own drawing, not
+(`apps/web/components/admin/engine-mark.tsx`) is TableurDB's own drawing, not
 the owner's logo.

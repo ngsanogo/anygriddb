@@ -5,7 +5,7 @@
  * most 24 px with a rounded data end, 2 px lines, a 2 px surface gap
  * between stacked segments); every value is also in a table view.
  */
-import { TableScroll } from "@anygriddb/ui";
+import { TableScroll } from "@tableurdb/ui";
 import { BarChart, LineChart } from "echarts/charts";
 import {
   AriaComponent,
@@ -126,12 +126,12 @@ function tokens() {
   const page = getComputedStyle(document.body);
   const inked = contrastTheme.matches() ? page.color : null;
   return {
-    surface: inked ? page.backgroundColor : read("--ag-card"),
-    text: inked ?? read("--ag-foreground"),
-    muted: inked ?? read("--ag-muted-foreground"),
+    surface: inked ? page.backgroundColor : read("--tdb-card"),
+    text: inked ?? read("--tdb-foreground"),
+    muted: inked ?? read("--tdb-muted-foreground"),
     // Drawn behind the values: in full ink its lines struck them through.
     grid:
-      inked?.replace(/^rgb\((.*)\)$/, "rgba($1, 0.35)") ?? read("--ag-border"),
+      inked?.replace(/^rgb\((.*)\)$/, "rgba($1, 0.35)") ?? read("--tdb-border"),
     series: SERIES_COLOURS.map((colour) => read(colour.slice(4, -1))),
     // By its name: the library measures each text on a canvas, which does
     // not know "inherit" and would measure another font than the one drawn.

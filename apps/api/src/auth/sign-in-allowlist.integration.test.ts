@@ -5,7 +5,7 @@
  * steps, and an empty one lets every address in again.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Env } from "../env.js";
 import { readSettings } from "../settings.js";

@@ -249,6 +249,8 @@ describe("loadVerdict", () => {
     },
     serverErrors: 0,
     memoryPeakBytes: 400 * 1024 * 1024,
+    memoryKills: 0,
+    restarts: 0,
     ...overrides,
   });
 
@@ -294,6 +296,30 @@ describe("loadVerdict", () => {
       loadVerdict(report({ serverErrors: 1 }), thresholds).pass,
       false,
     );
+  });
+
+  it("says what the memory was held to, and fails a process killed for it", () => {
+    const mib = 1024 * 1024;
+    const held = loadVerdict(
+      report({ memoryLimitBytes: 640 * mib }),
+      thresholds,
+    );
+    assert.equal(held.pass, true);
+    assert.equal(held.measured.memoryLimitMiB, 640);
+    assert.equal(
+      loadVerdict(report(), thresholds).measured.memoryLimitMiB,
+      "none",
+    );
+    for (const unread of [1, null, undefined]) {
+      assert.equal(
+        loadVerdict(report({ memoryKills: unread }), thresholds).pass,
+        false,
+      );
+      assert.equal(
+        loadVerdict(report({ restarts: unread }), thresholds).pass,
+        false,
+      );
+    }
   });
 
   it("fails a slow p95, many errors, a memory peak and a pace not kept", () => {

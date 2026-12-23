@@ -10,7 +10,7 @@
  * their owner. A code stored as a bare SHA-256 matches nothing.
  */
 import { readdir } from "node:fs/promises";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { resealTlsKey, sealedBy } from "../tls/authority.js";
 import { encryptSecret, openSecret } from "./crypto.js";
@@ -124,7 +124,7 @@ export type KeyRotation = {
   /**
    * Batches of the change trail already sent to the collectors (ADR 0120):
    * each was signed with the key of its day, which no rotation changes, and
-   * `anygriddb trail verify` needs that key to check it.
+   * `tableurdb trail verify` needs that key to check it.
    */
   trailBatches: number;
 };

@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   declarationSchema,
@@ -76,7 +76,7 @@ describe("a check under its way in's declaration", () => {
     const counted = async () =>
       (
         await registry
-          .getSingleMetric("anygriddb_undeclared_permission_total")
+          .getSingleMetric("tableurdb_undeclared_permission_total")
           ?.get()
       )?.values[0]?.value ?? 0;
     const before = await counted();

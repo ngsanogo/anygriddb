@@ -1,4 +1,4 @@
-# Using AnyGridDB
+# Using TableurDB
 
 For someone who already has an account. To install an instance, follow
 [`operations.md`](operations.md). To connect a database you already run,
@@ -33,7 +33,7 @@ Each table has a circuit: the states a row goes through, who may take
 each step, which fields that step needs filled, whether someone else must
 take it, and whether it asks for a signature.
 
-AnyGridDB refuses a change to a sealed row. The signature stays on the
+TableurDB refuses a change to a sealed row. The signature stays on the
 row, with who signed it, when, and the meaning they gave.
 
 ![A signed row: its state, who signed it, when, and what the signature means, above its fields and its history.](images/signed-row.png)
@@ -114,7 +114,7 @@ still add up. CSV and JSON carry the stored value, a duration in seconds.
 
 ## A database you already run
 
-AnyGridDB can show the tables of a PostgreSQL, MySQL, MariaDB, SQL Server,
+TableurDB can show the tables of a PostgreSQL, MySQL, MariaDB, SQL Server,
 or Oracle database, and read and write their rows where they live. It
 does not change the definition of a table it finds there.
 

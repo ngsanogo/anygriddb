@@ -1,4 +1,4 @@
-import type { Locale } from "@anygriddb/core";
+import type { Locale } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, use, type ReactNode } from "react";

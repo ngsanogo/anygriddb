@@ -10,7 +10,7 @@ import {
   ceilingOf,
   isFieldType,
   isWritableType,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { confinedArgs } from "./confined-process.js";
 import { folderPrefix } from "./files/local-folder.js";
 import {

@@ -55,7 +55,7 @@ export const columnLabelSchema = z
   .regex(/^[^\p{Cc}{}]+$/u);
 
 export function isReservedColumnName(name: string): boolean {
-  return RESERVED_COLUMN_NAMES.has(name) || name.startsWith("ag_");
+  return RESERVED_COLUMN_NAMES.has(name) || name.startsWith("tableurdb_");
 }
 
 /** Letters that stand for two, or carry a stroke, which no form takes apart. */

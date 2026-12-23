@@ -4,7 +4,7 @@
  */
 import { giveInstanceRole } from "./instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Env } from "../env.js";
 import { writeSettings } from "../settings.js";

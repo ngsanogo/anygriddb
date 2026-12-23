@@ -7,7 +7,7 @@
  * operate the instance.
  */
 import { randomUUID } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -92,7 +92,7 @@ const SERVED: TlsInfo = {
   authority: {
     fingerprint: "11:22:33:44",
     expires: "2036-03-01T00:00:00.000Z",
-    names: ["AnyGridDB local authority"],
+    names: ["TableurDB local authority"],
   },
   passkeysEligible: true,
 };
@@ -131,7 +131,7 @@ const operated = () =>
     ...bench.env,
     DATABASE_URL: `postgres://grid:${SECRETS.database}@db.example.org:5432/grid`,
     STORAGE_DRIVER: "s3",
-    STORAGE_PATH: "/var/lib/anygriddb/files",
+    STORAGE_PATH: "/var/lib/tableurdb/files",
     S3_ENDPOINT: `https://reader:${SECRETS.s3Endpoint}@objects.example.org:9000/files`,
     S3_REGION: "region-1",
     S3_ACCESS_KEY: "access-key-example",
@@ -156,7 +156,7 @@ const onDisk = () =>
   ({
     ...bench.env,
     STORAGE_DRIVER: "disk",
-    STORAGE_PATH: "/var/lib/anygriddb/files",
+    STORAGE_PATH: "/var/lib/tableurdb/files",
     TRUSTED_PROXIES: [],
     PROXY_ALLOW_PLAINTEXT: false,
   }) as unknown as Env;
@@ -919,7 +919,7 @@ describe("what the operator fixed, and the certificate", () => {
       await callIn(admin, { env: onDisk() }).admin.operatorSettings(),
     ).toEqual({
       publicUrl: "https://grid.example.org",
-      storage: { driver: "disk", path: "/var/lib/anygriddb/files" },
+      storage: { driver: "disk", path: "/var/lib/tableurdb/files" },
       trustedProxies: [],
       proxyPlaintext: false,
       attachmentMaxBytes: null,

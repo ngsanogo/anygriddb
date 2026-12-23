@@ -5,8 +5,8 @@
  * change fields reads and puts back the earlier versions of fields and
  * tables, and of nothing else.
  */
-import type { Permission, RevertKind } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { Permission, RevertKind } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";
 import { adminBench } from "./admin-bench.test-helpers.js";

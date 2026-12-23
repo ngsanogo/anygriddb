@@ -6,8 +6,8 @@
  * row's update, its list of links or what changes in it.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import type { LinkSelection } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { LinkSelection } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadBindings } from "../auth/access.js";

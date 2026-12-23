@@ -236,7 +236,7 @@ describe("what a tool's secrets take", () => {
       );
     expect(takes("webhook", { secret, headers: headers(20) })).toBe(true);
     expect(takes("webhook", { secret, headers: headers(21) })).toBe(false);
-    for (const name of ["X-AnyGrid-Signature", "Host", "content-length"]) {
+    for (const name of ["Webhook-Signature", "Host", "content-length"]) {
       expect(
         takes("webhook", { secret, headers: { "X-Team": "a", [name]: "b" } }),
         name,

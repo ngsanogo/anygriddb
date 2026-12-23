@@ -1,5 +1,5 @@
-import { NAME_CHARS } from "@anygriddb/core";
-import { Button, Loading } from "@anygriddb/ui";
+import { NAME_CHARS } from "@tableurdb/core";
+import { Button, Loading } from "@tableurdb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
@@ -68,8 +68,9 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
   );
 
   if (!workspace) {
-    if (query.isError) return <LoadFailed error={query.error} />;
-    return (
+    return query.isError ? (
+      <LoadFailed error={query.error} />
+    ) : (
       <Loading className="p-8">
         <span className="sr-only">{t`Loading`}</span>
       </Loading>

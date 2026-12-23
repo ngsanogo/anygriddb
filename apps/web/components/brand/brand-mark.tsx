@@ -1,7 +1,7 @@
-import { cn } from "@anygriddb/ui";
+import { cn } from "@tableurdb/ui";
 
 /**
- * AnyGridDB's mark: a rounded square of the primary colour with a grid of
+ * TableurDB's mark: a rounded square of the primary colour with a grid of
  * four cells (`docs/brand.md`). The cells take the colour written on the
  * primary, so the mark keeps its contrast in both themes.
  */

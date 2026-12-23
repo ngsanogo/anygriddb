@@ -113,7 +113,7 @@ describe("cellFormatter", () => {
       [{ ...high, filter: onTension("is_empty"), fields: "row" }],
       context,
     );
-    const hiding = { note: "suivi", ag_hidden: { tension: "hidden" } };
+    const hiding = { note: "suivi", tableurdb_hidden: { tension: "hidden" } };
     expect(formatOf(hiding, "tension")).toBeUndefined();
     expect(formatOf(hiding, "note")).toEqual({ fill: "red", bold: true });
   });

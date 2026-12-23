@@ -7,19 +7,19 @@ const key = Buffer.alloc(32, 7).toString("base64");
 describe("operatorFixedFromEnv", () => {
   it("exposes public URL, disk path, and trusted proxies without secrets", () => {
     const env = readEnv({
-      DATABASE_URL: "postgresql://anygriddb:secret@127.0.0.1:5432/anygriddb",
+      DATABASE_URL: "postgresql://tableurdb:secret@127.0.0.1:5432/tableurdb",
       AUTH_ENCRYPTION_KEY: key,
       PUBLIC_URL: "https://grid.example.org",
       STORAGE_DRIVER: "disk",
-      STORAGE_PATH: "/var/lib/anygriddb/files",
-      ANYGRIDDB_TRUSTED_PROXIES: "192.0.2.0/24, 198.51.100.10",
+      STORAGE_PATH: "/var/lib/tableurdb/files",
+      TABLEURDB_TRUSTED_PROXIES: "192.0.2.0/24, 198.51.100.10",
       SMTP_PASSWORD: "never-show",
       S3_SECRET_KEY: "also-never",
     });
     const fixed = operatorFixedFromEnv(env);
     expect(fixed).toEqual({
       publicUrl: "https://grid.example.org",
-      storage: { driver: "disk", path: "/var/lib/anygriddb/files" },
+      storage: { driver: "disk", path: "/var/lib/tableurdb/files" },
       trustedProxies: ["192.0.2.0/24", "198.51.100.10"],
       proxyPlaintext: false,
       attachmentMaxBytes: null,
@@ -33,7 +33,7 @@ describe("operatorFixedFromEnv", () => {
 
   it("names the S3 bucket and host without keys or a KMS id", () => {
     const env = readEnv({
-      DATABASE_URL: "postgresql://anygriddb:secret@127.0.0.1:5432/anygriddb",
+      DATABASE_URL: "postgresql://tableurdb:secret@127.0.0.1:5432/tableurdb",
       AUTH_ENCRYPTION_KEY: key,
       PUBLIC_URL: "https://grid.example.org",
       STORAGE_DRIVER: "s3",
@@ -41,7 +41,7 @@ describe("operatorFixedFromEnv", () => {
       S3_REGION: "eu-west-1",
       S3_ACCESS_KEY: "access-never-shown",
       S3_SECRET_KEY: "secret-never-shown",
-      S3_BUCKET: "anygriddb-files",
+      S3_BUCKET: "tableurdb-files",
       S3_SERVER_SIDE_ENCRYPTION: "aws:kms",
       S3_KMS_KEY_ID: "kms-key-never-shown",
     });
@@ -49,7 +49,7 @@ describe("operatorFixedFromEnv", () => {
     expect(fixed.attachmentMaxBytes).toBeNull();
     expect(fixed.storage).toEqual({
       driver: "s3",
-      bucket: "anygriddb-files",
+      bucket: "tableurdb-files",
       endpointHost: "s3.example.org:9000",
       region: "eu-west-1",
       encryption: "aws:kms",
@@ -62,7 +62,7 @@ describe("operatorFixedFromEnv", () => {
 
   it("gives the largest attachment only when the environment sets it", () => {
     const env = readEnv({
-      DATABASE_URL: "postgresql://anygriddb:secret@127.0.0.1:5432/anygriddb",
+      DATABASE_URL: "postgresql://tableurdb:secret@127.0.0.1:5432/tableurdb",
       AUTH_ENCRYPTION_KEY: key,
       PUBLIC_URL: "https://grid.example.org",
       ATTACHMENT_MAX_BYTES: "5242880",

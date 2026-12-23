@@ -1,5 +1,5 @@
 /**
- * X.509 certificates for AnyGridDB's own authority (ADR 0029): an
+ * X.509 certificates for TableurDB's own authority (ADR 0029): an
  * authority for the instance, and the server certificate it signs. Keys
  * are ECDSA P-256 and signatures SHA-256, from `node:crypto`; this module
  * only writes the DER structures of RFC 5280 around them, and Node's own
@@ -7,7 +7,7 @@
  *
  * The authority is name-constrained: it can only vouch for the names and
  * addresses it was made for, so a workstation that trusts it trusts it for
- * AnyGridDB alone, never for another site.
+ * TableurDB alone, never for another site.
  */
 import {
   createHash,
@@ -19,7 +19,7 @@ import {
   type KeyObject,
 } from "node:crypto";
 import { isIP } from "node:net";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 
 /**
  * Refuses a pasted certificate, or one of a chain, that cannot be read: cut
@@ -128,7 +128,7 @@ const OID = {
 
 function name(commonName: string): Buffer {
   return sequence(
-    set(sequence(oid(OID.organization), utf8("AnyGridDB"))),
+    set(sequence(oid(OID.organization), utf8("TableurDB"))),
     set(sequence(oid(OID.commonName), utf8(commonName))),
   );
 }

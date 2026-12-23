@@ -1,7 +1,7 @@
 /**
  * Every service that stays up says whether it is well. Some versions of
  * Compose fail `up --wait` on one that has no check, however well it runs:
- * an upgrade by scripts/upgrade-postgres.sh then ends as if it had failed.
+ * an install by scripts/install.sh then ends as if it had failed.
  * And none leaves a copy of its memory on the host when it crashes.
  */
 import assert from "node:assert/strict";

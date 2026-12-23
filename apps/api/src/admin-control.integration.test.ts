@@ -6,7 +6,7 @@
  */
 import { isAdminOf } from "./auth/instance-roles.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "./auth/key-ring.js";

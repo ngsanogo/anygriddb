@@ -83,8 +83,8 @@ export function stateByKey(
 }
 
 /**
- * Whether a state lets AnyGridDB delete a row in it, or change these of its
- * fields. A table of AnyGridDB's own has its database's trigger say so; a
+ * Whether a state lets TableurDB delete a row in it, or change these of its
+ * fields. A table of TableurDB's own has its database's trigger say so; a
  * client's table, which has none, is held to this (ADR 0137).
  */
 export function stateAllows(

@@ -9,8 +9,8 @@ import {
   buildInsert,
   type CircuitDefinition,
   definitionOf,
-} from "@anygriddb/core";
-import { grantRuntimeRole, type Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { grantRuntimeRole, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -49,7 +49,7 @@ describe("the role the application signs in as", () => {
   };
   const held = async () => {
     const { rows } = await ownerPool.query<{ amount: string; status: string }>(
-      `select amount::text as amount, ag_status as status from "${table}" where id = $1`,
+      `select amount::text as amount, tableurdb_status as status from "${table}" where id = $1`,
       [rowId],
     );
     return rows[0];
@@ -82,7 +82,7 @@ describe("the role the application signs in as", () => {
       const status = { submit: "submitted", lock: "locked", sign: "signed" };
       await withAudit(db, { userId, tableId, action }, (tx) =>
         tx.executeQuery({
-          sql: `update "${table}" set ag_status = $1 where id = $2`,
+          sql: `update "${table}" set tableurdb_status = $1 where id = $2`,
           parameters: [status[action], rowId],
           query: { kind: "RawNode" } as never,
           queryId: { queryId: randomUUID() },
@@ -146,19 +146,19 @@ describe("the role the application signs in as", () => {
   it("does not get past the trail with the flags that open it", async () => {
     await expect(
       inTransaction(
-        "select set_config('anygrid.purge_audit', 'on', true)",
+        "select set_config('tableurdb.purge_audit', 'on', true)",
         "delete from audit_events",
       ),
     ).rejects.toThrow(/permission denied/);
     await expect(
       inTransaction(
-        "select set_config('anygrid.anonymize', 'on', true)",
+        "select set_config('tableurdb.anonymize', 'on', true)",
         "update audit_events set user_id = user_id",
       ),
     ).rejects.toThrow(/permission denied/);
     await expect(
       inTransaction(
-        "select set_config('anygrid.migrate', 'on', true)",
+        "select set_config('tableurdb.migrate', 'on', true)",
         "insert into workspaces (name) values ('Hidden')",
       ),
     ).rejects.toThrow(/Audit context required/);
@@ -168,9 +168,9 @@ describe("the role the application signs in as", () => {
   // 0124): rules the role could rewrite would let it unseal a signed row.
   describe("its table's status circuit", () => {
     const context = (action = "") =>
-      `select set_config('anygrid.user_id', '${userId}', true),
-              set_config('anygrid.table_id', '${tableId}', true),
-              set_config('anygrid.action', '${action}', true)`;
+      `select set_config('tableurdb.user_id', '${userId}', true),
+              set_config('tableurdb.table_id', '${tableId}', true),
+              set_config('tableurdb.action', '${action}', true)`;
     /**
      * Saves a template's circuit on the table, as its editor does, changed
      * first if asked: the one way the role has to change a circuit.
@@ -187,7 +187,7 @@ describe("the role the application signs in as", () => {
       const circuit = definitionOf(shipped);
       change(circuit);
       return withAudit(db, { userId, tableId }, (tx) =>
-        sql`select ag_save_status_circuit(
+        sql`select tableurdb_save_status_circuit(
               ${tableId}::uuid,
               ${JSON.stringify(circuit)}::jsonb,
               ${JSON.stringify(remap)}::jsonb
@@ -243,7 +243,7 @@ describe("the role the application signs in as", () => {
       await expect(
         inTransaction(
           context("remap"),
-          `update "${table}" set ag_status = 'draft' where id = '${rowId}'`,
+          `update "${table}" set tableurdb_status = 'draft' where id = '${rowId}'`,
         ),
       ).rejects.toThrow(/Invalid status|Row locked/);
       expect(await held()).toEqual({ amount: "10", status: "signed" });
@@ -302,8 +302,8 @@ describe("the role the application signs in as", () => {
       try {
         await client.query("begin");
         await client.query(
-          `select set_config('anygrid.user_id', $1, true),
-                  set_config('anygrid.table_id', $2, true)`,
+          `select set_config('tableurdb.user_id', $1, true),
+                  set_config('tableurdb.table_id', $2, true)`,
           [userId, tableId],
         );
         return await run(client);
@@ -361,8 +361,8 @@ describe("the role the application signs in as", () => {
                         where r.rolname = current_user) as relowner`,
           );
           await client.query(
-            `select set_config('anygrid.migrate', 'on', true),
-                    set_config('anygrid.user_id', '', true)`,
+            `select set_config('tableurdb.migrate', 'on', true),
+                    set_config('tableurdb.user_id', '', true)`,
           );
           await client.query(
             "insert into public.workspaces (name) values ('Hidden')",
@@ -434,9 +434,9 @@ describe("the role the application signs in as", () => {
     const loose = `t_${randomBytes(16).toString("hex")}`;
     const looseId = randomUUID();
     const contextOf = (named: string, action = "") =>
-      `select set_config('anygrid.user_id', '${userId}', true),
-              set_config('anygrid.table_id', '${named}', true),
-              set_config('anygrid.action', '${action}', true)`;
+      `select set_config('tableurdb.user_id', '${userId}', true),
+              set_config('tableurdb.table_id', '${named}', true),
+              set_config('tableurdb.action', '${action}', true)`;
 
     beforeAll(async () => {
       // A table of the role's own making, whose signed state is writable:
@@ -476,7 +476,7 @@ describe("the role the application signs in as", () => {
             physicalName: loose,
           })
           .execute();
-        await sql`select ag_save_status_circuit(
+        await sql`select tableurdb_save_status_circuit(
           ${looseId}::uuid, ${JSON.stringify(circuit)}::jsonb, '{}'::jsonb
         )`.execute(tx);
       });
@@ -579,31 +579,31 @@ describe("the role the application signs in as", () => {
       (
         await ownerPool.query<{ owner: string }>(
           `select tableowner as owner from pg_tables
-            where schemaname = 'ag_sync' and tablename = $1`,
+            where schemaname = 'tableurdb_sync' and tablename = $1`,
           [name],
         )
       ).rows[0]?.owner;
     const made = `c_${randomBytes(8).toString("hex")}`;
-    await pool.query(`create table ag_sync."${made}" (id int)`);
+    await pool.query(`create table tableurdb_sync."${made}" (id int)`);
     expect(await ownerOf(made)).toBe(RUNTIME_ROLE);
-    await pool.query(`drop table ag_sync."${made}"`);
+    await pool.query(`drop table tableurdb_sync."${made}"`);
     expect(await ownerOf(made)).toBeUndefined();
 
     // A copy made while the application signed in as the owner comes to it.
     const earlier = `c_${randomBytes(8).toString("hex")}`;
-    await ownerPool.query(`create table ag_sync."${earlier}" (id int)`);
+    await ownerPool.query(`create table tableurdb_sync."${earlier}" (id int)`);
     expect(await ownerOf(earlier)).not.toBe(RUNTIME_ROLE);
     await grantRuntimeRole(ownerPool, RUNTIME_ROLE);
     expect(await ownerOf(earlier)).toBe(RUNTIME_ROLE);
-    await pool.query(`drop table ag_sync."${earlier}"`);
+    await pool.query(`drop table tableurdb_sync."${earlier}"`);
     expect(await ownerOf(earlier)).toBeUndefined();
   });
 
   it("cannot change a signed row by writing to it", async () => {
     await expect(
       inTransaction(
-        `select set_config('anygrid.user_id', '${userId}', true)`,
-        `select set_config('anygrid.table_id', '${tableId}', true)`,
+        `select set_config('tableurdb.user_id', '${userId}', true)`,
+        `select set_config('tableurdb.table_id', '${tableId}', true)`,
         `update "${table}" set amount = 31337 where id = '${rowId}'`,
       ),
     ).rejects.toThrow(/Row locked/);
@@ -615,12 +615,12 @@ describe("the role the application signs in as", () => {
       "move the trail's order",
       "select setval('audit_events_write_order_seq', 1)",
     ],
-    ["move a table's places", "select setval('ag_row_position', 1)"],
+    ["move a table's places", "select setval('tableurdb_row_position', 1)"],
     ["forge the migrations' record", "delete from schema_migrations"],
     ["make a table of its own", "create table planted (id int)"],
     [
       "replace a function",
-      "create or replace function ag_stamp() returns trigger language plpgsql as $$ begin return new; end $$",
+      "create or replace function tableurdb_stamp() returns trigger language plpgsql as $$ begin return new; end $$",
     ],
   ])("cannot %s", async (_what, statement) => {
     await expect(pool.query(statement)).rejects.toThrow(
@@ -649,8 +649,8 @@ describe("the role the application signs in as", () => {
     it("cannot empty a signed value by converting its field", async () => {
       await expect(
         inTransaction(
-          `select ag_conversion_add_column('${table}', 'amount', 'number')`,
-          `select ag_conversion_switch('${table}', 'amount')`,
+          `select tableurdb_conversion_add_column('${table}', 'amount', 'number')`,
+          `select tableurdb_conversion_switch('${table}', 'amount')`,
         ),
       ).rejects.toThrow(/Row locked/);
       expect(await held()).toEqual({ amount: "10", status: "signed" });
@@ -658,7 +658,7 @@ describe("the role the application signs in as", () => {
 
     it("cannot drop a field a signed row holds a value in", async () => {
       await expect(
-        inTransaction(`select ag_drop_column('${table}', 'amount')`),
+        inTransaction(`select tableurdb_drop_column('${table}', 'amount')`),
       ).rejects.toThrow(/Row locked/);
       expect(await held()).toEqual({ amount: "10", status: "signed" });
     });
@@ -675,10 +675,10 @@ describe("the role the application signs in as", () => {
           return rows.length;
         };
         await client.query(
-          `select ag_add_column('${table}', 'later', 'text', null)`,
+          `select tableurdb_add_column('${table}', 'later', 'text', null)`,
         );
         expect(await later()).toBe(1);
-        await client.query(`select ag_drop_column('${table}', 'later')`);
+        await client.query(`select tableurdb_drop_column('${table}', 'later')`);
         expect(await later()).toBe(0);
       });
     });
@@ -695,22 +695,22 @@ describe("the role the application signs in as", () => {
           return rows.map((row) => row.name);
         };
         await client.query(
-          `select ag_create_sort_index('${table}', 'amount', 'desc')`,
+          `select tableurdb_create_sort_index('${table}', 'amount', 'desc')`,
         );
         const built = await sortIndexes();
         // A link's table holds no field of rows, whatever columns it has.
         const junction = `j_${randomBytes(16).toString("hex")}`;
         await client.query(
-          `select ag_create_table('${junction}', '[{"name":"amount","fieldType":"number"}]')`,
+          `select tableurdb_create_table('${junction}', '[{"name":"amount","fieldType":"number"}]')`,
         );
         expect(built).toHaveLength(1);
         for (const call of [
-          `ag_create_sort_index('${table}', 'ag_status', 'asc')`,
-          `ag_create_sort_index('${table}', 'id', 'asc')`,
-          `ag_create_sort_index('${table}', 'amount', 'asc; drop table users')`,
-          `ag_create_sort_index('audit_events', 'action', 'asc')`,
-          `ag_create_sort_index('${junction}', 'amount', 'asc')`,
-          `ag_sort_index_target('${table}', 'gone', 'asc')`,
+          `tableurdb_create_sort_index('${table}', 'tableurdb_status', 'asc')`,
+          `tableurdb_create_sort_index('${table}', 'id', 'asc')`,
+          `tableurdb_create_sort_index('${table}', 'amount', 'asc; drop table users')`,
+          `tableurdb_create_sort_index('audit_events', 'action', 'asc')`,
+          `tableurdb_create_sort_index('${junction}', 'amount', 'asc')`,
+          `tableurdb_sort_index_target('${table}', 'gone', 'asc')`,
         ]) {
           await client.query("savepoint attempt");
           await expect(client.query(`select ${call}`)).rejects.toThrow(
@@ -725,7 +725,7 @@ describe("the role the application signs in as", () => {
     it("drops a sort index of a table of rows, and no other index", async () => {
       await within(async (client) => {
         await client.query(
-          `select ag_create_sort_index('${table}', 'amount', 'asc')`,
+          `select tableurdb_create_sort_index('${table}', 'amount', 'asc')`,
         );
         const { rows } = await client.query<{ name: string; kind: string }>(
           `select c.relname as name,
@@ -741,10 +741,10 @@ describe("the role the application signs in as", () => {
         // Another table's sort index, named as if it were this table's.
         const other = `t_${randomBytes(16).toString("hex")}`;
         await client.query(
-          `select ag_create_table('${other}', '[{"name":"amount","fieldType":"number"}]')`,
+          `select tableurdb_create_table('${other}', '[{"name":"amount","fieldType":"number"}]')`,
         );
         await client.query(
-          `select ag_create_sort_index('${other}', 'amount', 'asc')`,
+          `select tableurdb_create_sort_index('${other}', 'amount', 'asc')`,
         );
         const elsewhere = await client.query<{ name: string }>(
           `select c.relname as name from pg_index x
@@ -755,11 +755,11 @@ describe("the role the application signs in as", () => {
         expect(elsewhere.rows).toHaveLength(1);
         for (const call of [
           ...others.map(
-            (row) => `ag_drop_sort_index('${table}', '${row.name}')`,
+            (row) => `tableurdb_drop_sort_index('${table}', '${row.name}')`,
           ),
-          `ag_drop_sort_index('${table}', '${elsewhere.rows[0]?.name ?? ""}')`,
-          `ag_drop_sort_index('audit_events', '${sort}')`,
-          `ag_drop_sort_index('${table}', 'sa_0000000000000000_00000000')`,
+          `tableurdb_drop_sort_index('${table}', '${elsewhere.rows[0]?.name ?? ""}')`,
+          `tableurdb_drop_sort_index('audit_events', '${sort}')`,
+          `tableurdb_drop_sort_index('${table}', 'sa_0000000000000000_00000000')`,
         ]) {
           await client.query("savepoint attempt");
           await expect(client.query(`select ${call}`)).rejects.toThrow(
@@ -767,7 +767,9 @@ describe("the role the application signs in as", () => {
           );
           await client.query("rollback to savepoint attempt");
         }
-        await client.query(`select ag_drop_sort_index('${table}', '${sort}')`);
+        await client.query(
+          `select tableurdb_drop_sort_index('${table}', '${sort}')`,
+        );
         const { rows: left } = await client.query<{ name: string }>(
           `select c.relname as name from pg_index x
              join pg_class c on c.oid = x.indexrelid
@@ -782,7 +784,7 @@ describe("the role the application signs in as", () => {
 
     it("leaves an event when a table holding a signed row is dropped", async () => {
       await within(async (client) => {
-        await client.query(`select ag_drop_table('${table}')`);
+        await client.query(`select tableurdb_drop_table('${table}')`);
         const { rows } = await client.query<{ rows: string }>(
           `select new_value #>> '{dropped,lockedOrSignedRows}' as rows
              from audit_events
@@ -798,7 +800,7 @@ describe("the role the application signs in as", () => {
       await within(async (client) => {
         await oldEvent(client);
         const { rows } = await client.query<{ gone: number }>(
-          "select ag_purge_audit_events(365, now(), 10) as gone",
+          "select tableurdb_purge_audit_events(365, now(), 10) as gone",
         );
         expect(rows[0]?.gone).toBe(0);
       });
@@ -814,7 +816,7 @@ describe("the role the application signs in as", () => {
         );
         await oldEvent(client);
         const { rows } = await client.query<{ gone: number }>(
-          "select ag_purge_audit_events(365, now(), 10) as gone",
+          "select tableurdb_purge_audit_events(365, now(), 10) as gone",
         );
         expect(rows[0]?.gone).toBeGreaterThan(0);
         const said = await client.query<{ events: number }>(
@@ -830,7 +832,9 @@ describe("the role the application signs in as", () => {
         /permission denied/,
       );
       await expect(
-        inTransaction("select gone from ag_purge_auth_events(30, now())"),
+        inTransaction(
+          "select gone from tableurdb_purge_auth_events(30, now())",
+        ),
       ).rejects.toThrow(/Invalid purge/);
       await within(async (client) => {
         await client.query(
@@ -840,11 +844,11 @@ describe("the role the application signs in as", () => {
         // Asked to take more than the instance keeps (a year, when
         // nobody chose), or past what a trail may be kept: nothing goes.
         const short = await client.query<{ gone: number }>(
-          "select gone from ag_purge_auth_events(200, now())",
+          "select gone from tableurdb_purge_auth_events(200, now())",
         );
         expect(short.rows).toEqual([{ gone: 0 }]);
         const { rows } = await client.query<{ gone: number }>(
-          "select gone from ag_purge_auth_events(365, now())",
+          "select gone from tableurdb_purge_auth_events(365, now())",
         );
         expect(rows[0]?.gone).toBeGreaterThan(0);
         const said = await client.query<{ detail: string }>(
@@ -854,7 +858,7 @@ describe("the role the application signs in as", () => {
       });
     });
 
-    it.each(["ag_rights_changed", "ag_view_rule_changed"])(
+    it.each(["tableurdb_rights_changed", "tableurdb_view_rule_changed"])(
       "cannot call %s, the trigger that tells sockets of a change of rights",
       async (name) => {
         // It runs only as a trigger, so it sends nothing the role could not
@@ -865,7 +869,7 @@ describe("the role the application signs in as", () => {
       },
     );
 
-    it.each(["ag_hold_links", "ag_hold_seals"])(
+    it.each(["tableurdb_hold_links", "tableurdb_hold_seals"])(
       "cannot call %s, which holds what a sealed row shows outside it",
       async (name) => {
         await expect(inTransaction(`select ${name}()`)).rejects.toThrow(
@@ -877,14 +881,14 @@ describe("the role the application signs in as", () => {
     it("cannot take a junction's hold away, or make one of its own", async () => {
       await within(async (client) => {
         const junction = `j_${randomBytes(16).toString("hex")}`;
-        await client.query("select ag_create_junction($1, $2, $2)", [
+        await client.query("select tableurdb_create_junction($1, $2, $2)", [
           junction,
           table,
         ]);
         for (const statement of [
-          `drop trigger ag_hold_links_delete on "${junction}"`,
-          `alter table "${junction}" disable trigger ag_hold_links_delete`,
-          `select ag_hold_junction('"${junction}"'::regclass)`,
+          `drop trigger tableurdb_hold_links_delete on "${junction}"`,
+          `alter table "${junction}" disable trigger tableurdb_hold_links_delete`,
+          `select tableurdb_hold_junction('"${junction}"'::regclass)`,
         ]) {
           await client.query("savepoint attempt");
           await expect(client.query(statement)).rejects.toThrow(
@@ -895,7 +899,7 @@ describe("the role the application signs in as", () => {
         const { rows } = await client.query<{ n: number }>(
           `select count(*)::int as n from pg_trigger
             where tgrelid = $1::regclass and tgenabled = 'O'
-              and tgname like 'ag_hold_links_%'`,
+              and tgname like 'tableurdb_hold_links_%'`,
           [junction],
         );
         expect(rows[0]?.n).toBe(3);
@@ -917,7 +921,7 @@ describe("the role the application signs in as", () => {
             )
           ).rows[0]?.events;
         const before = await count();
-        await client.query("select ag_erase_account($1::uuid)", [
+        await client.query("select tableurdb_erase_account($1::uuid)", [
           made.rows[0]?.id,
         ]);
         expect(await count()).toBe((before ?? 0) + 1);

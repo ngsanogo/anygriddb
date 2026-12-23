@@ -11,8 +11,8 @@ import {
   NOTIFY_FAILURE_LIMIT,
   NOTIFY_PROVIDERS,
   PERSON_EVENT_CATALOG,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { decryptSecret } from "../auth/crypto.js";
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";

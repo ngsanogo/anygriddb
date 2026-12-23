@@ -6,8 +6,8 @@
  * answer; whoever has lines to answer is told, and again before the end.
  */
 import { randomBytes } from "node:crypto";
-import { AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setInstanceAttribution } from "../auth/instance-roles.js";
 import { keyRing } from "../auth/key-ring.js";

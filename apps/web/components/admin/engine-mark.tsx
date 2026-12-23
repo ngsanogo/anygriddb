@@ -1,12 +1,12 @@
 /**
  * A mark for each client engine: colour and a short glyph, so the person
- * picks an engine by sight. The shapes are AnyGridDB's own drawings, not a
+ * picks an engine by sight. The shapes are TableurDB's own drawings, not a
  * brand's artwork or logo: they only say which engine a source runs on, and
  * the names belong to their owners (NOTICE.md, Trademarks). The name sits
  * next to the mark where space allows.
  */
-import type { SourceEngine } from "@anygriddb/core";
-import { cn } from "@anygriddb/ui";
+import type { SourceEngine } from "@tableurdb/core";
+import { cn } from "@tableurdb/ui";
 
 export const ENGINE_MARKS: Record<
   SourceEngine,

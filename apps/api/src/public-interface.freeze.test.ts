@@ -15,7 +15,7 @@
  * six months of deprecation. A new one is an addition, which any version may
  * bring. After a change made on purpose, write the file again and read its
  * diff, where no line may go without that reason:
- *   FREEZE_WRITE=1 pnpm --filter @anygriddb/api exec vitest run src/public-interface.freeze.test.ts
+ *   FREEZE_WRITE=1 pnpm --filter @tableurdb/api exec vitest run src/public-interface.freeze.test.ts
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,7 +32,7 @@ import {
   takesApiWrites,
   WEBHOOK_EVENTS,
   WITHIN_MODES,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { McpServer } from "@modelcontextprotocol/server";
 import Fastify from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -316,9 +316,9 @@ function toolFacts(): string[] {
 /** Each command, and each option it takes. */
 function commandFacts(): string[] {
   return USAGE.split("\n")
-    .filter((line) => line.startsWith("  anygriddb "))
+    .filter((line) => line.startsWith("  tableurdb "))
     .flatMap((line) => {
-      const name = /^ {2}(anygriddb(?: [a-z][a-z-]*)+)/.exec(line)?.[1] ?? line;
+      const name = /^ {2}(tableurdb(?: [a-z][a-z-]*)+)/.exec(line)?.[1] ?? line;
       const options = line.match(/\[?--[a-z-]+(?: <[^>]+>+)?\]?/g) ?? [];
       return [
         `command ${name}`,
@@ -363,16 +363,16 @@ const COMPOSE_FILES = [
 
 /** Told to the build of an image, which no operator runs. */
 const OF_THE_BUILD = new Set([
-  "ANYGRIDDB_VERSION",
-  "ANYGRIDDB_COMMIT",
-  "ANYGRIDDB_CREATED",
+  "TABLEURDB_VERSION",
+  "TABLEURDB_COMMIT",
+  "TABLEURDB_CREATED",
 ]);
 
 const docker = (file: string) =>
   readFileSync(join(ROOT, "docker", file), "utf8");
 
 /** The scripts an operator runs, with what each reads from its caller. */
-const SCRIPTS = ["backup.sh", "restore.sh", "upgrade-postgres.sh"];
+const SCRIPTS = ["backup.sh", "restore.sh"];
 
 function scriptFacts(): string[] {
   return SCRIPTS.flatMap((file) => {

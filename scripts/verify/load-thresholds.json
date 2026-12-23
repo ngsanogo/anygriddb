@@ -1,7 +1,7 @@
 {
-  "measured": "Two runs on a CI runner (ubuntu-latest), 300 s, 16 clients, the API paced at 80 requests a second, 2026-12-04: no error, API p50 7 ms, p95 10 ms then 86 ms (runners vary), the pace kept, memory peak 392 then 386 MiB.",
+  "measured": "Held to 640 MiB, the smallest docs/operations.md names (VERIFY_MEMORY=640m), 16 clients, the API paced at 80 requests a second, five runs of 45 s to ten minutes, 2026-12-22: no error, API p95 10 to 11 ms, the pace kept, memory peak 293 to 336 MiB; the same work was done in 290 MiB. The p95 allows for a CI runner, where it went from 10 to 86 ms.",
   "maxErrorRate": 0.001,
   "maxP95Ms": 250,
   "minPace": 0.95,
-  "maxMemoryMiB": 640
+  "maxMemoryMiB": 512
 }

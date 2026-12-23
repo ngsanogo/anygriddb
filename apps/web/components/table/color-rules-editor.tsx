@@ -1,9 +1,16 @@
 import {
   OPTION_COLORS,
+  sameDocument,
   type FilterGroup,
   type OptionColor,
-} from "@anygriddb/core";
-import { Button, Dialog, DialogContent, DialogFooter } from "@anygriddb/ui";
+} from "@tableurdb/core";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDraft,
+  DialogFooter,
+} from "@tableurdb/ui";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useLingui } from "@lingui/react/macro";
@@ -22,6 +29,7 @@ export function ColorRulesEditor(props: {
   onSave: (rules: ColorRule[]) => void;
 }) {
   const { t } = useLingui();
+  const [opened, setOpened] = useState(props.rules);
   const [draft, setDraft] = useState<ColorRule[]>(() => [...props.rules]);
   // The dialog is opened from a menu, which tells it by `open` alone: each
   // opening starts from the rules as they are now, never from the draft a
@@ -30,13 +38,17 @@ export function ColorRulesEditor(props: {
   const [shown, setShown] = useState(props.open);
   if (shown !== props.open) {
     setShown(props.open);
-    if (props.open) setDraft([...props.rules]);
+    if (props.open) {
+      setOpened(props.rules);
+      setDraft([...props.rules]);
+    }
   }
   const first = props.columns[0];
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent title={t`Colour rules`} wide>
+        <DialogDraft changed={!sameDocument(draft, opened)} />
         <p className="mb-3 text-sm text-muted-foreground">
           {t`The first matching rule colours the row.`}
         </p>

@@ -11,8 +11,8 @@ import type {
   AutomationAction,
   AutomationTrigger,
   FilterGroup,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { TaskList } from "graphile-worker";
 import { runJobs } from "./queue/run-once.test-helpers.js";
 import pg from "pg";
@@ -114,7 +114,7 @@ describe("automations run by the queue", () => {
       DATABASE_URL: created.url,
       AUTH_ENCRYPTION_KEY: key.toString("base64"),
     });
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     const groups = taskGroups({
       db,
       bus,
@@ -641,7 +641,7 @@ describe("automations run by the queue", () => {
       },
     ]);
     const token = saved.webhookToken ?? "";
-    expect(token).toMatch(/^aghook_[A-Za-z0-9_-]{43}$/);
+    expect(token).toMatch(/^tdbhook_[A-Za-z0-9_-]{43}$/);
     // The token is not kept: only its hash.
     const stored = await db
       .selectFrom("delegatedAccesses")
@@ -653,7 +653,7 @@ describe("automations run by the queue", () => {
     expect(stored.secretHash).toMatch(/^[0-9a-f]{64}$/);
     expect(stored.secretHash).not.toContain(token);
 
-    expect(await queueWebhookRun(db, `aghook_${"x".repeat(43)}`, {})).toBe(
+    expect(await queueWebhookRun(db, `tdbhook_${"x".repeat(43)}`, {})).toBe(
       false,
     );
     expect(await queueWebhookRun(db, "not-a-token", {})).toBe(false);

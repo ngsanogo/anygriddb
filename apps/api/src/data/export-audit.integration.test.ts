@@ -3,7 +3,7 @@
  * what the trail says of each, and what it leaves alone.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { instanceAudit } from "../admin.js";
 import { auditEventsCsv } from "../admin-control.js";

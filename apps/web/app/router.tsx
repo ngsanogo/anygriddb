@@ -4,8 +4,8 @@
  * shape, is a compile error. Pages read their parameters here and hand
  * them to components as props, so components do not depend on the router.
  */
-import { SIGN_ON_REFUSALS } from "@anygriddb/core";
-import { Loading, Skeleton, SkeletonText } from "@anygriddb/ui";
+import { SIGN_ON_REFUSALS } from "@tableurdb/core";
+import { Loading, Skeleton, SkeletonText } from "@tableurdb/ui";
 import {
   createRootRoute,
   createRoute,
@@ -36,6 +36,7 @@ import {
   parseSearch,
   stringifySearch,
 } from "../lib/address-search";
+import { lostPieces } from "../lib/lost-pieces";
 import { drawing, page } from "../lib/page-code";
 import { useRememberedSearch } from "../lib/remembered-search";
 import { AuthPage } from "../components/auth/auth-page";
@@ -43,7 +44,7 @@ import { InBase } from "../components/shell/in-base";
 import { NotFound } from "../components/shell/not-found";
 import { DrawnTogether } from "../components/shell/drawn-together";
 import { notebookFrame } from "../components/shell/notebook-page";
-import { PageCrashed } from "../components/shell/page-crashed";
+import { RouteFailed } from "../components/shell/route-failed";
 import { reportFailure } from "../lib/report-failure";
 
 const AppShell = page(() =>
@@ -589,7 +590,7 @@ const adminChangesRoute = createRoute({
       [navigate],
     );
     const search = useRememberedSearch(
-      "ag.admin.changes",
+      "tableurdb.admin.changes",
       parseChangesSearch,
       url,
       go,
@@ -619,7 +620,7 @@ const adminSignInsRoute = createRoute({
       [navigate],
     );
     const search = useRememberedSearch(
-      "ag.admin.sign-ins",
+      "tableurdb.admin.sign-ins",
       parseSignInSearch,
       url,
       go,
@@ -649,7 +650,7 @@ const adminLogsRoute = createRoute({
       [navigate],
     );
     const search = useRememberedSearch(
-      "ag.admin.logs",
+      "tableurdb.admin.logs",
       parseLogsSearch,
       url,
       go,
@@ -1059,10 +1060,14 @@ export const router = createRouter({
   // wait stays as long as React keeps one, and no longer.
   defaultPendingMs: 150,
   defaultPendingMinMs: 0,
-  defaultErrorComponent: PageCrashed,
-  // The operator learns of a page that could not be drawn.
+  defaultErrorComponent: RouteFailed,
+  // The operator learns of a page that could not be drawn, and not of one
+  // that waits for the server or for the version it now runs.
   defaultOnCatch: (error) => {
-    reportFailure("render", error);
+    const report = () => reportFailure("render", error);
+    const fate = lostPieces.fateOf(error);
+    if (!fate) report();
+    else void fate.then((known) => known === "leave" && report());
   },
   // Every page reads its data through TanStack Query, which caches it.
   defaultPreload: false,

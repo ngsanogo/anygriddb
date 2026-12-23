@@ -1,6 +1,6 @@
 /**
- * How a column of a client database shows in AnyGridDB (ADR 0006). A type
- * AnyGridDB reads exactly becomes a field of that type; anything else
+ * How a column of a client database shows in TableurDB (ADR 0006). A type
+ * TableurDB reads exactly becomes a field of that type; anything else
  * (geometry, XML, ranges, arrays, binary) shows as read-only text.
  */
 import { ownValue } from "./own-value";
@@ -18,7 +18,7 @@ type SourceColumnType = {
 
 export type MappedField = {
   fieldType: FieldType;
-  /** True when AnyGridDB cannot write the value back as it read it. */
+  /** True when TableurDB cannot write the value back as it read it. */
   readOnly: boolean;
   options?: readonly string[];
 };

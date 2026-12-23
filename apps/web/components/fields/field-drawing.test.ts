@@ -1,4 +1,4 @@
-import { FIELD_TYPES } from "@anygriddb/core";
+import { FIELD_TYPES } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { drawingOf } from "./field-drawing";
 

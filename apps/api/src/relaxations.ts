@@ -9,8 +9,8 @@ import {
   type RelaxationKey,
   type RelaxationTarget,
   type SignInMethod,
-} from "@anygriddb/core";
-import type { Database, DB } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, DB } from "@tableurdb/db";
 import type { ExpressionBuilder } from "kysely";
 import { recordAuthEvent } from "./auth/auth-events.js";
 

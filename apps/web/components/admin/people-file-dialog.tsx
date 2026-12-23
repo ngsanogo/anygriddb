@@ -3,7 +3,7 @@ import {
   PEOPLE_FILE_MAX_BYTES,
   PEOPLE_FILE_SAMPLE,
   type PeopleFileProblem,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Button,
   Dialog,
@@ -11,7 +11,7 @@ import {
   DialogFooter,
   Spinner,
   TableScroll,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Download, FileUp } from "lucide-react";
@@ -163,7 +163,7 @@ export function PeopleFileDialog({
               variant="ghost"
               size="sm"
               onClick={() =>
-                downloadCsv("anygriddb-people.csv", PEOPLE_FILE_SAMPLE)
+                downloadCsv("tableurdb-people.csv", PEOPLE_FILE_SAMPLE)
               }
             >
               <Download className="h-4 w-4" aria-hidden />

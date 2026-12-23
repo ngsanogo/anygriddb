@@ -7,13 +7,14 @@ import {
   SkeletonSections,
   TableScroll,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { unreadable } from "../../lib/failed-reads";
 import { formatNumber } from "../../lib/format";
 import { useFormatBytes } from "../../lib/format-bytes";
 import { useLocale, useWhen } from "../../lib/i18n";
@@ -50,7 +51,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
   const tableSort = useColumnSort<"name" | "rows" | "files" | "activity">();
   const detail = useQuery(api.admin.baseOverview.get.queryOptions({ baseId }));
   const back = <BackLink to="/admin/bases">{t`Bases`}</BackLink>;
-  if (detail.isError) {
+  if (unreadable(detail)) {
     return (
       <div className="flex flex-col gap-4">
         {back}

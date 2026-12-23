@@ -2,7 +2,7 @@
  * A notification channel refused changes nothing: not the channel, not
  * its schedules, not the sign-in trail. And one accepted is written whole.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminBench } from "../trpc/admin-bench.test-helpers.js";
 import { errorCode, type TestBrowser } from "../trpc/caller.test-helpers.js";

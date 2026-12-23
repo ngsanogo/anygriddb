@@ -1,4 +1,4 @@
-# AnyGridDB — shared toolchain (https://mise.jdx.dev/)
+# TableurDB — shared toolchain (https://mise.jdx.dev/)
 # Install: curl https://mise.run | sh
 # Then:    mise trust && mise install
 

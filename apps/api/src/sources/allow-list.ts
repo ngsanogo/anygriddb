@@ -2,7 +2,7 @@ import { BlockList, isIP } from "node:net";
 
 /**
  * The hosts on which an administrator may declare a source (ADR 0006), set
- * by the operator in ANYGRIDDB_SOURCES_ALLOWED_HOSTS: host names, `*.`
+ * by the operator in TABLEURDB_SOURCES_ALLOWED_HOSTS: host names, `*.`
  * domains, IP addresses, and CIDR ranges, comma-separated. Empty allows
  * none: sources sit on the internal network, which nothing else may reach.
  */
@@ -32,7 +32,7 @@ export class HostAllowList {
             bits > (family === 6 ? 128 : 32)
           ) {
             throw new Error(
-              `ANYGRIDDB_SOURCES_ALLOWED_HOSTS: invalid range ${entry}`,
+              `TABLEURDB_SOURCES_ALLOWED_HOSTS: invalid range ${entry}`,
             );
           }
           this.addresses.addSubnet(address, bits, type);
@@ -43,7 +43,7 @@ export class HostAllowList {
         this.names.add(entry);
       } else {
         throw new Error(
-          `ANYGRIDDB_SOURCES_ALLOWED_HOSTS: invalid entry ${entry}`,
+          `TABLEURDB_SOURCES_ALLOWED_HOSTS: invalid entry ${entry}`,
         );
       }
     }

@@ -1,6 +1,6 @@
-import type { FilterGroup } from "@anygriddb/core";
+import type { FilterGroup } from "@tableurdb/core";
 import type { CatalogColumn, ViewConfig } from "../../lib/types";
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 
 /** A map shows the places of this many rows at most, and says so past it. */
 export const MAP_CEILING = ceilingOf("display.map_places");

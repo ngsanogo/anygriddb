@@ -1,5 +1,5 @@
 /**
- * The fields AnyGridDB keeps for a client's rows (ADR 0046) through a
+ * The fields TableurDB keeps for a client's rows (ADR 0046) through a
  * row's life: added with it, verified with it, in the trash with it and
  * back from there.
  */

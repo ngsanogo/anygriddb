@@ -5,7 +5,7 @@
  * database is away, and no more once it is removed.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { FastifyInstance } from "fastify";
 import { sql } from "kysely";
 import {
@@ -280,7 +280,7 @@ describe("failures told to the operator's error store", () => {
       const unread = async () =>
         (
           await registry
-            .getSingleMetric("anygriddb_error_store_unread_total")
+            .getSingleMetric("tableurdb_error_store_unread_total")
             ?.get()
         )?.values[0]?.value ?? 0;
       const before = await unread();

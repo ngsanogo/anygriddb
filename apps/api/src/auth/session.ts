@@ -1,11 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import {
   AppError,
   type InstanceRole,
   sessionWindows,
   ceilingOf,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { recordAuthEvent } from "./auth-events.js";
 import { factorColumns, type Factors, factorsIn } from "./factors.js";
 import {
@@ -20,7 +20,7 @@ import { assertLocalSignInAllowed } from "./sso-only.js";
 import { ERASED_USER_ID } from "../data/erasure.js";
 import { readGateSettings, readSettings } from "../settings.js";
 
-export const SESSION_COOKIE = "__Host-ag_session";
+export const SESSION_COOKIE = "__Host-tableurdb_session";
 
 /**
  * A session ends after an idle window, renewed while it is used, and at an
@@ -51,7 +51,7 @@ export function sessionCookieOptions(expiresAt: Date) {
  * though the provider's own session is still open. A shared computer does
  * not sign the last person back in with one click.
  */
-export const SSO_AGAIN_COOKIE = "__Host-ag_sso_again";
+export const SSO_AGAIN_COOKIE = "__Host-tableurdb_sso_again";
 const SSO_AGAIN_MAX_AGE_S = ceilingOf("protocol.sign_on_again_seconds");
 
 export function ssoAgainOptions(maxAge: number = SSO_AGAIN_MAX_AGE_S) {

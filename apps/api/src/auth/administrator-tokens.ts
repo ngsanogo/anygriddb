@@ -5,8 +5,8 @@
  * while its maker is an active administrator, whose acts are its own.
  */
 import { randomBytes } from "node:crypto";
-import { AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { withAudit } from "../data/audit-context.js";
 import { readGateSettings } from "../settings.js";
@@ -19,8 +19,8 @@ import { isAdminOf } from "./instance-roles.js";
  * identity provider's keeps the end it was made with.
  */
 const KINDS = {
-  admin_token: { prefix: "aga_", heldToPolicy: true },
-  scim_token: { prefix: "agscim_", heldToPolicy: false },
+  admin_token: { prefix: "tdba_", heldToPolicy: true },
+  scim_token: { prefix: "tdbscim_", heldToPolicy: false },
 } as const;
 type AdministratorTokenKind = keyof typeof KINDS;
 

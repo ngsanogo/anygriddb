@@ -15,8 +15,8 @@
  * reaches.
  */
 import { randomBytes } from "node:crypto";
-import { PERMISSIONS } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { PERMISSIONS } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { TRPCError } from "@trpc/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiToken } from "../auth/tokens.js";

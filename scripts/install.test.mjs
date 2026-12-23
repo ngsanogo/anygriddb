@@ -21,12 +21,12 @@ const loader = join(root, "scripts", "secret-files.sh");
 
 /** An install's folder: its Compose file and the given .env. */
 async function prepared(env) {
-  const dir = await mkdtemp(join(tmpdir(), "ag-install-"));
+  const dir = await mkdtemp(join(tmpdir(), "tableurdb-install-"));
   await writeFile(join(dir, "compose.yml"), "services: {}\n");
   await writeFile(join(dir, "compose.secrets.yml"), "services: {}\n");
   await writeFile(
     join(dir, ".env.example"),
-    "POSTGRES_USER=anygriddb\nPOSTGRES_PASSWORD=\nPOSTGRES_DB=anygriddb\nAUTH_ENCRYPTION_KEY=\n",
+    "POSTGRES_USER=tableurdb\nPOSTGRES_PASSWORD=\nPOSTGRES_DB=tableurdb\nAUTH_ENCRYPTION_KEY=\n",
   );
   if (env !== undefined) await writeFile(join(dir, ".env"), env);
   return dir;

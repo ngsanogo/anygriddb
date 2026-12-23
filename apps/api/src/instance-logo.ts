@@ -8,8 +8,8 @@ import {
   AppError,
   INSTANCE_LOGO_MAX_BYTES,
   instanceLogoType,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { FastifyInstance } from "fastify";
 import { createHash } from "node:crypto";
 import { recordAuthEvent } from "./auth/auth-events.js";

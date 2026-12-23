@@ -1,5 +1,5 @@
 /**
- * The certificate AnyGridDB serves (ADR 0029). The operator's own, when
+ * The certificate TableurDB serves (ADR 0029). The operator's own, when
  * they give one; otherwise one from the instance's own authority, made at
  * the first start and kept in `TLS_DIR`:
  *
@@ -61,7 +61,7 @@ export type TlsState = {
 };
 
 const RENEW_BEFORE_MS = 30 * 86_400_000;
-const AUTHORITY_NAME = "AnyGridDB local authority";
+const AUTHORITY_NAME = "TableurDB local authority";
 
 /**
  * How often the server asks whether its certificate changed: a look at two
@@ -78,7 +78,7 @@ export const TLS_CHECK_MS = 60_000;
 export class TlsKeyUnreadable extends Error {
   constructor(file: string) {
     super(
-      `${file}: no key given opens it, so nothing was changed. Set the AUTH_ENCRYPTION_KEY that sealed it, or add that key to AUTH_ENCRYPTION_PREVIOUS_KEYS. If it is truly lost, anygriddb tls reset --yes sets the certificates aside and the next start issues new ones, which every workstation must install again (docs/operations.md).`,
+      `${file}: no key given opens it, so nothing was changed. Set the AUTH_ENCRYPTION_KEY that sealed it, or add that key to AUTH_ENCRYPTION_PREVIOUS_KEYS. If it is truly lost, tableurdb tls reset --yes sets the certificates aside and the next start issues new ones, which every workstation must install again (docs/operations.md).`,
     );
     this.name = "TlsKeyUnreadable";
   }
@@ -297,13 +297,13 @@ async function sealFolderAgain(dir: string, secret: KeyRing, log: Log) {
  * The two authorities an instance keeps. `authority` signs the certificate
  * browsers see, and is what people install. `internal-authority` signs
  * the certificates of the stack's own services (PostgreSQL, RustFS);
- * only AnyGridDB trusts it, and only for those services' names.
+ * only TableurDB trusts it, and only for those services' names.
  */
 type Kind = "authority" | "internal-authority";
 
 const COMMON_NAMES: Record<Kind, string> = {
   authority: AUTHORITY_NAME,
-  "internal-authority": "AnyGridDB internal authority",
+  "internal-authority": "TableurDB internal authority",
 };
 
 const writeNames = (dir: string, kind: Kind, names: readonly string[]) =>
@@ -635,7 +635,7 @@ export async function resetTlsFolder(
   return { moved, folder };
 }
 
-/** A service of the stack that AnyGridDB reaches over TLS (ADR 0030). */
+/** A service of the stack that TableurDB reaches over TLS (ADR 0030). */
 export type StackService = {
   /** Its name on the stack's network, which its certificate names. */
   name: string;
@@ -742,7 +742,7 @@ async function issuePassword(
 }
 
 /** Over the stack's network, PostgreSQL takes encrypted connections only. */
-const PG_HBA = `# Written by AnyGridDB (ADR 0030): over the network, TLS only.
+const PG_HBA = `# Written by TableurDB (ADR 0030): over the network, TLS only.
 local   all  all                trust
 hostssl all  all  0.0.0.0/0     scram-sha-256
 hostssl all  all  ::/0          scram-sha-256
@@ -752,7 +752,7 @@ hostssl all  all  ::/0          scram-sha-256
  * Certificates for the stack's services, from the internal authority:
  * `<out>/<name>/<name>_cert.pem` and `<name>_key.pem` (the latter readable
  * by the service's user alone), and `<out>/internal-authority.crt`, which
- * AnyGridDB trusts for them. Issued anew at each run, for five years.
+ * TableurDB trusts for them. Issued anew at each run, for five years.
  */
 export async function issueServiceCertificates(
   settings: Pick<TlsSettings, "AUTH_ENCRYPTION_KEY" | "TLS_DIR"> &

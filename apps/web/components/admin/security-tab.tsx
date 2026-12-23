@@ -1,4 +1,4 @@
-import type { InstanceSettingsPatch } from "@anygriddb/core";
+import type { InstanceSettingsPatch } from "@tableurdb/core";
 import {
   Button,
   Label,
@@ -6,12 +6,13 @@ import {
   Select,
   SkeletonSections,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { unreadable } from "../../lib/failed-reads";
 import { intlLocale } from "../../lib/format";
 import { ConfirmDialog } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
@@ -76,7 +77,7 @@ function TrailCopyStatus() {
     ...api.admin.trailShipping.status.queryOptions(),
     refetchInterval: 60_000,
   });
-  if (status.isError) {
+  if (unreadable(status)) {
     return <LoadFailed error={status.error} />;
   }
   const data = status.data;
@@ -106,7 +107,7 @@ function TrailCopyStatus() {
   if (!data.collector) {
     said = t`No collector is set: changes wait until one is, in Connections.`;
   } else if (!data.indexed) {
-    said = t`Waiting for the trail's index, which a long trail gets after the start: run anygriddb database indexes as the tables' owner.`;
+    said = t`Waiting for the trail's index, which a long trail gets after the start: run tableurdb database indexes as the tables' owner.`;
   } else if (data.failedAt) {
     const failed = when(data.failedAt);
     said = t`The last send failed, ${failed}. It is tried again every minute.`;
@@ -165,7 +166,7 @@ function SecurityTab() {
     });
   }
   const data = settings.data;
-  if (!data && settings.isError) return <LoadFailed error={settings.error} />;
+  if (unreadable(settings)) return <LoadFailed error={settings.error} />;
   if (!data)
     return (
       <Loading>
@@ -230,7 +231,7 @@ function SecurityTab() {
             label={t`After single sign-on`}
             value={data.ssoMfa}
             options={[
-              ["local", t`Ask for AnyGridDB's own second factor too`],
+              ["local", t`Ask for TableurDB's own second factor too`],
               ["provider", t`Trust the identity provider's second factor`],
             ]}
             onChange={(ssoMfa) => void save("section-1", { ssoMfa })}
@@ -400,7 +401,7 @@ function SecurityTab() {
       <RuledSection
         status={<SavedHere saving={saving} at="section-5" />}
         title={t`Sign-in addresses`}
-        description={t`Limit interactive sign-in (password, single sign-on, passkeys) to these client addresses. Empty means any. API tokens, SCIM, and metrics are not gated here. Behind a reverse proxy, set ANYGRIDDB_TRUSTED_PROXIES so the real client address is used.`}
+        description={t`Limit interactive sign-in (password, single sign-on, passkeys) to these client addresses. Empty means any. API tokens, SCIM, and metrics are not gated here. Behind a reverse proxy, set TABLEURDB_TRUSTED_PROXIES so the real client address is used.`}
       >
         <div className="flex flex-col gap-1">
           <Label htmlFor="policy-signin-allowlist">{t`Allowed CIDR ranges`}</Label>
@@ -430,7 +431,7 @@ function SecurityTab() {
       <RuledSection
         status={<SavedHere saving={saving} at="section-6" />}
         title={t`Passwords`}
-        description={t`A longer password is the strongest rule: AnyGridDB asks for no mix of characters, and never for a change on a schedule.`}
+        description={t`A longer password is the strongest rule: TableurDB asks for no mix of characters, and never for a change on a schedule.`}
       >
         <Choice
           id="policy-password-length"
@@ -565,7 +566,7 @@ function SecurityTab() {
           onChange={(value) =>
             void save("section-10", { trailToCollector: value === "on" })
           }
-          hint={t`The collectors of the sign-in trail (Connections) also get each change's id, time and authors, and a digest of what it holds under this instance's key. What they keep is out of this database's reach: anygriddb trail verify compares it with this trail and names what was rewritten here.`}
+          hint={t`The collectors of the sign-in trail (Connections) also get each change's id, time and authors, and a digest of what it holds under this instance's key. What they keep is out of this database's reach: tableurdb trail verify compares it with this trail and names what was rewritten here.`}
         />
         {data.trailToCollector ? <TrailCopyStatus /> : null}
       </RuledSection>

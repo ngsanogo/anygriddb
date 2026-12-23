@@ -14,7 +14,7 @@ import {
 } from "./source-types";
 
 describe("PostgreSQL types", () => {
-  it("maps the types AnyGridDB reads exactly to their fields", () => {
+  it("maps the types TableurDB reads exactly to their fields", () => {
     expect(mapPostgresType({ type: "numeric(12,2)" })).toEqual({
       fieldType: "number",
       readOnly: false,
@@ -182,7 +182,7 @@ describe("an Oracle check that keeps a column to 0 and 1", () => {
   });
 });
 
-// Each type an engine names, and the field it becomes: one AnyGridDB
+// Each type an engine names, and the field it becomes: one TableurDB
 // writes back as it read it, anything else read-only.
 const writable = (fieldType: FieldType): MappedField => ({
   fieldType,

@@ -2,7 +2,7 @@
  * Which bases and folders the person folded shut in the sidebar. Kept in
  * this browser only, like the sidebar's width.
  */
-const STORAGE_KEY = "ag_sidebar_collapsed";
+const STORAGE_KEY = "tableurdb_sidebar_collapsed";
 
 /** Reads a stored JSON payload into a set of ids. */
 export function parseSidebarCollapsed(raw: string | null): Set<string> {

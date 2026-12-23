@@ -17,7 +17,7 @@ type UiText = {
 const UiTextContext = createContext<UiText>({
   close: "Close",
   loading: "Loading",
-  discardAsk: "Discard what you typed?",
+  discardAsk: "Discard your changes?",
   discard: "Discard",
   keepEditing: "Keep editing",
 });

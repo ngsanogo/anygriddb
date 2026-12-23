@@ -42,7 +42,7 @@ import { trimRuns } from "./plain-text";
  * writes for itself, a restore point or a base's copy. It never leaves the
  * instance, and is refused from a file.
  */
-export const SNAPSHOT_KIND = "anygriddb.base" as const;
+export const SNAPSHOT_KIND = "tableurdb.base" as const;
 export const SNAPSHOT_VERSION = 3 as const;
 export const SNAPSHOT_KEPT_VERSION = 4 as const;
 
@@ -885,5 +885,5 @@ export function snapshotFilename(baseName: string, archive = false): string {
       .replace(/[^\w.-]+/g, "_"),
     "_",
   ).slice(0, 80);
-  return `${safe || "base"}.anygriddb.${archive ? "zip" : "json"}`;
+  return `${safe || "base"}.tableurdb.${archive ? "zip" : "json"}`;
 }

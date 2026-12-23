@@ -6,7 +6,7 @@
  * the map unchanged; a change of behaviour shows in its diff.
  *
  * Regenerate after a change made on purpose, then read the diff:
- *   FREEZE_WRITE=1 pnpm --filter @anygriddb/core exec vitest run src/cell-conversion.freeze.test.ts
+ *   FREEZE_WRITE=1 pnpm --filter @tableurdb/core exec vitest run src/cell-conversion.freeze.test.ts
  *   pnpm exec prettier --write packages/core/src/cell-conversion.freeze.json
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

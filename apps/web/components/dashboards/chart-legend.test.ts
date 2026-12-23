@@ -28,7 +28,7 @@ describe("a chart's legend", () => {
     expect(markup.match(/<li/g)).toHaveLength(3);
     expect(markup.match(/>Jo Doe</g)).toHaveLength(2);
     for (const colour of [1, 2, 3]) {
-      expect(markup).toContain(`var(--ag-series-${String(colour)})`);
+      expect(markup).toContain(`var(--tdb-series-${String(colour)})`);
     }
   });
 

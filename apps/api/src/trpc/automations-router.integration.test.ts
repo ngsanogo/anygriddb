@@ -5,9 +5,9 @@
  * a table's automations does each; who only writes its rows presses a
  * button, and the automation still acts as its author.
  */
-import type { AutomationAction, AutomationTrigger } from "@anygriddb/core";
+import type { AutomationAction, AutomationTrigger } from "@tableurdb/core";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";

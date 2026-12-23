@@ -1,4 +1,4 @@
-import type { FilterGroup, RowSort } from "@anygriddb/core";
+import type { FilterGroup, RowSort } from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -13,7 +13,7 @@ import {
   PopoverTrigger,
   Select,
   Tooltip,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { msg, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { EyeOff, Filter, Palette, Pencil, Plus, Rows3, X } from "lucide-react";

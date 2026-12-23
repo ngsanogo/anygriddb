@@ -1,4 +1,4 @@
-import { instanceCallers } from "@anygriddb/core";
+import { instanceCallers } from "@tableurdb/core";
 import {
   Button,
   Input,
@@ -6,7 +6,7 @@ import {
   Loading,
   SkeletonText,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Copy,
@@ -61,7 +61,7 @@ function BackupCodes({
           variant="outline"
           onClick={() =>
             downloadText(
-              datedName("anygriddb-backup-codes", "txt"),
+              datedName("tableurdb-backup-codes", "txt"),
               backupCodesFile(
                 codes,
                 window.location.host,
@@ -420,11 +420,11 @@ export function SecondFactorSetup({
           </div>
           {!window.isSecureContext ? (
             <p className="text-sm text-muted-foreground">
-              {t`Browsers accept passkeys on an HTTPS address only: use an authenticator app, or open AnyGridDB over HTTPS.`}
+              {t`Browsers accept passkeys on an HTTPS address only: use an authenticator app, or open TableurDB over HTTPS.`}
             </p>
           ) : instance.data && !instance.data.passkeysEligible ? (
             <p className="text-sm text-muted-foreground">
-              {t`Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Use an authenticator app, or open AnyGridDB at that hostname.`}
+              {t`Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an IP address. Use an authenticator app, or open TableurDB at that hostname.`}
             </p>
           ) : null}
           {mailReady && administers ? (

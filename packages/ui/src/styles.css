@@ -14,138 +14,138 @@
  * surface it is written on (`tokens.test.ts`).
  */
 :root {
-  --ag-background: #f3f4f7;
-  --ag-foreground: #15213a;
-  --ag-card: #ffffff;
+  --tdb-background: #f3f4f7;
+  --tdb-foreground: #15213a;
+  --tdb-card: #ffffff;
   /* Header, gutter, and summary rows of a sheet. */
-  --ag-head: #f7f8fb;
-  --ag-muted: #e9ecf3;
-  --ag-muted-foreground: #4c586e;
-  /* Lines of the chrome; the sheet's own rules are `--ag-rule`. */
-  --ag-border: #dde1ea;
-  --ag-rule: #ccd3ee;
-  --ag-strong-border: #b3bde8;
-  --ag-primary: #1f3fae;
-  --ag-primary-foreground: #ffffff;
-  --ag-accent: #e9edfa;
-  --ag-accent-foreground: #1f3fae;
-  --ag-danger: #b42318;
-  --ag-danger-foreground: #ffffff;
-  --ag-warning: #8f4f08;
-  --ag-warning-surface: #fbf1dd;
+  --tdb-head: #f7f8fb;
+  --tdb-muted: #e9ecf3;
+  --tdb-muted-foreground: #4c586e;
+  /* Lines of the chrome; the sheet's own rules are `--tdb-rule`. */
+  --tdb-border: #dde1ea;
+  --tdb-rule: #ccd3ee;
+  --tdb-strong-border: #b3bde8;
+  --tdb-primary: #1f3fae;
+  --tdb-primary-foreground: #ffffff;
+  --tdb-accent: #e9edfa;
+  --tdb-accent-foreground: #1f3fae;
+  --tdb-danger: #b42318;
+  --tdb-danger-foreground: #ffffff;
+  --tdb-warning: #8f4f08;
+  --tdb-warning-surface: #fbf1dd;
   /* What went through: a toast that says it, on its own surface. */
-  --ag-success: #1a6b34;
-  --ag-success-surface: #e7f3ea;
-  --ag-ring: #1f3fae;
-  --ag-selection: rgba(31, 63, 174, 0.08);
-  --ag-highlight: #fff1a8;
+  --tdb-success: #1a6b34;
+  --tdb-success-surface: #e7f3ea;
+  --tdb-ring: #1f3fae;
+  --tdb-selection: rgba(31, 63, 174, 0.08);
+  --tdb-highlight: #fff1a8;
   /* The page's margin: where the frozen columns end. */
-  --ag-margin: #d9626a;
-  --ag-shadow: 21 33 58;
+  --tdb-margin: #d9626a;
+  --tdb-shadow: 21 33 58;
   /*
    * Chart series, in this order (never cycled): validated for colour
    * vision deficiencies against the card surface, each mode its own steps.
    * Magenta, yellow, and aqua sit below 3:1 on white: charts carry a
    * legend, sparing direct labels, and a table view.
    */
-  --ag-series-1: #2a78d6;
-  --ag-series-2: #eb6834;
-  --ag-series-3: #1baf7a;
-  --ag-series-4: #eda100;
-  --ag-series-5: #e87ba4;
-  --ag-series-6: #008300;
-  --ag-series-7: #6250d6;
-  --ag-series-8: #e34948;
+  --tdb-series-1: #2a78d6;
+  --tdb-series-2: #eb6834;
+  --tdb-series-3: #1baf7a;
+  --tdb-series-4: #eda100;
+  --tdb-series-5: #e87ba4;
+  --tdb-series-6: #008300;
+  --tdb-series-7: #6250d6;
+  --tdb-series-8: #e34948;
   /*
    * The band a colour rule draws at a row's edge: a mark that carries
    * meaning, 3:1 on the sheet and its header.
    */
-  --ag-tint-gray: #6b7280;
-  --ag-tint-red: #dc2626;
-  --ag-tint-orange: #c2410c;
-  --ag-tint-yellow: #a16207;
-  --ag-tint-green: #15803d;
-  --ag-tint-teal: #0f766e;
-  --ag-tint-blue: #2563eb;
-  --ag-tint-purple: #9333ea;
-  --ag-tint-pink: #db2777;
-  --ag-tint-brown: #795548;
+  --tdb-tint-gray: #6b7280;
+  --tdb-tint-red: #dc2626;
+  --tdb-tint-orange: #c2410c;
+  --tdb-tint-yellow: #a16207;
+  --tdb-tint-green: #15803d;
+  --tdb-tint-teal: #0f766e;
+  --tdb-tint-blue: #2563eb;
+  --tdb-tint-purple: #9333ea;
+  --tdb-tint-pink: #db2777;
+  --tdb-tint-brown: #795548;
   /* Motion: a hover answers at once, a panel slides in a little slower. */
-  --ag-motion-hover: 120ms;
-  --ag-motion-panel: 180ms;
+  --tdb-motion-hover: 120ms;
+  --tdb-motion-panel: 180ms;
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --ag-background: #141822;
-  --ag-foreground: #e7eaf3;
-  --ag-card: #1b2030;
-  --ag-head: #1f2537;
-  --ag-muted: #272e42;
-  --ag-muted-foreground: #a6adc0;
-  --ag-border: #283046;
-  --ag-rule: #2f3852;
-  --ag-strong-border: #414c72;
-  --ag-primary: #93a7ff;
-  --ag-primary-foreground: #0d1a4a;
-  --ag-accent: #26304f;
-  --ag-accent-foreground: #b8c6ff;
-  --ag-danger: #ff8a80;
-  --ag-danger-foreground: #3b0f0c;
-  --ag-warning: #e2a84b;
-  --ag-warning-surface: #3b2d12;
-  --ag-success: #7ad49a;
-  --ag-success-surface: #173322;
-  --ag-ring: #93a7ff;
-  --ag-selection: rgba(147, 167, 255, 0.14);
-  --ag-highlight: #5d4d12;
-  --ag-margin: #e38a90;
-  --ag-shadow: 0 0 0;
-  --ag-series-1: #3987e5;
-  --ag-series-2: #d95926;
-  --ag-series-3: #199e70;
-  --ag-series-4: #c98500;
-  --ag-series-5: #d55181;
-  --ag-series-6: #008300;
-  --ag-series-7: #9085e9;
-  --ag-series-8: #e66767;
-  --ag-tint-gray: #9ca3af;
-  --ag-tint-red: #f87171;
-  --ag-tint-orange: #fb923c;
-  --ag-tint-yellow: #facc15;
-  --ag-tint-green: #4ade80;
-  --ag-tint-teal: #2dd4bf;
-  --ag-tint-blue: #60a5fa;
-  --ag-tint-purple: #c084fc;
-  --ag-tint-pink: #f472b6;
-  --ag-tint-brown: #bcaaa4;
+  --tdb-background: #141822;
+  --tdb-foreground: #e7eaf3;
+  --tdb-card: #1b2030;
+  --tdb-head: #1f2537;
+  --tdb-muted: #272e42;
+  --tdb-muted-foreground: #a6adc0;
+  --tdb-border: #283046;
+  --tdb-rule: #2f3852;
+  --tdb-strong-border: #414c72;
+  --tdb-primary: #93a7ff;
+  --tdb-primary-foreground: #0d1a4a;
+  --tdb-accent: #26304f;
+  --tdb-accent-foreground: #b8c6ff;
+  --tdb-danger: #ff8a80;
+  --tdb-danger-foreground: #3b0f0c;
+  --tdb-warning: #e2a84b;
+  --tdb-warning-surface: #3b2d12;
+  --tdb-success: #7ad49a;
+  --tdb-success-surface: #173322;
+  --tdb-ring: #93a7ff;
+  --tdb-selection: rgba(147, 167, 255, 0.14);
+  --tdb-highlight: #5d4d12;
+  --tdb-margin: #e38a90;
+  --tdb-shadow: 0 0 0;
+  --tdb-series-1: #3987e5;
+  --tdb-series-2: #d95926;
+  --tdb-series-3: #199e70;
+  --tdb-series-4: #c98500;
+  --tdb-series-5: #d55181;
+  --tdb-series-6: #008300;
+  --tdb-series-7: #9085e9;
+  --tdb-series-8: #e66767;
+  --tdb-tint-gray: #9ca3af;
+  --tdb-tint-red: #f87171;
+  --tdb-tint-orange: #fb923c;
+  --tdb-tint-yellow: #facc15;
+  --tdb-tint-green: #4ade80;
+  --tdb-tint-teal: #2dd4bf;
+  --tdb-tint-blue: #60a5fa;
+  --tdb-tint-purple: #c084fc;
+  --tdb-tint-pink: #f472b6;
+  --tdb-tint-brown: #bcaaa4;
   color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--ag-background);
-  --color-foreground: var(--ag-foreground);
-  --color-card: var(--ag-card);
-  --color-head: var(--ag-head);
-  --color-muted: var(--ag-muted);
-  --color-muted-foreground: var(--ag-muted-foreground);
-  --color-border: var(--ag-border);
-  --color-rule: var(--ag-rule);
-  --color-strong-border: var(--ag-strong-border);
-  --color-primary: var(--ag-primary);
-  --color-primary-foreground: var(--ag-primary-foreground);
-  --color-accent: var(--ag-accent);
-  --color-accent-foreground: var(--ag-accent-foreground);
-  --color-danger: var(--ag-danger);
-  --color-danger-foreground: var(--ag-danger-foreground);
-  --color-warning: var(--ag-warning);
-  --color-warning-surface: var(--ag-warning-surface);
-  --color-success: var(--ag-success);
-  --color-success-surface: var(--ag-success-surface);
-  --color-ring: var(--ag-ring);
-  --color-selection: var(--ag-selection);
-  --color-highlight: var(--ag-highlight);
-  --color-margin: var(--ag-margin);
+  --color-background: var(--tdb-background);
+  --color-foreground: var(--tdb-foreground);
+  --color-card: var(--tdb-card);
+  --color-head: var(--tdb-head);
+  --color-muted: var(--tdb-muted);
+  --color-muted-foreground: var(--tdb-muted-foreground);
+  --color-border: var(--tdb-border);
+  --color-rule: var(--tdb-rule);
+  --color-strong-border: var(--tdb-strong-border);
+  --color-primary: var(--tdb-primary);
+  --color-primary-foreground: var(--tdb-primary-foreground);
+  --color-accent: var(--tdb-accent);
+  --color-accent-foreground: var(--tdb-accent-foreground);
+  --color-danger: var(--tdb-danger);
+  --color-danger-foreground: var(--tdb-danger-foreground);
+  --color-warning: var(--tdb-warning);
+  --color-warning-surface: var(--tdb-warning-surface);
+  --color-success: var(--tdb-success);
+  --color-success-surface: var(--tdb-success-surface);
+  --color-ring: var(--tdb-ring);
+  --color-selection: var(--tdb-selection);
+  --color-highlight: var(--tdb-highlight);
+  --color-margin: var(--tdb-margin);
   /*
    * IBM Plex (OFL): tabular figures that line up, and a mono sibling kept
    * for what comes from the database as is, identifiers and SQL.
@@ -161,18 +161,18 @@
   --radius-xl: 6px;
   --radius-2xl: 6px;
   /* Only what floats casts a shadow; what lies on the page is ruled. */
-  --shadow-sm: 0 1px 0 0 rgb(var(--ag-shadow) / 0.06);
+  --shadow-sm: 0 1px 0 0 rgb(var(--tdb-shadow) / 0.06);
   --shadow-md:
-    0 1px 2px rgb(var(--ag-shadow) / 0.08),
-    0 6px 16px -8px rgb(var(--ag-shadow) / 0.24);
+    0 1px 2px rgb(var(--tdb-shadow) / 0.08),
+    0 6px 16px -8px rgb(var(--tdb-shadow) / 0.24);
   --shadow-lg:
-    0 1px 2px rgb(var(--ag-shadow) / 0.08),
-    0 12px 32px -12px rgb(var(--ag-shadow) / 0.28);
+    0 1px 2px rgb(var(--tdb-shadow) / 0.08),
+    0 12px 32px -12px rgb(var(--tdb-shadow) / 0.28);
   --shadow-xl:
-    0 2px 4px rgb(var(--ag-shadow) / 0.08),
-    0 20px 48px -16px rgb(var(--ag-shadow) / 0.32);
+    0 2px 4px rgb(var(--tdb-shadow) / 0.08),
+    0 20px 48px -16px rgb(var(--tdb-shadow) / 0.32);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --default-transition-duration: var(--ag-motion-hover);
+  --default-transition-duration: var(--tdb-motion-hover);
   --default-transition-timing-function: var(--ease-standard);
 }
 
@@ -274,7 +274,7 @@
 }
 
 @utility duration-panel {
-  transition-duration: var(--ag-motion-panel);
+  transition-duration: var(--tdb-motion-panel);
 }
 
 /*
@@ -288,10 +288,10 @@
 @utility contrast-fill {
   @apply forced-colors:forced-color-adjust-none;
   @apply forced-colors:bg-[Highlight]! forced-colors:text-[HighlightText]!;
-  @apply forced-colors:[--ag-foreground:HighlightText];
-  @apply forced-colors:[--ag-muted-foreground:HighlightText];
-  @apply forced-colors:[--ag-primary:HighlightText];
-  @apply forced-colors:[--ag-ring:CanvasText];
+  @apply forced-colors:[--tdb-foreground:HighlightText];
+  @apply forced-colors:[--tdb-muted-foreground:HighlightText];
+  @apply forced-colors:[--tdb-primary:HighlightText];
+  @apply forced-colors:[--tdb-ring:CanvasText];
 }
 /* The fills that say something by themselves, beside Tailwind's own rule. */
 @utility bg-primary {
@@ -308,17 +308,17 @@
 }
 /* The entry of a list the keyboard or the pointer is on, or the one open. */
 @utility bg-marked {
-  background-color: var(--ag-muted);
+  background-color: var(--tdb-muted);
   @apply contrast-fill;
 }
 /* A colour that is the data (a swatch, a rule's band): kept in every theme. */
 @utility contrast-own {
   forced-color-adjust: none;
-  @apply forced-colors:[--ag-background:Canvas] forced-colors:[--ag-card:Canvas];
-  @apply forced-colors:[--ag-foreground:CanvasText];
-  @apply forced-colors:[--ag-border:CanvasText];
-  @apply forced-colors:[--ag-strong-border:CanvasText];
-  @apply forced-colors:[--ag-rule:CanvasText] forced-colors:[--ag-ring:CanvasText];
+  @apply forced-colors:[--tdb-background:Canvas] forced-colors:[--tdb-card:Canvas];
+  @apply forced-colors:[--tdb-foreground:CanvasText];
+  @apply forced-colors:[--tdb-border:CanvasText];
+  @apply forced-colors:[--tdb-strong-border:CanvasText];
+  @apply forced-colors:[--tdb-rule:CanvasText] forced-colors:[--tdb-ring:CanvasText];
 }
 /* The edge of what its fill alone sets apart: a chip, a track, a tooltip. */
 @utility contrast-edge {
@@ -414,34 +414,34 @@
 }
 
 .row-tint-gray {
-  box-shadow: inset 3px 0 0 var(--ag-tint-gray);
+  box-shadow: inset 3px 0 0 var(--tdb-tint-gray);
 }
 .row-tint-red {
-  box-shadow: inset 3px 0 0 var(--ag-tint-red);
+  box-shadow: inset 3px 0 0 var(--tdb-tint-red);
 }
 .row-tint-orange {
-  box-shadow: inset 3px 0 0 var(--ag-tint-orange);
+  box-shadow: inset 3px 0 0 var(--tdb-tint-orange);
 }
 .row-tint-yellow {
-  box-shadow: inset 3px 0 0 var(--ag-tint-yellow);
+  box-shadow: inset 3px 0 0 var(--tdb-tint-yellow);
 }
 .row-tint-green {
-  box-shadow: inset 3px 0 0 var(--ag-tint-green);
+  box-shadow: inset 3px 0 0 var(--tdb-tint-green);
 }
 .row-tint-teal {
-  box-shadow: inset 3px 0 0 var(--ag-tint-teal);
+  box-shadow: inset 3px 0 0 var(--tdb-tint-teal);
 }
 .row-tint-blue {
-  box-shadow: inset 3px 0 0 var(--ag-tint-blue);
+  box-shadow: inset 3px 0 0 var(--tdb-tint-blue);
 }
 .row-tint-purple {
-  box-shadow: inset 3px 0 0 var(--ag-tint-purple);
+  box-shadow: inset 3px 0 0 var(--tdb-tint-purple);
 }
 .row-tint-pink {
-  box-shadow: inset 3px 0 0 var(--ag-tint-pink);
+  box-shadow: inset 3px 0 0 var(--tdb-tint-pink);
 }
 .row-tint-brown {
-  box-shadow: inset 3px 0 0 var(--ag-tint-brown);
+  box-shadow: inset 3px 0 0 var(--tdb-tint-brown);
 }
 
 /*
@@ -483,14 +483,14 @@
   /* A drawing keeps its own colours: an icon takes its text's ink. */
   @media (forced-colors: active) {
     svg {
-      --ag-foreground: currentColor;
-      --ag-muted-foreground: currentColor;
-      --ag-primary: currentColor;
-      --ag-danger: currentColor;
-      --ag-warning: currentColor;
-      --ag-success: currentColor;
-      --ag-border: currentColor;
-      --ag-strong-border: currentColor;
+      --tdb-foreground: currentColor;
+      --tdb-muted-foreground: currentColor;
+      --tdb-primary: currentColor;
+      --tdb-danger: currentColor;
+      --tdb-warning: currentColor;
+      --tdb-success: currentColor;
+      --tdb-border: currentColor;
+      --tdb-strong-border: currentColor;
     }
   }
   [class*="row-tint-"] {
@@ -513,9 +513,9 @@
  * injects after ours. Success is the theme's own, in both themes.
  */
 :root [data-sonner-toaster][data-sonner-theme] {
-  --success-bg: var(--ag-success-surface);
-  --success-border: var(--ag-success-surface);
-  --success-text: var(--ag-success);
+  --success-bg: var(--tdb-success-surface);
+  --success-border: var(--tdb-success-surface);
+  --success-text: var(--tdb-success);
 }
 :root [data-sonner-toaster][data-sonner-theme="light"] {
   --info-text: hsl(216, 87%, 45%);

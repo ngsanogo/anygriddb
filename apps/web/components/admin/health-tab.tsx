@@ -7,7 +7,7 @@ import {
   SkeletonRows,
   SkeletonText,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, RefreshCw, XCircle } from "lucide-react";
 import { useState } from "react";
@@ -176,15 +176,15 @@ export function HealthTab() {
       ) : null}
       {data?.databaseSuperuser ? (
         <p role="status" className={notice()}>
-          {t`AnyGridDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server. The operations guide says how to move to a limited role.`}
+          {t`TableurDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server. The operations guide says how to move to a limited role.`}
         </p>
       ) : data?.databaseOwnerSuperuser ? (
         <p role="status" className={notice()}>
-          {t`The role that owns AnyGridDB's tables in PostgreSQL is a superuser, as a volume made before the role was limited keeps it. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role.`}
+          {t`The role that owns TableurDB's tables in PostgreSQL is a superuser. It works, but a fault in a function it owns would then reach the whole server. The operations guide says how to move to a limited role.`}
         </p>
       ) : data?.databaseOwnsTables ? (
         <p role="status" className={notice()}>
-          {t`AnyGridDB signs in to PostgreSQL as the role that owns its tables. It works, but that account could rewrite the change trail and signed rows. The operations guide says how to give the application a role of its own.`}
+          {t`TableurDB signs in to PostgreSQL as the role that owns its tables. It works, but that account could rewrite the change trail and signed rows. The operations guide says how to give the application a role of its own.`}
         </p>
       ) : null}
       <AlertsSection />
@@ -258,7 +258,7 @@ export function HealthTab() {
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {t`AnyGridDB ${{ latest: releaseStatus.latest }} is available`}
+                      {t`TableurDB ${{ latest: releaseStatus.latest }} is available`}
                     </a>
                   ) : (
                     <span className="text-sm text-muted-foreground">
@@ -612,7 +612,7 @@ function TlsCard() {
       {data.authority ? (
         <>
           <p>
-            {t`AnyGridDB signs its certificate with its own authority. Install it once on each workstation: the browser will then trust AnyGridDB, without a warning. It is valid for AnyGridDB's addresses only.`}
+            {t`TableurDB signs its certificate with its own authority. Install it once on each workstation: the browser will then trust TableurDB, without a warning. It is valid for TableurDB's addresses only.`}
           </p>
           <div>
             <a

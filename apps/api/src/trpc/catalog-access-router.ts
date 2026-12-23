@@ -16,7 +16,7 @@ import {
   type Grant,
   setTableAclInputSchema,
   viewAsInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import { loadBindings } from "../auth/access.js";
 import {
