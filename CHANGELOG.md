@@ -30,6 +30,10 @@ first.
   speaks. A mail in German, Spanish or Portuguese no longer takes the
   English texts: until those languages have their own, it carries none.
   English and French keep what was already written.
+- **An import by key leaves alone the rows that have not changed.** It wrote
+  every row it found, the same value over the same value: each got a line in
+  its history and a new date of change. Those rows are now counted apart, and
+  importing a file again writes only what differs.
 - **The home lists each base with the tables it holds.** A base was a name
   and a count of tables; its tables are links now, in the folders they sit
   in, eight at most, then how many more the base holds. A workspace's page

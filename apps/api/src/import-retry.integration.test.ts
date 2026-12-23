@@ -260,7 +260,11 @@ describe("an import job taken up where it stood", () => {
       making: unnoted,
       progress: async () => undefined,
     });
-    expect(outcome.result).toMatchObject({ inserted: 200, updated: 1_000 });
+    expect(outcome.result).toMatchObject({
+      inserted: 200,
+      updated: 0,
+      unchanged: 1_000,
+    });
     const kept = await rowsOf(physical);
     expect(kept).toHaveLength(LINES);
     expect(new Set(kept).size).toBe(LINES);

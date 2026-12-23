@@ -1454,6 +1454,10 @@ msgid "{total, plural, one {about # row} other {about # rows}}"
 msgstr "{total, plural, one {cerca de # linha} other {cerca de # linhas}}"
 
 #: components/table/import-report.tsx
+msgid "{unchanged, plural, one {# row already held what the file says: it was left as it is.} other {# rows already held what the file says: they were left as they are.}}"
+msgstr "{unchanged, plural, one {# linha já tinha os valores do ficheiro: ficou como estava.} other {# linhas já tinham os valores do ficheiro: ficaram como estavam.}}"
+
+#: components/table/import-report.tsx
 msgid "{unlistedErrors, plural, one {# more rejected row is not listed.} other {# more rejected rows are not listed.}}"
 msgstr "{unlistedErrors, plural, one {Há mais # linha rejeitada que não aparece na lista.} other {Há mais # linhas rejeitadas que não aparecem na lista.}}"
 
