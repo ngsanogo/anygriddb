@@ -3,14 +3,23 @@
  * address that ignores case, a file and a folder that outlive the
  * account that touched them, and the pool's own limits.
  */
-import { randomBytes } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
+import {
+  copyFile,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   createDb,
   migrateDb,
   MigrationFailed,
+  migrationNames,
   UpgradeRefused,
   type Database,
 } from "@tableurdb/db";
@@ -281,6 +290,72 @@ async function appliedTo(db: Database): Promise<string[]> {
   `.execute(db);
   return applied.rows.map((row) => row.name);
 }
+
+const MIGRATIONS = fileURLToPath(
+  new URL("../../../../packages/db/migrations/", import.meta.url),
+);
+
+/** The migration files a version shipped: those before `next`, in order. */
+async function filesBefore(next: string): Promise<string[]> {
+  const files = await readdir(MIGRATIONS);
+  return files.filter((file) => file.endsWith(".sql") && file < next).sort();
+}
+
+/**
+ * Each released version, with the number of the first migration it did not
+ * have, and a digest of those it had. A release adds its line: the next
+ * free number, and the digest this test gives.
+ */
+const RELEASED = [
+  [
+    "0.32.0",
+    "0002",
+    "4361d1d9794dc9dcc202e546398ce26684d274a8d50ffd4dcba7e0224e1889b9",
+  ],
+] as const;
+
+describe("an upgrade from each released version", () => {
+  // Every instance recorded what it ran, and refuses to start on a file
+  // that says something else: a change goes in a migration of its own.
+  it.each(RELEASED)(
+    "leaves the migrations of %s as they were",
+    async (_version, next, digest) => {
+      const hash = createHash("sha256");
+      for (const file of await filesBefore(next)) {
+        hash.update(`${file}\0`);
+        hash.update(await readFile(join(MIGRATIONS, file)));
+        hash.update("\0");
+      }
+      expect(hash.digest("hex")).toBe(digest);
+    },
+  );
+
+  // From any release, not only from the last: the migrations since it run
+  // on its catalog, and no check refuses it without a reason.
+  it.each(RELEASED)(
+    "runs the migrations since %s on the catalog it left",
+    async (_version, next) => {
+      const { db, pool, close } = await emptyDatabase();
+      const earlier = await mkdtemp(join(tmpdir(), "migrations-"));
+      try {
+        for (const file of await filesBefore(next)) {
+          await copyFile(join(MIGRATIONS, file), join(earlier, file));
+        }
+        const known = await migrationNames();
+        expect(await migrateDb(pool, earlier)).toEqual(
+          known.filter((name) => name < next),
+        );
+        expect(await migrateDb(pool)).toEqual(
+          known.filter((name) => name >= next),
+        );
+        expect(await appliedTo(db)).toEqual(known);
+      } finally {
+        await close();
+        await rm(earlier, { recursive: true, force: true });
+      }
+    },
+  );
+});
 
 // A migration may refuse a database (ADR 0106): it asks before any
 // pending migration runs, so that a refusal changes nothing.
