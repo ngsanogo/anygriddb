@@ -4,6 +4,15 @@
   "private": true,
   "description": "n8n nodes for TableurDB: read and write the records of a table, and start a workflow when rows change.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tableurdb/tableurdb.git",
+    "directory": "integrations/n8n"
+  },
+  "homepage": "https://github.com/tableurdb/tableurdb/tree/main/integrations/n8n",
+  "bugs": {
+    "url": "https://github.com/tableurdb/tableurdb/issues"
+  },
   "keywords": [
     "n8n-community-node-package"
   ],

@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- **A template's fields have English keys.** A base made from a template gave
+  the API, an automation's texts and a webhook keys in French (`statut`,
+  `montant`), whatever its language. They are now those of the English names
+  (`status`, `amount`). A base already made keeps its own.
+
 ### Fixed
 
 - **A table's search is still made when one comes back to it,** by the

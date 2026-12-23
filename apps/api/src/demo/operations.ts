@@ -67,14 +67,14 @@ const CRM: BaseUses = {
     },
   ],
   computed: [
-    { table: "Deals", label: "City", relation: "company", target: "ville" },
+    { table: "Deals", label: "City", relation: "company", target: "city" },
     {
       table: "Companies",
       label: "Open deals",
       relation: "deals",
-      target: "titre",
+      target: "title",
       fn: "count",
-      filter: when("etape", "is_none_of", ["Won", "Lost"]),
+      filter: when("stage", "is_none_of", ["Won", "Lost"]),
     },
   ],
   circuits: [
@@ -92,23 +92,23 @@ const CRM: BaseUses = {
       table: "Companies",
       name: "By industry",
       type: "kanban",
-      config: { stackColumn: "secteur" },
+      config: { stackColumn: "industry" },
     },
     {
       table: "Companies",
       name: "Cards",
       type: "gallery",
       config: {
-        titleColumn: "nom",
-        colorColumn: "secteur",
-        cardFields: ["ville", "site"],
+        titleColumn: "name",
+        colorColumn: "industry",
+        cardFields: ["city", "website"],
       },
     },
     {
       table: "Contacts",
       name: "Add a contact",
       type: "form",
-      config: formOf("Add a contact", ["nom", "email"], ["telephone", "role"]),
+      config: formOf("Add a contact", ["name", "email"], ["phone", "role"]),
     },
   ],
   viewSettings: [
@@ -117,20 +117,20 @@ const CRM: BaseUses = {
       view: "Grid",
       patch: {
         description: "The pipeline as a grid, the largest deal first.",
-        sort: [{ column: "montant", direction: "desc" }],
-        aggregations: { montant: "sum" },
+        sort: [{ column: "amount", direction: "desc" }],
+        aggregations: { amount: "sum" },
         frozenColumns: 1,
         color: {
           mode: "rules",
           rules: [
-            { filter: when("etape", "is", "Won"), color: "green" },
-            { filter: when("montant", "gt", 20_000), color: "blue" },
+            { filter: when("stage", "is", "Won"), color: "green" },
+            { filter: when("amount", "gt", 20_000), color: "blue" },
           ],
         },
         format: [
           {
-            filter: when("etape", "is", "Won"),
-            fields: ["etape", "montant"],
+            filter: when("stage", "is", "Won"),
+            fields: ["stage", "amount"],
             style: { fill: "green", bold: true },
           },
         ],
@@ -150,21 +150,21 @@ const CRM: BaseUses = {
       name: "Pipeline",
       description: "Amounts by stage, and the deals themselves.",
       widgets: [
-        figure(4, "Deals", "Deals", { column: "titre", fn: "count_all" }),
-        figure(4, "Total amount", "Deals", { column: "montant", fn: "sum" }),
+        figure(4, "Deals", "Deals", { column: "title", fn: "count_all" }),
+        figure(4, "Total amount", "Deals", { column: "amount", fn: "sum" }),
         figure(4, "Amount of the last deal to close", "Deals", {
-          column: "montant",
+          column: "amount",
           fn: "last",
-          orderBy: "cloture",
+          orderBy: "expected_close",
         }),
         chart("Weighted amount by stage", "Deals", "bar_horizontal", {
-          groupBy: "etape",
-          column: "pondere",
+          groupBy: "stage",
+          column: "weighted_amount",
           fn: "sum",
         }),
         pivot("Amount by stage", "Deals", {
-          rowsBy: "etape",
-          column: "montant",
+          rowsBy: "stage",
+          column: "amount",
           fn: "sum",
         }),
         rowsOfView("The pipeline", "Deals", "Pipeline"),
@@ -176,19 +176,19 @@ const CRM: BaseUses = {
       table: "Deals",
       name: "A deal is recorded",
       trigger: { type: "row_created" },
-      actions: [tell(ids, ["editor"], "{{titre}} joined the pipeline.")],
+      actions: [tell(ids, ["editor"], "{{title}} joined the pipeline.")],
     },
     {
       table: "Deals",
       name: "A deal is won",
-      trigger: { type: "enters_filter", filter: when("etape", "is", "Won") },
-      actions: [{ type: "update_record", values: { probabilite: "100" } }],
+      trigger: { type: "enters_filter", filter: when("stage", "is", "Won") },
+      actions: [{ type: "update_record", values: { probability: "100" } }],
     },
     {
       table: "Deals",
       name: "A deal is approved",
       trigger: { type: "step_taken", transition: "approve" },
-      actions: [tell(ids, ["editor"], "{{titre}} is approved.")],
+      actions: [tell(ids, ["editor"], "{{title}} is approved.")],
     },
   ],
   links: [{ view: ["Deals", "Pipeline"], copy: true }],
@@ -217,15 +217,15 @@ const PROJECTS: BaseUses = {
       table: "Tasks",
       label: "Project status",
       relation: "project",
-      target: "statut",
+      target: "status",
     },
     {
       table: "Projects",
       label: "Tasks still open",
       relation: "tasks",
-      target: "tache",
+      target: "task",
       fn: "count",
-      filter: when("statut", "is_not", "Done"),
+      filter: when("status", "is_not", "Done"),
     },
   ],
   circuits: [
@@ -249,13 +249,13 @@ const PROJECTS: BaseUses = {
       table: "Tasks",
       name: "Timeline",
       type: "timeline",
-      config: { startColumn: "echeance", dependencyColumn: "follows" },
+      config: { startColumn: "due_date", dependencyColumn: "follows" },
     },
     {
       table: "Tasks",
       name: "Calendar",
       type: "calendar",
-      config: { startColumn: "echeance" },
+      config: { startColumn: "due_date" },
     },
   ],
   comments: [
@@ -272,19 +272,19 @@ const PROJECTS: BaseUses = {
       name: "Delivery",
       description: "Hours by week and by status, and the projects.",
       widgets: [
-        figure(6, "Tasks", "Tasks", { column: "tache", fn: "count_all" }),
+        figure(6, "Tasks", "Tasks", { column: "task", fn: "count_all" }),
         figure(6, "Hours estimated", "Tasks", {
           column: "estimation",
           fn: "sum",
         }),
         chart("Hours due by week", "Tasks", "area", {
-          groupBy: "echeance",
+          groupBy: "due_date",
           period: "week",
           column: "estimation",
           fn: "sum",
         }),
         pivot("Hours by status", "Tasks", {
-          rowsBy: "statut",
+          rowsBy: "status",
           column: "estimation",
           fn: "sum",
         }),
@@ -301,7 +301,7 @@ const PROJECTS: BaseUses = {
         {
           type: "create_record",
           tableId: ids.table("Tasks"),
-          values: { tache: "Plan {{nom}}", statut: "To do" },
+          values: { task: "Plan {{name}}", status: "To do" },
         },
       ],
     },
@@ -336,15 +336,15 @@ const INVENTORY: BaseUses = {
       type: "grid",
       config: {
         description: "Products under their reorder point.",
-        filter: when("a_commander", "is", true),
-        hiddenFields: ["valeur"],
+        filter: when("to_reorder", "is", true),
+        hiddenFields: ["stock_value"],
       },
     },
     {
       table: "Products",
       name: "Cards",
       type: "gallery",
-      config: { titleColumn: "produit" },
+      config: { titleColumn: "product" },
     },
     {
       table: "Products",
@@ -352,8 +352,8 @@ const INVENTORY: BaseUses = {
       type: "form",
       config: formOf(
         "Add a product",
-        ["produit", "reference"],
-        ["stock", "prix"],
+        ["product", "reference"],
+        ["stock", "unit_price"],
       ),
     },
   ],
@@ -365,12 +365,12 @@ const INVENTORY: BaseUses = {
         description: "Stock against the reorder point.",
         color: {
           mode: "rules",
-          rules: [{ filter: when("a_commander", "is", true), color: "yellow" }],
+          rules: [{ filter: when("to_reorder", "is", true), color: "yellow" }],
         },
         format: [
           {
-            filter: when("a_commander", "is", true),
-            fields: ["stock", "a_commander"],
+            filter: when("to_reorder", "is", true),
+            fields: ["stock", "to_reorder"],
             style: { fill: "yellow", bold: true },
           },
         ],
@@ -378,7 +378,7 @@ const INVENTORY: BaseUses = {
     },
   ],
   roles: { reader: "reader" },
-  readerRules: [{ table: "Products", rows: when("a_commander", "is", true) }],
+  readerRules: [{ table: "Products", rows: when("to_reorder", "is", true) }],
   dashboards: [
     {
       name: "Stock",
@@ -388,11 +388,11 @@ const INVENTORY: BaseUses = {
           6,
           "Products to reorder",
           "Products",
-          { column: "produit", fn: "count_all" },
+          { column: "product", fn: "count_all" },
           "To reorder",
         ),
         figure(6, "Value in stock", "Products", {
-          column: "valeur",
+          column: "stock_value",
           fn: "sum",
         }),
         chart("Spread of stock", "Products", "histogram", {
@@ -400,8 +400,8 @@ const INVENTORY: BaseUses = {
           bins: 4,
         }),
         chart("Value by product", "Products", "bar", {
-          groupBy: "produit",
-          column: "valeur",
+          groupBy: "product",
+          column: "stock_value",
           fn: "sum",
         }),
       ],
@@ -421,13 +421,13 @@ const INVENTORY: BaseUses = {
         {
           type: "for_each",
           tableId: ids.table("Products"),
-          filter: when("a_commander", "is", true),
+          filter: when("to_reorder", "is", true),
           limit: 20,
           actions: [
             tell(
               ids,
               ["owner", "editor"],
-              "{{produit}}: {{stock}} left, reorder at {{seuil}}.",
+              "{{product}}: {{stock}} left, reorder at {{reorder_point}}.",
             ),
           ],
         },
@@ -464,8 +464,8 @@ const ISSUES: BaseUses = {
       table: "Tickets",
       rows: (ids) => ({
         "CSV export is empty": {
-          gravite: "Critical",
-          responsable: [ids.person("editor")],
+          severity: "Critical",
+          assignee: [ids.person("editor")],
         },
       }),
     },
@@ -482,7 +482,7 @@ const ISSUES: BaseUses = {
       table: "Tickets",
       name: "Cards",
       type: "gallery",
-      config: { titleColumn: "titre", colorColumn: "gravite" },
+      config: { titleColumn: "title", colorColumn: "severity" },
     },
   ],
   viewSettings: [
@@ -491,10 +491,10 @@ const ISSUES: BaseUses = {
       view: "Grid",
       patch: {
         description: "Issues, grouped by severity.",
-        groupBy: [{ column: "gravite", direction: "asc" }],
+        groupBy: [{ column: "severity", direction: "asc" }],
         format: [
           {
-            filter: when("gravite", "is", "Critical"),
+            filter: when("severity", "is", "Critical"),
             fields: "row",
             style: { fill: "red" },
           },
@@ -519,8 +519,8 @@ const ISSUES: BaseUses = {
       name: "An issue is acknowledged",
       trigger: { type: "button", column: "acknowledge" },
       actions: [
-        { type: "update_record", values: { statut: "Investigating" } },
-        tell(ids, ["editor"], "{{titre}} is being looked at."),
+        { type: "update_record", values: { status: "Investigating" } },
+        tell(ids, ["editor"], "{{title}} is being looked at."),
       ],
     },
   ],
@@ -554,7 +554,7 @@ const EVENTS: BaseUses = {
       table: "Venues",
       name: "Cards",
       type: "gallery",
-      config: { titleColumn: "nom", cardFields: ["ville", "capacite"] },
+      config: { titleColumn: "name", cardFields: ["city", "capacity"] },
     },
     {
       table: "Sessions",
@@ -566,13 +566,13 @@ const EVENTS: BaseUses = {
       table: "Sessions",
       name: "Timeline",
       type: "timeline",
-      config: { startColumn: "debut", endColumn: "fin" },
+      config: { startColumn: "start", endColumn: "end" },
     },
     {
       table: "Attendees",
       name: "By ticket",
       type: "kanban",
-      config: { stackColumn: "billet" },
+      config: { stackColumn: "ticket" },
     },
   ],
   roles: { contributor: "contributor" },
@@ -581,8 +581,11 @@ const EVENTS: BaseUses = {
       name: "Programme",
       description: "Sessions by format, and each of them.",
       widgets: [
-        figure(6, "Sessions", "Sessions", { column: "titre", fn: "count_all" }),
-        figure(6, "Attendees", "Attendees", { column: "nom", fn: "count_all" }),
+        figure(6, "Sessions", "Sessions", { column: "title", fn: "count_all" }),
+        figure(6, "Attendees", "Attendees", {
+          column: "name",
+          fn: "count_all",
+        }),
         chart("Sessions by format", "Sessions", "pie", { groupBy: "format" }),
         rowsOfView("The sessions", "Sessions", "Calendar", 6),
       ],
@@ -607,13 +610,13 @@ const HIRING: BaseUses = {
       table: "Candidates",
       name: "Cards",
       type: "gallery",
-      config: { titleColumn: "nom" },
+      config: { titleColumn: "name" },
     },
     {
       table: "Candidates",
       name: "Calendar",
       type: "calendar",
-      config: { startColumn: "candidature" },
+      config: { startColumn: "applied_on" },
     },
   ],
   roles: {
