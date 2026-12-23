@@ -419,7 +419,7 @@ export function LimitsTab() {
   const [invalid, setInvalid] = useState<readonly SettableLimitId[]>([]);
   const marks = useSaving();
   const leave = useLeaveGuard(Object.keys(draft).length > 0);
-  const saving = marks.mark?.status === "saving";
+  const saving = marks.busy;
   const names = useLimitNames();
   const families = useFamilyNames();
   const units = useUnitNames();

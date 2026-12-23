@@ -20,7 +20,7 @@ export function ProfileForm(props: {
   const queryClient = useQueryClient();
   const [name, setName] = useState(props.displayName);
   const saving = useSaving();
-  const busy = saving.mark?.status === "saving";
+  const busy = saving.busy;
   // A rename saved elsewhere (another tab) shows here unless one is typed.
   const [shown, setShown] = useState(props.displayName);
   if (shown !== props.displayName) {

@@ -21,6 +21,10 @@ first.
   browser's button or once the page is drawn again; it was forgotten, and
   the rows found with it. The address does not tell it: a search may hold
   someone's name.
+- **What a page of settings refuses stays said.** When two of its settings
+  were changed one right after the other and the first took longer to save,
+  its "Saved at" took away the reason the second was refused. Nothing was
+  saved wrongly. Each section now says how its own save went.
 
 ## 0.32.0 - 2026-12-23
 

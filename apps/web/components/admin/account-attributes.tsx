@@ -46,7 +46,7 @@ export function AccountAttributes(props: {
   const session = useSession();
   const [draft, setDraft] = useState<Record<string, string>>({});
   const saving = useSaving();
-  const busy = saving.mark?.status === "saving";
+  const busy = saving.busy;
   const [asking, setAsking] = useState<{
     answer: (reason: string | null) => void;
   } | null>(null);
