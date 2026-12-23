@@ -75,6 +75,9 @@ first.
   the row's panel, still open when the browser's Back or Forward was
   pressed lost its text without a word. It is saved, as it is by a click
   elsewhere.
+- **A map's buttons no longer cover its pins.** They stood over its top
+  right corner, and a place there was hidden until the map was moved. They
+  are now in one line above it, as they were already under it on a phone.
 
 ## 0.32.0 - 2026-12-22
 
