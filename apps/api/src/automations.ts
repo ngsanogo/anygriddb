@@ -1331,6 +1331,11 @@ type RunRequest = {
   startedAt?: Date;
   /** It waited past the limit of a delay: it is logged, and does nothing. */
   dropped?: boolean;
+  /**
+   * A trial: it reads and evaluates, and neither writes, sends, calls,
+   * nor keeps a run in the history.
+   */
+  trial?: boolean;
 };
 
 type RunStatus = "success" | "failed" | "skipped";
@@ -1425,21 +1430,93 @@ export async function runAutomation(
   automation: AutomationRow,
   request: RunRequest,
 ): Promise<{ status: RunStatus; error?: string }> {
+  const done = await executeRun(deps, automation, request);
+  return { status: done.status, ...(done.error ? { error: done.error } : {}) };
+}
+
+/**
+ * Tries an automation without writing, sending, calling, or keeping a
+ * run. A trigger that needs a row takes the latest one its runner reads
+ * when none is named.
+ */
+export async function tryAutomation(
+  deps: AutomationDeps,
+  automation: AutomationRow,
+  request: Omit<RunRequest, "trial" | "trigger">,
+): Promise<{
+  status: RunStatus;
+  error?: string;
+  steps: Step[];
+  trial: true;
+}> {
+  const rowId =
+    request.rowId ?? (await trialRowId(deps, automation, request.as));
+  const done = await executeRun(deps, automation, {
+    ...request,
+    ...(rowId ? { rowId } : {}),
+    trigger: "manual",
+    trial: true,
+  });
+  return { ...done, trial: true };
+}
+
+async function executeRun(
+  deps: AutomationDeps,
+  automation: AutomationRow,
+  request: RunRequest,
+): Promise<{ status: RunStatus; error?: string; steps: Step[] }> {
   const opened = await openRun(deps, automation, request);
   const startedAt = opened.startedAt ?? request.startedAt;
-  const log = (status: RunStatus, steps: Step[], error?: string) =>
-    logRun(deps, automation, request, startedAt, status, steps, error);
-  if ("refused" in opened) return log(opened.refused, [], opened.error);
+  const finish = (status: RunStatus, steps: Step[], error?: string) =>
+    request.trial
+      ? Promise.resolve({
+          status,
+          steps,
+          ...(error ? { error } : {}),
+        })
+      : logRun(deps, automation, request, startedAt, status, steps, error).then(
+          (logged) => ({ ...logged, steps }),
+        );
+  if ("refused" in opened) return finish(opened.refused, [], opened.error);
   const { run } = opened;
   try {
     const failed = await runActions(run);
     return failed === null
-      ? await log("success", run.steps)
-      : await log("failed", run.steps, failed);
+      ? await finish("success", run.steps)
+      : await finish("failed", run.steps, failed);
   } finally {
     // The scripts' process ends with the run.
     run.scripts.close();
   }
+}
+
+/** The latest row a trial can use, when the trigger is about a row. */
+async function trialRowId(
+  deps: AutomationDeps,
+  automation: AutomationRow,
+  as: string | undefined,
+): Promise<string | undefined> {
+  const parsed = parseStored(automation);
+  if (!parsed) return undefined;
+  if (
+    parsed.trigger.type === "schedule" ||
+    parsed.trigger.type === "webhook" ||
+    parsed.trigger.type === "row_deleted"
+  ) {
+    return undefined;
+  }
+  const creatorId = as ?? automation.createdBy;
+  if (!creatorId) return undefined;
+  const own = await creatorEngine(deps.db, creatorId, automation.tableId);
+  if (!own) return undefined;
+  const reading = await valuesEngine(deps.db, creatorId, own, false);
+  const page = await readPage(
+    deps.db,
+    reading,
+    { limit: 1, timeZone: "UTC", me: creatorId },
+    { total: false },
+  );
+  return page.rows[0]?.id;
 }
 
 /** Writes the run in the automation's history, and when it last ran. */
@@ -1572,13 +1649,14 @@ async function openRun(
   // A press of a button is answered now: it does not wait for a place.
   const startedAt =
     request.startedAt ??
-    (await startRun(
-      deps.db,
-      automation.id,
-      paceIn((await readGateSettings(deps.db)).limits),
-      deps.clock?.(),
-    )) ??
-    undefined;
+    (request.trial
+      ? (deps.clock?.() ?? new Date())
+      : ((await startRun(
+          deps.db,
+          automation.id,
+          paceIn((await readGateSettings(deps.db)).limits),
+          deps.clock?.(),
+        )) ?? undefined));
   if (!startedAt) return { refused: "skipped", error: "Rate limit" };
   const denied = {
     startedAt,
@@ -1945,6 +2023,7 @@ async function runScriptStep(
         // Opened for this run, for the calls its scripts make.
         ...(deps.key ? { secrets: openSecrets(automation, deps.key) } : {}),
         ...(deps.request ? { request: deps.request } : {}),
+        ...(run.request.trial ? { trial: true } : {}),
       },
     ),
     (error) => scriptRefusal(deps, error),
@@ -1998,6 +2077,7 @@ async function updateRecordStep(
     run.resolveUser,
   );
   // Every automation write is audited with the automation's name.
+  if (run.request.trial) return;
   await updateRows(
     run.rowDeps,
     frame.scope,
@@ -2026,6 +2106,7 @@ async function createRecordStep(
     frame.values,
     run.resolveUser,
   );
+  if (run.request.trial) return;
   await createRows(run.rowDeps, target, [{ values: cells }], run.origin);
 }
 
@@ -2046,6 +2127,7 @@ async function sendEmailStep(
   ) {
     throw new AppError("invalid_value", "to");
   }
+  if (run.request.trial) return;
   const { sender } = await readMailVoice(run.deps.db);
   await sendMail(
     run.deps.smtp,
@@ -2076,12 +2158,19 @@ async function callWebhookStep(
           row: frame.row ? { id: frame.row.id, fields: frame.values } : null,
         })
       : renderBodyTemplate(action.body, frame.values);
+  // Filled for a trial too: it says that a secret lacks, or that a row's
+  // value cannot go in a header.
+  const headers = filledCallHeaders(run, action, frame);
+  if (run.request.trial) {
+    await assertPublicHttps(action.url);
+    return;
+  }
   await postFromAutomation(
     automation.id,
     action.url,
     body,
     isJson(body),
-    filledCallHeaders(run, action, frame),
+    headers,
   );
 }
 
@@ -2107,6 +2196,10 @@ async function sendChatStep(
           message(action.message, frame, teamsEscaped),
           action.title ? message(action.title, frame, teamsEscaped) : undefined,
         );
+  if (run.request.trial) {
+    await assertPublicHttps(action.url);
+    return;
+  }
   await postFromAutomation(run.automation.id, action.url, body, true);
 }
 
@@ -2135,6 +2228,7 @@ async function notifyStep(
   if (told.length > MAX_NOTIFIED_PEOPLE) {
     throw new AppError("too_many_notified");
   }
+  if (run.request.trial) return;
   await notify(
     notifyDeps,
     told.map((userId) => ({
@@ -2155,6 +2249,7 @@ async function notifyStep(
 /** The row the step is about: the triggering one, or a loop's. */
 async function deleteRecordStep(run: Run, frame: Frame): Promise<void> {
   if (!frame.row) throw new AppError("no_row");
+  if (run.request.trial) return;
   await deleteRows(run.rowDeps, frame.scope, [frame.row.id], run.origin);
 }
 

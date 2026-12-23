@@ -2504,6 +2504,16 @@ msgstr "Un token, un enlace o una suscripción dura como máximo"
 msgid "A total over the linked rows"
 msgstr "Un total sobre las filas vinculadas"
 
+#: lib/errors.ts
+#: lib/known-text.ts
+msgid "A trial does not call an address"
+msgstr "Una prueba no llama a una dirección"
+
+#: lib/errors.ts
+#: lib/known-text.ts
+msgid "A trial does not write"
+msgstr "Una prueba no escribe"
+
 #: components/table/filter-builder.tsx
 msgid "A value"
 msgstr "Un valor"
@@ -16876,6 +16886,10 @@ msgstr "La papelera y los puntos de restauración se definen en Ajustes; el regi
 msgid "The trash is empty."
 msgstr "La papelera está vacía."
 
+#: components/table/automations-page.tsx
+msgid "The trial ran"
+msgstr "La prueba se ha hecho"
+
 #: components/fields/formula-docs.ts
 msgid "The true value."
 msgstr "El valor verdadero."
@@ -18193,6 +18207,10 @@ msgstr "Papelera de {name}"
 msgid "Trash purge"
 msgstr "Purga de la papelera"
 
+#: components/table/automations-page.tsx
+msgid "Trial of {name}"
+msgstr "Prueba de {name}"
+
 #: components/admin/limits-tab.tsx
 msgid "tries"
 msgstr "intentos"
@@ -18266,6 +18284,10 @@ msgstr "Confiar en el segundo factor del proveedor de identidad"
 msgid "Trusted proxies"
 msgstr "Proxies de confianza"
 
+#: components/table/automations-page.tsx
+msgid "Try"
+msgstr "Probar"
+
 #: components/admin/support-tab.tsx
 #: components/auth/auth-page.tsx
 #: components/dashboards/dashboard-board.tsx
@@ -18285,6 +18307,10 @@ msgstr "Pruebe con otro nombre o con una palabra de una fila que pueda leer."
 #: components/settings/api-docs.tsx
 msgid "Try it"
 msgstr "Probar"
+
+#: components/table/automations-page.tsx
+msgid "Try: {name}"
+msgstr "Probar: {name}"
 
 #: components/table/automations-page.tsx
 msgid "Tuesday"

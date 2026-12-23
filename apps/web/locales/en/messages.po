@@ -2504,6 +2504,16 @@ msgstr "A token, a link or a feed lives at most"
 msgid "A total over the linked rows"
 msgstr "A total over the linked rows"
 
+#: lib/errors.ts
+#: lib/known-text.ts
+msgid "A trial does not call an address"
+msgstr "A trial does not call an address"
+
+#: lib/errors.ts
+#: lib/known-text.ts
+msgid "A trial does not write"
+msgstr "A trial does not write"
+
 #: components/table/filter-builder.tsx
 msgid "A value"
 msgstr "A value"
@@ -16876,6 +16886,10 @@ msgstr "The trash and restore points are set in Settings, the sign-in trail in S
 msgid "The trash is empty."
 msgstr "The trash is empty."
 
+#: components/table/automations-page.tsx
+msgid "The trial ran"
+msgstr "The trial ran"
+
 #: components/fields/formula-docs.ts
 msgid "The true value."
 msgstr "The true value."
@@ -18193,6 +18207,10 @@ msgstr "Trash of {name}"
 msgid "Trash purge"
 msgstr "Trash purge"
 
+#: components/table/automations-page.tsx
+msgid "Trial of {name}"
+msgstr "Trial of {name}"
+
 #: components/admin/limits-tab.tsx
 msgid "tries"
 msgstr "tries"
@@ -18266,6 +18284,10 @@ msgstr "Trust the identity provider's second factor"
 msgid "Trusted proxies"
 msgstr "Trusted proxies"
 
+#: components/table/automations-page.tsx
+msgid "Try"
+msgstr "Try"
+
 #: components/admin/support-tab.tsx
 #: components/auth/auth-page.tsx
 #: components/dashboards/dashboard-board.tsx
@@ -18285,6 +18307,10 @@ msgstr "Try another name, or a word from a row you can read."
 #: components/settings/api-docs.tsx
 msgid "Try it"
 msgstr "Try it"
+
+#: components/table/automations-page.tsx
+msgid "Try: {name}"
+msgstr "Try: {name}"
 
 #: components/table/automations-page.tsx
 msgid "Tuesday"

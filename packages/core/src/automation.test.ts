@@ -840,7 +840,7 @@ describe("restoreCallHeaders", () => {
     const earlier: AutomationAction[] = [
       {
         type: "branch",
-        filter: { conjunction: "and", conditions: [] },
+        when: { conjunction: "and", conditions: [] },
         then: [call({ Authorization: "" })],
       },
       call(),
