@@ -113,13 +113,19 @@ export function templateOn(
   };
 }
 
-const STATUS = (names: string[]) => ({
-  options: names.map((name, index) => ({
-    name,
-    color: (["gray", "blue", "yellow", "green", "red", "purple"] as const)[
-      index % 6
-    ],
-  })),
+/** A field of one choice, its options coloured in turn. */
+const choice = (name: string, label: string, options: string[]) => ({
+  name,
+  label,
+  fieldType: "single_select" as const,
+  config: {
+    options: options.map((option, index) => ({
+      name: option,
+      color: (["gray", "blue", "yellow", "green", "red", "purple"] as const)[
+        index % 6
+      ],
+    })),
+  },
 });
 
 export const BASE_TEMPLATES: readonly BaseTemplate[] = [
@@ -133,12 +139,12 @@ export const BASE_TEMPLATES: readonly BaseTemplate[] = [
         name: "Companies",
         columns: [
           { name: "name", label: "Name", fieldType: "text" },
-          {
-            name: "industry",
-            label: "Industry",
-            fieldType: "single_select",
-            config: STATUS(["Industry", "Services", "Public", "Retail"]),
-          },
+          choice("industry", "Industry", [
+            "Industry",
+            "Services",
+            "Public",
+            "Retail",
+          ]),
           { name: "website", label: "Website", fieldType: "url" },
           { name: "city", label: "City", fieldType: "text" },
         ],
@@ -193,18 +199,13 @@ export const BASE_TEMPLATES: readonly BaseTemplate[] = [
               number: { style: "currency", currency: "EUR", precision: 0 },
             },
           },
-          {
-            name: "stage",
-            label: "Stage",
-            fieldType: "single_select",
-            config: STATUS([
-              "Prospect",
-              "Qualified",
-              "Proposal",
-              "Won",
-              "Lost",
-            ]),
-          },
+          choice("stage", "Stage", [
+            "Prospect",
+            "Qualified",
+            "Proposal",
+            "Won",
+            "Lost",
+          ]),
           {
             name: "expected_close",
             label: "Expected close",
@@ -314,12 +315,11 @@ export const BASE_TEMPLATES: readonly BaseTemplate[] = [
           { name: "name", label: "Name", fieldType: "text" },
           { name: "start", label: "Start", fieldType: "date" },
           { name: "end", label: "End", fieldType: "date" },
-          {
-            name: "status",
-            label: "Status",
-            fieldType: "single_select",
-            config: STATUS(["Not started", "In progress", "Completed"]),
-          },
+          choice("status", "Status", [
+            "Not started",
+            "In progress",
+            "Completed",
+          ]),
         ],
         rows: [
           {
@@ -348,12 +348,12 @@ export const BASE_TEMPLATES: readonly BaseTemplate[] = [
         name: "Tasks",
         columns: [
           { name: "task", label: "Task", fieldType: "text" },
-          {
-            name: "status",
-            label: "Status",
-            fieldType: "single_select",
-            config: STATUS(["To do", "In progress", "In review", "Done"]),
-          },
+          choice("status", "Status", [
+            "To do",
+            "In progress",
+            "In review",
+            "Done",
+          ]),
           { name: "due_date", label: "Due date", fieldType: "date" },
           { name: "estimation", label: "Estimate (h)", fieldType: "number" },
           {
@@ -535,18 +535,13 @@ export const BASE_TEMPLATES: readonly BaseTemplate[] = [
         columns: [
           { name: "title", label: "Title", fieldType: "text" },
           { name: "description", label: "Description", fieldType: "long_text" },
-          {
-            name: "severity",
-            label: "Severity",
-            fieldType: "single_select",
-            config: STATUS(["Minor", "Major", "Critical"]),
-          },
-          {
-            name: "status",
-            label: "Status",
-            fieldType: "single_select",
-            config: STATUS(["New", "Investigating", "Fixed", "Closed"]),
-          },
+          choice("severity", "Severity", ["Minor", "Major", "Critical"]),
+          choice("status", "Status", [
+            "New",
+            "Investigating",
+            "Fixed",
+            "Closed",
+          ]),
           { name: "assignee", label: "Assignee", fieldType: "user" },
           {
             name: "reported_on",
@@ -604,12 +599,7 @@ export const BASE_TEMPLATES: readonly BaseTemplate[] = [
           { name: "title", label: "Title", fieldType: "text" },
           { name: "start", label: "Start", fieldType: "datetime" },
           { name: "end", label: "End", fieldType: "datetime" },
-          {
-            name: "format",
-            label: "Format",
-            fieldType: "single_select",
-            config: STATUS(["Talk", "Workshop", "Panel"]),
-          },
+          choice("format", "Format", ["Talk", "Workshop", "Panel"]),
         ],
         rows: [
           {
@@ -658,12 +648,7 @@ export const BASE_TEMPLATES: readonly BaseTemplate[] = [
         columns: [
           { name: "name", label: "Name", fieldType: "text" },
           { name: "email", label: "Email", fieldType: "email" },
-          {
-            name: "ticket",
-            label: "Ticket",
-            fieldType: "single_select",
-            config: STATUS(["Standard", "Student", "Speaker"]),
-          },
+          choice("ticket", "Ticket", ["Standard", "Student", "Speaker"]),
         ],
         rows: [
           {
@@ -747,12 +732,7 @@ export const BASE_TEMPLATES: readonly BaseTemplate[] = [
         name: "Positions",
         columns: [
           { name: "title", label: "Position", fieldType: "text" },
-          {
-            name: "team",
-            label: "Team",
-            fieldType: "single_select",
-            config: STATUS(["Product", "Engineering", "Operations"]),
-          },
+          choice("team", "Team", ["Product", "Engineering", "Operations"]),
           { name: "open", label: "Open", fieldType: "boolean" },
         ],
         rows: [
@@ -766,19 +746,14 @@ export const BASE_TEMPLATES: readonly BaseTemplate[] = [
         columns: [
           { name: "name", label: "Name", fieldType: "text" },
           { name: "email", label: "Email", fieldType: "email" },
-          {
-            name: "stage",
-            label: "Stage",
-            fieldType: "single_select",
-            config: STATUS([
-              "Applied",
-              "Screening",
-              "Interview",
-              "Offer",
-              "Hired",
-              "Declined",
-            ]),
-          },
+          choice("stage", "Stage", [
+            "Applied",
+            "Screening",
+            "Interview",
+            "Offer",
+            "Hired",
+            "Declined",
+          ]),
           { name: "applied_on", label: "Applied on", fieldType: "date" },
         ],
         rows: [
