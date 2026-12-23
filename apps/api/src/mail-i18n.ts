@@ -2,6 +2,8 @@ import {
   PRODUCT_NAME,
   intlTag,
   isLocale,
+  MAIL_INVITATION_KEYS,
+  MAIL_SIGNATURE_KEYS,
   type InstanceCaller,
   type Locale,
   type Role,
@@ -68,24 +70,18 @@ export function mailVoice(
     | "defaultLocale"
     | "instanceName"
     | "mailSenderName"
-    | "mailSignatureEn"
-    | "mailSignatureFr"
-    | "mailInvitationEn"
-    | "mailInvitationFr"
+    | (typeof MAIL_SIGNATURE_KEYS)[Locale]
+    | (typeof MAIL_INVITATION_KEYS)[Locale]
   >,
   preference?: MailLocale | null,
 ): MailVoice {
   const locale = resolveLocale(preference, settings.defaultLocale);
-  // French has columns of its own; any other language uses the English ones.
-  const french = locale === "fr";
   return {
     locale,
     name: settings.instanceName ?? PRODUCT_NAME,
     sender: settings.mailSenderName ?? settings.instanceName,
-    signature: french ? settings.mailSignatureFr : settings.mailSignatureEn,
-    invitationNote: french
-      ? settings.mailInvitationFr
-      : settings.mailInvitationEn,
+    signature: settings[MAIL_SIGNATURE_KEYS[locale]],
+    invitationNote: settings[MAIL_INVITATION_KEYS[locale]],
   };
 }
 
