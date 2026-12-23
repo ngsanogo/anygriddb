@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { keyRing } from "../auth/key-ring.js";
 import cookie from "@fastify/cookie";
 import { indexName, type Given } from "@tableurdb/core";
@@ -468,6 +468,22 @@ describe("row writes through the REST API", () => {
         records: [{ id: second, fields: { name: "Unique three" } }],
       });
       expect(free.statusCode).toBe(200);
+      // One its index cannot hold is refused as that, never as a fault.
+      for (const length of [1_500, 4_000]) {
+        const name = Array.from({ length }, () =>
+          String.fromCodePoint(0x4e00 + randomInt(20_000)),
+        ).join("");
+        for (const [method, record] of [
+          ["PATCH", { id: second, fields: { name } }],
+          ["POST", { fields: { name } }],
+        ] as const) {
+          const long = await call(method, clientsId, { records: [record] });
+          expect(long.statusCode).toBe(400);
+          expect(long.json<{ code: string }>().code).toBe(
+            "unique_value_too_long",
+          );
+        }
+      }
     } finally {
       await updateColumn(database, ownerId, table, {
         name: "name",

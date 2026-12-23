@@ -4,7 +4,8 @@
  * field, walked by the product's own read in place of a sort, dropped when
  * no view needs them; a large table's left to the tables' owner.
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import {
   buildReadRows,
   sortIndexName,
@@ -23,6 +24,7 @@ import { insertBase, insertTable, updateColumn } from "./schema-ops.js";
 import {
   buildSortIndexes,
   MAX_SORT_INDEXES,
+  queueSortIndexes,
   runSortIndexes,
   sortIndexesWaiting,
   syncSortIndexes,
@@ -195,6 +197,16 @@ describe("the indexes a view's sort is read by", () => {
       select 1 from graphile_worker.jobs
        where key = ${`sort_indexes:${tableId}`}`.execute(db);
     expect(again.rows).toHaveLength(1);
+    // The start asks for every table's, once however many times it starts.
+    await queueSortIndexes(db);
+    await queueSortIndexes(db);
+    const all = await sql`
+      select 1 from graphile_worker.jobs
+       where key = 'sort_indexes:all'`.execute(db);
+    expect(all.rows).toHaveLength(1);
+    await sql`select graphile_worker.remove_job('sort_indexes:all')`.execute(
+      db,
+    );
   });
 
   it.each<RowSort>([
@@ -239,6 +251,58 @@ describe("the indexes a view's sort is read by", () => {
     const walked = await ids(true);
     expect(walked).toHaveLength(300);
     expect(walked).toEqual(await ids(false));
+  });
+
+  it("lets a text of any length be written where a view sorts by it", async () => {
+    const sort = { column: "patient", direction: "asc" } as const;
+    await sortBy({ sort: [sort] });
+    await sync();
+    expect(Object.keys(await indexes())).toEqual([nameOf(sort)]);
+    // Four bytes a character, none of which compresses: past what an index of
+    // the whole text would hold.
+    const long = Array.from({ length: 4_000 }, () =>
+      String.fromCodePoint(0x20000 + randomInt(40_000)),
+    ).join("");
+    const write = (text: string) =>
+      withAudit(db, { userId: owner, tableId, source: "web" }, (tx) =>
+        sql`insert into ${sql.table(physical)} ("patient") values (${text})`.execute(
+          tx,
+        ),
+      );
+    await write(long);
+    await withAudit(db, { userId: owner, tableId, source: "web" }, (tx) =>
+      sql`delete from ${sql.table(physical)} where "patient" = ${long}`.execute(
+        tx,
+      ),
+    );
+    expectWalked(await plan(sort), sort);
+  });
+
+  it("is made again by the upgrade that stopped indexing whole texts", async () => {
+    const text = { column: "patient", direction: "asc" } as const;
+    const number = { column: "age", direction: "desc" } as const;
+    await sortBy({ sort: [text] });
+    await sync();
+    await sql.raw(`drop index "${nameOf(text)}"`).execute(asOwner);
+    await sql
+      .raw(
+        `create index "${nameOf(text)}" on "${physical}" (lower(nullif("patient", '')), "tableurdb_position", "tableurdb_seq")`,
+      )
+      .execute(asOwner);
+    await sql`select tableurdb_create_sort_index(${physical}, 'age', 'desc')`.execute(
+      asOwner,
+    );
+    const migration = await readFile(
+      new URL(
+        "../../../../packages/db/migrations/0002_sorted_text.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    await sql.raw(migration).execute(asOwner);
+    expect(await indexes()).toEqual({ [nameOf(number)]: true });
+    expect(await sync()).toMatchObject({ built: 1, dropped: 1, failed: 0 });
+    expectWalked(await plan(text), text);
   });
 
   it("takes a view's first group before its sort", async () => {

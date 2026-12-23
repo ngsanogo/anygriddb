@@ -52,17 +52,34 @@ export function violatedUnique(error: unknown): string | undefined {
 }
 
 /**
+ * A text longer than the index of a field of unique values holds, some 2,700
+ * bytes once compressed. PostgreSQL names the index, or no index at all for
+ * a text far past it.
+ */
+function tooLongForUnique(error: unknown): boolean {
+  if (postgresCode(error) !== "54000") return false;
+  const index = constraintName(error);
+  return index ? index.startsWith("uq_") : /index row/.test(errorText(error));
+}
+
+/**
  * A value another row of `table` already holds, in a field that keeps each
- * value once: said as that, naming the field. PostgreSQL names an index,
- * which tells a person nothing, and the other transports' own message
- * speaks of making a field unique. Any other error is given back as it is.
+ * value once, or one too long to be kept so: said as that, naming the field.
+ * PostgreSQL names an index, which tells a person nothing, and the other
+ * transports' own message speaks of making a field unique. Any other error
+ * is given back as it is.
  */
 export function valueTaken(table: EngineTable, error: unknown): unknown {
-  const index = violatedUnique(error);
-  if (!index) return error;
+  const long = tooLongForUnique(error);
+  const index = long ? constraintName(error) : violatedUnique(error);
   const column = table.columns.find(
     (item) => indexName(table.physicalName, item.name, "uq") === index,
   );
+  if (long) {
+    return new AppError("unique_value_too_long", column?.label, {
+      cause: error,
+    });
+  }
   return column
     ? new AppError("value_duplicate", column.label, { cause: error })
     : error;
@@ -70,10 +87,11 @@ export function valueTaken(table: EngineTable, error: unknown): unknown {
 
 /**
  * What TableurDB's own database did to a request, when a person can be
- * told: it gave no connection (`database_unreachable`), or had no room
- * left on its disk to write (`database_full`, SQLSTATE 53100). Either way
- * nothing was done. What the driver said rides along as its cause, for
- * the log only.
+ * told: it gave no connection (`database_unreachable`), had no room left
+ * on its disk to write (`database_full`, SQLSTATE 53100), or was given a
+ * text too long for a field of unique values, where no caller named the
+ * field (`unique_value_too_long`). Whichever it is, nothing was done. What
+ * the driver said rides along as its cause, for the log only.
  */
 export function databaseFailure(error: unknown): AppError | null {
   const seen = new Set<unknown>();
@@ -88,7 +106,9 @@ export function databaseFailure(error: unknown): AppError | null {
     seen.add(current);
     current = "cause" in current ? current.cause : undefined;
   }
-  return null;
+  return tooLongForUnique(error)
+    ? new AppError("unique_value_too_long", { cause: error })
+    : null;
 }
 
 /**

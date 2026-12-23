@@ -133,6 +133,8 @@ export const ERRORS = {
   duplicate_column: [BAD, "Duplicate column"],
   duplicate_values: [BAD, "Duplicate values"],
   value_duplicate: [409, "Value already used in another row"],
+  /** A text past what the index of a field of unique values holds. */
+  unique_value_too_long: [BAD, "Value too long for a field of unique values"],
   key_not_unique: [BAD, "Field does not keep each value once"],
   no_columns: [BAD, "No columns"],
   no_tables: [BAD, "No tables"],

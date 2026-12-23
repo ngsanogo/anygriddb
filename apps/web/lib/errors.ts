@@ -112,6 +112,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   duplicate_column: msg`This field appears twice`,
   duplicate_values: msg`Duplicate values prevent uniqueness`,
   value_duplicate: msg`Another row already holds this value, in a field of unique values`,
+  unique_value_too_long: msg`This text is too long for a field of unique values`,
   key_not_unique: msg`Rows are matched on a field of unique values only`,
   no_columns: msg`No fields`,
   no_tables: msg`Add at least one table before exporting`,
