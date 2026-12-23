@@ -1,4 +1,4 @@
-import { inViewOrder } from "@anygriddb/core";
+import { inViewOrder } from "@tableurdb/core";
 
 /** Columns in the view's field order, the primary first (`inViewOrder`). */
 export function orderColumns<T extends { name: string; isPrimary?: boolean }>(

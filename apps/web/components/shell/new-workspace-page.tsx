@@ -1,4 +1,4 @@
-import { Button, Input, Label } from "@anygriddb/ui";
+import { Button, Input, Label } from "@tableurdb/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";

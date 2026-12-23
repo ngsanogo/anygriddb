@@ -1,5 +1,5 @@
 {
-  "extends": "@anygriddb/tsconfig/web.json",
+  "extends": "@tableurdb/tsconfig/web.json",
   "include": [
     "app",
     "components",

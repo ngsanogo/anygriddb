@@ -52,7 +52,7 @@ test("each node's icon ships with it", () => {
 });
 
 test("the OAuth2 credential asks for PKCE and sends its secret in a header", () => {
-  const credential = loaded("credentials/AnyGridDbOAuth2Api.credentials.js");
+  const credential = loaded("credentials/TableurDbOAuth2Api.credentials.js");
   const field = (name) => credential.properties.find((p) => p.name === name);
   assert.deepEqual(credential.extends, ["oAuth2Api"]);
   assert.equal(field("grantType").default, "pkce");
@@ -73,7 +73,7 @@ function resolved(template, instanceUrl) {
 }
 
 test("the OAuth2 credential signs in only where the nodes would call", () => {
-  const credential = loaded("credentials/AnyGridDbOAuth2Api.credentials.js");
+  const credential = loaded("credentials/TableurDbOAuth2Api.credentials.js");
   const field = (name) => credential.properties.find((p) => p.name === name);
   const typed = [
     "https://grid.example.org",
@@ -120,7 +120,7 @@ test("the OAuth2 credential signs in only where the nodes would call", () => {
 });
 
 test("the trigger has no input and listens on one POST", () => {
-  const trigger = loaded("nodes/AnyGridDbTrigger/AnyGridDbTrigger.node.js");
+  const trigger = loaded("nodes/TableurDbTrigger/TableurDbTrigger.node.js");
   assert.deepEqual(trigger.description.inputs, []);
   assert.equal(trigger.description.webhooks.length, 1);
   assert.equal(trigger.description.webhooks[0].httpMethod, "POST");

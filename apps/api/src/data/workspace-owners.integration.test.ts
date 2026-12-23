@@ -5,7 +5,7 @@
  * goes with its last owner. A base keeps an owner whatever a team loses.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
 import { type BaseWorld, baseWorld } from "../trpc/base-world.test-helpers.js";

@@ -7,8 +7,8 @@ import {
   publicError,
   type PublicError,
   rowIdSchema,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { KeyRing } from "./auth/key-ring.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";

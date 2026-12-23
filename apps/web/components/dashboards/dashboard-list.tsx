@@ -6,8 +6,8 @@ import {
   SkeletonRows,
   Spinner,
   Tooltip,
-} from "@anygriddb/ui";
-import { NAME_CHARS } from "@anygriddb/core";
+} from "@tableurdb/ui";
+import { NAME_CHARS } from "@tableurdb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";

@@ -33,7 +33,7 @@ describe("newRowFields", () => {
     ).toEqual(["must", "lnk"]);
   });
 
-  it("offers a table of AnyGridDB's own no link: one is set on a row that exists", () => {
+  it("offers a table of TableurDB's own no link: one is set on a row that exists", () => {
     expect(
       newRowFields([must, link, back, total], false).map((item) => item.name),
     ).toEqual(["must"]);

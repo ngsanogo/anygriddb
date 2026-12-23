@@ -7,7 +7,7 @@
  * not set up, and the second step is still asked.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setUserAdmin } from "../admin.js";
 import { clearFactors } from "../admin-control.js";

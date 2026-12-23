@@ -1,4 +1,4 @@
-# Contributing to AnyGridDB
+# Contributing to TableurDB
 
 Contributions are under the [MIT License](LICENSE), the project's own: by
 opening a pull request you agree that your contribution is distributed
@@ -80,7 +80,7 @@ pnpm install && pnpm dev             # http://localhost:3000
 ```
 
 The first account you create administers the instance, and takes a
-token: `pnpm --filter @anygriddb/api cli install-token` prints it. To run
+token: `pnpm --filter @tableurdb/api cli install-token` prints it. To run
 the whole stack in its image, as an instance runs it:
 `cd docker && docker compose up -d --build`, then https://localhost:3000.
 Installing a release for other people is
@@ -98,12 +98,12 @@ Installing a release for other people is
 | `pnpm ui:shots`                               | each screen, light and dark, English and French, at 1440, 1024 and 390 px, in `ui-shots/` (`--only <id,prefix*>`)       |
 | `pnpm test:coverage`                          | the unit tests, measured: `coverage/unit/` in each package (lcov and totals)                                            |
 | `pnpm test:integration:coverage`              | the integration tests, measured: `apps/api/coverage/integration/`, and `coverage/engines/` for the client engines'      |
-| `pnpm --filter @anygriddb/core test:mutation` | the core's sources changed one mutant at a time, to find what its tests let pass (`reports/mutation/`); long, not in CI |
-| `pnpm --filter @anygriddb/web test:mutation`  | the same for the app's modules in `.ts` (its screens are the journeys'), the text of its Lingui macros left as it is    |
+| `pnpm --filter @tableurdb/core test:mutation` | the core's sources changed one mutant at a time, to find what its tests let pass (`reports/mutation/`); long, not in CI |
+| `pnpm --filter @tableurdb/web test:mutation`  | the same for the app's modules in `.ts` (its screens are the journeys'), the text of its Lingui macros left as it is    |
 | `pnpm test:samples`                           | sample databases on five engines ([`docker/lab/README.md`](docker/lab/README.md))                                       |
 | `pnpm vps:up`, `vps:run`, `vps:down`          | the stack under a small server's limits, and its load report (`scripts/vps/`)                                           |
-| `pnpm --filter @anygriddb/web i18n:extract`   | refresh the Lingui catalogs                                                                                             |
-| `pnpm --filter @anygriddb/db db:types`        | regenerate the Kysely types from `DATABASE_URL`, freshly migrated                                                       |
+| `pnpm --filter @tableurdb/web i18n:extract`   | refresh the Lingui catalogs                                                                                             |
+| `pnpm --filter @tableurdb/db db:types`        | regenerate the Kysely types from `DATABASE_URL`, freshly migrated                                                       |
 
 A shared control of `packages/ui` is changed with its gallery open: under
 `pnpm dev`, `/dev/ui` lays every control out in each of its states (rest,
@@ -116,7 +116,7 @@ captures it; a release holds neither the page nor its code.
 Two engines the connectors are tested against are not open source. Their
 images are pulled from their publishers when a test or the lab starts
 them, serve only to test the SQL Server and Oracle connectors, and are
-never shipped with AnyGridDB or recommended to an operator
+never shipped with TableurDB or recommended to an operator
 ([`OPEN_SOURCE_POLICY.md`](OPEN_SOURCE_POLICY.md)). Starting one accepts
 its publisher's license terms, in your name:
 
@@ -129,11 +129,11 @@ its publisher's license terms, in your name:
   terms for Oracle Database Free.
 
 What starts them: `pnpm test:integration` and
-`pnpm --filter @anygriddb/api test:integration:engines` (the suites under
+`pnpm --filter @tableurdb/api test:integration:engines` (the suites under
 `apps/api/src/sources/`), `pnpm test:samples`, and the lab's `mssql` and
 `oracle` profiles ([`docker/lab/README.md`](docker/lab/README.md)). Read
 those terms first. `pnpm check`, `pnpm test`, and
-`pnpm --filter @anygriddb/api test:integration:app` start neither; the
+`pnpm --filter @tableurdb/api test:integration:app` start neither; the
 engines' suites also run in CI (the job `engines`).
 
 ## Naming
@@ -192,8 +192,8 @@ so they are not checked.
   columns snake_case; `*_at` timestamps, `*_id` references. TypeScript sees
   camelCase (Kysely `CamelCasePlugin`).
 - **User tables**: physical names from the catalog; system columns `id`,
-  `ag_status`, `ag_seq`, `ag_position`, `ag_created_at`, `ag_updated_at`,
-  `ag_created_by`, `ag_updated_by`. They never go through the camelCase
+  `tableurdb_status`, `tableurdb_seq`, `tableurdb_position`, `tableurdb_created_at`, `tableurdb_updated_at`,
+  `tableurdb_created_by`, `tableurdb_updated_by`. They never go through the camelCase
   mapping.
 - **Migrations**: a new `packages/db/migrations/NNNN_snake_case.sql` with the
   next free number. Never edit one that has been applied. Then regenerate the
@@ -255,7 +255,7 @@ Spanish, and Portuguese must stay complete (ADR 0216).
 - In components: `` t`Create` `` / `<Trans>` (`useLingui` from
   `@lingui/react/macro`); named placeholders; `plural` for counts. Glossary:
   [`docs/i18n-glossary.md`](docs/i18n-glossary.md).
-- After changing text: `pnpm --filter @anygriddb/web i18n:extract`, then fill
+- After changing text: `pnpm --filter @tableurdb/web i18n:extract`, then fill
   `messages.po` of each language in `apps/web/locales/`. CI fails when a
   catalog lags or a translation is missing.
 - Names the server writes as data (a new table's grid, a copy) come from
@@ -352,13 +352,15 @@ Each night, `verify-live.yml` starts the image of `main` as an operator
 does (`scripts/verify/stack.sh`), then attacks and loads it for hours:
 Schemathesis fuzzes the public and administration APIs from their OpenAPI
 documents, ZAP scans the web app and the APIs, testssl.sh reads its TLS, a
-fixed time of load is held to `scripts/verify/load-thresholds.json`, a
+fixed time of load, in the smallest memory `docs/operations.md` names, is
+held to `scripts/verify/load-thresholds.json`, a
 filled instance is removed and restored elsewhere from each kind of backup
 with nothing missing, and each of the last three releases is upgraded to it
 with its data kept. Its logs print counts only, and ZAP's findings go to
 code scanning: the logs of a public repository are public. Each job's script runs against a local
 stack too, where it shows what it found: `scripts/verify/stack.sh up`, then
-`fuzz.sh`, `zap.sh`, `tls.sh` or `load.sh` in `scripts/verify/`;
+`fuzz.sh`, `zap.sh`, `tls.sh` or `load.sh` in `scripts/verify/`
+(`load.sh` on a stack started with `VERIFY_MEMORY=640m`);
 `upgrade.sh <version>` and `restore.sh` start stacks of their own.
 
 ## Releases
@@ -400,12 +402,12 @@ line, and a test holds the code to it: a line that leaves the file is a break.
    commit. It then builds the image for
    `linux/amd64` and `linux/arm64`, each on a runner of its own, starts
    each as an operator does and scans its packages, and only then
-   pushes them to `ghcr.io/ngsanogo/anygriddb` under one name (version,
+   pushes them to `ghcr.io/tableurdb/tableurdb` under one name (version,
    minor, and `latest`) and opens a GitHub Release with the tag's notes,
-   what an operator installs (`anygriddb.tar.gz`: the Compose files and
-   the scripts, on this image), the demo (`anygriddb-demo.yml`), the
+   what an operator installs (`tableurdb.tar.gz`: the Compose files and
+   the scripts, on this image), the demo (`tableurdb-demo.yml`), the
    digest pin (`image-pin.env`), and the packages each image holds
-   (`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`). A step
+   (`tableurdb-amd64.spdx.json`, `tableurdb-arm64.spdx.json`). A step
    that fails publishes nothing: fix, then run the workflow again. The first time, make the
    package public in its GitHub settings: GitHub creates it private. The
    package must also let this repository write to it (its settings,

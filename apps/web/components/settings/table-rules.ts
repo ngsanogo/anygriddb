@@ -3,7 +3,7 @@ import {
   type Grant,
   roleGrants,
   ownValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 
 export type FieldAccess = "hide" | "read" | "write";
 

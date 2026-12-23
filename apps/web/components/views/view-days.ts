@@ -1,4 +1,4 @@
-import { MAX_GROUPS, MONTH_PAGE_WEEKS, type ShownDays } from "@anygriddb/core";
+import { MAX_GROUPS, MONTH_PAGE_WEEKS, type ShownDays } from "@tableurdb/core";
 
 /**
  * Days as the views that place rows by a date count them, where the

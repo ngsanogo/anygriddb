@@ -76,7 +76,7 @@ beforeAll(async () => {
         name: "external-packages",
         setup(context) {
           context.onResolve({ filter: /^[^./]/ }, ({ path }) =>
-            path.startsWith("@anygriddb/")
+            path.startsWith("@tableurdb/")
               ? undefined
               : { path, external: true },
           );
@@ -102,7 +102,7 @@ describe("a parser's temporary files", () => {
   let root = "";
   let before: string | undefined;
   const leftovers = async () =>
-    (await readdir(root)).filter((name) => name.startsWith("anygriddb-parse-"));
+    (await readdir(root)).filter((name) => name.startsWith("tableurdb-parse-"));
 
   beforeEach(async () => {
     before = process.env.TMPDIR;

@@ -1,7 +1,7 @@
 /**
- * `anygriddb`, the operator commands (`cli-commands.ts` lists them).
+ * `tableurdb`, the operator commands (`cli-commands.ts` lists them).
  *
- * A container asks `anygriddb health` every few seconds, beside the API:
+ * A container asks `tableurdb health` every few seconds, beside the API:
  * it loads the probe alone, some 50 MiB, where the other commands bring
  * PostgreSQL's client and the drivers of every client engine, some 145.
  * They load only when one of them is asked for, and the backup service,

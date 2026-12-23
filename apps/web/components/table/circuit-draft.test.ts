@@ -1,4 +1,4 @@
-import type { CircuitDefinition } from "@anygriddb/core";
+import type { CircuitDefinition } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   addState,

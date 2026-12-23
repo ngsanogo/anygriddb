@@ -1,4 +1,4 @@
-# AnyGridDB: the API and the web app it serves, in one image (ADR 0011).
+# TableurDB: the API and the web app it serves, in one image (ADR 0011).
 # The build stage bundles the API and builds the app; the runtime stage
 # holds the bundle, the built files, the migrations, and production
 # dependencies only: no compilers, no dev tools.
@@ -32,7 +32,7 @@ COPY packages/ui/package.json packages/ui/package.json
 COPY packages/tsconfig packages/tsconfig
 
 FROM base AS build
-RUN pnpm install --frozen-lockfile --filter @anygriddb/api... --filter @anygriddb/web...
+RUN pnpm install --frozen-lockfile --filter @tableurdb/api... --filter @tableurdb/web...
 COPY apps/api apps/api
 COPY apps/web apps/web
 COPY packages/db packages/db
@@ -42,19 +42,19 @@ COPY packages/ui packages/ui
 # the app serves, from what is installed here.
 COPY LICENSE LICENSE
 COPY scripts/third-party-licenses.mjs scripts/third-party-licenses.mjs
-# Which AnyGridDB the bundle reports (ADR 0048). Empty: the root
+# Which TableurDB the bundle reports (ADR 0048). Empty: the root
 # package.json's version, commit not recorded. scripts/build-image.sh sets
 # them from the checkout; a version that is not package.json's stops here.
-ARG ANYGRIDDB_VERSION=""
-ARG ANYGRIDDB_COMMIT=""
-RUN pnpm --filter @anygriddb/api build && pnpm --filter @anygriddb/web build
+ARG TABLEURDB_VERSION=""
+ARG TABLEURDB_COMMIT=""
+RUN pnpm --filter @tableurdb/api build && pnpm --filter @tableurdb/web build
 
 # The bundle holds the workspace packages, so only the API's own
 # dependencies are installed.
 FROM base AS production-dependencies
 # TypeScript comes along as a peer of two libraries that only read it for
 # types or a config file written in it: nothing here runs it.
-RUN pnpm install --frozen-lockfile --prod --filter @anygriddb/api \
+RUN pnpm install --frozen-lockfile --prod --filter @tableurdb/api \
     && rm -rf node_modules/.pnpm/typescript@* \
     && find node_modules apps/api/node_modules \( -type l -name typescript \
          -o -path '*/.bin/tsc' -o -path '*/.bin/tsserver' \) -delete
@@ -103,29 +103,29 @@ ENV STORAGE_PATH=/data/files
 # HTTPS only (ADR 0029): the instance's own authority and certificate live
 # here when the operator brings none.
 ENV TLS_DIR=/data/tls
-# Operator commands: `docker compose exec app anygriddb storage migrate …`.
+# Operator commands: `docker compose exec app tableurdb storage migrate …`.
 RUN printf '#!/bin/sh\nexec node --enable-source-maps /app/apps/api/dist/cli.js "$@"\n' \
-      > /usr/local/bin/anygriddb \
-    && chmod 755 /usr/local/bin/anygriddb
+      > /usr/local/bin/tableurdb \
+    && chmod 755 /usr/local/bin/tableurdb
 # The image's `node` user, numeric so runAsNonRoot checks can verify it.
 USER 1000:1000
 EXPOSE 4000
 # Asks the API on the loopback, over HTTPS, its certificate verified
 # (ADR 0029). The Compose file says the same, with its own intervals.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD ["anygriddb", "health"]
+  CMD ["tableurdb", "health"]
 CMD ["node", "--enable-source-maps", "dist/index.js"]
 
 # Last, so a new date or commit only relabels the image.
-ARG ANYGRIDDB_VERSION=""
-ARG ANYGRIDDB_COMMIT=""
-ARG ANYGRIDDB_CREATED=""
-LABEL org.opencontainers.image.title="AnyGridDB" \
+ARG TABLEURDB_VERSION=""
+ARG TABLEURDB_COMMIT=""
+ARG TABLEURDB_CREATED=""
+LABEL org.opencontainers.image.title="TableurDB" \
       org.opencontainers.image.description="Open-source spreadsheet interface on real SQL tables" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.url="https://github.com/ngsanogo/anygriddb" \
-      org.opencontainers.image.source="https://github.com/ngsanogo/anygriddb" \
-      org.opencontainers.image.documentation="https://github.com/ngsanogo/anygriddb/blob/main/docs/operations.md" \
-      org.opencontainers.image.version="${ANYGRIDDB_VERSION}" \
-      org.opencontainers.image.revision="${ANYGRIDDB_COMMIT}" \
-      org.opencontainers.image.created="${ANYGRIDDB_CREATED}"
+      org.opencontainers.image.url="https://github.com/tableurdb/tableurdb" \
+      org.opencontainers.image.source="https://github.com/tableurdb/tableurdb" \
+      org.opencontainers.image.documentation="https://github.com/tableurdb/tableurdb/blob/main/docs/operations.md" \
+      org.opencontainers.image.version="${TABLEURDB_VERSION}" \
+      org.opencontainers.image.revision="${TABLEURDB_COMMIT}" \
+      org.opencontainers.image.created="${TABLEURDB_CREATED}"

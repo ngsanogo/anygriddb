@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

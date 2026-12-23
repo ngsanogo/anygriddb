@@ -5,8 +5,8 @@ import {
   type ImportCommitInput,
   resolveChangeReason,
   type WriteColumn,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { keysOutOfReach } from "../services/rows.js";
 import { type CatalogRows, loadEngine } from "./engine.js";
 import {

@@ -4,7 +4,7 @@
  * stays in them, and no token opens a way in that outlives it.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import { createSession, SESSION_COOKIE } from "../auth/session.js";

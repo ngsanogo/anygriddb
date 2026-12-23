@@ -61,10 +61,10 @@ import {
   viewConfigToRead,
   ceilingOf,
   MAX_TABLE_FIELDS,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 
 export { PRIMARY_TYPES };
-import { runStatement, type Database, type Tx } from "@anygriddb/db";
+import { runStatement, type Database, type Tx } from "@tableurdb/db";
 import { type BasePlace, workspaceForNewBase } from "./workspaces.js";
 import { sql as sqlTag } from "kysely";
 import { rewriteRules } from "./acl.js";
@@ -627,7 +627,7 @@ export async function addColumn(
     existing,
     await trashedColumnNames(db, table.id),
   );
-  // AnyGridDB never changes a client's table: on one, a field that stores
+  // TableurDB never changes a client's table: on one, a field that stores
   // something lives in the side table (ADR 0032); a formula, a button, or
   // the row's id stores nothing. A table this product created in a schema
   // it owns is the exception: the new column is a column of that table.
@@ -1021,7 +1021,7 @@ export async function purgeColumn(
     column.fieldType === "attachment" && table.storage === "native"
       ? await filesOfFieldAlone(db, table, column.id, column.name)
       : [];
-  // A client's table has no column of AnyGridDB to drop: forgetting the
+  // A client's table has no column of TableurDB to drop: forgetting the
   // field is all a purge does there.
   const native = table.storage === "native";
   await withAudit(
@@ -1083,7 +1083,7 @@ export async function setPrimaryColumn(
     throw new AppError("invalid_column");
   }
   // A row's label is read in the client's query, which a field kept in
-  // AnyGridDB's database is not in (ADR 0046).
+  // TableurDB's database is not in (ADR 0046).
   if (column.externalControlPlane) {
     throw new AppError("control_plane_formula", column.label);
   }

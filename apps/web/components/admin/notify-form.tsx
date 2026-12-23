@@ -2,7 +2,7 @@
  * The form that adds a channel or a heartbeat, or changes one: the
  * provider's fields, and what it follows (events, or schedules).
  */
-import { INSTANCE_EVENT_TYPES, type InstanceEventType } from "@anygriddb/core";
+import { INSTANCE_EVENT_TYPES, type InstanceEventType } from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -10,7 +10,7 @@ import {
   Label,
   Select,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type SubmitEvent } from "react";

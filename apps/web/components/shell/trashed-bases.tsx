@@ -1,4 +1,4 @@
-import { Button, Input, Label, listHeading } from "@anygriddb/ui";
+import { Button, Input, Label, listHeading } from "@tableurdb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Database, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";

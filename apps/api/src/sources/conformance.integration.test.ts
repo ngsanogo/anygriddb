@@ -35,14 +35,14 @@ import {
   rowError,
   sealRow,
   sealText,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { keyRing } from "../auth/key-ring.js";
 import { chartSeries, histogramSeries, lastValue } from "../data/dashboards.js";
 import { type PivotConfig, type PivotTable, readPivot } from "../data/pivot.js";
 import { readAll } from "../data/data-ops.js";
 import { importIntoTable } from "../data/import-commit.js";
 import { rowsSource } from "../data/import-request.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import oracledb from "oracledb";
 import pg from "pg";
@@ -358,7 +358,7 @@ const FORMULAS: string[] = [
   'IF(IS_BEFORE("2024-01-01T23:00:00-05:00", "2024-01-02T01:00:00Z"), "before", "not") & "|" & IF(IS_AFTER({ts}, "2026-01-10T08:00:00Z"), "after", "not") & "|" & IF(IS_BEFORE({d}, {ts}), "before", "not") & "|" & IF(IS_BEFORE({s}, {d}), "before", "not")',
   'DATETIME_FORMAT(MIN({ts}, "2026-01-10T08:00:00Z"), "YYYY-MM-DD HH:mm") & "|" & DATETIME_FORMAT(MAX({d}, {ts}), "YYYY-MM-DD HH:mm")',
   'DATETIME_FORMAT(MAX("2024-01-01", "2024-06-01"), "YYYY-MM-DD") & "|" & DATETIME_FORMAT(MIN({d}, "2024-06-01"), "YYYY-MM-DD")',
-  // Text read as dates, by AnyGridDB's grammar; a field's text too.
+  // Text read as dates, by TableurDB's grammar; a field's text too.
   'DATETIME_DIFF(CONCAT("2026-01-", {i} + 10), "2026-01-01", "days")',
   'DATETIME_DIFF("2026-03-01", "2026-02-28", "days") & "|" & YEAR("2026-02-30") & "|" & DATETIME_DIFF("2026-01-10T10:00:00Z", "2026-01-10 09:30", "minutes") & "|" & DATETIME_DIFF("2026-01-10T09:59:00+02:00", "2026-01-10 09:00", "minutes") & "|" & DATETIME_DIFF("2026-01-10T12:00+0530", "2026-01-10T06:30Z", "minutes")',
   "RECORD_ID()",
@@ -631,7 +631,7 @@ const FOOTER = [
   { column: "n", fn: "sum" },
 ] as const;
 
-/** Results pinned on the reference: AnyGridDB's semantics, written out. */
+/** Results pinned on the reference: TableurDB's semantics, written out. */
 const PINNED: Record<string, unknown[]> = {
   'IF({n} > 100, ERROR("big"), "a") & "z"': ["az", "az", null],
   'ENCODE_URL_COMPONENT({s} & "/?&é~")': [
@@ -901,7 +901,7 @@ const SQLSERVER_SETUP = [
   "insert into watched (id, label) values (1, N'a'), (2, N'b')",
   "grant select, insert, update on watched to reader",
   "grant view change tracking on watched to reader",
-  // Statuses and seals (ADR 0033): rows AnyGridDB may change, not delete.
+  // Statuses and seals (ADR 0033): rows TableurDB may change, not delete.
   "create table approvals (id int primary key, label nvarchar(20), amount decimal(10,2), due date)",
   "insert into approvals values (1, N'A1', 10.50, '2026-03-01'), (2, N'A2', 20.00, null)",
   "grant select, update on approvals to reader",
@@ -909,12 +909,12 @@ const SQLSERVER_SETUP = [
   "create table staff (id int primary key, name nvarchar(20), dept nvarchar(10), salary decimal(10,2))",
   "insert into staff values (1, N'Ann', N'sales', 100.00), (2, N'Bob', N'ops', 200.00), (3, N'Cy', N'sales', 300.00), (4, N'Di', N'ops', 400.00)",
   "grant select, update on staff to reader",
-  // Fields AnyGridDB adds (ADR 0032): a schema kept for it.
+  // Fields TableurDB adds (ADR 0032): a schema kept for it.
   "go",
-  "create schema ag_side",
+  "create schema tableurdb_side",
   "go",
   "grant create table to reader",
-  "grant alter, select, insert, update, delete on schema::ag_side to reader",
+  "grant alter, select, insert, update, delete on schema::tableurdb_side to reader",
 ].join("\n");
 
 async function sqlServer(): Promise<StartedTestContainer> {
@@ -1285,8 +1285,8 @@ describe("conformance of formulas across engines", () => {
           "grant select, update on erp.approvals to 'reader'@'%'",
           "insert into staff values (1, 'Ann', 'sales', 100.00), (2, 'Bob', 'ops', 200.00), (3, 'Cy', 'sales', 300.00), (4, 'Di', 'ops', 400.00)",
           "grant select, update on erp.staff to 'reader'@'%'",
-          "create database ag_side",
-          "grant create, alter, select, insert, update, delete on ag_side.* to 'reader'@'%'",
+          "create database tableurdb_side",
+          "grant create, alter, select, insert, update, delete on tableurdb_side.* to 'reader'@'%'",
           // A server whose defaults are not the dialect's (sources/pools.ts).
           mysqlSkewedDefaults(client),
         ].join("; "),
@@ -1352,8 +1352,8 @@ describe("conformance of formulas across engines", () => {
       create table staff (id int primary key, name varchar(20), dept varchar(10), salary numeric(10,2));
       insert into staff values (1, 'Ann', 'sales', 100.00), (2, 'Bob', 'ops', 200.00), (3, 'Cy', 'sales', 300.00), (4, 'Di', 'ops', 400.00);
       grant select, update on staff to conformance_reader;
-      create schema ag_side;
-      grant usage, create on schema ag_side to conformance_reader;
+      create schema tableurdb_side;
+      grant usage, create on schema tableurdb_side to conformance_reader;
     `);
     await client.end();
     erpUrl = clientUrl.toString();
@@ -1531,9 +1531,10 @@ describe("conformance of formulas across engines", () => {
               rows
                 ? rows.map(
                     (row) =>
-                      (row.ag_errors as Record<string, unknown> | undefined)?.[
-                        column
-                      ] ?? null,
+                      (
+                        row.tableurdb_errors as
+                          Record<string, unknown> | undefined
+                      )?.[column] ?? null,
                   )
                 : [failed(alone)],
             );
@@ -1549,7 +1550,7 @@ describe("conformance of formulas across engines", () => {
             `errors ${formula}`,
             page.rows.map(
               (row) =>
-                (row.ag_errors as Record<string, unknown> | undefined)?.[
+                (row.tableurdb_errors as Record<string, unknown> | undefined)?.[
                   column
                 ] ?? null,
             ),
@@ -1958,7 +1959,7 @@ describe("conformance of formulas across engines", () => {
           typeof row[name] === "string" ? row[name] : "";
         for (const row of await read("read", {})) {
           // An error, its message empty or not, and a list are no text.
-          const errors = (row.ag_errors ?? {}) as Record<string, string>;
+          const errors = (row.tableurdb_errors ?? {}) as Record<string, string>;
           if (errors.joined !== undefined || Array.isArray(row.expr)) continue;
           const both = shown(row, textField) + shown(row, "expr");
           if (shown(row, "joined") !== both)
@@ -2610,7 +2611,7 @@ describe("conformance of formulas across engines", () => {
     }
   }, 300_000);
 
-  it("keeps the fields AnyGridDB adds in a side table, joined where the rows live", async () => {
+  it("keeps the fields TableurDB adds in a side table, joined where the rows live", async () => {
     const deps = { db, key, settings };
     const services = {
       db,
@@ -2633,7 +2634,7 @@ describe("conformance of formulas across engines", () => {
         .where("externalName", "=", "teams")
         .where("deletedAt", "is", null)
         .executeTakeFirstOrThrow();
-      // No side schema yet: the field is kept in AnyGridDB's database, by
+      // No side schema yet: the field is kept in TableurDB's database, by
       // the row's key (ADR 0046). A view filters on it; it never sorts.
       const remarque = await addColumn(db, actorId, teamsTable.id, {
         label: "Remarque",
@@ -2688,7 +2689,7 @@ describe("conformance of formulas across engines", () => {
         await failure(
           remarks({ sort: [{ column: remarque.name, direction: "asc" }] }),
         ),
-        // Compared under the lock of its row in AnyGridDB.
+        // Compared under the lock of its row in TableurDB.
         await failure(
           updateRows(
             services,
@@ -2724,8 +2725,8 @@ describe("conformance of formulas across engines", () => {
                 : "mysql",
         ),
       ).toBe("source_side_denied");
-      // On Oracle, a schema is an account: AnyGridDB's fields go in its own.
-      const sideSchema = engine === "oracle" ? "READER" : "ag_side";
+      // On Oracle, a schema is an account: TableurDB's fields go in its own.
+      const sideSchema = engine === "oracle" ? "READER" : "tableurdb_side";
       expect(await sideOf(sideSchema)).toBeUndefined();
       await updateSource(deps, actorId, { id: sourceId, sideSchema });
       // A field stays where it was made: naming a side schema moves none.
@@ -2751,7 +2752,7 @@ describe("conformance of formulas across engines", () => {
           .where("id", "=", teamsTable.id)
           .executeTakeFirstOrThrow(),
       );
-      // The client's table takes no writes: AnyGridDB's own fields do.
+      // The client's table takes no writes: TableurDB's own fields do.
       trace.push(
         await failure(
           updateRows(
@@ -3139,7 +3140,7 @@ describe("conformance of formulas across engines", () => {
       published.length = 0;
       await runWatch(watchDeps, tableId);
       trace.push(told());
-      // AnyGridDB's own write sent its events already: not told again.
+      // TableurDB's own write sent its events already: not told again.
       const scope = await loadRowScope(
         db,
         {
@@ -3162,7 +3163,7 @@ describe("conformance of formulas across engines", () => {
       published.length = 0;
       await runWatch(watchDeps, tableId);
       trace.push(told());
-      // Nor does a row AnyGridDB added.
+      // Nor does a row TableurDB added.
       await createRows(
         services,
         scope,
@@ -3172,7 +3173,7 @@ describe("conformance of formulas across engines", () => {
       published.length = 0;
       await runWatch(watchDeps, tableId);
       trace.push(told());
-      // A change another application makes after AnyGridDB's own is told.
+      // A change another application makes after TableurDB's own is told.
       // MySQL's column keeps milliseconds: the two must not share one.
       const later =
         engine === "mysql" || engine === "mariadb"
@@ -3497,7 +3498,7 @@ describe("conformance of formulas across engines", () => {
           .sort((left, right) => left.id.localeCompare(right.id))
           .map((row) => [
             row.id,
-            row.ag_status,
+            row.tableurdb_status,
             drifts
               .get(row.id)
               ?.fields.map((name) => Object.keys(byPhysical({ [name]: 1 }))[0]),
@@ -3560,7 +3561,7 @@ describe("conformance of formulas across engines", () => {
         sealedRow.due = "2026-03-01";
       }
       trace.push(sealedRow);
-      // AnyGridDB refuses its own writes to a locked row, not to the others.
+      // TableurDB refuses its own writes to a locked row, not to the others.
       trace.push(await edit("1"), await edit("2"));
       // Nothing moved: a check finds nothing to tell.
       trace.push(await checkSeals(sealDeps, { tableId, rowIds: ["1"] }));
@@ -3664,7 +3665,7 @@ describe("conformance of formulas across engines", () => {
         trace.push(await status("2", "draft"));
       }
       // A signature shows while the row holds what it signed, in any
-      // state: a write AnyGridDB makes once the row is open hides it.
+      // state: a write TableurDB makes once the row is open hides it.
       const shown = async () => {
         const { rows } = await readPage(
           db,
@@ -3677,7 +3678,7 @@ describe("conformance of formulas across engines", () => {
           { id: tableId, external: true },
           rows,
         );
-        return row?.ag_signature?.meaning ?? null;
+        return row?.tableurdb_signature?.meaning ?? null;
       };
       expect(await status("2", "submitted"), engine).toBe("ok");
       expect(await status("2", "locked"), engine).toBe("ok");
@@ -3967,7 +3968,7 @@ describe("conformance of formulas across engines", () => {
     ]);
     expect(page.map((row) => row[field("bytes")])).toEqual(["\\x00ff", null]);
 
-    // Another application holds the row while AnyGridDB writes it: the
+    // Another application holds the row while TableurDB writes it: the
     // write waits, then writes over the change it waited for, as on a
     // database left read committed, where serializable would refuse it.
     const other = new pg.Client({ connectionString: erpUrl });
@@ -4403,7 +4404,7 @@ describe("conformance of formulas across engines", () => {
       trace.push(
         read
           .sort((left, right) => left.id.localeCompare(right.id))
-          .map((row) => [row.id, row.ag_status]),
+          .map((row) => [row.id, row.tableurdb_status]),
       );
       // In review only the label changes, and the row is not deleted.
       trace.push(
@@ -4895,7 +4896,7 @@ describe("conformance of formulas across engines", () => {
       if (!before) throw new Error("no row");
       const sealed = sealRow(catalog.table, before, 1);
       const fingerprint = createHash("sha256")
-        .update(`anygriddb-seal-1\n${sealText(sealed)}`)
+        .update(`tableurdb-seal-1\n${sealText(sealed)}`)
         .digest("hex");
       await db
         .insertInto("externalStatuses")
@@ -4962,7 +4963,7 @@ describe("conformance of formulas across engines", () => {
       // Written as the version before wrote it, before a seal changed only
       // with its step (ADR 0180).
       await ownerDb.transaction().execute(async (tx) => {
-        await sql`alter table external_statuses disable trigger ag_hold_seals_update`.execute(
+        await sql`alter table external_statuses disable trigger tableurdb_hold_seals_update`.execute(
           tx,
         );
         await tx
@@ -4976,7 +4977,7 @@ describe("conformance of formulas across engines", () => {
           })
           .where("tableId", "=", tableId)
           .execute();
-        await sql`alter table external_statuses enable trigger ag_hold_seals_update`.execute(
+        await sql`alter table external_statuses enable trigger tableurdb_hold_seals_update`.execute(
           tx,
         );
       });
@@ -5030,7 +5031,7 @@ describe("conformance of formulas across engines", () => {
     // A page shows the day, and nothing of the time.
     const [shown] = await rows();
     expect(shown?.[field("due")]).toBe("2026-03-04");
-    expect(Object.keys(shown ?? {})).not.toContain("ag_times");
+    expect(Object.keys(shown ?? {})).not.toContain("tableurdb_times");
 
     // Row 1 is sealed at a step: its seal holds the time.
     for (const transitionKey of ["submit", "lock"]) {
@@ -5065,7 +5066,7 @@ describe("conformance of formulas across engines", () => {
           status: "locked",
           sealed,
           fingerprint: createHash("sha256")
-            .update(`anygriddb-seal-2\n${sealText(sealed)}`)
+            .update(`tableurdb-seal-2\n${sealText(sealed)}`)
             .digest("hex"),
           sealedAt: new Date(),
           sealFormat: 2,
@@ -5568,7 +5569,9 @@ describe("conformance of formulas across engines", () => {
           total: page.total,
           rows: page.rows.map((row) =>
             Object.fromEntries(
-              Object.entries(row).filter(([name]) => !name.startsWith("ag_")),
+              Object.entries(row).filter(
+                ([name]) => !name.startsWith("tableurdb_"),
+              ),
             ),
           ),
         };
@@ -5667,7 +5670,7 @@ describe("conformance of formulas across engines", () => {
       // The copy goes once reads on it ended (the job a minute later).
       await dropUnusedCopy(db, staffId);
       const { rows: copies } = await sql<{ name: string }>`
-        select tablename as "name" from pg_tables where schemaname = 'ag_sync'
+        select tablename as "name" from pg_tables where schemaname = 'tableurdb_sync'
       `.execute(db);
       trace.push(
         copies.some((row) => row.name.includes(staffId.replaceAll("-", ""))),
@@ -6509,7 +6512,7 @@ describe("conformance of formulas across engines", () => {
     }
   }, 300_000);
 
-  it("puts rows deleted through AnyGridDB back from the trash", async () => {
+  it("puts rows deleted through TableurDB back from the trash", async () => {
     const deps = { db, key, settings };
     const services = { db, bus: recordingBus().bus, log: () => undefined };
     const traces = new Map<Engine, unknown[]>();
@@ -7418,7 +7421,7 @@ describe("conformance of formulas across engines", () => {
     );
     const told = page.rows.map((row) => {
       const text = row[joined.name];
-      const errors = (row.ag_errors ?? {}) as Record<string, string>;
+      const errors = (row.tableurdb_errors ?? {}) as Record<string, string>;
       return [
         typeof text === "string" ? text.length : text,
         row[size.name],
@@ -7627,7 +7630,7 @@ describe("conformance of formulas across engines", () => {
     // The two that hold a text of 3,000 characters say so, row by row.
     expect(
       page.rows.map((row) => {
-        const errors = (row.ag_errors ?? {}) as Record<string, string>;
+        const errors = (row.tableurdb_errors ?? {}) as Record<string, string>;
         return names.map((name) => errors[name] ?? null).slice(-3);
       }),
     ).toEqual([

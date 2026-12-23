@@ -24,9 +24,9 @@ import {
   viewConfigWithin,
   type ViewType,
   viewAllowance,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { granted } from "../access/declaration.js";
-import type { Database, ViewRow } from "@anygriddb/db";
+import type { Database, ViewRow } from "@tableurdb/db";
 import { sql as sqlTag } from "kysely";
 import { hiddenColumnNames, type Reader, readerAccess } from "./acl.js";
 import { sqlArray } from "../auth/delegated.js";
@@ -232,7 +232,7 @@ function assertViewConfig(
   }
   const config = pruneViewConfig(stored, known);
   try {
-    // Fields kept in AnyGridDB filter a view apart from its query (ADR 0046).
+    // Fields kept in TableurDB filter a view apart from its query (ADR 0046).
     buildReadRows(engine, {
       limit: 1,
       filter: clientFilter(engine, config.filter),

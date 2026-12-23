@@ -11,8 +11,8 @@
 import { withAudit } from "../data/audit-context.js";
 import { dropAccountTokens } from "./tokens.js";
 import { createHash, randomBytes } from "node:crypto";
-import { AppError, type InstanceSettings, ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type InstanceSettings, ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { hashPassword } from "./argon2.js";
 import { assertPasswordPolicy } from "./password-policy.js";

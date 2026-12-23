@@ -1,19 +1,19 @@
 /**
- * `anygriddb backups serve`: the backup service, as the stack starts it
+ * `tableurdb backups serve`: the backup service, as the stack starts it
  * (docker/compose.yml). What it needs comes from its environment: the
  * instance's database as the application signs in to it, for what they
  * say to each other, and the password of the role that reads everything,
  * which the application is not given.
  */
 import { writeFileSync } from "node:fs";
-import { isAgeRecipient } from "@anygriddb/core";
-import { createDb } from "@anygriddb/db";
+import { isAgeRecipient } from "@tableurdb/core";
+import { createDb } from "@tableurdb/db";
 import { databaseAddress, secretFromEnv, SettingRefused } from "../env.js";
 import type { Command } from "./make.js";
 import { BackupService, type ServiceOptions } from "./service.js";
 
 /** Reads every table and changes none (`scripts/database-dump.sh`). */
-const BACKUP_ROLE = "anygriddb_backup";
+const BACKUP_ROLE = "tableurdb_backup";
 
 /**
  * pg_dump, told where the database is by its environment: an argument is
@@ -36,7 +36,7 @@ export function dumpCommand(address: string, password: string): Command {
       PGPASSWORD: password,
       PGSSLMODE: option("sslmode"),
       PGSSLROOTCERT: option("sslrootcert"),
-      PGAPPNAME: "anygriddb-backups",
+      PGAPPNAME: "tableurdb-backups",
       PGCONNECT_TIMEOUT: "30",
     },
   };

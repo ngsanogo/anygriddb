@@ -94,11 +94,11 @@ type GroupSpec = RowSort;
 
 /** System columns every read returns alongside the user columns. */
 const SYSTEM_FIELDS = [
-  "ag_seq",
-  "ag_created_at",
-  "ag_updated_at",
-  "ag_created_by",
-  "ag_updated_by",
+  "tableurdb_seq",
+  "tableurdb_created_at",
+  "tableurdb_updated_at",
+  "tableurdb_created_by",
+  "tableurdb_updated_by",
 ] as const;
 
 export type ReadSpec = {
@@ -130,7 +130,7 @@ export type ReadSpec = {
   /**
    * The rows after one, in the order a read without sorts gives: a
    * client's after the one this id names, in its key's order (its
-   * content's, for a table without a key); AnyGridDB's after the place
+   * content's, for a table without a key); TableurDB's after the place
    * and number `rowAfter` writes. A table read whole a page at a time
    * misses none of the rows it keeps, whatever rows go meanwhile, where an
    * offset would skip one, and each page is found by the index, where an
@@ -139,7 +139,7 @@ export type ReadSpec = {
    */
   after?: string;
   /**
-   * Each of AnyGridDB's rows says its place, `ag_place`, which `rowAfter`
+   * Each of TableurDB's rows says its place, `tableurdb_place`, which `rowAfter`
    * reads to start the next page: for a whole read, never in an answer.
    */
   place?: boolean;
@@ -267,7 +267,7 @@ function derivedOf(items: Prepared["items"], source: string): string {
 }
 
 /** The CTE of a page's ids, which the rows it links to are read for. */
-const PAGE_IDS = "ag_page";
+const PAGE_IDS = "tableurdb_page";
 
 /** Where that CTE reads its rows from, until `linkedPage` writes them. */
 const PAGE_ROWS = "\u0000page\u0000";
@@ -343,7 +343,7 @@ function pageOnItsIds(
   );
   const pageSource = layeredSource(prepared, pageOwn, pageItems);
   const reading = new Set(
-    [...derived.matchAll(/"(ag_linked_\d+)"/g)].map(([, name]) => name),
+    [...derived.matchAll(/"(tableurdb_linked_\d+)"/g)].map(([, name]) => name),
   );
   if (reading.size === 0 && !layers && pageSource === prepared.source) {
     return undefined;
@@ -507,11 +507,11 @@ function assertBounds(spec: ReadSpec): void {
 }
 
 /**
- * Where AnyGridDB's rows are read from after one, for `ReadSpec.after`:
+ * Where TableurDB's rows are read from after one, for `ReadSpec.after`:
  * its place, then its number, which order a read without sorts.
  */
 export function rowAfter(row: Record<string, unknown>): string {
-  return `${String(row.ag_place)}:${String(row.ag_seq)}`;
+  return `${String(row.tableurdb_place)}:${String(row.tableurdb_seq)}`;
 }
 
 /** A place and a number as `rowAfter` writes them, or none. */
@@ -524,7 +524,7 @@ function afterClause(
   params: SqlParams,
 ): string {
   const after = spec.after ?? "";
-  // A client's copy is read in AnyGridDB's database, not in the client's
+  // A client's copy is read in TableurDB's database, not in the client's
   // dialect its key is compared in.
   if (
     table.external?.synced ||
@@ -534,13 +534,13 @@ function afterClause(
   ) {
     throw new AppError("invalid_offset");
   }
-  const at = (index: number) => `q."ag_order_${String(index)}"`;
+  const at = (index: number) => `q."tableurdb_order_${String(index)}"`;
   if (!table.external) {
     const [, place, seq] = ROW_AFTER.exec(after) ?? [];
     if (place === undefined || seq === undefined) {
       throw new AppError("invalid_offset");
     }
-    return `(${at(0)}, q."ag_seq") > (${params.bind(place)}::numeric, ${params.bind(seq)}::bigint)`;
+    return `(${at(0)}, q."tableurdb_seq") > (${params.bind(place)}::numeric, ${params.bind(seq)}::bigint)`;
   }
   return table.external.key.length > 0
     ? keyAfter(table, after, params, at)
@@ -733,7 +733,7 @@ function prepare(
       : {}),
   };
   // What a row's fields share, and the rows a page links to, are
-  // computed once on AnyGridDB's own tables (`OwnValues`, `LinkedRows`).
+  // computed once on TableurDB's own tables (`OwnValues`, `LinkedRows`).
   const layered =
     d.name === "postgres" &&
     !catalog.table.external &&
@@ -763,19 +763,19 @@ function prepare(
     delete ctx.linked;
   }
   const table = catalog.table;
-  // A client's rows keep their order by their key; AnyGridDB's, by the
+  // A client's rows keep their order by their key; TableurDB's, by the
   // place people gave them, then by when they came (`row-order.ts`).
   const stable = table.external
     ? stableOrderSql(table, "r", params)
-    : [`r."ag_position"`];
+    : [`r."tableurdb_position"`];
   const items: Array<readonly [string, string]> = [
     ['"id"', idSql(table, "r", params)],
-    ['"ag_status"', systemSql(table, "r", "ag_status")],
+    ['"tableurdb_status"', systemSql(table, "r", "tableurdb_status")],
     ...SYSTEM_FIELDS.map(
       (field) => [`"${field}"`, systemSql(table, "r", field)] as const,
     ),
     ...stable.map(
-      (sql, index) => [`"ag_order_${String(index)}"`, sql] as const,
+      (sql, index) => [`"tableurdb_order_${String(index)}"`, sql] as const,
     ),
     ...[...columns.values()].map(
       (projected) => [quoteIdent(projected.name), projected.sql] as const,
@@ -891,7 +891,7 @@ function prepare(
     if (spec.rowIds.length === 0 || spec.rowIds.length > MAX_READ_LIMIT) {
       throw new AppError("invalid_limit");
     }
-    // A client table's ids are text, AnyGridDB's are uuids: a text that
+    // A client table's ids are text, TableurDB's are uuids: a text that
     // is not one names none of its rows.
     const wanted = table.external
       ? spec.rowIds
@@ -928,8 +928,8 @@ function prepare(
     params,
     d,
     orderKeys: [
-      ...stable.map((_, index) => `ag_order_${String(index)}`),
-      ...(table.external ? [] : ["ag_seq"]),
+      ...stable.map((_, index) => `tableurdb_order_${String(index)}`),
+      ...(table.external ? [] : ["tableurdb_seq"]),
     ],
     derived: ROWS,
     items,
@@ -1201,7 +1201,7 @@ function orderClause(
 }
 
 /**
- * An index that orders AnyGridDB's own rows as a read sorted first by one
+ * An index that orders TableurDB's own rows as a read sorted first by one
  * field does (ADR 0195): that field's value as the read orders by it, in
  * its direction with empty cells last, then the place and the number.
  */
@@ -1217,9 +1217,9 @@ export function firstOrderTerm(order: {
 
 /**
  * The index a read ordered first by `term` can walk in place of sorting
- * the table, or `undefined`: only on AnyGridDB's own tables, and only for
+ * the table, or `undefined`: only on TableurDB's own tables, and only for
  * a field the read orders by its stored value, as the owner's
- * `ag_create_sort_index` indexes it (a text by its lowercase, empty as no
+ * `tableurdb_create_sort_index` indexes it (a text by its lowercase, empty as no
  * value; a number, a date, an instant as they are; a checkbox as 1 or 0).
  * A choice orders by its options' order, a link by its first label, a
  * computed field by what it computes: those sort as before. It is read as
@@ -1321,10 +1321,10 @@ function readsCanonically(d: Prepared["d"], ref: ProjectedColumn): boolean {
 }
 
 /** The key of a row's formula errors: field name to message (ADR 0036). */
-export const ROW_ERRORS = "ag_errors";
+export const ROW_ERRORS = "tableurdb_errors";
 
 /** The key of a row's times of day: date field name to its time (ADR 0184). */
-const ROW_TIMES = "ag_times";
+const ROW_TIMES = "tableurdb_times";
 
 /** The time of day a row's date field holds as stored, when it was asked. */
 export function rowTime(
@@ -1338,7 +1338,7 @@ export function rowTime(
 }
 
 /** The key of a row's fields hidden on it: field name to "hidden" (ADR 0144). */
-export const ROW_HIDDEN = "ag_hidden";
+export const ROW_HIDDEN = "tableurdb_hidden";
 
 /** Whether the reader sees a field on other rows but not on this one. */
 export function rowHidden(
@@ -1366,20 +1366,20 @@ export function rowError(
 
 /** The column of `q` that holds the error of the `index`th column. */
 function errorColumn(index: number): string {
-  return `"ag_e${String(index)}"`;
+  return `"tableurdb_e${String(index)}"`;
 }
 
 /** The column of `q` that says the `index`th column is hidden on a row. */
 function hiddenColumn(index: number): string {
-  return `"ag_h${String(index)}"`;
+  return `"tableurdb_h${String(index)}"`;
 }
 
 function storedNumberColumn(index: number): string {
-  return `"ag_n${String(index)}"`;
+  return `"tableurdb_n${String(index)}"`;
 }
 
 function storedDayColumn(index: number): string {
-  return `"ag_d${String(index)}"`;
+  return `"tableurdb_d${String(index)}"`;
 }
 
 /**
@@ -1488,17 +1488,22 @@ function projection(
   const d = prepared.d;
   const entries: Array<readonly [string, string]> = [
     ["id", `q."id"`],
-    ["ag_status", `q."ag_status"`],
+    ["tableurdb_status", `q."tableurdb_status"`],
     // An exact decimal, as text (a JSON number would round a long one):
-    // `rowAfter` hands it back as it came. AnyGridDB's tables are
+    // `rowAfter` hands it back as it came. TableurDB's tables are
     // PostgreSQL's.
     ...(place
-      ? [["ag_place", d.json(`q."ag_order_0"::text`, "text")] as const]
+      ? [
+          [
+            "tableurdb_place",
+            d.json(`q."tableurdb_order_0"::text`, "text"),
+          ] as const,
+        ]
       : []),
   ];
   for (const field of SYSTEM_FIELDS) {
     const kind: JsonKind =
-      field === "ag_seq"
+      field === "tableurdb_seq"
         ? "number"
         : field.endsWith("_at")
           ? "datetime"
@@ -1514,7 +1519,7 @@ function projection(
     // A JSON number would round through a float in the client: exact
     // numbers travel as decimal text (ADR 0023). A stored one keeps its
     // scale; a computed one reads canonical (14.5), the same everywhere,
-    // as does one AnyGridDB keeps in a side table, whose scale is its own.
+    // as does one TableurDB keeps in a side table, whose scale is its own.
     const value = isExactNumber(ref)
       ? readsCanonically(d, ref)
         ? d.computedText(refSql(name))

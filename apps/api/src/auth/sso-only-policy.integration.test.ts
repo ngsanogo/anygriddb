@@ -5,7 +5,7 @@
 import { giveInstanceRole } from "./instance-roles.test-helpers.js";
 import { isAdminOf } from "./instance-roles.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import {
   afterAll,
   afterEach,

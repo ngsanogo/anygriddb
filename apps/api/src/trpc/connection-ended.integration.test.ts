@@ -1,11 +1,11 @@
 /**
- * A row write whose connection to AnyGridDB's own database ends under it,
+ * A row write whose connection to TableurDB's own database ends under it,
  * as when PostgreSQL stops or restarts mid-write: the person is told the
  * database could not be reached, never an internal error, and nothing of
  * the write is kept.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";

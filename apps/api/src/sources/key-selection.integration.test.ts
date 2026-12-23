@@ -3,8 +3,8 @@
  * whatever writes it: a link, the key written as a value (the API), or an
  * import. A key the row already holds stays when the selection changes.
  */
-import type { CellValue, FilterGroup } from "@anygriddb/core";
-import type { TableRow } from "@anygriddb/db";
+import type { CellValue, FilterGroup } from "@tableurdb/core";
+import type { TableRow } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { importIntoTable } from "../data/import-commit.js";
 import { rowsSource } from "../data/import-request.js";

@@ -1,4 +1,4 @@
-import { CommandGroup, CommandItem } from "@anygriddb/ui";
+import { CommandGroup, CommandItem } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";

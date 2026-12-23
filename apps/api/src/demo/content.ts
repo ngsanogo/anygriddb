@@ -3,7 +3,7 @@
  * exist. Every name, site, and figure is made up, and the same at each
  * start; only the days are counted from the one the demo is made.
  */
-import type { BaseTemplate } from "@anygriddb/core";
+import type { BaseTemplate } from "@tableurdb/core";
 
 type Site = { name: string; catchment: string; contact: string };
 

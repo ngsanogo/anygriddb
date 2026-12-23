@@ -21,7 +21,7 @@ export const trashListInputSchema = z.object({ baseId: z.uuid() }).strict();
 
 export const restoreInputSchema = trashItemSchema;
 
-/** A schema name AnyGridDB minted for a base (ADR 0090), and no other. */
+/** A schema name TableurDB minted for a base (ADR 0090), and no other. */
 const homeSchema = z.string().refine(isHomeSchemaName);
 
 /** Deletes items of a base's trash for good; without items, all of them. */

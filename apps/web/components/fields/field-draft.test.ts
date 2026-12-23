@@ -1,4 +1,4 @@
-import { type FieldType, OPTION_COLORS } from "@anygriddb/core";
+import { type FieldType, OPTION_COLORS } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn, CatalogTable } from "../../lib/types";
 import {
@@ -232,7 +232,7 @@ describe("draftOf", () => {
 });
 
 describe("typesOffered", () => {
-  it("offers every type for a new field of AnyGridDB's own table", () => {
+  it("offers every type for a new field of TableurDB's own table", () => {
     const types = typesOffered(null, table);
     expect(types).toEqual(
       expect.arrayContaining(["text", "number", "link", "formula", "button"]),

@@ -17,7 +17,7 @@ import Cursor from "pg-cursor";
 import { JsonValuesPlugin } from "./json-values.js";
 import type { DB } from "./types.generated.js";
 
-// `pg` reads these two types in the server's local time zone; AnyGridDB
+// `pg` reads these two types in the server's local time zone; TableurDB
 // keeps dates as written and reads a timestamp without zone as UTC.
 pg.types.setTypeParser(pg.types.builtins.DATE, (value: string) => value);
 pg.types.setTypeParser(
@@ -61,7 +61,7 @@ export const ANSWER_GRACE_MS = 5_000;
 export const ANSWER_MS = STATEMENT_MS + ANSWER_GRACE_MS;
 
 /**
- * What every connection AnyGridDB keeps open asks of the system: once the
+ * What every connection TableurDB keeps open asks of the system: once the
  * server has said nothing for this long, check that it is still there. A
  * server whose host is gone, or a firewall that forgot a connection left
  * idle, is then found in seconds rather than by the next statement, or
@@ -80,7 +80,7 @@ export const KEEP_ALIVE = {
 const IDLE_IN_TRANSACTION_TIMEOUT = "60s";
 
 /**
- * What every session on AnyGridDB's own database reads and writes with,
+ * What every session on TableurDB's own database reads and writes with,
  * whatever the server, the database or the role set (postgresql.conf,
  * ALTER DATABASE … SET, ALTER ROLE … SET): instants that add and subtract
  * in UTC, as on every engine (ADR 0005), dates in ISO (the driver reads no
@@ -105,10 +105,10 @@ export const SESSION_OPTIONS = [
 ].join(" ");
 
 /** What pg_stat_activity and a slow-statement log call this process. */
-const APPLICATION_NAME = "anygriddb-api";
+const APPLICATION_NAME = "tableurdb-api";
 
 /**
- * AnyGridDB's database gave no connection, or ended the one a statement
+ * TableurDB's database gave no connection, or ended the one a statement
  * ran on. It does not answer, refuses the sign-in, or has none left:
  * nothing was sent. Or it stopped, restarted or was told to end the
  * session, or the network between them broke, under a statement: what
@@ -468,7 +468,7 @@ export function createDb(
 }
 
 /**
- * Runs SQL built by `@anygriddb/core` (user tables, the read engine) on
+ * Runs SQL built by `@tableurdb/core` (user tables, the read engine) on
  * the database or inside a transaction. Column names come back exactly as
  * PostgreSQL sends them.
  */

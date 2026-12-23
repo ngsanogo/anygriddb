@@ -1,4 +1,4 @@
-import { ROW_ERRORS } from "@anygriddb/core";
+import { ROW_ERRORS } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { drawnFields } from "./card-fields";
 

@@ -4,7 +4,7 @@ import type {
   OptionColor,
   SingleSelectAppearance,
   TextAppearance,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   BOOLEAN_APPEARANCES,
   MULTI_SELECT_APPEARANCES,
@@ -12,7 +12,7 @@ import {
   RATING_ICONS,
   SINGLE_SELECT_APPEARANCES,
   TEXT_APPEARANCES,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Flag,
   Flame,

@@ -26,7 +26,7 @@ echo "$seed" >>"$FAKE_SEEDS"
 let dir;
 let runs = 0;
 before(async () => {
-  dir = await mkdtemp(join(tmpdir(), "ag-shuffled-"));
+  dir = await mkdtemp(join(tmpdir(), "tableurdb-shuffled-"));
   await writeFile(join(dir, "pnpm"), FAKE_PNPM);
   await chmod(join(dir, "pnpm"), 0o755);
 });

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import type { Binding } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { Binding } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";

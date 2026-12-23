@@ -461,7 +461,7 @@ export const ORACLE: SqlDialect = {
   countWhere: (condition) => `sum(case when ${condition} then 1 else 0 end)`,
   json,
   row: (entries) =>
-    `json_object(${entries.map(([name, sql]) => `'${name}' value ${sql}`).join(", ")} returning clob) as "ag_row"`,
+    `json_object(${entries.map(([name, sql]) => `'${name}' value ${sql}`).join(", ")} returning clob) as "tableurdb_row"`,
   groupKey,
   groupKeyOrder: (sql) => sql,
   emptyLinks: () => "to_clob('[]')",
@@ -588,7 +588,7 @@ export const ORACLE: SqlDialect = {
       ? `, min("rn") - 1 as "start", max("rn") - min("rn") + 1 as "span"`
       : "";
     const order = starts ? ` order by g2."start", g2."depth"` : "";
-    return `select json_object(${row.join(", ")} returning clob) as "ag_row" from (select ${names.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${source}) g group by grouping sets (${sets.join(", ")})) g2${order} fetch first ${String(Math.trunc(limit))} rows only`;
+    return `select json_object(${row.join(", ")} returning clob) as "tableurdb_row" from (select ${names.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${source}) g group by grouping sets (${sets.join(", ")})) g2${order} fetch first ${String(Math.trunc(limit))} rows only`;
   },
   groupAggregates: ({ keys, source, value, kind, limit, bind: _bind }) => {
     const names = Array.from(
@@ -601,7 +601,7 @@ export const ORACLE: SqlDialect = {
       ),
       `'a0' value ${json(`g2."a0"`, kind)}`,
     ];
-    return `select json_object(${row.join(", ")} returning clob) as "ag_row" from (select ${names.join(", ")}, ${value} as "a0" from (${source}) q group by ${names.join(", ")}) g2 order by ${names.map((name) => `g2.${name}`).join(", ")} fetch first ${String(Math.trunc(limit))} rows only`;
+    return `select json_object(${row.join(", ")} returning clob) as "tableurdb_row" from (select ${names.join(", ")}, ${value} as "a0" from (${source}) q group by ${names.join(", ")}) g2 order by ${names.map((name) => `g2.${name}`).join(", ")} fetch first ${String(Math.trunc(limit))} rows only`;
   },
   histogramBucket: (value, lo, width, bins) =>
     `least(${String(bins - 1)}, greatest(0, floor(((${value}) - ${lo}) / ${width})))`,

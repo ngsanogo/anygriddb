@@ -150,7 +150,7 @@ const markedNumber = fc
 const hostileName = fc.constantFrom(
   'title"; drop table t_ledger; --',
   "Title",
-  "ag_seq",
+  "tableurdb_seq",
   "__proto__",
   "constructor",
   "t i t l e",

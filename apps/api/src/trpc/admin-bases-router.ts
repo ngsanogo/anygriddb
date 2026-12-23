@@ -8,7 +8,7 @@ import {
   baseRoleEndInputSchema,
   givenRoleSchema,
   trimEndRun,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import {
   listPendingInvitations,

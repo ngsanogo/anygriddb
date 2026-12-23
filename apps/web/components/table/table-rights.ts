@@ -25,9 +25,9 @@ export function canEditView(
  * What a person may do on a table's page, from their role and the table.
  * A client's table is read where it lives, and written only as an
  * administrator enabled it: editing, adding and deleting apart. A field
- * AnyGridDB keeps beside it, or a link another table holds, is edited even
+ * TableurDB keeps beside it, or a link another table holds, is edited even
  * when the client's own are read-only (ADR 0006, 0032): its fields say so.
- * The row trash and automations stay with AnyGridDB's own tables. An import writes a client's table only as its
+ * The row trash and automations stay with TableurDB's own tables. An import writes a client's table only as its
  * inserts or its updates are enabled.
  */
 export function tableRights(input: {
@@ -50,7 +50,7 @@ export function tableRights(input: {
     /** Fields, the status circuit (a client's rows have states when a key names them, ADR 0137). */
     manage: may("schema.manage"),
     /**
-     * AnyGridDB's own rows keep the order people give them, which a view
+     * TableurDB's own rows keep the order people give them, which a view
      * shows when it sorts nothing (ADR 0060); a client's keep its
      * database's.
      */

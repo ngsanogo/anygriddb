@@ -9,16 +9,16 @@ import {
   buildFileIndex,
   buildFileIndexStates,
   type EngineCatalog,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   type Database,
   KEEP_ALIVE,
   runStatement,
   SESSION_OPTIONS,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import pg from "pg";
 
-const LOCK = "anygriddb.file_indexes";
+const LOCK = "tableurdb.file_indexes";
 /** Opening the connection this work has to itself. */
 const CONNECT_MS = 30_000;
 /** One index on a very large table, waits for running writes included. */
@@ -100,7 +100,7 @@ export async function buildFileIndexes(
   if (fields.length === 0) return;
   const client = new pg.Client({
     connectionString,
-    application_name: "anygriddb-file-indexes",
+    application_name: "tableurdb-file-indexes",
     options: SESSION_OPTIONS,
     connectionTimeoutMillis: CONNECT_MS,
     statement_timeout: BUILD_MS,

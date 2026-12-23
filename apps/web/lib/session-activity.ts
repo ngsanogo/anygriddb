@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
+import { attendance } from "./attendance";
 import { sessionRead } from "./session";
 import { useTRPC } from "./trpc";
 
@@ -10,8 +11,14 @@ import { useTRPC } from "./trpc";
  */
 const TOLD_EVERY = 60_000;
 
-/** What says that someone is at the page, whichever way they write. */
-const SIGNS = ["keydown", "input", "pointerdown", "wheel"] as const;
+/** What says that someone is at the page, writing or reading. */
+const SIGNS = [
+  "keydown",
+  "input",
+  "pointerdown",
+  "pointermove",
+  "wheel",
+] as const;
 
 /**
  * Tells of an activity at once, then at most once in `every` milliseconds
@@ -50,7 +57,8 @@ export function toldOf(
  * not heard from for a while, and a page asks nothing while a long comment
  * is typed or a long text read: it went to the sign-in page under the hand
  * that wrote. The session is read again as long as someone is there, which
- * renews it as any call does, up to its longest life.
+ * renews it as any call of theirs does, up to its longest life. The calls a
+ * page makes with nobody there say so (`attendance`), and renew nothing.
  */
 export function useSessionKept(signedIn: boolean): void {
   const queryClient = useQueryClient();
@@ -65,12 +73,18 @@ export function useSessionKept(signedIn: boolean): void {
   useEffect(() => {
     if (!signedIn) return;
     const told = toldOf(() => tell(), TOLD_EVERY);
+    const seen = () => {
+      attendance.sign();
+      told.seen();
+    };
+    // Whoever opened the page is there.
+    attendance.sign();
     const options = { capture: true, passive: true };
-    for (const sign of SIGNS) window.addEventListener(sign, told.seen, options);
+    for (const sign of SIGNS) window.addEventListener(sign, seen, options);
     return () => {
-      for (const sign of SIGNS)
-        window.removeEventListener(sign, told.seen, options);
+      for (const sign of SIGNS) window.removeEventListener(sign, seen, options);
       told.stop();
+      attendance.unwatched();
     };
   }, [signedIn]);
 }

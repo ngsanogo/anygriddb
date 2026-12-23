@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { isIP } from "node:net";
-import { ATTACHMENT_MAX_BYTES_CEILING, LIMITS } from "@anygriddb/core";
+import { ATTACHMENT_MAX_BYTES_CEILING, LIMITS } from "@tableurdb/core";
 import { z } from "zod";
 import { parseKeyRing, type KeyRing } from "./auth/key-ring.js";
 import type { FileSettings } from "./files/index.js";
@@ -366,7 +366,7 @@ export function publicUrl(source: NodeJS.ProcessEnv, port: number): string {
     !(url.protocol === "http:" && isLoopback(url.hostname))
   ) {
     throw new SettingRefused(
-      "PUBLIC_URL must be an https URL: AnyGridDB serves HTTPS only (plain HTTP is for the development server on this machine)",
+      "PUBLIC_URL must be an https URL: TableurDB serves HTTPS only (plain HTTP is for the development server on this machine)",
     );
   }
   if (url.pathname !== "/" || url.search || url.hash) {
@@ -477,7 +477,7 @@ function assertEncryptedDatabase(raw: string, name: string): void {
   }
 }
 
-/** An https:// URL, or http:// on the loopback, for a service AnyGridDB calls. */
+/** An https:// URL, or http:// on the loopback, for a service TableurDB calls. */
 function assertEncryptedUrl(raw: string, name: string): void {
   let url: URL;
   try {
@@ -547,13 +547,13 @@ function isAddressOrRange(value: string): boolean {
 
 /** Comma-separated addresses or ranges. Empty means no proxy is trusted. */
 function trustedProxies(source: NodeJS.ProcessEnv): string[] {
-  const list = (source.ANYGRIDDB_TRUSTED_PROXIES ?? "")
+  const list = (source.TABLEURDB_TRUSTED_PROXIES ?? "")
     .split(",")
     .map((item) => item.trim())
     .filter((item) => item.length > 0);
   if (!list.every(isAddressOrRange)) {
     throw new SettingRefused(
-      "ANYGRIDDB_TRUSTED_PROXIES must be a comma-separated list of IP addresses or CIDR ranges",
+      "TABLEURDB_TRUSTED_PROXIES must be a comma-separated list of IP addresses or CIDR ranges",
     );
   }
   return list;
@@ -610,7 +610,7 @@ export function readFileSettings(
 /**
  * AUTH_ENCRYPTION_KEY: 32 bytes in base64, alone or as `id:base64`; and
  * AUTH_ENCRYPTION_PREVIOUS_KEYS, the earlier keys as `id:base64` separated
- * by commas, kept until `anygriddb keys rotate` has rewritten what they
+ * by commas, kept until `tableurdb keys rotate` has rewritten what they
  * sealed. Operator commands read them alone. Each accepts `_FILE`.
  */
 export function readEncryptionKey(
@@ -641,18 +641,18 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (Boolean(certFile) !== Boolean(keyFile)) {
     throw new SettingRefused("TLS_CERT_FILE and TLS_KEY_FILE go together");
   }
-  const allowPlaintext = flag(source, "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT");
+  const allowPlaintext = flag(source, "TABLEURDB_SOURCES_ALLOW_PLAINTEXT");
   if (allowPlaintext && source.NODE_ENV === "production") {
     throw new SettingRefused(
-      "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT is for development: a production instance reaches sources over verified TLS only",
+      "TABLEURDB_SOURCES_ALLOW_PLAINTEXT is for development: a production instance reaches sources over verified TLS only",
     );
   }
 
   const proxies = trustedProxies(source);
-  const proxyPlaintext = flag(source, "ANYGRIDDB_PROXY_ALLOW_PLAINTEXT");
+  const proxyPlaintext = flag(source, "TABLEURDB_PROXY_ALLOW_PLAINTEXT");
   if (proxyPlaintext && proxies.length === 0) {
     throw new SettingRefused(
-      "ANYGRIDDB_PROXY_ALLOW_PLAINTEXT needs ANYGRIDDB_TRUSTED_PROXIES: the address of the proxy that may forward in clear",
+      "TABLEURDB_PROXY_ALLOW_PLAINTEXT needs TABLEURDB_TRUSTED_PROXIES: the address of the proxy that may forward in clear",
     );
   }
 
@@ -727,7 +727,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     EXPORT_MAX_ROWS: rowCeiling(source, "EXPORT_MAX_ROWS", "export.max_rows"),
     IMPORT_MAX_ROWS: rowCeiling(source, "IMPORT_MAX_ROWS", "import.max_rows"),
     JOB_CONCURRENCY: count(source, "JOB_CONCURRENCY", 2),
-    SOURCES_ALLOWED_HOSTS: source.ANYGRIDDB_SOURCES_ALLOWED_HOSTS ?? "",
+    SOURCES_ALLOWED_HOSTS: source.TABLEURDB_SOURCES_ALLOWED_HOSTS ?? "",
     SOURCES_ALLOW_PLAINTEXT: allowPlaintext,
     TRUSTED_PROXIES: proxies,
     PROXY_ALLOW_PLAINTEXT: proxyPlaintext,
@@ -736,7 +736,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
       ? { OTEL_EXPORTER_OTLP_ENDPOINT: source.OTEL_EXPORTER_OTLP_ENDPOINT }
       : {}),
     ...(otelHeaders ? { OTEL_EXPORTER_OTLP_HEADERS: otelHeaders } : {}),
-    OTEL_SERVICE_NAME: source.OTEL_SERVICE_NAME || "anygriddb",
+    OTEL_SERVICE_NAME: source.OTEL_SERVICE_NAME || "tableurdb",
     ...(syslog ? { SYSLOG: syslog } : {}),
   };
 }

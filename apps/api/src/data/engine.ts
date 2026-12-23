@@ -13,8 +13,8 @@ import {
   parseServerVersion,
   SYNC_SCHEMA,
   ceilingOf,
-} from "@anygriddb/core";
-import type { ColumnRow, Database, RelationRow, TableRow } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { ColumnRow, Database, RelationRow, TableRow } from "@tableurdb/db";
 import { sql } from "kysely";
 import { liveColumn, liveTable } from "./live.js";
 
@@ -41,7 +41,7 @@ export type CatalogRows = {
       contentSecret: string;
     }
   >;
-  /** The version of AnyGridDB's own PostgreSQL, which reads its tables. */
+  /** The version of TableurDB's own PostgreSQL, which reads its tables. */
   controlVersion?: readonly number[];
   /**
    * Client tables read from their copy (ADR 0034): the copy's columns and
@@ -97,7 +97,7 @@ async function relationsOf(
 
 /**
  * The foreign key a one-to-many link column stands for, as stored: the
- * column itself on AnyGridDB's tables, the client's own foreign key on an
+ * column itself on TableurDB's tables, the client's own foreign key on an
  * external table (kept in physical_name).
  */
 function foreignKeyOf(column: ColumnRow, lookup: CatalogLookup): string {
@@ -212,7 +212,7 @@ function toEngineTable(
                   rows.sources.get(table.sourceId)?.contentSecret ?? "",
               }
             : {}),
-          // The fields AnyGridDB added live in the source's side schema.
+          // The fields TableurDB added live in the source's side schema.
           ...(table.externalSide && rows.sources.get(table.sourceId)?.sideSchema
             ? {
                 side: {
@@ -223,7 +223,7 @@ function toEngineTable(
             : {}),
         }
       : undefined;
-  // A synced table reads its copy, in AnyGridDB's PostgreSQL (ADR 0034).
+  // A synced table reads its copy, in TableurDB's PostgreSQL (ADR 0034).
   const copied = copy
     ? new Map(copy.map((item) => [item.name, item.type]))
     : null;
@@ -254,7 +254,7 @@ function toEngineTable(
       // and links have none.
       ...(external && copied && column.externalType !== null
         ? {
-            // The copy stores each field in AnyGridDB's own type, in UTC.
+            // The copy stores each field in TableurDB's own type, in UTC.
             physical: {
               name: column.physicalName,
               type: copied.get(column.physicalName) ?? column.externalType,
@@ -265,7 +265,7 @@ function toEngineTable(
         : external && column.externalType !== null
           ? {
               physical: column.externalSide
-                ? // AnyGridDB writes its own dates and times in UTC: in the
+                ? // TableurDB writes its own dates and times in UTC: in the
                   // side table, or in its own database where the field was
                   // made without one (ADR 0046). The field says which.
                   {
@@ -288,7 +288,7 @@ function toEngineTable(
   });
   const primary = own.find((column) => column.isPrimary);
   // The server that reads the rows: the client's for a live table,
-  // AnyGridDB's for its own tables and for copies.
+  // TableurDB's for its own tables and for copies.
   const serverVersion =
     live && !copied
       ? parseServerVersion(rows.sources.get(live.sourceId)?.serverVersion)
@@ -307,7 +307,7 @@ function toEngineTable(
   };
 }
 
-/** AnyGridDB's PostgreSQL version, read once: it changes only with a restart. */
+/** TableurDB's PostgreSQL version, read once: it changes only with a restart. */
 let control: Promise<number[] | undefined> | undefined;
 
 function controlVersion(db: Database): Promise<number[] | undefined> {

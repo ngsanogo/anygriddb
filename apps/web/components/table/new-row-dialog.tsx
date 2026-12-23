@@ -1,14 +1,15 @@
-import { ownValue } from "@anygriddb/core";
+import { ownValue } from "@tableurdb/core";
 import { sendFile, tableFileUrl } from "../../lib/send-file";
 import {
   Button,
   Dialog,
   DialogContent,
+  DialogDraft,
   DialogFooter,
   Loading,
   SkeletonText,
   Spinner,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
@@ -49,7 +50,7 @@ function isForwardLink(column: CatalogColumn): boolean {
 /**
  * The fields a new row may fill, in grid order. A link is one of them in a
  * client's table only, where it is a key the row itself holds. In a table
- * of AnyGridDB's own a link is set on a row that exists: offered here, it
+ * of TableurDB's own a link is set on a row that exists: offered here, it
  * was sent as a value, and the row was refused for a field it does not
  * have.
  */
@@ -169,7 +170,7 @@ function draftsOf(initial: Readonly<Record<string, unknown>>) {
 
 /**
  * A new row filled before it is sent: a client's database checks it as a
- * whole (a required value, a linked row), and a table of AnyGridDB's own
+ * whole (a required value, a linked row), and a table of TableurDB's own
  * with a required field refuses an empty row. A row either would refuse
  * is never tried. What is refused is said in a message, and the values
  * stay for another try.
@@ -232,6 +233,7 @@ export function NewRowDialog(props: {
             : t`Fields marked with an asterisk need a value before the row is added.`
         }
       >
+        <DialogDraft changed={answers.changed} />
         <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
           <AnswerFields
             asked={asked}

@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type Server } from "node:tls";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { TaskList } from "graphile-worker";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -85,7 +85,7 @@ describe("sign-in events to a syslog collector", () => {
     close = created.close;
     pool = applicationPool(created.url, 4);
 
-    const commonName = "AnyGridDB syslog test";
+    const commonName = "TableurDB syslog test";
     const authority = issueAuthority({ commonName, names: ["localhost"] });
     const leaf = issueServer({
       names: ["localhost"],
@@ -119,7 +119,7 @@ describe("sign-in events to a syslog collector", () => {
       db,
       bus,
       env,
-      files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-syslog-"))),
+      files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-syslog-"))),
       log: () => undefined,
     });
     tasks = Object.assign(
@@ -175,10 +175,10 @@ describe("sign-in events to a syslog collector", () => {
     const space = frame.indexOf(" ");
     const line = frame.slice(space + 1);
     expect(Number(frame.slice(0, space))).toBe(Buffer.byteLength(line));
-    expect(line).toMatch(/^<133>1 \S+ \S+ anygriddb - auth - \{/);
+    expect(line).toMatch(/^<133>1 \S+ \S+ tableurdb - auth - \{/);
     const [sent] = messages();
     expect(sent).toMatchObject({
-      source: "anygriddb",
+      source: "tableurdb",
       id: failure?.id,
       action: "login_failure",
       method: "password",
@@ -359,7 +359,7 @@ describe("sign-in events to a syslog collector", () => {
       expect(received).toHaveLength(1);
       expect(received[0]).toContain('"detail":"syslog"');
       // Under the instance's name, not its container's.
-      expect(received[0]).toContain("Z grid.example.org anygriddb - auth - ");
+      expect(received[0]).toContain("Z grid.example.org tableurdb - auth - ");
       // The trail's events go to the collector saved.
       await sendSignInToSyslog(
         db,
@@ -458,7 +458,7 @@ describe("sign-in events to a syslog collector", () => {
     }
     expect(lines().some((line) => line.includes(written))).toBe(true);
     for (const line of lines()) {
-      expect(line).toMatch(/^<133>1 \S+ \S+ anygriddb - trail - \{/);
+      expect(line).toMatch(/^<133>1 \S+ \S+ tableurdb - trail - \{/);
     }
     const report = await verifyTrail(
       db,

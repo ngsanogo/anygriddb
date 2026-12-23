@@ -9,7 +9,7 @@ import {
   limitIn,
   type LimitValues,
   type SettableLimitId,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 
 export type RateBucket =
   | "auth"

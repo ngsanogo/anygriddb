@@ -3,8 +3,8 @@
  * for any number of columns, and find only what differs.
  */
 import { randomUUID } from "node:crypto";
-import { buildCopyDiff, copyTable, SYNC_SCHEMA } from "@anygriddb/core";
-import { runStatement, type Database } from "@anygriddb/db";
+import { buildCopyDiff, copyTable, SYNC_SCHEMA } from "@tableurdb/core";
+import { runStatement, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
@@ -35,7 +35,9 @@ describe("comparing two copies of a wide table", () => {
     for (const next of [false, true]) {
       const table = `"${SYNC_SCHEMA}"."${copyTable(tableId, next)}"`;
       await sql
-        .raw(`create table ${table} ("ag_id" text primary key, ${columns})`)
+        .raw(
+          `create table ${table} ("tableurdb_id" text primary key, ${columns})`,
+        )
         .execute(db);
       await sql.raw(`insert into ${table} values ('1', ${values})`).execute(db);
     }

@@ -1,4 +1,4 @@
-import { INSTANCE_DEFAULTS } from "@anygriddb/core";
+import { INSTANCE_DEFAULTS } from "@tableurdb/core";
 import { createServer, type Socket } from "node:net";
 import { mailVoice } from "./mail-i18n.js";
 

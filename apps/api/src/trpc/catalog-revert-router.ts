@@ -5,7 +5,7 @@ import {
   type Permission,
   type RevertKind,
   revertCatalogInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { loadBindings } from "../auth/access.js";
 import { automationSeenBy } from "../automations.js";
 import { seesEveryField, tablesOfBase } from "../data/acl.js";

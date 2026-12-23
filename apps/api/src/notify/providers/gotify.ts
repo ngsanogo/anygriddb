@@ -3,7 +3,7 @@ import {
   gotifySecretsSchema,
   instanceEventText,
   trimEndRun,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { Outbound, OutboundResponse } from "../outbound.js";
 import type { NotifyPayload } from "./webhook.js";
 

@@ -5,8 +5,8 @@
  * role went to and by whichever way. One notice for one gesture.
  */
 import { holdersOf } from "./attributions.js";
-import { type Given, trimEndRun } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { type Given, trimEndRun } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { KeyRing } from "../auth/key-ring.js";
 import type { SmtpConfig } from "../mail.js";
 import { deliverPersonNotices } from "../notify/deliver-person.js";

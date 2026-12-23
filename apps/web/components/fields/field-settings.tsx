@@ -6,8 +6,8 @@ import {
   OPTION_COLORS,
   RATING_ICONS,
   SINGLE_SELECT_APPEARANCES,
-} from "@anygriddb/core";
-import { Button, Checkbox, Input, Label, Select, Tooltip } from "@anygriddb/ui";
+} from "@tableurdb/core";
+import { Button, Checkbox, Input, Label, Select, Tooltip } from "@tableurdb/ui";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";

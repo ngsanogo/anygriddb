@@ -1,4 +1,4 @@
-import { Button, Input, Label } from "@anygriddb/ui";
+import { Button, Input, Label } from "@tableurdb/ui";
 import { Copy } from "lucide-react";
 import { useCopy } from "../../lib/clipboard";
 

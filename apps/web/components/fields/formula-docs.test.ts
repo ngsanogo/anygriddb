@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { checkFormula, FORMULA_FNS } from "@anygriddb/core";
+import { checkFormula, FORMULA_FNS } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { FORMULA_DOCS, formulaGroups } from "./formula-docs";
 

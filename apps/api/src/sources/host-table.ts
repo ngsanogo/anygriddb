@@ -1,6 +1,6 @@
 /**
  * Tables a base creates in the SQL schema it owns (ADR 0090). They are
- * external tables whose schema AnyGridDB made: a field that stores a
+ * external tables whose schema TableurDB made: a field that stores a
  * value is a column there, typed as a side column is (ADR 0032), and the
  * rows are read and written as a client's rows are. A table that already
  * existed at the client is never created, changed, or dropped here.
@@ -30,8 +30,8 @@ import {
   type FieldType,
   type HomeColumn,
   type HomeDialect,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
 import { lockColumnPositions } from "../data/column-lock.js";

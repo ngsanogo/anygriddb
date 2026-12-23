@@ -43,7 +43,7 @@ describe("a backup", () => {
   let stop: AbortController;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), "anygriddb-backup-"));
+    root = await mkdtemp(join(tmpdir(), "tableurdb-backup-"));
     folder = join(root, "backups");
     sources = join(root, "source");
     stop = new AbortController();
@@ -125,7 +125,7 @@ describe("a backup", () => {
 
   it("leaves out what a restore set aside, and takes a store's volume", async () => {
     expect(await holdsStore(sources)).toBe(false);
-    await mkdir(join(sources, "files_data", ".ag-restore-old"));
+    await mkdir(join(sources, "files_data", ".tableurdb-restore-old"));
     await mkdir(join(sources, "rustfs_data"));
     expect(await holdsStore(sources)).toBe(true);
     await make(shell("true"));

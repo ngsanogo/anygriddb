@@ -16,7 +16,7 @@ import {
 const PAGE = `<!doctype html>
 <html lang="fr">
   <head>
-    <title>AnyGridDB</title>
+    <title>TableurDB</title>
   </head>
   <body><div id="root"></div></body>
 </html>
@@ -25,7 +25,7 @@ const PAGE = `<!doctype html>
 const SHARE_TOKEN = "a".repeat(32);
 
 async function build(): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "anygriddb-web-"));
+  const root = await mkdtemp(join(tmpdir(), "tableurdb-web-"));
   await mkdir(join(root, "assets"));
   await writeFile(join(root, "index.html"), PAGE);
   await writeFile(join(root, "assets", "index-abc123.js"), "export {};");
@@ -294,7 +294,7 @@ describe("the web app", () => {
   });
 
   it("serves the API alone when the app is not built", async () => {
-    const app = await server(await mkdtemp(join(tmpdir(), "anygriddb-web-")));
+    const app = await server(await mkdtemp(join(tmpdir(), "tableurdb-web-")));
     expect((await app.inject({ url: "/" })).statusCode).toBe(404);
   });
 });

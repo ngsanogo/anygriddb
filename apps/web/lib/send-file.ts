@@ -1,4 +1,4 @@
-import { MAX_CELL_FILES } from "@anygriddb/core";
+import { MAX_CELL_FILES } from "@tableurdb/core";
 import { reach } from "./reach";
 
 /** A file a form sent ahead of its answer: the key the answer names, and what the form shows. */

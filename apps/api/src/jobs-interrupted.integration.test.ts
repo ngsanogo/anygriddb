@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database, JobRow } from "@anygriddb/db";
+import type { Database, JobRow } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { stageImport } from "./data/import-staging.js";
@@ -69,7 +69,7 @@ describe("a job whose process died", () => {
       .selectAll()
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
-  /** Every table of AnyGridDB's own rows, made or left. */
+  /** Every table of TableurDB's own rows, made or left. */
   const stores = async () =>
     (
       await sql<{ name: string }>`

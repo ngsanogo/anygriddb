@@ -3,7 +3,7 @@
  * the instance, by its kind, its format, and how many rows it held.
  * Never a value: what an export holds stays behind the table's rights.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { actingUserId } from "./acting-context.js";
 
 /**

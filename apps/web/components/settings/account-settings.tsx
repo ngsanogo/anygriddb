@@ -5,7 +5,7 @@ import {
   Loading,
   notice,
   SkeletonRows,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, Trash2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";

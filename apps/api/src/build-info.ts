@@ -1,7 +1,7 @@
 /**
- * Which AnyGridDB this is (ADR 0048): the product's version, from the root
+ * Which TableurDB this is (ADR 0048): the product's version, from the root
  * package.json, the commit it was built from, and when. The production
- * build sets __ANYGRID_BUILD__; from sources (tsx, Vitest) the constant
+ * build sets __TABLEURDB_BUILD__; from sources (tsx, Vitest) the constant
  * does not exist, so the version is read from the root package.json and
  * the rest stays unknown.
  */
@@ -22,7 +22,7 @@ const buildInfoSchema = z.strictObject({
 
 type BuildInfo = z.infer<typeof buildInfoSchema>;
 
-declare const __ANYGRID_BUILD__: unknown;
+declare const __TABLEURDB_BUILD__: unknown;
 
 /** A build's facts, or a thrown error naming the one that is wrong. */
 export function parseBuild(value: unknown): BuildInfo {
@@ -36,8 +36,8 @@ export function sourceBuild(manifest: unknown): BuildInfo {
 }
 
 function currentBuild(): BuildInfo {
-  if (typeof __ANYGRID_BUILD__ !== "undefined") {
-    return parseBuild(__ANYGRID_BUILD__);
+  if (typeof __TABLEURDB_BUILD__ !== "undefined") {
+    return parseBuild(__TABLEURDB_BUILD__);
   }
   const manifest: unknown = JSON.parse(
     readFileSync(new URL("../../../package.json", import.meta.url), "utf8"),
@@ -47,13 +47,13 @@ function currentBuild(): BuildInfo {
 
 export const BUILD: BuildInfo = currentBuild();
 
-/** One line for people: `AnyGridDB 0.1.0 (commit 0123456789ab, built …)`. */
+/** One line for people: `TableurDB 0.1.0 (commit 0123456789ab, built …)`. */
 export function describeBuild(build: BuildInfo): string {
   if (build.builtAt === null) {
-    return `AnyGridDB ${build.version} (from sources)`;
+    return `TableurDB ${build.version} (from sources)`;
   }
   const commit = build.commit
     ? `commit ${build.commit.slice(0, 12)}`
     : "commit not recorded";
-  return `AnyGridDB ${build.version} (${commit}, built ${build.builtAt})`;
+  return `TableurDB ${build.version} (${commit}, built ${build.builtAt})`;
 }

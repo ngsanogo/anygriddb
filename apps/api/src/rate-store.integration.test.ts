@@ -3,7 +3,7 @@
  * instance count the same requests, so a limit is the limit however many
  * serve; a window that ended is forgotten.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

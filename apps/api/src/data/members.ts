@@ -5,8 +5,8 @@ import {
   givenRoleSchema,
   roleFor,
   rolePermissions,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { liveAttribution } from "./attributions.js";

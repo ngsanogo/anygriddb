@@ -5,7 +5,7 @@ import {
   rowHidden,
   visibleFormFields,
   ownValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Button,
   cn,
@@ -13,7 +13,7 @@ import {
   Loading,
   Select,
   SkeletonRows,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState, type SubmitEvent } from "react";
 import { trpc, useTRPC } from "../../lib/trpc";

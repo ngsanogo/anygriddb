@@ -1,5 +1,5 @@
-import { mentionSegments, plainMentions } from "@anygriddb/core";
-import { Avatar, cn, Textarea } from "@anygriddb/ui";
+import { mentionSegments, plainMentions } from "@tableurdb/core";
+import { Avatar, cn, Textarea } from "@tableurdb/ui";
 import {
   useId,
   useLayoutEffect,

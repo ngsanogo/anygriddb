@@ -19,7 +19,7 @@ const ThemeContext = createContext<{
 
 function readStored(): ThemeChoice {
   try {
-    const value = window.localStorage.getItem("ag_theme");
+    const value = window.localStorage.getItem("tableurdb_theme");
     return value === "light" || value === "dark" ? value : "system";
   } catch {
     return "system";
@@ -46,7 +46,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setTheme = useCallback((next: ThemeChoice) => {
     setThemeState(next);
     try {
-      window.localStorage.setItem("ag_theme", next);
+      window.localStorage.setItem("tableurdb_theme", next);
     } catch {
       // Storage can be blocked; the choice still applies to this page.
     }

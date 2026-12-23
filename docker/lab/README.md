@@ -1,6 +1,6 @@
 # Sample database lab
 
-Opt-in Docker engines and seeded sample databases for exercising AnyGridDB
+Opt-in Docker engines and seeded sample databases for exercising TableurDB
 external sources (ADR 0006) against real schemas: Chinook, Northwind,
 Sakila/Pagila, and AdventureWorks (SQL Server), which the sample suites
 read; and, for the lab alone, DVD Rental, World, Employees (some four
@@ -13,7 +13,7 @@ This is **not** the official product stack. SQL Server uses Compose profile
 **Starting either profile accepts its publisher's license terms, in your
 name.** Neither engine is open source; their images are pulled from their
 publishers, serve only to test the SQL Server and Oracle connectors, and
-are never shipped with AnyGridDB:
+are never shipped with TableurDB:
 
 - `mssql`: Microsoft SQL Server, Developer edition, which Microsoft
   licenses for non-production use. `compose.yml` sets `ACCEPT_EULA=Y`,
@@ -23,7 +23,7 @@ are never shipped with AnyGridDB:
   under Oracle's license terms for Oracle Database Free.
 
 Read those terms before `--mssql`, `--oracle` or `--all`; the default
-profile starts neither. `pnpm test:samples` without `ANYGRIDDB_LAB_HOST`
+profile starts neither. `pnpm test:samples` without `TABLEURDB_LAB_HOST`
 starts both too ([below](#automated-tests)).
 
 ## Quick start
@@ -50,20 +50,20 @@ and checks its SHA-256; a file that changed upstream stops the script.
 
 ## Ports
 
-| Engine          | Container            | Host                     |
-| --------------- | -------------------- | ------------------------ |
-| PostgreSQL 17   | `aglab-pg`           | `127.0.0.1:55432`        |
-| MySQL 8.4       | `aglab-mysql`        | `127.0.0.1:53306`        |
-| MariaDB 11.4    | `aglab-mariadb`      | `127.0.0.1:53307`        |
-| SQL Server 2022 | `aglab-mssql`        | `127.0.0.1:51433`        |
-| Oracle Free 23  | `aglab-oracle` (TCP) | `127.0.0.1:51521`        |
-|                 | `aglab-oracle-tls`   | `127.0.0.1:52484` (TCPS) |
+| Engine          | Container                    | Host                     |
+| --------------- | ---------------------------- | ------------------------ |
+| PostgreSQL 17   | `tableurdb-lab-pg`           | `127.0.0.1:55432`        |
+| MySQL 8.4       | `tableurdb-lab-mysql`        | `127.0.0.1:53306`        |
+| MariaDB 11.4    | `tableurdb-lab-mariadb`      | `127.0.0.1:53307`        |
+| SQL Server 2022 | `tableurdb-lab-mssql`        | `127.0.0.1:51433`        |
+| Oracle Free 23  | `tableurdb-lab-oracle` (TCP) | `127.0.0.1:51521`        |
+|                 | `tableurdb-lab-oracle-tls`   | `127.0.0.1:52484` (TCPS) |
 
 Password: `LAB_PASSWORD` from `.env` (default in `.env.example`).
 
-Least-privilege login created by seed: user `anygriddb` / same password,
-plus side schema `anygriddb_side` (Postgres/SQL Server), database `ag_side`
-(MySQL/MariaDB), or the reader's own schema `ANYGRIDDB` (Oracle).
+Least-privilege login created by seed: user `tableurdb` / same password,
+plus side schema `tableurdb_side` (Postgres/SQL Server), database `tableurdb_side`
+(MySQL/MariaDB), or the reader's own schema `TABLEURDB` (Oracle).
 
 ## Databases after seed
 
@@ -78,13 +78,13 @@ plus side schema `anygriddb_side` (Postgres/SQL Server), database `ag_side`
 
 `./scripts/lab/up.sh` generates `certs/ca.crt` + server material. Engines
 require TLS (`require_secure_transport` / `forceencryption` / Postgres `ssl` /
-Oracle TCPS via `aglab-oracle-tls`). Paste `certs/ca.crt` into each source’s
-CA field (or set `ANYGRIDDB_LAB_TLS_CA` for the samples suite).
+Oracle TCPS via `tableurdb-lab-oracle-tls`). Paste `certs/ca.crt` into each source’s
+CA field (or set `TABLEURDB_LAB_TLS_CA` for the samples suite).
 
-## Point AnyGridDB at the lab
+## Point TableurDB at the lab
 
 ```bash
-export ANYGRIDDB_SOURCES_ALLOWED_HOSTS=127.0.0.1,localhost
+export TABLEURDB_SOURCES_ALLOWED_HOSTS=127.0.0.1,localhost
 # Paste docker/lab/certs/ca.crt into each source (no plaintext).
 ./scripts/lab/register-sources.mjs
 ```
@@ -93,8 +93,8 @@ export ANYGRIDDB_SOURCES_ALLOWED_HOSTS=127.0.0.1,localhost
 
 ```bash
 # Against the lab (preferred locally):
-ANYGRIDDB_LAB_HOST=127.0.0.1 \
-ANYGRIDDB_LAB_TLS_CA="$PWD/docker/lab/certs/ca.crt" \
+TABLEURDB_LAB_HOST=127.0.0.1 \
+TABLEURDB_LAB_TLS_CA="$PWD/docker/lab/certs/ca.crt" \
   pnpm test:samples
 
 # Or start throwaway containers with Testcontainers (as the weekly CI
@@ -102,12 +102,12 @@ ANYGRIDDB_LAB_TLS_CA="$PWD/docker/lab/certs/ca.crt" \
 pnpm test:samples
 ```
 
-Without `ANYGRIDDB_LAB_HOST`, the suites' global setup
+Without `TABLEURDB_LAB_HOST`, the suites' global setup
 (`apps/api/src/sources/samples/world-global.ts`) starts the five engines
 once, on the loopback without TLS, and loads them with `seed.sh`, which
 takes the containers from `LAB_PG_CONTAINER`, `LAB_MYSQL_CONTAINER`,
 `LAB_MARIADB_CONTAINER`, `LAB_MSSQL_CONTAINER`, and `LAB_ORACLE_CONTAINER`
-(the `aglab-*` names by default). Both paths get the same datasets and
+(the `tableurdb-lab-*` names by default). Both paths get the same datasets and
 grants. Start the lab with `./scripts/lab/up.sh --all` before a lab-hosted
 `pnpm test:samples` so SQL Server and Oracle are up.
 
@@ -118,4 +118,4 @@ See `apps/api/src/sources/samples/` and `docs/sources.md`.
 Pinned versions, attribution, and licenses: [`seeds/SOURCES.md`](seeds/SOURCES.md).
 Each dataset is downloaded on demand from its publisher, under its own
 license, which is not verified for every one of them. Nothing of them is
-committed or shipped with AnyGridDB.
+committed or shipped with TableurDB.

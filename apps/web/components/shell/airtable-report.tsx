@@ -1,4 +1,4 @@
-import type { AirtableNote } from "@anygriddb/core";
+import type { AirtableNote } from "@tableurdb/core";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { plural } from "@lingui/core/macro";
@@ -9,7 +9,7 @@ const AIRTABLE_NOTE_TEXT: Record<AirtableNote, MessageDescriptor> = {
   attachments_as_names: msg`attachments carried over by name: the files are not copied`,
   people_as_text: msg`people carried over as text (name and address)`,
   rollup_as_values: msg`rollup carried over as values: Airtable's API does not give its calculation`,
-  formula_as_values: msg`formula carried over as values: it reads a field or a function AnyGridDB does not have`,
+  formula_as_values: msg`formula carried over as values: it reads a field or a function TableurDB does not have`,
   lookup_as_values: msg`lookup carried over as values`,
   system_as_values: msg`created time, modified time, or number carried over as values`,
   unknown_as_text: msg`type without an equivalent carried over as text`,

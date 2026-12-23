@@ -36,7 +36,7 @@ const OUTSIDE_COMPOSE = new Set([
   "STORAGE_PATH",
   "TLS_DIR",
   // Development alone: the product asks an administrator instead (ADR 0140).
-  "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT",
+  "TABLEURDB_SOURCES_ALLOW_PLAINTEXT",
 ]);
 
 /** A service's own lines in a Compose file, without its name or comments. */
@@ -75,7 +75,7 @@ function certsCommand(text) {
   return JSON.parse(list.slice(0, close + 1).replace(/,\s*\]$/, "]"));
 }
 
-describe("the two ways to run AnyGridDB under Compose", () => {
+describe("the two ways to run TableurDB under Compose", () => {
   it("pass it the same variables", async () => {
     const [bundled, managed] = await Promise.all(
       ["compose.yml", "compose.managed.yml"].map((file) =>
@@ -110,7 +110,7 @@ describe("the two ways to run AnyGridDB under Compose", () => {
       (line, at) => at > start && /^ {2}[a-z_-]+:/.test(line),
     );
     const app = lines.slice(start, end === -1 ? undefined : end).join("\n");
-    assert.match(app, /DATABASE_URL: postgres:\/\/anygriddb_app@db:/);
+    assert.match(app, /DATABASE_URL: postgres:\/\/tableurdb_app@db:/);
     assert.match(app, /DATABASE_PASSWORD_FILE: \/certs\/app\/db_password/);
     assert.doesNotMatch(app, /POSTGRES_USER|POSTGRES_PASSWORD/);
   });

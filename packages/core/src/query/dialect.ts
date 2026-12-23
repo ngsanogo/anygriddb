@@ -104,7 +104,7 @@ export interface SqlDialect {
   orderTerm(sql: string, direction: SortDirection): string;
   /** Position of `sql` in a list of option names, else null. */
   optionPosition(sql: string, list: string): string;
-  /** A sortable text: AnyGridDB folds case; MySQL follows the column's collation. */
+  /** A sortable text: TableurDB folds case; MySQL follows the column's collation. */
   sortText(sql: string): string;
   /** A row count that matches a condition, as an aggregate. */
   countWhere(condition: string): string;
@@ -112,7 +112,7 @@ export interface SqlDialect {
   json(sql: string, kind: JsonKind): string;
   /**
    * The select list of a result, from aliases and JSON values: a column
-   * each in PostgreSQL; one `ag_row` object in MySQL and MariaDB, which
+   * each in PostgreSQL; one `tableurdb_row` object in MySQL and MariaDB, which
    * keeps JSON through derived tables and is read back by the driver.
    */
   row(entries: ReadonlyArray<readonly [string, string]>): string;
@@ -297,7 +297,7 @@ export interface SqlDialect {
   stddevPop(sql: string): string;
   /** The population variance. */
   variancePop(sql: string): string;
-  /* Formulas (ADR 0005): AnyGridDB's semantics, reproduced exactly. */
+  /* Formulas (ADR 0005): TableurDB's semantics, reproduced exactly. */
   /** A bound decimal literal: exact, at its own scale where it matters. */
   numberLiteral(placeholder: string, value: string): string;
   /** A computed number as canonical text: `14.50` reads `14.5`. */
@@ -663,7 +663,7 @@ function firstPostgresRead(
   physical: PhysicalColumn,
 ): string {
   if (!isWritableType(fieldType)) return ref;
-  // A document is read as its text, as a table of AnyGridDB's own is.
+  // A document is read as its text, as a table of TableurDB's own is.
   if (holdsOf(fieldType) === "document") return `(${ref})::text`;
   const wanted = physicalSqlType(fieldType);
   const stored = typeName(physical.type);
@@ -1083,7 +1083,7 @@ const MYSQL_NUMERIC_TEXT = `'(?-i)^[[:space:]]*[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)
 const ISO_DATETIME = `'^(\\d{4})-(\\d{2})-(\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::(\\d{2})(\\.\\d{1,6})?)?)?\\s*(Z|([+-])(\\d{2})(?::?(\\d{2}))?)?$'`;
 
 /**
- * Text read as an instant (ADR 0005), by AnyGridDB's grammar: ISO 8601, a
+ * Text read as an instant (ADR 0005), by TableurDB's grammar: ISO 8601, a
  * date, then optionally a time and a zone (`Z`, `±HH`, `±HH:MM`,
  * `±HHMM`). Text without a zone is in the zone `tz`. Anything else, a day
  * that does not exist included, is blank. Every cast reads digits the
@@ -1540,7 +1540,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
     countWhere: (condition) => `sum(case when ${condition} then 1 else 0 end)`,
     json: mysqlJson,
     row: (entries) =>
-      `json_object(${entries.map(([name, sql]) => `'${name}', ${sql}`).join(", ")}) as "ag_row"`,
+      `json_object(${entries.map(([name, sql]) => `'${name}', ${sql}`).join(", ")}) as "tableurdb_row"`,
     groupKey: (sql, kind) => `json_array(${mysqlJson(sql, kind)})`,
     groupKeyOrder: mysqlKeyOrder,
     emptyLinks: () => "'[]'",
@@ -1622,7 +1622,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
         : "";
       // ROLLUP takes no ORDER BY beside it in MariaDB: the outer query orders.
       const order = starts ? ` order by "start", "depth"` : "";
-      return `select json_object(${row.join(", ")}) as "ag_row" from (select ${grouped.keys.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${grouped.source}) g group by ${grouped.by.join(", ")} with rollup) r where "k0" is not null${order} limit ${String(Math.trunc(limit))}`;
+      return `select json_object(${row.join(", ")}) as "tableurdb_row" from (select ${grouped.keys.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${grouped.source}) g group by ${grouped.by.join(", ")} with rollup) r where "k0" is not null${order} limit ${String(Math.trunc(limit))}`;
     },
     groupAggregates: ({ keys, source, value, kind, limit }) => {
       const names = Array.from(
@@ -1638,7 +1638,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
       const grouped = mysqlGrouping(name, names, source);
       // Ordered by the keys' bytes: by the keys themselves, the groups past
       // the limit would be any (a chart's, a pivot table's lines).
-      return `select json_object(${row.join(", ")}) as "ag_row" from (select ${grouped.keys.join(", ")}, ${value} as "a0" from (${grouped.source}) q group by ${grouped.by.join(", ")}) r order by ${names.map(mysqlKeyOrder).join(", ")} limit ${String(Math.trunc(limit))}`;
+      return `select json_object(${row.join(", ")}) as "tableurdb_row" from (select ${grouped.keys.join(", ")}, ${value} as "a0" from (${grouped.source}) q group by ${grouped.by.join(", ")}) r order by ${names.map(mysqlKeyOrder).join(", ")} limit ${String(Math.trunc(limit))}`;
     },
     histogramBucket: (value, lo, width, bins) =>
       `least(${String(bins - 1)}, greatest(0, floor(((${value}) - ${lo}) / ${width})))`,

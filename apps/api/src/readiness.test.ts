@@ -1,4 +1,4 @@
-import { createDb } from "@anygriddb/db";
+import { createDb } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { postgresStandIn } from "./data/postgres-stand-in.test-helpers.js";

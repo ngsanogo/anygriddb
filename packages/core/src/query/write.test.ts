@@ -158,11 +158,11 @@ describe("write builders", () => {
     });
     expect(statements.map((item) => item.rows)).toEqual([2, 1]);
     expect(statements[0]?.statement.text).toBe(
-      `insert into "t_orders" ("title", "ag_position") select "c0", "cp" from (values ($1::text, $2::numeric, 0), ($3::text, $4::numeric, 1)) as r ("c0", "cp", "n") order by "n" returning "id"`,
+      `insert into "t_orders" ("title", "tableurdb_position") select "c0", "cp" from (values ($1::text, $2::numeric, 0), ($3::text, $4::numeric, 1)) as r ("c0", "cp", "n") order by "n" returning "id"`,
     );
     expect(statements[0]?.statement.values).toEqual(["A", "1.5", "B", "1.75"]);
     expect(statements[1]?.statement.text).toBe(
-      `insert into "t_orders" ("ag_position") values ($1::numeric) returning "id"`,
+      `insert into "t_orders" ("tableurdb_position") values ($1::numeric) returning "id"`,
     );
     expect(statements[1]?.statement.values).toEqual(["-2"]);
     expect(() =>
@@ -195,7 +195,7 @@ describe("write builders", () => {
       seqs: ["7", "9", "12"],
     });
     expect(statements[0]?.statement.text).toBe(
-      `insert into "t_orders" ("title", "ag_position", "ag_seq") select "c0", "cp", "cs" from (values ($1::text, $2::numeric, $3::bigint, 0), ($4::text, $5::numeric, $6::bigint, 1)) as r ("c0", "cp", "cs", "n") order by "n" returning "id"`,
+      `insert into "t_orders" ("title", "tableurdb_position", "tableurdb_seq") select "c0", "cp", "cs" from (values ($1::text, $2::numeric, $3::bigint, 0), ($4::text, $5::numeric, $6::bigint, 1)) as r ("c0", "cp", "cs", "n") order by "n" returning "id"`,
     );
     expect(statements[0]?.statement.values).toEqual([
       "A",
@@ -206,7 +206,7 @@ describe("write builders", () => {
       "9",
     ]);
     expect(statements[1]?.statement.text).toBe(
-      `insert into "t_orders" ("ag_position", "ag_seq") values ($1::numeric, $2::bigint) returning "id"`,
+      `insert into "t_orders" ("tableurdb_position", "tableurdb_seq") values ($1::numeric, $2::bigint) returning "id"`,
     );
     expect(statements[1]?.statement.values).toEqual(["-2", "12"]);
     for (const seqs of [["0"], ["-1"], ["1; drop table t_orders"], []]) {
@@ -237,7 +237,7 @@ describe("write builders", () => {
       stamps: [stamp, stamp],
     });
     expect(statements[0]?.statement.text).toBe(
-      `insert into "t_orders" ("title", "ag_seq", "ag_created_at", "ag_updated_at", "ag_created_by", "ag_updated_by") select "c0", "cs", "kc", "ku", "kb", "kw" from (values ($1::text, $2::bigint, $3::timestamptz, $4::timestamptz, $5::uuid, null::uuid, 0)) as r ("c0", "cs", "kc", "ku", "kb", "kw", "n") order by "n" returning "id"`,
+      `insert into "t_orders" ("title", "tableurdb_seq", "tableurdb_created_at", "tableurdb_updated_at", "tableurdb_created_by", "tableurdb_updated_by") select "c0", "cs", "kc", "ku", "kb", "kw" from (values ($1::text, $2::bigint, $3::timestamptz, $4::timestamptz, $5::uuid, null::uuid, 0)) as r ("c0", "cs", "kc", "ku", "kb", "kw", "n") order by "n" returning "id"`,
     );
     expect(statements[0]?.statement.values).toEqual([
       "A",
@@ -247,7 +247,7 @@ describe("write builders", () => {
       author,
     ]);
     expect(statements[1]?.statement.text).toBe(
-      `insert into "t_orders" ("ag_seq", "ag_created_at", "ag_updated_at", "ag_created_by", "ag_updated_by") values ($1::bigint, $2::timestamptz, $3::timestamptz, $4::uuid, null::uuid) returning "id"`,
+      `insert into "t_orders" ("tableurdb_seq", "tableurdb_created_at", "tableurdb_updated_at", "tableurdb_created_by", "tableurdb_updated_by") values ($1::bigint, $2::timestamptz, $3::timestamptz, $4::uuid, null::uuid) returning "id"`,
     );
     for (const wrong of [
       { ...stamp, createdAt: "yesterday" },
@@ -278,7 +278,7 @@ describe("write builders", () => {
     const second = "aaaaaaaa-0000-4000-8000-000000000002";
     const lock = buildReadStatuses({ table: "t_orders", ids: [second, first] });
     expect(lock.text).toBe(
-      `select "id", "ag_status" from "t_orders" where "id" = any(array(select jsonb_array_elements_text($1::text::jsonb))::uuid[]) order by "id" for update`,
+      `select "id", "tableurdb_status" from "t_orders" where "id" = any(array(select jsonb_array_elements_text($1::text::jsonb))::uuid[]) order by "id" for update`,
     );
     expect(lock.values).toEqual([JSON.stringify([second, first])]);
     expect(() => buildReadStatuses({ table: "t_orders", ids: [] })).toThrow(
@@ -446,18 +446,19 @@ describe("write builders", () => {
       event,
     });
     expect(restore.text).toContain(
-      `("id", "ag_seq", "ag_created_at", "ag_created_by", "title", "ag_position")`,
+      `("id", "tableurdb_seq", "tableurdb_created_at", "tableurdb_created_by", "title", "tableurdb_position")`,
     );
     // A row deleted before rows had a place comes back at its number.
-    const place = `coalesce((s."o" ->> 'ag_position')::numeric, (s."o" ->> 'ag_seq')::numeric)`;
+    const seq = `(s."o" ->> 'tableurdb_seq')`;
+    const place = `coalesce((s."o" ->> 'tableurdb_position')::numeric, ${seq}::numeric)`;
     // A number no table can go on from is not given back.
     expect(restore.text).toContain(
-      `case when (s."o" ->> 'ag_seq')::bigint <= 4503599627370496 then (s."o" ->> 'ag_seq')::bigint else nextval(pg_get_serial_sequence('"t_orders"', 'ag_seq')) end`,
+      `case when ${seq}::bigint <= 4503599627370496 then ${seq}::bigint else nextval(pg_get_serial_sequence('"t_orders"', 'tableurdb_seq')) end`,
     );
     expect(restore.text).toContain(
-      `case when abs(${place}) <= 4503599627370496 then ${place} else nextval('ag_row_position') end`,
+      `case when abs(${place}) <= 4503599627370496 then ${place} else nextval('tableurdb_row_position') end`,
     );
-    expect(restore.text).not.toContain("ag_status");
+    expect(restore.text).not.toContain("tableurdb_status");
     // Its identity is read where the trail holds it; its fields come as
     // they read now, a number as its exact text.
     expect(restore.text).toContain(`e."old_value" as "o"`);
@@ -510,7 +511,7 @@ describe("what a row write is built on", () => {
     const update = (values: Record<string, string>) => () =>
       buildUpdate({ table: "t_orders", columns, id, values });
     expect(code(update({ title: "x" }))).toBe("built");
-    expect(code(update({ ag_status: "done" }))).toBe("unknown_column");
+    expect(code(update({ tableurdb_status: "done" }))).toBe("unknown_column");
     expect(code(update({ Title: "x" }))).toBe("invalid_column_name");
     expect(code(update({}))).toBe("no_columns");
     expect(
@@ -561,7 +562,7 @@ describe("what a row write is built on", () => {
       values: [id],
     });
     expect(buildReadStatus({ table: "t_orders", id })).toEqual({
-      text: 'select "ag_status" from "t_orders" where "id" = $1 for update',
+      text: 'select "tableurdb_status" from "t_orders" where "id" = $1 for update',
       values: [id],
     });
     for (const build of [
@@ -1014,7 +1015,7 @@ describe("a row's status", () => {
 
   it("is any state a circuit may name, bound as a value", () => {
     expect(buildSetStatus({ table, id, status: "in_review" })).toEqual({
-      text: `update "${table}" set "ag_status" = $1 where "id" = $2 returning "id"`,
+      text: `update "${table}" set "tableurdb_status" = $1 where "id" = $2 returning "id"`,
       values: ["in_review", id],
     });
   });

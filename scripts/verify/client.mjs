@@ -132,7 +132,7 @@ export class Session {
 
 /**
  * The instance's first account, made with the token it gave its operator
- * (`anygriddb install-token`), its second factor enrolled: an
+ * (`tableurdb install-token`), its second factor enrolled: an
  * administrator, signed in.
  */
 export async function signUpFirst(base, { email, password, installToken }) {
@@ -200,12 +200,12 @@ export async function apiOk(base, token, path, options) {
 
 /**
  * The requests the instance answered with a server error, by its own
- * count (`anygriddb_http_requests_total`, status class 5xx).
+ * count (`tableurdb_http_requests_total`, status class 5xx).
  */
 export function serverErrors(metricsText) {
   let total = 0;
   for (const line of metricsText.split("\n")) {
-    if (!line.startsWith("anygriddb_http_requests_total{")) continue;
+    if (!line.startsWith("tableurdb_http_requests_total{")) continue;
     if (!line.includes('status="5xx"')) continue;
     total += Number(line.slice(line.lastIndexOf(" ") + 1));
   }
@@ -214,12 +214,12 @@ export function serverErrors(metricsText) {
 
 /**
  * The requests the instance refused for a rate limit, by its own count
- * (`anygriddb_requests_limited_total`), by limit: `{ "rate.api": 3 }`.
+ * (`tableurdb_requests_limited_total`), by limit: `{ "rate.api": 3 }`.
  */
 export function limitedRequests(metricsText) {
   const counts = {};
   for (const line of metricsText.split("\n")) {
-    if (!line.startsWith("anygriddb_requests_limited_total{")) continue;
+    if (!line.startsWith("tableurdb_requests_limited_total{")) continue;
     const limit = /limit="([^"]*)"/.exec(line)?.[1] ?? "";
     const value = Number(line.slice(line.lastIndexOf(" ") + 1));
     if (value > 0) counts[limit] = (counts[limit] ?? 0) + value;

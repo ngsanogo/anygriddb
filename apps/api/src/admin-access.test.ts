@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Given } from "@anygriddb/core";
+import type { Given } from "@tableurdb/core";
 import { rightsOn, type SourcedOrigin } from "./admin-access.js";
 
 function origin(

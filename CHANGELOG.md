@@ -16,10 +16,90 @@ first.
   runs. [`docs/formulas.md`](docs/formulas.md) names each function with its
   arguments, what it gives, and an example.
 
-## 0.31.4 - 2026-12-22
+### Fixed
 
-**Nothing to do before upgrading.** This release holds all of 0.31.3,
-which was never published: read its section below too.
+- **A page left open lets its session end.** The time a session may stay
+  idle counted from the last call of the page, and a page makes some by
+  itself: the administration's overview every half minute, a table each
+  time someone else changes it. A screen left open on one of them stayed
+  signed in up to the session's longest life. The time now runs from the
+  last sign of its person, a key, a click, a scroll or the pointer moved.
+  For a dashboard kept on a wall, which nobody touches, set the idle time
+  under Administration > Security: up to eight hours.
+- **A page already read stays while the server is away.** The overview of
+  Administration reads itself again every half minute: during a restart or
+  a maintenance it gave way to "This page could not be loaded". It keeps
+  what it showed, under the line that says the connection is lost, and so
+  do the other pages and the dashboards. What is refused, or was never
+  read, says so as before.
+- **A window asks before it loses a formula, a rule or a chart.** A click
+  beside a window, or Escape, kept or asked about what was typed in its text
+  fields alone: a formula, colour and format rules, a widget, a new row's
+  choices, the bases of an access review or the tables ticked in a source
+  went without a word. They are kept as text is, and the question reads
+  "Discard your changes?".
+- **A page opened while the server is away keeps the app.** During a restart
+  or an upgrade, a link to a page not opened before put the browser's own
+  error page in place of TableurDB. The app stays, the page says that the
+  server does not answer, and opens by itself once it is back; whoever went
+  elsewhere meanwhile is left there.
+- **A page comes back with the server.** What could not be read during a
+  restart waited for "Try again" long after the connection was restored: it
+  is read as soon as it is. And the line "Connection lost" stayed up to half
+  a minute while changes were being saved again: the server's first answer
+  now brings the next try forward.
+- **A view keeps its place.** Coming back to a table, by the browser's
+  button, from the navigation or once the page was drawn again, always
+  started from its first row, and a calendar from the current month. Each
+  view now keeps its rows, its cell and its month for as long as the tab
+  is open, as each sheet of a workbook does. A second grid of the same
+  table opened as far down as the first had been left, with its cell
+  chosen: it opens at its own top. And a search made far down a table
+  showed the end of what it found: it shows the first row, and clearing it
+  leads back to where one was.
+- **Back closes the row's panel** instead of leaving the table, on a phone
+  above all, where the panel covers the whole screen. The address now names
+  the row that is open: the page drawn again opens it, and the address
+  copied leads to it. Going from row to row adds no step to the browser's
+  history, and closing the panel leaves none behind.
+- **What is being typed is kept when one goes back:** a cell, or a field of
+  the row's panel, still open when the browser's Back or Forward was
+  pressed lost its text without a word. It is saved, as it is by a click
+  elsewhere.
+
+## 0.32.0 - 2026-12-22
+
+**AnyGridDB is now TableurDB, and this version begins anew.** Same product,
+same licence, another name, everywhere.
+
+**There is no upgrade from 0.31 or before.** This version refuses a database
+made by an earlier one, and changes nothing in it: that instance goes on with
+its own version. To move, install TableurDB beside it and
+[bring each base over in a file](docs/operations.md#update-tableurdb): its
+tables, rows, views, dashboards and files. Accounts, automations and the
+change trail are not carried over.
+
+**For whoever sets an instance up**, against 0.31:
+
+- **The image** is `ghcr.io/tableurdb/tableurdb`, the archive
+  `tableurdb.tar.gz`, the command `tableurdb`, and the Compose project
+  `tableurdb`. `image-pin.env` gives `TABLEURDB_VERSION`, `TABLEURDB_IMAGE`
+  and `TABLEURDB_DIGEST`.
+- **The settings** are `TABLEURDB_TRUSTED_PROXIES`,
+  `TABLEURDB_PROXY_ALLOW_PLAINTEXT`, `TABLEURDB_SOURCES_ALLOWED_HOSTS`,
+  `TABLEURDB_SOURCES_ALLOW_PLAINTEXT`, `TABLEURDB_ACCEPT_UPGRADE` and
+  `TABLEURDB_DEMO_PORT`.
+- **Metrics** begin with `tableurdb_`, and `source` is `tableurdb` in what the
+  collectors receive.
+- **Tokens** begin with `tdb_` (API), `tdba_` (administration API) and
+  `tdbscim_` (SCIM); `tdbcal_` and `tdbhook_` in the addresses of a calendar
+  and of an automation.
+- **The n8n node** is a package of the new name.
+- **In a client's database**, a base held in a source has a schema that begins
+  with `tableurdb_`: on MySQL and MariaDB, the
+  [grant](docs/sources.md#a-base-held-in-a-source) names it.
+
+This version also holds all of 0.31.3 below, which was never published.
 
 ### Added
 
@@ -57,6 +137,20 @@ which was never published: read its section below too.
   past that its run fails as `too_many_notified`, and its author is told.
   Where no row starts the run (a schedule, a webhook), such an action is
   refused outside a loop. In the API, the action's `columns`.
+
+### Changed
+
+- **A base's file** is `.tableurdb.json` or `.tableurdb.zip`, and its kind
+  `tableurdb.base`. One of 0.31 or before is read once its kind is renamed.
+- **An automation's calls** name it in `x-tableurdb-automation`.
+
+### Removed
+
+- **The headers of outbound calls from before 0.29.0**: `x-anygrid-signature`,
+  `x-anygriddb-signature`, `x-anygrid-event`, `x-anygrid-delivery` and
+  `x-anygrid-automation` (ADR 0207). Verify `webhook-signature`; the event and
+  the delivery are in the body, as `event` and `id`.
+- **`scripts/upgrade-postgres.sh`**: the stack starts on PostgreSQL 18.
 
 ### Fixed
 
@@ -123,7 +217,7 @@ which was never published: read its section below too.
 - **A restore in place says what it left.** When the restore script, run
   with `--in-place`, had replaced all the data and only the start failed
   after it, it said the data was partly replaced. It now says that the
-  data is the backup's, whole, and how to start AnyGridDB on it.
+  data is the backup's, whole, and how to start TableurDB on it.
 - **A base's members: each list of roles says whose it is.** A screen
   reader heard "Role" for every one of them; it now hears the person's
   name.
@@ -139,7 +233,7 @@ which was never published: read its section below too.
 ## 0.31.3 - 2026-12-22
 
 Tagged and never published: the trial of its image met a restore that gave
-up on a busy machine, corrected in 0.31.4, which holds everything below.
+up on a busy machine, corrected in 0.32.0, which holds everything below.
 
 ### Added
 

@@ -1,4 +1,4 @@
-import type { EngineCatalog, EngineColumn } from "@anygriddb/core";
+import type { EngineCatalog, EngineColumn } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { viewColumns } from "./view-read.js";
 

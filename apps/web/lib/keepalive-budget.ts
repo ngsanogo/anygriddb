@@ -6,7 +6,7 @@
  * page (`trpc.ts`) and reports of a failure (`report-failure.ts`) both
  * draw on this one pool.
  */
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 
 export const KEEPALIVE_BUDGET_BYTES = ceilingOf("browser.keepalive_bytes");
 

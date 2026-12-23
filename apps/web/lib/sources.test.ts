@@ -1,4 +1,4 @@
-import type { SourceEngine } from "@anygriddb/core";
+import type { SourceEngine } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { sourcesOf } from "./sources";
 
@@ -33,7 +33,7 @@ describe("sourcesOf", () => {
     });
   });
 
-  it("leaves out AnyGridDB's own tables and tables without a source", () => {
+  it("leaves out TableurDB's own tables and tables without a source", () => {
     expect(
       sourcesOf([
         {

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { keyRing } from "../auth/key-ring.js";
 import { withAudit } from "../data/audit-context.js";
 import { bindRole } from "../data/members.js";

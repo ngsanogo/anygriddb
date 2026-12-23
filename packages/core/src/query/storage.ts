@@ -1,6 +1,6 @@
 /**
  * What depends on where a table's rows live (ADR 0002): a table of
- * AnyGridDB, with its uuid ids and system columns, or a table or view of a
+ * TableurDB, with its uuid ids and system columns, or a table or view of a
  * client's database, named by its own key and with none of them. The rest
  * of the read engine asks here, and is the same for both.
  */
@@ -18,12 +18,12 @@ import { quoteExternalIdent, quoteIdent, type SqlParams } from "./params";
 
 /**
  * The database a table's rows are read in: a client's, for a table read
- * live, or AnyGridDB's own, for its tables and the copies of synced ones.
+ * live, or TableurDB's own, for its tables and the copies of synced ones.
  */
 export function storeOf(table: EngineTable): string {
   return table.external && !table.external.synced
     ? `source:${table.external.sourceId}`
-    : "anygriddb";
+    : "tableurdb";
 }
 
 /** The table in a FROM clause. */
@@ -34,9 +34,9 @@ export function tableSql(table: EngineTable): string {
 }
 
 /**
- * The table a read selects from. With fields AnyGridDB added (ADR 0032),
+ * The table a read selects from. With fields TableurDB added (ADR 0032),
  * the client's table joined to its side table on the key: the client's
- * columns AnyGridDB reads, then the side's, under their own names, so every
+ * columns TableurDB reads, then the side's, under their own names, so every
  * other part of a read sees one table. A row without side values reads
  * them as null.
  *
@@ -61,7 +61,7 @@ export function readTableSql(
   }
   const own = new Set(external.key);
   for (const column of table.columns) {
-    // A field kept in AnyGridDB's database is in neither table (ADR 0046).
+    // A field kept in TableurDB's database is in neither table (ADR 0046).
     if (
       column.physical &&
       !column.physical.side &&
@@ -137,7 +137,7 @@ export function storedColumnSql(
     : `${alias}.${quoteIdent(name)}`;
 }
 
-/** What links join on: AnyGridDB's uuid, or a client table's one-column key. */
+/** What links join on: TableurDB's uuid, or a client table's one-column key. */
 export function keySql(table: EngineTable, alias: string): string {
   if (!table.external) return `${alias}."id"`;
   const [key, ...more] = table.external.key;
@@ -167,7 +167,7 @@ export function keyColumns(table: EngineTable, alias: string): KeyColumn[] {
 const CONTENT_SECRET = /^[0-9a-f]{32}$/;
 
 /**
- * The id a client sees for a row: AnyGridDB's uuid, or a client table's key
+ * The id a client sees for a row: TableurDB's uuid, or a client table's key
  * as text (several key columns as a JSON array). A view without a key
  * names a row by its content, keyed by its source's secret, so that an id
  * says nothing of a value its reader may not see: a field a rule hides, or
@@ -181,7 +181,7 @@ export function idSql(
 ): string {
   if (!table.external) return `${alias}."id"`;
   // A copy keeps the id the client's table gave each row (ADR 0034).
-  if (table.external.synced) return `${alias}."ag_id"`;
+  if (table.external.synced) return `${alias}."tableurdb_id"`;
   const dialect = dialectOf(table);
   const key = table.external.key;
   if (key.length > 0) return dialect.keyId(keyColumns(table, alias));
@@ -210,7 +210,7 @@ export function stableOrderSql(
   alias: string,
   params?: SqlParams,
 ): string[] {
-  if (!table.external) return [`${alias}."ag_seq"`];
+  if (!table.external) return [`${alias}."tableurdb_seq"`];
   const key = table.external.key;
   return key.length > 0
     ? key.map((name) => `${alias}.${quoteExternalIdent(name)}`)
@@ -218,20 +218,20 @@ export function stableOrderSql(
 }
 
 type SystemField =
-  | "ag_status"
-  | "ag_seq"
-  | "ag_created_at"
-  | "ag_updated_at"
-  | "ag_created_by"
-  | "ag_updated_by";
+  | "tableurdb_status"
+  | "tableurdb_seq"
+  | "tableurdb_created_at"
+  | "tableurdb_updated_at"
+  | "tableurdb_created_by"
+  | "tableurdb_updated_by";
 
 const EXTERNAL_SYSTEM: Record<SystemField, string> = {
-  ag_status: "null::text",
-  ag_seq: "null::bigint",
-  ag_created_at: "null::timestamptz",
-  ag_updated_at: "null::timestamptz",
-  ag_created_by: "null::uuid",
-  ag_updated_by: "null::uuid",
+  tableurdb_status: "null::text",
+  tableurdb_seq: "null::bigint",
+  tableurdb_created_at: "null::timestamptz",
+  tableurdb_updated_at: "null::timestamptz",
+  tableurdb_created_by: "null::uuid",
+  tableurdb_updated_by: "null::uuid",
 };
 
 /** A system column, or null on a client's table, which has none. */

@@ -1,4 +1,4 @@
-import { trimEndRun } from "@anygriddb/core";
+import { trimEndRun } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 import {
   Boxes,

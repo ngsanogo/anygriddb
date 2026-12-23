@@ -1,4 +1,4 @@
-import { ReadOnly } from "@anygriddb/ui";
+import { ReadOnly } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Navigate, Outlet, useRouterState } from "@tanstack/react-router";
 import { useSession } from "../../lib/session";

@@ -1,4 +1,4 @@
-import { AppError, holdsUnwritableText } from "@anygriddb/core";
+import { AppError, holdsUnwritableText } from "@tableurdb/core";
 import type { FastifyInstance } from "fastify";
 
 /**

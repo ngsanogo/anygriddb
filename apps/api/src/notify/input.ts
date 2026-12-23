@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { INSTANCE_EVENT_TYPES } from "@anygriddb/core";
+import { INSTANCE_EVENT_TYPES } from "@tableurdb/core";
 
 const nameSchema = z
   .string()

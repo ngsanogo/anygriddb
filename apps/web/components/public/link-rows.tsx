@@ -1,10 +1,10 @@
-import { cellText, ownValue, rowFormat } from "@anygriddb/core";
-import { cn, Dialog, DialogContent, Input } from "@anygriddb/ui";
+import { cellText, ownValue, rowFormat } from "@tableurdb/core";
+import { cn, Dialog, DialogContent, Input } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { ErrorCode } from "@anygriddb/core";
+import type { ErrorCode } from "@tableurdb/core";
 import { refusedAs } from "../../lib/errors";
 import { cellDisplay } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
@@ -66,7 +66,7 @@ export function useRowNames(
             locale,
             NO_PEOPLE,
           )
-        : "") || `#${cellText(row.ag_seq)}`,
+        : "") || `#${cellText(row.tableurdb_seq)}`,
     titleFormat: (row: LinkRow): string =>
       titleField ? formatClass(rowFormat(row, titleField.name)) : "",
   };

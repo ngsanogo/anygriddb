@@ -2,7 +2,7 @@ import {
   exportJobInputSchema,
   jobIdInputSchema,
   listJobsInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { readableView } from "../data/views.js";
 import {
   cancelJob,

@@ -20,8 +20,8 @@ import {
   type EngineColumn,
   isReservedColumnName,
   ownValue,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql as sqlTag } from "kysely";
 import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import { liveTable } from "./live.js";
@@ -274,7 +274,7 @@ async function assertTakesLinks(
     tx,
     buildReadStatus({ table: input.physicalName, id: input.rowId }),
   );
-  const status = rows[0]?.ag_status;
+  const status = rows[0]?.tableurdb_status;
   if (typeof status !== "string") {
     throw new AppError("no_row");
   }
@@ -440,7 +440,7 @@ export async function setLinks(
             }
             return;
           }
-          await sqlTag`select set_config('anygrid.table_id', ${target.id}, true)`.execute(
+          await sqlTag`select set_config('tableurdb.table_id', ${target.id}, true)`.execute(
             tx,
           );
           const current = await runRows(
@@ -489,7 +489,7 @@ export async function setLinks(
               fields: [relation.fkColumn],
             });
             for (const row of moving) {
-              assertOpen(row.ag_status, closed);
+              assertOpen(row.tableurdb_status, closed);
               if (typeof row.key === "string" && row.key !== input.rowId) {
                 leaving.set(row.key, [
                   ...(leaving.get(row.key) ?? []),
@@ -529,7 +529,7 @@ export async function setLinks(
             ...leavingIds,
             ...joining,
           ]);
-          await sqlTag`select set_config('anygrid.table_id', ${input.tableId}, true)`.execute(
+          await sqlTag`select set_config('tableurdb.table_id', ${input.tableId}, true)`.execute(
             tx,
           );
           // The other rows' keys are audited by their trigger; the row the

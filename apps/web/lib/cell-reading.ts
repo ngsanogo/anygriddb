@@ -9,8 +9,8 @@ import {
   type DayOrder,
   type DecimalMark,
   type Locale,
-} from "@anygriddb/core";
-import { getLocalTimeZone } from "@anygriddb/ui";
+} from "@tableurdb/core";
+import { getLocalTimeZone } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
 import { intlLocale } from "./format";

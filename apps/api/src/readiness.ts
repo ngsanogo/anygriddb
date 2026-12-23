@@ -5,7 +5,7 @@
  * alert, while PostgreSQL does not answer or every connection of the pool
  * is taken.
  */
-import { answeredWithin } from "@anygriddb/db";
+import { answeredWithin } from "@tableurdb/db";
 
 /** How long the database has to answer before the process is not ready. */
 const READY_WITHIN_MS = 2_000;

@@ -7,7 +7,7 @@ import { journeysDatabaseUrl } from "./database-url";
 /**
  * The journeys' PostgreSQL as the cluster's own first role. A journey
  * that plays a client's administrator (a role and a database of the
- * client's) signs in as it: AnyGridDB's role may create neither role nor
+ * client's) signs in as it: TableurDB's role may create neither role nor
  * anything in a database it does not own (ADR 0003).
  */
 export function clusterUrl(): string {
@@ -240,8 +240,8 @@ async function hideFirstVisitChrome(
     ({ tips, tour }) => {
       // A page that has not gone anywhere yet has no storage to read.
       if (window.origin === "null") return;
-      if (tips) window.localStorage.setItem("ag_grid_tips", "hidden");
-      if (tour) window.localStorage.setItem("ag_product_tour", "done");
+      if (tips) window.localStorage.setItem("tableurdb_grid_tips", "hidden");
+      if (tour) window.localStorage.setItem("tableurdb_product_tour", "done");
     },
     { tips: hideTips, tour: hideTour },
   );
@@ -587,7 +587,7 @@ export async function proveItIsYou(
  */
 export const MAKE_ADMINISTRATOR = `
   with who as (
-    select id, set_config('anygrid.user_id', id::text, true) as said
+    select id, set_config('tableurdb.user_id', id::text, true) as said
     from users where email = $1
   )
   insert into attributions (user_id, scope, instance_role)

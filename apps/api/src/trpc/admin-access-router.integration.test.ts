@@ -7,7 +7,7 @@
  * base; an auditor reads and changes nothing; support and a person
  * outside Administration are refused.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findApiToken } from "../auth/tokens.js";

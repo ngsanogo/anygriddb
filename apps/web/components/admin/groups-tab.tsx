@@ -5,7 +5,7 @@ import {
   Loading,
   SkeletonRows,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +14,7 @@ import { Plus, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { Refusal } from "../shell/dialogs";
@@ -36,7 +37,7 @@ export function GroupsTab() {
   const [busy, setBusy] = useState(false);
   const needs = useNeeds();
 
-  if (groups.isError) {
+  if (unreadable(groups)) {
     return <LoadFailed error={groups.error} />;
   }
   if (!groups.data)

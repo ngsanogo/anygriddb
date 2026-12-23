@@ -4,8 +4,8 @@
  * client address.
  */
 import { randomBytes } from "node:crypto";
-import { AppError, type Role } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type Role } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { vi } from "vitest";
 import { hashPassword } from "../auth/argon2.js";
@@ -84,7 +84,7 @@ export function browserFactory(deps: {
       appRouter.createCaller(context(headers));
     /**
      * The instance's first account, made as its operator makes it: the
-     * token asked for as `anygriddb install-token` does, then the sign-up
+     * token asked for as `tableurdb install-token` does, then the sign-up
      * with it (ADR 0080). On an instance that has an account already, a
      * plain sign-up.
      */

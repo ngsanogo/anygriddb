@@ -1,4 +1,4 @@
-import { Avatar, Tooltip } from "@anygriddb/ui";
+import { Avatar, Tooltip } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -21,6 +21,7 @@ export function TableHeader({
   views,
   seesEveryField,
   activeId,
+  rowId,
   role,
   presence,
 }: {
@@ -29,6 +30,8 @@ export function TableHeader({
   views: ViewItem[];
   seesEveryField: boolean;
   activeId: string | undefined;
+  /** The row open beside the view. */
+  rowId: string | undefined;
   role: Grant | null;
   presence: readonly Presence[];
 }) {
@@ -108,6 +111,7 @@ export function TableHeader({
         views={views}
         seesEveryField={seesEveryField}
         activeId={activeId}
+        rowId={rowId}
         role={role}
         userCanEditView={(view) => canEditView(view, role, true)}
         onChanged={() =>

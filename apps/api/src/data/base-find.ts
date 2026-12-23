@@ -5,8 +5,8 @@ import {
   type FieldType,
   ownValue,
   roleGrants,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { ReadBudget } from "../read-budget.js";
 import { rulesOwner } from "./acting-context.js";
 import { readerEngines, type Reader } from "./acl.js";

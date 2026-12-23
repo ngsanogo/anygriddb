@@ -1,5 +1,5 @@
-import { cellFormatter, stackField } from "@anygriddb/core";
-import { Button, Loading, Skeleton, SkeletonRows } from "@anygriddb/ui";
+import { cellFormatter, stackField } from "@tableurdb/core";
+import { Button, Loading, Skeleton, SkeletonRows } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -46,6 +46,7 @@ import { useFieldChanges } from "./use-field-changes";
 import { useNewRow } from "./use-new-row";
 import { useReason } from "./use-reason";
 import { useRecordPanel } from "./use-record-panel";
+import { useNameRow } from "./row-address";
 import { useRowWrites } from "./use-row-writes";
 import { useUndoKeys } from "./use-undo-keys";
 import { useViewExport } from "./use-view-export";
@@ -220,17 +221,10 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   // from there.
   const loaded = rows.loadedRows();
   const loadedById = new Map(loaded.map((row) => [row.id, row]));
-  const forgetRow = () =>
-    void navigate({
-      to: "/b/$baseId/t/$tableId/{-$viewId}",
-      params: { baseId, tableId, viewId },
-      search: {},
-      replace: true,
-    });
   const record = useRecordPanel({
     person: session.data?.id,
-    initial: rowId,
-    onLeaveInitial: forgetRow,
+    rowId,
+    nameRow: useNameRow({ baseId, tableId, viewId }),
     rowsById: loadedById,
     rows,
   });
@@ -446,6 +440,9 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const tintOf = (row: RowItem) =>
     resolveRowTint(row, allColumns, config.color, tintContext);
   const viewProps: ViewProps = {
+    ...(activeView
+      ? { placeOf: { view: activeView.id, reading: rows.reading } }
+      : {}),
     rows: loaded,
     total: rows.total,
     rowAt: rows.rowAt,
@@ -482,6 +479,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           views={viewList}
           seesEveryField={views.data.seesEveryField}
           activeId={activeView?.id}
+          rowId={rowId}
           role={role}
           presence={presence}
         />
@@ -630,6 +628,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
             ) : isGrid ? (
               <GridView
                 rows={rows}
+                viewId={activeView?.id}
                 columns={visible}
                 widths={config.columnWidths ?? {}}
                 frozen={config.frozenColumns ?? DEFAULT_FROZEN}

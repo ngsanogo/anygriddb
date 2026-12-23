@@ -4,7 +4,7 @@
  * Each against a real database: what it changes, what it refuses, and
  * who may ask.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
 import { errorCode, type TestBrowser } from "./caller.test-helpers.js";

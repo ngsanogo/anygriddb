@@ -2,25 +2,25 @@
  * What a write changed, read from the trail's snapshots of a row (or a
  * catalog item) before and after it: field names only, never values.
  */
-import { compareCodeUnits, ownValue } from "@anygriddb/core";
+import { compareCodeUnits, ownValue } from "@tableurdb/core";
 
 /**
  * Keys every write touches, which say nothing of what it changed: who
  * wrote and when is the event's own, the row's creation included.
  */
 const IGNORED_KEYS = new Set([
-  "ag_updated_at",
-  "ag_updated_by",
-  "ag_seq",
-  "ag_created_at",
-  "ag_created_by",
+  "tableurdb_updated_at",
+  "tableurdb_updated_by",
+  "tableurdb_seq",
+  "tableurdb_created_at",
+  "tableurdb_created_by",
 ]);
 
 /**
  * What a row is given when it is made and loses when it goes: its status
  * and its place are a change only between two states of the row.
  */
-const GIVEN_WITH_THE_ROW = new Set(["ag_status", "ag_position"]);
+const GIVEN_WITH_THE_ROW = new Set(["tableurdb_status", "tableurdb_position"]);
 
 const isRecord = (value: unknown): boolean =>
   Boolean(value) && typeof value === "object";

@@ -5,7 +5,7 @@ import {
   rowIdSchema,
   secretNames,
   ceilingOf,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import type { TableRow } from "../data/engine.js";
 import { liveTable } from "../data/live.js";
@@ -227,7 +227,7 @@ export function scriptHost(
         // script says who it is.
         headers: named
           ? headers
-          : { "user-agent": "AnyGridDB-Automation/1", ...headers },
+          : { "user-agent": "TableurDB-Automation/1", ...headers },
         ...(input.body === undefined ? {} : { body: fill(input.body) }),
         maxBytes: SCRIPT_ANSWER_BYTES,
       });

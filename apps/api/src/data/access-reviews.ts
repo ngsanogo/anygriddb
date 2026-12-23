@@ -21,8 +21,8 @@ import {
   roleGrants,
   ROLES,
   type StartReviewInput,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { csvField } from "../admin-control.js";
 import { recordAuthEvent } from "../auth/auth-events.js";

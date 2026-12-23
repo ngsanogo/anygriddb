@@ -1,5 +1,5 @@
 {
-  "extends": "@anygriddb/tsconfig/base.json",
+  "extends": "@tableurdb/tsconfig/base.json",
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",

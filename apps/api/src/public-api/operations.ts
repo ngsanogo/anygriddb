@@ -25,7 +25,7 @@ import {
   takingOut,
   ownValue,
   rowAfter,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { type Declaration } from "../access/declaration.js";
 import { z } from "zod";
 import { enrichAttachments } from "../attachments.js";
@@ -269,9 +269,9 @@ export function presentRecord(
   }
   return {
     id: row.id,
-    createdTime: row.ag_created_at ?? null,
-    lastModifiedTime: row.ag_updated_at ?? null,
-    status: row.ag_status,
+    createdTime: row.tableurdb_created_at ?? null,
+    lastModifiedTime: row.tableurdb_updated_at ?? null,
+    status: row.tableurdb_status,
     fields: out,
   };
 }
@@ -508,7 +508,7 @@ function tableWrites(table: TableRow, engine: EngineCatalog): TableWrites {
   return {
     adds: open && table.externalInsert,
     // Which fields then change is each field's own (`publicColumns`): those
-    // AnyGridDB adds beside the client's do, whatever is opened.
+    // TableurDB adds beside the client's do, whatever is opened.
     changes: open,
     removes: open && table.externalDelete,
     external: true,
@@ -979,10 +979,11 @@ async function stepsOpen(
   const steps = circuit.transitions
     .filter(
       (step) =>
-        step.fromStateKey === row.ag_status && takesTransition(step, role),
+        step.fromStateKey === row.tableurdb_status &&
+        takesTransition(step, role),
     )
     .map((step) => step.key);
-  return `from ${String(row.ag_status)}, ${steps.length === 0 ? "no step is open to you" : `the steps open to you are ${steps.join(", ")}`}`;
+  return `from ${String(row.tableurdb_status)}, ${steps.length === 0 ? "no step is open to you" : `the steps open to you are ${steps.join(", ")}`}`;
 }
 
 /**

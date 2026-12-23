@@ -2,7 +2,7 @@
  * A lookup or a rollup reads another table through a link: only someone
  * who may read that table makes one, on a link and a field that are there.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";
 import { baseWorld, type BaseWorld } from "./base-world.test-helpers.js";

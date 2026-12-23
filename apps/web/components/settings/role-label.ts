@@ -1,4 +1,4 @@
-import type { Given, Held, MadeRole } from "@anygriddb/core";
+import type { Given, Held, MadeRole } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 
 /**

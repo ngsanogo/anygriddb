@@ -3,7 +3,7 @@
  * language; English is the source. A language the person picked wins, then
  * the browser's when the app speaks it, then the instance's default.
  */
-import { intlTag, isLocale, type Locale } from "@anygriddb/core";
+import { intlTag, isLocale, type Locale } from "@tableurdb/core";
 import { i18n } from "@lingui/core";
 import { formatClock, formatDay, formatInstant } from "./format";
 import { I18nProvider as LinguiProvider } from "@lingui/react";
@@ -18,7 +18,7 @@ import {
 
 export type { Locale };
 
-const STORAGE_KEY = "ag_locale";
+const STORAGE_KEY = "tableurdb_locale";
 
 const LocaleContext = createContext<{
   locale: Locale;

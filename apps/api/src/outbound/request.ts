@@ -5,7 +5,7 @@ import {
   type RequestOptions,
 } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
-import { AppError, ceilingOf } from "@anygriddb/core";
+import { AppError, ceilingOf } from "@tableurdb/core";
 import {
   assertOutboundTarget,
   hostName,

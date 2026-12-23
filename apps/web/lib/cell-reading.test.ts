@@ -1,4 +1,4 @@
-import { coerceCellValue } from "@anygriddb/core";
+import { coerceCellValue } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   editableNumber,

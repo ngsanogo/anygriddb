@@ -8,8 +8,8 @@
 import { randomBytes } from "node:crypto";
 import { keyRing } from "../auth/key-ring.js";
 import cookie from "@fastify/cookie";
-import { formatPlace, parseColor, parsePlace } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { formatPlace, parseColor, parsePlace } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiToken } from "../auth/tokens.js";

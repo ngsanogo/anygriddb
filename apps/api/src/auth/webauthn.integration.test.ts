@@ -4,7 +4,7 @@
  * server.
  */
 import { createHash, randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Env } from "../env.js";
 import { createTestDatabase } from "../test-database.js";
@@ -204,7 +204,7 @@ describe("a passkey made in software", () => {
   it("asks the browser for a passkey that verifies its person", async () => {
     const options = await beginRegistration(db, env, person);
     expect(options.rp).toMatchObject({
-      name: "AnyGridDB",
+      name: "TableurDB",
       id: "grid.example.org",
     });
     expect(options.attestation).toBe("none");

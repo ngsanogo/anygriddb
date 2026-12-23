@@ -10,6 +10,7 @@ const NOT_DRAWN = new Set([
   "AriaLocaleProvider",
   "CalendarDate",
   "CalendarDateTime",
+  "DialogDraft",
   "UiTextProvider",
   "buttonVariants",
   "cn",

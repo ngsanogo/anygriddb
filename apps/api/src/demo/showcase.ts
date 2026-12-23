@@ -2,7 +2,7 @@
  * A base of the demo that uses every kind of field. Every name and figure
  * is made up; only the days are counted from the one the demo is made.
  */
-import type { BaseTemplate, OptionColor } from "@anygriddb/core";
+import type { BaseTemplate, OptionColor } from "@tableurdb/core";
 
 export const KIND_COUNT = 3;
 export const PLACE_COUNT = 4;

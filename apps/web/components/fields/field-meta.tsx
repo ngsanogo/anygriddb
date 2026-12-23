@@ -34,7 +34,7 @@ import {
   FIELD_DEFINITIONS,
   isRelationType,
   type FieldType,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 

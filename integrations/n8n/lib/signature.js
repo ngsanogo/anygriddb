@@ -7,7 +7,7 @@ const { createHmac, timingSafeEqual } = require("node:crypto");
 /** How far a delivery's time may be from this machine's clock, in seconds. */
 const TOLERANCE_SECONDS = 5 * 60;
 
-/** A secret as AnyGridDB shows one: its bytes in base64, marked. */
+/** A secret as TableurDB shows one: its bytes in base64, marked. */
 const MARKED = /^whsec_([A-Za-z0-9+/]+={0,2})$/;
 
 /**
@@ -23,7 +23,7 @@ function signingKey(secret) {
 
 /**
  * Why a delivery is refused, or null when it was signed with this secret.
- * AnyGridDB signs as Standard Webhooks does: an HMAC-SHA256 of
+ * TableurDB signs as Standard Webhooks does: an HMAC-SHA256 of
  * `<webhook-id>.<webhook-timestamp>.<body>`, in base64 after `v1,`, the
  * time being the attempt's. The body is the bytes received, unparsed.
  */

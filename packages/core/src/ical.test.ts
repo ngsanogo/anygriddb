@@ -27,18 +27,22 @@ describe("iCalendar", () => {
       now: new Date("2026-11-08T12:00:00Z"),
       events: [
         {
-          uid: "1@ag.example",
+          uid: "1@grid.example",
           summary: "Inventaire; dépôt",
           start: { date: "2026-02-28" },
           end: { date: "2026-03-01" },
-          url: "https://ag.example/b/x/t/y?row=1",
+          url: "https://grid.example/b/x/t/y?row=1",
         },
         {
-          uid: "2@ag.example",
+          uid: "2@grid.example",
           summary: "Appel",
           start: { instant: "2026-01-10T09:30:00.25+00:00" },
         },
-        { uid: "3@ag.example", summary: "Sans date", start: { instant: "x" } },
+        {
+          uid: "3@grid.example",
+          summary: "Sans date",
+          start: { instant: "x" },
+        },
       ],
     });
     expect(text.endsWith("END:VCALENDAR\r\n")).toBe(true);
@@ -67,7 +71,7 @@ describe("a calendar feed, line by line", () => {
   it("writes the document a calendar application subscribes to, and nothing else", () => {
     expect(
       feed({
-        uid: "1@ag.example",
+        uid: "1@grid.example",
         summary: "Stock",
         start: { date: "2026-02-28" },
       }),
@@ -75,12 +79,12 @@ describe("a calendar feed, line by line", () => {
       [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//AnyGridDB//Calendar feed//EN",
+        "PRODID:-//TableurDB//Calendar feed//EN",
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
         "X-WR-CALNAME:Team",
         "BEGIN:VEVENT",
-        "UID:1@ag.example",
+        "UID:1@grid.example",
         "DTSTAMP:20261108T120000Z",
         "DTSTART;VALUE=DATE:20260228",
         "DTEND;VALUE=DATE:20260301",
@@ -95,9 +99,9 @@ describe("a calendar feed, line by line", () => {
         uid: "2",
         summary: "Call",
         start: { date: "2026-02-28" },
-        url: "https://ag.example/r",
+        url: "https://grid.example/r",
       }),
-    ).toContain("SUMMARY:Call\r\nURL:https://ag.example/r\r\nEND:VEVENT");
+    ).toContain("SUMMARY:Call\r\nURL:https://grid.example/r\r\nEND:VEVENT");
   });
 
   it("folds a line past 75 octets, then each next one past 74 after its space", () => {

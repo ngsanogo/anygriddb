@@ -1,10 +1,10 @@
 /**
- * Synced mode (ADRs 0006, 0034): a client's table copied into AnyGridDB's
+ * Synced mode (ADRs 0006, 0034): a client's table copied into TableurDB's
  * own PostgreSQL, refreshed on a schedule, and read there.
  *
  * The copy holds what the read engine reads: each stored field in the SQL
- * type AnyGridDB gives that field, a link as the key it holds, the key
- * columns themselves, and `ag_id`, the id the client's table gives the
+ * type TableurDB gives that field, a link as the key it holds, the key
+ * columns themselves, and `tableurdb_id`, the id the client's table gives the
  * row, so a row keeps its id whichever way it is read. A refresh loads a
  * new copy beside the current one, compares the two, and swaps them in
  * one transaction; a read never sees half a copy.
@@ -16,8 +16,8 @@ import type { EngineTable } from "./engine";
 import { quoteExternalIdent, type ParameterizedSql } from "./params";
 import { sealedFields } from "./seal";
 
-/** The schema of the copies, in AnyGridDB's database. */
-export const SYNC_SCHEMA = "ag_sync";
+/** The schema of the copies, in TableurDB's database. */
+export const SYNC_SCHEMA = "tableurdb_sync";
 
 /** Where a copy column's value comes from in a row the read engine read. */
 type CopySource =
@@ -51,7 +51,7 @@ function keyType(declared: string | undefined): string {
 }
 
 /**
- * The copy's columns for `table`, read live: `ag_id`, the key columns, then
+ * The copy's columns for `table`, read live: `tableurdb_id`, the key columns, then
  * each stored field once. `declared` gives a column's type in the client's
  * database, by its name there.
  */
@@ -62,9 +62,9 @@ export function copyColumns(
   const external = table.external;
   if (!external) throw new AppError("internal_error", "native table");
   const columns: CopyColumn[] = [
-    { name: "ag_id", type: "text", source: { kind: "id" } },
+    { name: "tableurdb_id", type: "text", source: { kind: "id" } },
   ];
-  const taken = new Set(["ag_id"]);
+  const taken = new Set(["tableurdb_id"]);
   external.key.forEach((name, index) => {
     columns.push({
       name,
@@ -122,7 +122,7 @@ export function buildCopyCreate(
   return [
     { text: `drop table if exists ${qualified(name)}`, values: [] },
     {
-      text: `create table ${qualified(name)} (${list}, constraint ${quoteExternalIdent(`${name}_pkey`)} primary key ("ag_id"))`,
+      text: `create table ${qualified(name)} (${list}, constraint ${quoteExternalIdent(`${name}_pkey`)} primary key ("tableurdb_id"))`,
       values: [],
     },
     // Links join on the key and on foreign keys: both are indexed.
@@ -157,14 +157,14 @@ export function buildCopyInsert(
     .map((column) => `${quoteExternalIdent(column.name)} ${column.type}`)
     .join(", ");
   return {
-    text: `insert into ${qualified(copyTable(tableId, true))} (${names}) select ${names} from jsonb_to_recordset($1::jsonb) as r(${record}) on conflict ("ag_id") do nothing returning "ag_id"`,
+    text: `insert into ${qualified(copyTable(tableId, true))} (${names}) select ${names} from jsonb_to_recordset($1::jsonb) as r(${record}) on conflict ("tableurdb_id") do nothing returning "tableurdb_id"`,
     values: [JSON.stringify(rows)],
   };
 }
 
 /**
  * Upserts changed rows into the current copy (incremental refresh). Every
- * non-key column is replaced; `ag_id` is the conflict target.
+ * non-key column is replaced; `tableurdb_id` is the conflict target.
  */
 export function buildCopyUpsert(
   tableId: string,
@@ -178,14 +178,14 @@ export function buildCopyUpsert(
     .map((column) => `${quoteExternalIdent(column.name)} ${column.type}`)
     .join(", ");
   const updates = columns
-    .filter((column) => column.name !== "ag_id")
+    .filter((column) => column.name !== "tableurdb_id")
     .map(
       (column) =>
         `${quoteExternalIdent(column.name)} = excluded.${quoteExternalIdent(column.name)}`,
     )
     .join(", ");
   return {
-    text: `insert into ${qualified(copyTable(tableId))} (${names}) select ${names} from jsonb_to_recordset($1::jsonb) as r(${record}) on conflict ("ag_id") do update set ${updates}`,
+    text: `insert into ${qualified(copyTable(tableId))} (${names}) select ${names} from jsonb_to_recordset($1::jsonb) as r(${record}) on conflict ("tableurdb_id") do update set ${updates}`,
     values: [JSON.stringify(rows)],
   };
 }
@@ -250,7 +250,7 @@ export function buildCopyDiff(
               `jsonb_build_object(${packet.map((name) => `'${name.replaceAll("'", "''")}', ${alias}.${quoteExternalIdent(name)}`).join(", ")})`,
           )
           .join(" || ")})`;
-  const diff = `select coalesce(n."ag_id", o."ag_id") as "id", case when o."ag_id" is null then 'insert' when n."ag_id" is null then 'delete' else 'update' end as "op" from ${qualified(copyTable(tableId, true))} n full join ${qualified(copyTable(tableId))} o on o."ag_id" = n."ag_id" where o."ag_id" is null or n."ag_id" is null or ${pairs("n")} is distinct from ${pairs("o")}`;
+  const diff = `select coalesce(n."tableurdb_id", o."tableurdb_id") as "id", case when o."tableurdb_id" is null then 'insert' when n."tableurdb_id" is null then 'delete' else 'update' end as "op" from ${qualified(copyTable(tableId, true))} n full join ${qualified(copyTable(tableId))} o on o."tableurdb_id" = n."tableurdb_id" where o."tableurdb_id" is null or n."tableurdb_id" is null or ${pairs("n")} is distinct from ${pairs("o")}`;
   return {
     text: `select d."id", d."op", count(*) over (partition by d."op") as "count" from (${diff}) d limit ${String(Math.trunc(limit))}`,
     values: [],
@@ -285,7 +285,7 @@ export function buildCopySwap(
   ];
 }
 
-/** Removes a table's copies, when it leaves synced mode or AnyGridDB. */
+/** Removes a table's copies, when it leaves synced mode or TableurDB. */
 export function buildCopyDrop(tableId: string): ParameterizedSql[] {
   return [
     {

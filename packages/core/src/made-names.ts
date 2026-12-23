@@ -1,5 +1,5 @@
 /**
- * Names AnyGridDB makes up when a person gives none: a new table's grid,
+ * Names TableurDB makes up when a person gives none: a new table's grid,
  * a copy, a field or view an import found unnamed, the reason an
  * automation's writes carry. They are data everyone reads and may rename,
  * so each is written once, in one language: the one the person who asked
@@ -100,7 +100,7 @@ export function madeNames(locale: NameLocale = "en"): MadeNames {
 }
 
 /**
- * The first language AnyGridDB writes in that an `Accept-Language` header
+ * The first language TableurDB writes in that an `Accept-Language` header
  * prefers (`fr-CH,fr;q=0.9,en;q=0.8` → `fr`), or undefined. The app sends
  * the language it shows; other clients usually send none.
  */

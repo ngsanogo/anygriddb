@@ -8,7 +8,7 @@ import {
   readCellValue,
   type CellRefusal,
   type Locale,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { plural, t } from "@lingui/core/macro";
 import type { Reading } from "../../lib/cell-reading";
 import { cellDisplay } from "../../lib/format";

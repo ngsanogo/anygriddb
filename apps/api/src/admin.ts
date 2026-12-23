@@ -13,8 +13,8 @@ import {
   memberDomainAllowed,
   givenRoleSchema,
   signupAllowed,
-} from "@anygriddb/core";
-import type { AuditAction, Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { AuditAction, Database } from "@tableurdb/db";
 import { sql as sqlTag } from "kysely";
 import { z } from "zod";
 import {
@@ -156,7 +156,7 @@ export const listUsersInputSchema = z.object({
   search: z.string().trim().max(100).optional(),
   status: z.enum(["active", "disabled", "locked"]).optional(),
   admin: z.boolean().optional(),
-  /** Whether the account has a second factor of AnyGridDB's own. */
+  /** Whether the account has a second factor of TableurDB's own. */
   mfa: z.boolean().optional(),
   origin: z.enum(["local", "sso", "scim"]).optional(),
   sort: z
@@ -1001,7 +1001,7 @@ export async function databaseOwnerIsSuperuser(db: Database): Promise<boolean> {
  */
 export async function databaseRoleOwnsTables(db: Database): Promise<boolean> {
   const found = await sqlTag<{ owns: boolean }>`
-    select ag_role_owns_store(current_user) as owns
+    select tableurdb_role_owns_store(current_user) as owns
   `.execute(db);
   return found.rows[0]?.owns === true;
 }

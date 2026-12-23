@@ -1,4 +1,4 @@
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql, type RawBuilder } from "kysely";
 
 /**

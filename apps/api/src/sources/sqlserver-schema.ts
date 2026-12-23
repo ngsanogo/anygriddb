@@ -5,7 +5,7 @@
  * views, which show only what the account has rights on; rights come from
  * HAS_PERMS_BY_NAME, so roles and schema grants count.
  */
-import { checkChoices, mapSqlServerType, withChoices } from "@anygriddb/core";
+import { checkChoices, mapSqlServerType, withChoices } from "@tableurdb/core";
 import type { Connection } from "tedious";
 import {
   connectSqlServer,

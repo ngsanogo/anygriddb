@@ -8,16 +8,17 @@ import {
   SkeletonSections,
   SkeletonText,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import {
   LOCALES,
   LOCALE_ENDONYMS,
   type InstanceSettings,
   type InstanceSettingsPatch,
   type Locale,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { unreadable } from "../../lib/failed-reads";
 import { inTurn, withChoice } from "../../lib/in-turn";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
@@ -71,7 +72,7 @@ export function SettingsTab() {
         ),
       });
     });
-  if (settings.isError) {
+  if (unreadable(settings)) {
     return <LoadFailed error={settings.error} />;
   }
   if (!settings.data)
@@ -372,7 +373,7 @@ export function SettingsTab() {
         title={t`Set where the instance is installed`}
         className="border-b-0"
       >
-        {operator.isError ? (
+        {unreadable(operator) ? (
           <LoadFailed error={operator.error} />
         ) : !operator.data ? (
           <Loading>

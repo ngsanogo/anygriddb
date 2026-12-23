@@ -8,8 +8,8 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { madeNames } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { madeNames } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import ExcelJS from "exceljs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
@@ -61,7 +61,7 @@ describe("a workbook made a base", () => {
     const created = await createTestDatabase("workbook_import");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     [owner, other] = (
       await db
         .insertInto("users")
@@ -73,7 +73,7 @@ describe("a workbook made a base", () => {
         .execute()
     ).map((row) => row.id) as [string, string];
     path = await workbookFile(
-      await mkdtemp(join(tmpdir(), "anygriddb-workbook-test-")),
+      await mkdtemp(join(tmpdir(), "tableurdb-workbook-test-")),
     );
   }, 120_000);
 
@@ -137,7 +137,7 @@ describe("a workbook made a base", () => {
     const { engine } = await loadEngine(db, clients.id, () => true);
     expect(
       engine.table.columns
-        .filter((column) => !column.name.startsWith("ag_"))
+        .filter((column) => !column.name.startsWith("tableurdb_"))
         .map((column) => [column.label, column.fieldType]),
     ).toEqual(
       expect.arrayContaining([

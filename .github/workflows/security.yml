@@ -134,13 +134,13 @@ jobs:
           persist-credentials: false
 
       - name: Build the image
-        run: docker build --file docker/Dockerfile --tag anygriddb:scan .
+        run: docker build --file docker/Dockerfile --tag tableurdb:scan .
 
       - name: Scan the image's packages
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
-          image-ref: anygriddb:scan
+          image-ref: tableurdb:scan
           scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
@@ -175,7 +175,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
-          image-ref: ghcr.io/ngsanogo/anygriddb:latest
+          image-ref: ghcr.io/tableurdb/tableurdb:latest
           scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL

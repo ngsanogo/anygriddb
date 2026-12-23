@@ -5,7 +5,7 @@
  * the name before the @, the instance's name. Compared whatever their case,
  * when a password is set: one set before keeps working.
  */
-import { AppError, type InstanceSettings } from "@anygriddb/core";
+import { AppError, type InstanceSettings } from "@tableurdb/core";
 import { COMMONLY_CHOSEN } from "./common-passwords.js";
 
 let commonlyChosen: ReadonlySet<string> | undefined;

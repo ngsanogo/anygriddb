@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ceilingOf, INSTANCE_DEFAULTS, sessionWindows } from "@anygriddb/core";
+import { ceilingOf, INSTANCE_DEFAULTS, sessionWindows } from "@tableurdb/core";
 import {
   SESSION_COOKIE,
   isSessionToken,
@@ -16,7 +16,7 @@ const SESSION_MAX_AGE_MS = WINDOWS.maxMs;
 describe("session cookies", () => {
   it("issues a short-lived HttpOnly Secure Strict cookie, host-only", () => {
     const expiresAt = new Date("2026-11-06T22:00:00.000Z");
-    expect(SESSION_COOKIE).toBe("__Host-ag_session");
+    expect(SESSION_COOKIE).toBe("__Host-tableurdb_session");
     expect(SESSION_TTL_MS).toBe(15 * 60 * 1000);
     expect(SESSION_MAX_AGE_MS).toBe(12 * 60 * 60 * 1000);
     expect(sessionCookieOptions(expiresAt)).toEqual({

@@ -1,4 +1,4 @@
-import { LINK_PERMISSIONS } from "@anygriddb/core";
+import { LINK_PERMISSIONS } from "@tableurdb/core";
 import {
   Avatar,
   Button,
@@ -11,7 +11,7 @@ import {
   SkeletonRows,
   Textarea,
   Tooltip,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Trash2, UsersRound } from "lucide-react";
 import { useMemo, useState } from "react";

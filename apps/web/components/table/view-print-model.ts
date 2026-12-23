@@ -4,7 +4,7 @@ import {
   type FilterGroup,
   isFilterGroup,
   MAX_GROUPS,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { RowItem } from "../../lib/types";
 import { type GroupLevel, viewItems } from "../grid/group-layout";
 import type { Groups } from "../grid/use-rows";

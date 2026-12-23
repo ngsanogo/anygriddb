@@ -7,8 +7,8 @@
  * deliveries, tell them which of those rows changed, or what was done on
  * them.
  */
-import type { AutomationAction, Permission } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { AutomationAction, Permission } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";
 import { writeSettings } from "../settings.js";

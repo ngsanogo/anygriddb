@@ -3,10 +3,10 @@
  * column. A link stays a link. A list of values the client's database
  * defines (an enum, a check) is followed: it may have changed, and it
  * says more than any choice here. Otherwise, while the column's own type
- * is unchanged, the field keeps what was chosen in AnyGridDB, its type
+ * is unchanged, the field keeps what was chosen in TableurDB, its type
  * and its settings; a column whose type changed is followed.
  */
-import type { FieldType } from "@anygriddb/core";
+import type { FieldType } from "@tableurdb/core";
 
 const LISTS = new Set<FieldType>(["single_select", "multi_select"]);
 

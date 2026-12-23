@@ -8,8 +8,8 @@ import {
   INSTANCE_ROLES,
   type InstanceCaller,
   type InstanceRole,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import type { InstanceFlags } from "../access/declaration.js";
 import type { AuditTx } from "../data/audit-context.js";
@@ -133,8 +133,8 @@ export async function giveOwnInstanceRole(
   input: { userId: string; role: InstanceCaller; source: string },
 ): Promise<void> {
   await sql`
-    select set_config('anygrid.user_id', ${input.userId}, true),
-      set_config('anygrid.source', ${input.source}, true)
+    select set_config('tableurdb.user_id', ${input.userId}, true),
+      set_config('tableurdb.source', ${input.source}, true)
   `.execute(tx);
   await setInstanceAttribution(tx, {
     userId: input.userId,

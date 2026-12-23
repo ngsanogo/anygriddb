@@ -14,8 +14,8 @@ import {
   type EngineCatalog,
   type EngineColumn,
   type EngineTable,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
@@ -127,7 +127,7 @@ const formulas: Array<[string, string]> = [
   ["sw", "SWITCH({Status}, 'Open', 1, 'Closed', 2, 0)"],
   ["lookups", "ARRAY_JOIN({Client city}) & '|' & {Partner score}"],
   ["nested", "{Total} * 2"],
-  // Text read as dates by AnyGridDB's grammar, in the reader's zone.
+  // Text read as dates by TableurDB's grammar, in the reader's zone.
   [
     "textdates",
     'DATETIME_DIFF("2026-03-01", "2026-02-28", "days") & "|" & YEAR("2026-02-30") & "|" & DATETIME_DIFF("2026-01-10T10:00:00Z", "2026-01-10 09:30", "minutes") & "|" & DATETIME_DIFF("2026-01-10T09:59:00+02:00", "2026-01-10 09:00", "minutes") & "|" & DATETIME_DIFF("2026-01-10T12:00+0530", "2026-01-10T06:30Z", "minutes")',
@@ -376,7 +376,7 @@ describe("read engine on PostgreSQL", () => {
     };
     const read = async (spec: Parameters<typeof buildReadRows>[1]) => {
       const statement = buildReadRows(linked, spec);
-      expect(statement.text).toMatch(/^with "ag_page" as materialized/);
+      expect(statement.text).toMatch(/^with "tableurdb_page" as materialized/);
       return query(statement.text, statement.values);
     };
     const shown = [
@@ -634,7 +634,7 @@ describe("read engine on PostgreSQL", () => {
       return (await query(read.text, read.values)).map((row) => [
         row.title,
         row.tail,
-        (row.ag_errors as Record<string, string> | null)?.tail ?? null,
+        (row.tableurdb_errors as Record<string, string> | null)?.tail ?? null,
       ]);
     };
     const fields = ["title", "tail", "hollow"];
@@ -798,8 +798,8 @@ describe("read engine on PostgreSQL", () => {
     const [restored] = await query(statement.text, statement.values);
     expect(restored).toMatchObject({
       title: "abc",
-      ag_status: "draft",
-      ag_seq: 1,
+      tableurdb_status: "draft",
+      tableurdb_seq: 1,
       total: "12",
     });
     // The event of another row brings nothing back.

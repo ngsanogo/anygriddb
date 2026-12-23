@@ -1,13 +1,13 @@
 /**
- * A write to one of AnyGridDB's own tables, compared with what its author
+ * A write to one of TableurDB's own tables, compared with what its author
  * saw (ADR 0103), against a real database.
  */
 import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AppError, type CellValue } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type CellValue } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { storeAttachment } from "../attachments.js";
 import { loadBindings } from "../auth/access.js";
@@ -114,7 +114,7 @@ describe("a write compared with what its author saw", () => {
       })
     ).id;
     const files = new DiskStore(
-      await mkdtemp(join(tmpdir(), "anygriddb-seen-")),
+      await mkdtemp(join(tmpdir(), "tableurdb-seen-")),
     );
     const store = (filename: string) =>
       storeAttachment(database, files, {

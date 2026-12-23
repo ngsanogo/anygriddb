@@ -7,7 +7,7 @@ import {
   type Role,
   type AlertKind,
   type InstanceSettings,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { NotificationKind } from "./notifications.js";
 
 export type MailLocale = Locale;
@@ -1062,7 +1062,7 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
       });
     case "indexes_waiting": {
       const one = detail.count === 1;
-      const command = "anygriddb database indexes";
+      const command = "tableurdb database indexes";
       const compose = "docker compose run --rm indexes";
       const run = phrase(locale, {
         en: `Run ${command} as that role (under Compose: ${compose}).`,
@@ -1330,7 +1330,7 @@ export function accountExistsMailBody(
   input: { loginUrl: string },
 ): string {
   return phrase(voice.locale, {
-    en: `Someone tried to create an ${voice.name} account with this address, which already has one. Nothing changed.\n\nTo sign in, or to set a new password if you forgot it:\n\n${input.loginUrl}\n\nIf you did not ask for it, ignore this email.`,
+    en: `Someone tried to create an account on ${voice.name} with this address, which already has one. Nothing changed.\n\nTo sign in, or to set a new password if you forgot it:\n\n${input.loginUrl}\n\nIf you did not ask for it, ignore this email.`,
     fr: `Quelqu’un a voulu créer un compte ${voice.name} avec cette adresse, qui en a déjà un. Rien n’a changé.\n\nPour vous connecter, ou choisir un nouveau mot de passe si vous l’avez oublié\u00a0:\n\n${input.loginUrl}\n\nSi vous n’avez rien demandé, ignorez ce message.`,
     de: `Jemand wollte ein Konto bei ${voice.name} mit dieser Adresse erstellen, die bereits eines hat. Nichts hat sich geändert.\n\nZum Anmelden, oder um ein neues Passwort zu wählen, wenn Sie es vergessen haben:\n\n${input.loginUrl}\n\nWenn Sie nichts angefordert haben, ignorieren Sie diese Nachricht.`,
     es: `Alguien ha intentado crear una cuenta de ${voice.name} con esta dirección, que ya tiene una. Nada ha cambiado.\n\nPara iniciar sesión, o elegir una nueva contraseña si la ha olvidado:\n\n${input.loginUrl}\n\nSi no lo ha pedido, ignore este mensaje.`,
@@ -1413,7 +1413,7 @@ export function welcomeMailBody(
 ): string {
   const until = moment(voice.locale, input.expiresAt);
   return phrase(voice.locale, {
-    en: `${input.creatorName} created an ${voice.name} account for you. Choose your password with this link:\n\n${input.link}\n\nThe link works once, until ${until}. After that, ask an administrator for a new one, or ask for one from the sign-in page.`,
+    en: `${input.creatorName} created an account for you on ${voice.name}. Choose your password with this link:\n\n${input.link}\n\nThe link works once, until ${until}. After that, ask an administrator for a new one, or ask for one from the sign-in page.`,
     fr: `${input.creatorName} vous a créé un compte ${voice.name}. Choisissez votre mot de passe avec ce lien\u00a0:\n\n${input.link}\n\nLe lien sert une fois, jusqu’au ${until}. Passé ce délai, demandez-en un nouveau à un administrateur, ou depuis la page de connexion.`,
     de: `${input.creatorName} hat ein Konto bei ${voice.name} für Sie erstellt. Wählen Sie Ihr Passwort über diesen Link:\n\n${input.link}\n\nDer Link funktioniert einmal, bis zum ${until}. Danach bitten Sie einen Administrator um einen neuen oder fordern Sie auf der Anmeldeseite einen an.`,
     es: `${input.creatorName} le ha creado una cuenta de ${voice.name}. Elija su contraseña con este enlace:\n\n${input.link}\n\nEl enlace funciona una sola vez, hasta el ${until}. Después, pida uno nuevo a un administrador o desde la página de inicio de sesión.`,

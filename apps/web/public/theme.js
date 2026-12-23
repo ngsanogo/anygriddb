@@ -1,7 +1,7 @@
 // Applies the stored theme before the first paint. The same rule as
 // lib/theme.tsx, which takes over once the app has loaded.
 try {
-  var stored = window.localStorage.getItem("ag_theme");
+  var stored = window.localStorage.getItem("tableurdb_theme");
   var dark =
     stored === "dark" ||
     (stored !== "light" &&
@@ -22,7 +22,7 @@ function languageOf(tag) {
 }
 var spoken = null;
 try {
-  var picked = window.localStorage.getItem("ag_locale");
+  var picked = window.localStorage.getItem("tableurdb_locale");
   if (picked) spoken = languageOf(picked);
 } catch (error) {
   // Storage can be blocked: the browser's languages decide.

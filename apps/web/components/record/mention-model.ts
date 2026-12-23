@@ -1,4 +1,4 @@
-import { mentionMarkup, mentionSegments, plainMentions } from "@anygriddb/core";
+import { mentionMarkup, mentionSegments, plainMentions } from "@tableurdb/core";
 
 /**
  * What a comment's field shows is not what it holds: it holds each mention

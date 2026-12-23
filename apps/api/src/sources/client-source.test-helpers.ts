@@ -4,7 +4,7 @@
  * client's table starts from.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import pg from "pg";
 import { inject } from "vitest";
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
@@ -37,7 +37,7 @@ export type ClientSource = {
   replica: pg.Client | undefined;
   /** A field of the exposed table, by its column's name in the client's. */
   field: (physical: string) => string;
-  /** The text fields kept in AnyGridDB's database, as `kept` named them. */
+  /** The text fields kept in TableurDB's database, as `kept` named them. */
   kept: readonly string[];
   services: () => RowServiceDeps;
   /** The steps on the trail of the last write of a row, in order. */
@@ -54,7 +54,7 @@ export async function clientSource(options: {
   writes?: { update: boolean; insert: boolean; delete: boolean };
   /** What makes a replica's table, when the source has one. */
   replica?: (role: string) => readonly string[];
-  /** Labels of text fields kept in AnyGridDB's database (ADR 0046). */
+  /** Labels of text fields kept in TableurDB's database (ADR 0046). */
   kept?: readonly string[];
 }): Promise<ClientSource> {
   const settings = {

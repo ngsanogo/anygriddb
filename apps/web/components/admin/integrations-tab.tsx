@@ -11,7 +11,7 @@ import {
   Loading,
   SkeletonSections,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cable, Mail, Shield } from "lucide-react";
@@ -19,6 +19,7 @@ import { Fragment, useState, type ReactNode, type SubmitEvent } from "react";
 import { toast } from "sonner";
 import { useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
@@ -148,7 +149,7 @@ function SmtpSection() {
     );
   }
 
-  if (smtp.isError) {
+  if (unreadable(smtp)) {
     return <LoadFailed error={smtp.error} />;
   }
   if (!smtp.data)
@@ -301,7 +302,7 @@ function SmtpSection() {
               id="smtp-from"
               required
               autoComplete="off"
-              placeholder="AnyGridDB <noreply@example.org>"
+              placeholder="TableurDB <noreply@example.org>"
               value={fromValue}
               onChange={(event) => setFromAddress(event.target.value)}
             />
@@ -382,7 +383,7 @@ function OidcSection() {
     );
   }
 
-  if (oidc.isError) {
+  if (unreadable(oidc)) {
     return <LoadFailed error={oidc.error} />;
   }
   if (!oidc.data)
@@ -663,7 +664,7 @@ function SamlSection() {
     );
   }
 
-  if (saml.isError) {
+  if (unreadable(saml)) {
     return <LoadFailed error={saml.error} />;
   }
   if (!saml.data)
@@ -895,7 +896,7 @@ function SyslogSection() {
     ),
   );
 
-  if (syslog.isError) {
+  if (unreadable(syslog)) {
     return <LoadFailed error={syslog.error} />;
   }
   if (!syslog.data)
@@ -1077,7 +1078,7 @@ function SiemSection() {
     });
   }
 
-  if (siem.isError) {
+  if (unreadable(siem)) {
     return <LoadFailed error={siem.error} />;
   }
   if (!siem.data)
@@ -1121,7 +1122,7 @@ function SiemSection() {
             id="siem-url"
             required
             autoComplete="off"
-            placeholder="https://siem.example.org/hooks/anygriddb"
+            placeholder="https://siem.example.org/hooks/tableurdb"
             value={urlValue}
             onChange={(event) => setUrl(event.target.value)}
           />

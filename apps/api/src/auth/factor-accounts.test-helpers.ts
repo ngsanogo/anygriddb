@@ -4,7 +4,7 @@
  * email.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { hashPassword } from "./argon2.js";
 import type { KeyRing } from "./key-ring.js";
 import { saveTotpSecret } from "./totp.js";

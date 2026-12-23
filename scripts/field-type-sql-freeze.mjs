@@ -1,9 +1,9 @@
 /**
  * Regenerates packages/core/src/query/field-type-sql.freeze.json from the
  * shared freeze catalogs. Run from the product root:
- *   pnpm --filter @anygriddb/api exec tsx ../../scripts/field-type-sql-freeze.mjs
+ *   pnpm --filter @tableurdb/api exec tsx ../../scripts/field-type-sql-freeze.mjs
  * or:
- *   pnpm --filter @anygriddb/api exec tsx scripts/field-type-sql-freeze.mjs
+ *   pnpm --filter @tableurdb/api exec tsx scripts/field-type-sql-freeze.mjs
  */
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

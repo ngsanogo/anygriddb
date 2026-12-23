@@ -4,7 +4,7 @@ import {
   readCellValue,
   MAX_CELL_FILES,
   parseColor,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Avatar,
   Button,
@@ -19,7 +19,7 @@ import {
   SkeletonText,
   Spinner,
   Tooltip,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Paperclip, Plus, X } from "lucide-react";

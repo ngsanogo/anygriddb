@@ -5,7 +5,7 @@
  * no longer counted.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seatFor, SocketSeats } from "./socket-seats.js";

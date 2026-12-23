@@ -11,7 +11,7 @@ import { issueAuthority, issueServer } from "./tls/certificate.js";
 
 /** An authority for `names`, and a server certificate it signs for them. */
 function certificates(names: readonly string[], days?: number) {
-  const authority = issueAuthority({ commonName: "AnyGridDB test", names });
+  const authority = issueAuthority({ commonName: "TableurDB test", names });
   const cert = new X509Certificate(authority.cert);
   const server = issueServer({
     names,
@@ -20,7 +20,7 @@ function certificates(names: readonly string[], days?: number) {
       cert: authority.cert,
       key: createPrivateKey(authority.key),
       publicKey: cert.publicKey,
-      commonName: "AnyGridDB test",
+      commonName: "TableurDB test",
     },
   });
   return { authority: authority.cert, server };
@@ -135,7 +135,7 @@ describe("health settings", () => {
     );
     expect(publicHost({ PUBLIC_URL: "https://[::1]:3000" }, 4000)).toBe("::1");
     expect(publicHost({}, 4000)).toBe("localhost");
-    const dir = await mkdtemp(join(tmpdir(), "ag-health-"));
+    const dir = await mkdtemp(join(tmpdir(), "tableurdb-health-"));
     try {
       const own = certificates(["localhost"]);
       await writeFile(join(dir, "authority.crt"), own.authority);

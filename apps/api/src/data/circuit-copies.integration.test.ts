@@ -12,8 +12,8 @@ import {
   type CircuitDefinition,
   definitionOf,
   madeNames,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
@@ -149,8 +149,8 @@ describe("what a table's copies keep of its status circuit", () => {
   /** Each row's state, by its reference. */
   async function statesOf(tableId: string): Promise<Record<string, string>> {
     const { rows } = await sql<{ ref: string; status: string }>`
-      select ref, "ag_status" as status
-        from ${sql.table(await physicalOf(tableId))} order by "ag_seq"
+      select ref, "tableurdb_status" as status
+        from ${sql.table(await physicalOf(tableId))} order by "tableurdb_seq"
     `.execute(db);
     return Object.fromEntries(rows.map((row) => [row.ref, row.status]));
   }
@@ -264,7 +264,7 @@ describe("what a table's copies keep of its status circuit", () => {
     const created = await createTestDatabase("circuit_copies");
     db = created.db;
     close = created.close;
-    folder = await mkdtemp(join(tmpdir(), "anygriddb-circuits-"));
+    folder = await mkdtemp(join(tmpdir(), "tableurdb-circuits-"));
     files = new DiskStore(folder);
     [owner, second] = (
       await db

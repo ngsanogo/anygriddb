@@ -7,7 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Tooltip,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { FieldMarks } from "./field-marks";
 import { ADD_FIELD_WIDTH, marginColumn } from "./margin-column";
 import {
@@ -31,7 +31,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { canGroupBy, canSortBy, isPrimaryType } from "@anygriddb/core";
+import { canGroupBy, canSortBy, isPrimaryType } from "@tableurdb/core";
 import { useRef, useState } from "react";
 import type { CatalogColumn } from "../../lib/types";
 import { FieldIcon } from "../fields/field-meta";
@@ -69,7 +69,7 @@ export function GridHeader(props: {
   padStart: number;
   width: number;
   canManage: boolean;
-  /** The table can keep the values of a field of AnyGridDB's own. */
+  /** The table can keep the values of a field of TableurDB's own. */
   tableKeepsValues: boolean;
   allChecked: boolean;
   /** How many loaded rows the header checkbox selects (not the whole view). */

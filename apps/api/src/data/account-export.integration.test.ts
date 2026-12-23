@@ -10,8 +10,8 @@ import { readFile } from "node:fs/promises";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { compareCodeUnits } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { compareCodeUnits } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sqlArray } from "../auth/delegated.js";
@@ -105,7 +105,7 @@ describe("an account's data export", () => {
       body: "a comment they wrote",
     });
     await createApiToken(db, personId, "Leaving token");
-    folder = await mkdtemp(join(tmpdir(), "anygriddb-account-"));
+    folder = await mkdtemp(join(tmpdir(), "tableurdb-account-"));
     files = new DiskStore(folder);
   }, 120_000);
 

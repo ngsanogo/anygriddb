@@ -1,4 +1,4 @@
-import { isBlankCell, rowError, ownValue } from "@anygriddb/core";
+import { isBlankCell, rowError, ownValue } from "@tableurdb/core";
 
 /**
  * The fields a card draws of a row, each with its value: those that hold
