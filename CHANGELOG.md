@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **Find and replace, in the grid.** Ctrl H (⌘ ⇧ H on a Mac), a cell's menu
+  or the command palette replaces a text by another in the cells selected, in
+  one field, or in every text field of the view. The cells are counted and the
+  first ones shown before anything is written; a locked row, a field one may
+  only read, and a value its field would refuse stay as they are, and are
+  counted too. It is undone in one step, and reads 10,000 rows at most.
+
 ### Changed
 
 - **A template's fields have English keys.** A base made from a template gave

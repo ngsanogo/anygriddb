@@ -40,9 +40,10 @@ export function ShortcutsDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent title={t`Keyboard shortcuts`} wide>
-        <div className="grid gap-5 sm:grid-cols-2">
+        {/* One group under the other, whole: a short one leaves no gap. */}
+        <div className="gap-5 sm:columns-2">
           {groups.map(({ title, items }) => (
-            <section key={title}>
+            <section key={title} className="mb-5 break-inside-avoid">
               <h3 className="mb-2 text-xs font-medium text-muted-foreground">
                 {title}
               </h3>

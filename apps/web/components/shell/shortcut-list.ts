@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useKeyNames } from "../../lib/key-names";
 
 /** The shortcuts the command palette shows beside a command. */
-export type ShortcutId = "palette" | "help" | "undo" | "redo";
+export type ShortcutId = "palette" | "help" | "undo" | "redo" | "replace";
 
 type Shortcut = {
   id?: ShortcutId;
@@ -82,6 +82,12 @@ export function useShortcutList(): readonly ShortcutGroup[] {
           label: t`Copy (${mod} V pastes, even from a spreadsheet)`,
         },
         { keys: [mod, "D"], label: t`Fill down` },
+        {
+          id: "replace",
+          // A Mac keeps ⌘ H for itself; the grid takes both.
+          keys: mod === "⌘" ? [mod, shift, "H"] : [mod, "H"],
+          label: t`Find and replace`,
+        },
         {
           id: "undo",
           keys: [mod, "Z"],

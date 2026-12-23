@@ -2634,6 +2634,93 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(codes, { timeout: 30_000 }).toBe(1);
   });
+
+  test("replaces a text in the view or the selection, shown first and undone at once", async ({
+    page,
+  }) => {
+    await signUpWithTable(page, "Find Replace");
+    const tableId = tableOf(page);
+    await call(page, "rows.insertMany", {
+      tableId,
+      rows: Array.from({ length: 150 }, (_, index) => ({
+        name: index % 3 === 0 ? `Lyon ${index}` : `Paris ${index}`,
+      })),
+    });
+    await page.reload();
+    const grid = page.getByRole("grid");
+    const dialog = page.getByRole("dialog", { name: "Find and replace" });
+    const names = async () => {
+      const input = encodeURIComponent(
+        JSON.stringify({ tableId, offset: 0, limit: 1000, timeZone: "UTC" }),
+      );
+      const response = await page.request.get(`/trpc/rows.read?input=${input}`);
+      const body = (await response.json()) as {
+        result: { data: { rows: Array<{ id: string; name: string }> } };
+      };
+      return body.result.data.rows;
+    };
+    const starting = async (word: string) =>
+      (await names()).filter(({ name }) => name.startsWith(word)).length;
+
+    // From the keyboard alone, over rows the page has not read yet.
+    await nameCell(page).click();
+    await page.keyboard.press("ControlOrMeta+Shift+h");
+    await expect(dialog.getByLabel("Find", { exact: true })).toBeFocused();
+    await page.keyboard.type("paris");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("Lille");
+    await page.keyboard.press("Enter");
+    const write = dialog.getByRole("button", { name: "Replace in 100 cells" });
+    await expect(write).toBeVisible();
+    await expect(write).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("status")).toContainText("Paris 1");
+    await expect(dialog.getByRole("status")).toContainText("and 97 more cells");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    // Another word is found again before anything is written.
+    await dialog.getByLabel("Match upper and lower case").check();
+    await expect(write).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Find", exact: true }).click();
+    await expect(dialog.getByText("Nothing to replace")).toBeVisible();
+    await dialog.getByLabel("Match upper and lower case").uncheck();
+    await dialog.getByRole("button", { name: "Find", exact: true }).click();
+    expect(await starting("Lille")).toBe(0);
+    await write.click();
+    await expect(page.getByText("Replaced in 100 cells")).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    expect(await starting("Lille")).toBe(100);
+    expect(await starting("Lyon")).toBe(50);
+    await expect(grid).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => starting("Paris")).toBe(100);
+
+    // The cells selected, and no other.
+    await nameCell(page).click();
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Find and replace…" }).click();
+    await expect(dialog.getByLabel("Look in")).toHaveValue("selected");
+    await dialog.getByLabel("Find", { exact: true }).fill("Paris");
+    await dialog.getByLabel("Replace with").fill("Nice");
+    await page.keyboard.press("Enter");
+    const some = dialog.getByRole("button", { name: "Replace in 2 cells" });
+    await expect(some).toBeVisible();
+
+    // A value someone else wrote since it was found is not written over.
+    const found = (await names()).filter(({ name }) => name === "Paris 1");
+    await call(page, "rows.updateMany", {
+      tableId,
+      updates: [{ rowId: found[0]?.id, values: { name: "Theirs" } }],
+    });
+    const refused = page.waitForResponse(
+      (response) =>
+        response.url().includes("rows.updateMany") && !response.ok(),
+    );
+    await some.click();
+    await refused;
+    expect(await starting("Theirs")).toBe(1);
+    expect(await starting("Nice")).toBe(0);
+  });
 });
 
 const nameCells = (page: Page) =>

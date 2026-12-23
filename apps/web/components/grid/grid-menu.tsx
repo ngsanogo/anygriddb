@@ -11,6 +11,7 @@ import {
   Expand,
   Link as LinkIcon,
   ListOrdered,
+  Replace,
   Trash2,
 } from "lucide-react";
 import { rowLink } from "../../lib/address-search";
@@ -39,6 +40,8 @@ export function GridMenuItems(props: {
   /** Unset for a reader who cannot change the cells. */
   onContinueSeries: ((room: number) => void) | undefined;
   onCopy: () => void;
+  /** Unset where no cell takes a text. */
+  onReplace: (() => void) | undefined;
   /** How many rows "Duplicate" and "Delete" act on: their names say it. */
   count: number;
   onDuplicate: () => void;
@@ -114,6 +117,12 @@ export function GridMenuItems(props: {
         >
           <ListOrdered className="h-4 w-4" aria-hidden />
           {t`Continue the series…`}
+        </ContextMenuItem>
+      ) : null}
+      {props.onReplace ? (
+        <ContextMenuItem onSelect={props.onReplace}>
+          <Replace className="h-4 w-4" aria-hidden />
+          {t`Find and replace…`}
         </ContextMenuItem>
       ) : null}
       {props.canAdd || props.canDelete ? <ContextMenuSeparator /> : null}

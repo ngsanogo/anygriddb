@@ -15,6 +15,22 @@ function press(key: string, held: Partial<KeyPress> = {}): KeyPress {
 const sheet = { active: { r: 2, c: 1 }, rows: 10, columns: 4, adds: true };
 
 describe("gridKeyAction", () => {
+  it("replaces a text with Ctrl H, with or without a cell, and types an h", () => {
+    const nowhere = { ...sheet, active: null };
+    for (const held of [
+      { ctrlKey: true, shiftKey: false },
+      { metaKey: true, shiftKey: true },
+    ]) {
+      const key = press(held.shiftKey ? "H" : "h", held);
+      expect(gridKeyAction(key, sheet)).toEqual({ kind: "replace" });
+      expect(gridKeyAction(key, nowhere)).toEqual({ kind: "replace" });
+    }
+    expect(gridKeyAction(press("h"), sheet)).toEqual({
+      kind: "edit",
+      text: "h",
+    });
+  });
+
   it("opens the field's menu with Alt Down, and moves down without Alt", () => {
     expect(gridKeyAction(press("ArrowDown", { altKey: true }), sheet)).toEqual({
       kind: "fieldMenu",

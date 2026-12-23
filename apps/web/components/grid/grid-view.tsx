@@ -8,6 +8,7 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { Replace } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -26,6 +27,7 @@ import { useSubmitGuard } from "../../lib/submit-guard";
 import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { DEFAULT_WIDTH } from "../fields/field-meta";
+import { useScreenActions } from "../shell/screen-actions";
 import { useTable, type CellValue } from "../table/table-context";
 import {
   COLUMN_WIDTH,
@@ -38,7 +40,9 @@ import { sheetGeometry } from "./grid-geometry";
 import { GridHeader } from "./grid-header";
 import { GridMenuItems } from "./grid-menu";
 import { type CellLayout, GridRowCells } from "./grid-row-cells";
+import { isReplaceable } from "./grid-replace";
 import { NumberPrompt } from "./number-prompt";
+import { ReplaceDialog } from "./replace-dialog";
 import {
   GRID_LIST,
   GridAddRow,
@@ -457,6 +461,9 @@ export function GridView(props: GridProps) {
     selectedRows,
     selectedCount,
     readSelected,
+    rowsToReplace,
+    selectedCells,
+    replaceCells,
     clearRange,
     fillDown,
     applyFill,
@@ -466,6 +473,7 @@ export function GridView(props: GridProps) {
     onPaste,
   } = useRangeEdits({
     selection,
+    rows,
     columns,
     rowCount: visibleRowIndexes.length,
     rowAt: rowAtPosition,
@@ -476,6 +484,28 @@ export function GridView(props: GridProps) {
   });
 
   const [seriesRoomAsked, setSeriesRoomAsked] = useState<number | null>(null);
+  // The cells selected as the replacement was asked for, while it is open.
+  const [replacing, setReplacing] = useState<{
+    selected: ReturnType<typeof selectedCells>;
+  } | null>(null);
+  const replaceable = props.canEdit ? columns.filter(isReplaceable) : [];
+  const openReplace =
+    replaceable.length > 0
+      ? () => setReplacing({ selected: selectedCells() })
+      : undefined;
+  useScreenActions(
+    openReplace
+      ? [
+          {
+            id: "table.replace",
+            label: t`Find and replace`,
+            icon: Replace,
+            shortcut: "replace",
+            run: openReplace,
+          },
+        ]
+      : [],
+  );
 
   const scrollTo = useCallback(
     (cell: Cell) => {
@@ -492,6 +522,17 @@ export function GridView(props: GridProps) {
     },
     [visibleRowIndexes, items, rowVirtualizer, columnVirtualizer, frozenCount],
   );
+
+  /** The keyboard goes back to the sheet once a dialog of its own closed. */
+  const backToGrid = () => {
+    requestAnimationFrame(() => {
+      scroller.current?.focus({ preventScroll: true });
+    });
+  };
+  const closeReplace = () => {
+    setReplacing(null);
+    backToGrid();
+  };
 
   const addLine = useRef<HTMLButtonElement>(null);
   const { openFieldMenu, menuClosed, askedWidth, askWidth, widthClosed } =
@@ -513,6 +554,7 @@ export function GridView(props: GridProps) {
     clearRange,
     fillDown,
     openFieldMenu,
+    openReplace,
   });
   const { goToAdded, holdKey } = useAddedRow({
     selection,
@@ -879,6 +921,7 @@ export function GridView(props: GridProps) {
             seriesRoom={seriesRoom}
             onContinueSeries={props.canEdit ? setSeriesRoomAsked : undefined}
             onCopy={() => void copyRange()}
+            onReplace={openReplace}
             count={tickedUnder()?.length ?? selectedCount()}
             onDuplicate={() => void onMenuRows(duplicate)}
             onDelete={() => void onMenuRows(remove)}
@@ -922,10 +965,20 @@ export function GridView(props: GridProps) {
           }}
           onClose={() => {
             setSeriesRoomAsked(null);
-            requestAnimationFrame(() => {
-              scroller.current?.focus({ preventScroll: true });
-            });
+            backToGrid();
           }}
+        />
+      ) : null}
+      {replacing ? (
+        <ReplaceDialog
+          columns={replaceable}
+          selected={replacing.selected}
+          read={rowsToReplace}
+          onReplace={(updates, cells) => {
+            closeReplace();
+            void replaceCells(updates, cells);
+          }}
+          onClose={closeReplace}
         />
       ) : null}
       {props.emptyHint && rows.total === 0 ? (
