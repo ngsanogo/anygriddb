@@ -34,6 +34,15 @@ test("the package says it is a community node package of API version 1", () => {
   assert.equal(manifest.dependencies, undefined);
 });
 
+test("the package names the repository and the folder it comes from", () => {
+  const { url, directory } = manifest.repository;
+  assert.equal(url, "git+https://github.com/tableurdb/tableurdb.git");
+  assert.ok(
+    ROOT.endsWith(join(...directory.split("/"))),
+    `${directory} is this package's folder`,
+  );
+});
+
 test("a node asks only for credentials the package brings", () => {
   const names = manifest.n8n.credentials.map((path) => loaded(path).name);
   for (const path of manifest.n8n.nodes) {
