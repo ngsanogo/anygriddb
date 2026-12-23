@@ -12,23 +12,19 @@ import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 import { browserFactory, enrollTotp } from "./caller.test-helpers.js";
 
-/** What an action posts, kept here: a trial must leave this empty. */
-const posted = vi.hoisted((): Array<{ url: string; body: string }> => []);
+/** What an action posts: a trial must never call it. */
+const posts = vi.hoisted(() => vi.fn(() => Promise.resolve(200)));
 
 vi.mock("../outbound/index.js", async (original) => {
-  const actual = await original<typeof import("../outbound/index.js")>();
-  const resolve = () =>
-    Promise.resolve([{ address: "203.0.113.10", family: 4 }]);
+  const real = await original<typeof import("../outbound/index.js")>();
+  const resolve = async () => [{ address: "203.0.113.10", family: 4 }];
   return {
-    ...actual,
+    ...real,
+    postOutbound: posts,
     assertOutboundTarget: (
       target: string,
-      options: Parameters<typeof actual.assertOutboundTarget>[1],
-    ) => actual.assertOutboundTarget(target, { ...options, resolve }),
-    postOutbound: (url: string, body: string) => {
-      posted.push({ url, body });
-      return Promise.resolve(200);
-    },
+      options: Parameters<typeof real.assertOutboundTarget>[1],
+    ) => real.assertOutboundTarget(target, { ...options, resolve }),
   };
 });
 
@@ -124,93 +120,53 @@ describe("a trial of an automation", () => {
       (await owner.call().automations.runs({ automationId: id })).runs,
     ).toEqual([]);
     expect(smtp.received).toEqual([]);
-    expect(posted).toEqual([]);
+    expect(posts).not.toHaveBeenCalled();
   });
 
-  it("refuses a script's write and says so, and still leaves the row", async () => {
-    const ownerId = (
-      await db
+  it.each([
+    [
+      "write",
+      'await records.update("Notes write", input.record.id, { title: "Changed" });',
+      "A trial does not write",
+    ],
+    [
+      "call",
+      'await fetch("https://api.example.org/");',
+      "A trial does not call an address",
+    ],
+  ])(
+    "refuses a script's %s and says so, and leaves the row and the history",
+    async (what, code, refusal) => {
+      const { id: ownerId } = await db
         .selectFrom("users")
         .select("id")
         .where("email", "=", `owner-${suffix}@example.org`)
-        .executeTakeFirstOrThrow()
-    ).id;
-    await writeSettings(db, ownerId, { automationScripts: true });
-    const { id: tableId } = await owner.call().catalog.createTable({
-      baseId,
-      name: "Notes",
-      columns: [{ name: "title", label: "Title", fieldType: "text" }],
-    });
-    const { id: rowId } = await owner.call().rows.insert({
-      tableId,
-      values: { title: "Keep me" },
-    });
-    const { id } = await owner.call().automations.create({
-      tableId,
-      name: "Write from a script",
-      enabled: false,
-      trigger: { type: "row_created" },
-      actions: [
-        {
-          type: "run_script",
-          code: 'await records.update("Notes", input.record.id, { title: "Changed" });',
-        },
-      ],
-      secrets: [],
-    });
-    const trial = await owner
-      .call()
-      .automations.try({ automationId: id, rowId });
-    expect(trial.status).toBe("failed");
-    expect(trial.error).toContain("A trial does not write");
-    expect(
-      (await owner.call().rows.read({ tableId, limit: 10 })).rows.find(
-        (row) => row.id === rowId,
-      )?.title,
-    ).toBe("Keep me");
-    expect(
-      (await owner.call().automations.runs({ automationId: id })).runs,
-    ).toEqual([]);
-  });
-
-  it("refuses a script's call and says so, and still keeps no run", async () => {
-    const ownerId = (
-      await db
-        .selectFrom("users")
-        .select("id")
-        .where("email", "=", `owner-${suffix}@example.org`)
-        .executeTakeFirstOrThrow()
-    ).id;
-    await writeSettings(db, ownerId, { automationScripts: true });
-    const { id: tableId } = await owner.call().catalog.createTable({
-      baseId,
-      name: "Calls",
-      columns: [{ name: "title", label: "Title", fieldType: "text" }],
-    });
-    const { id: rowId } = await owner.call().rows.insert({
-      tableId,
-      values: { title: "Keep me" },
-    });
-    const { id } = await owner.call().automations.create({
-      tableId,
-      name: "Call from a script",
-      enabled: false,
-      trigger: { type: "row_created" },
-      actions: [
-        {
-          type: "run_script",
-          code: 'await fetch("https://api.example.org/");',
-        },
-      ],
-      secrets: [],
-    });
-    const trial = await owner
-      .call()
-      .automations.try({ automationId: id, rowId });
-    expect(trial.status).toBe("failed");
-    expect(trial.error).toContain("A trial does not call an address");
-    expect(
-      (await owner.call().automations.runs({ automationId: id })).runs,
-    ).toEqual([]);
-  });
+        .executeTakeFirstOrThrow();
+      await writeSettings(db, ownerId, { automationScripts: true });
+      const { id: tableId } = await owner.call().catalog.createTable({
+        baseId,
+        name: `Notes ${what}`,
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      });
+      const { id: rowId } = await owner.call().rows.insert({
+        tableId,
+        values: { title: "Keep me" },
+      });
+      const { id: automationId } = await owner.call().automations.create({
+        tableId,
+        name: `A script's ${what}`,
+        enabled: false,
+        trigger: { type: "row_created" },
+        actions: [{ type: "run_script", code }],
+        secrets: [],
+      });
+      const trial = await owner.call().automations.try({ automationId, rowId });
+      expect(trial.status).toBe("failed");
+      expect(trial.error).toContain(refusal);
+      const { rows } = await owner.call().rows.read({ tableId, limit: 10 });
+      expect(rows.map((row) => row.title)).toEqual(["Keep me"]);
+      const { runs } = await owner.call().automations.runs({ automationId });
+      expect(runs).toEqual([]);
+    },
+  );
 });
