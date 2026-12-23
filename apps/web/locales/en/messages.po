@@ -14519,8 +14519,8 @@ msgid "Show the table of values"
 msgstr "Show the table of values"
 
 #: components/shell/shortcut-list.ts
-msgid "Show this help"
-msgstr "Show this help"
+msgid "Show this help (or ?, outside a cell)"
+msgstr "Show this help (or ?, outside a cell)"
 
 #: components/admin/settings-tab.tsx
 msgid "Shown at the top of the app to everyone signed in"

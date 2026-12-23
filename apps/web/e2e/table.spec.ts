@@ -134,7 +134,7 @@ test.describe("a field's menu", () => {
     await palette.getByRole("combobox").fill("Keyboard shortcuts");
     await expect(
       palette.getByRole("option", { name: /^Keyboard shortcuts/ }),
-    ).toContainText("?");
+    ).toContainText("Ctrl/");
     expect(await accessibilityViolations(page)).toEqual([]);
     await page.keyboard.press("Escape");
 

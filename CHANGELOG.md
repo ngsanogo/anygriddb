@@ -17,6 +17,12 @@ first.
 
 ### Fixed
 
+- **A ? typed on a cell no longer replaces its value behind the keyboard
+  help.** With a cell selected, the key opened the help and began to edit the
+  cell at once: closing the help left the cell with "?" for value, and saved
+  it. It is now the first letter of what is typed, as any other. The help
+  opens with Ctrl / (⌘ / on a Mac) from anywhere, a cell or a text included,
+  and still with ? elsewhere.
 - **A table's search is still made when one comes back to it,** by the
   browser's button or once the page is drawn again; it was forgotten, and
   the rows found with it. The address does not tell it: a search may hold
