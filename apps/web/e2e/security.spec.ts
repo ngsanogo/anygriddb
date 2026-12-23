@@ -695,7 +695,7 @@ test("an administrator names the instance, and the sign-in page and its mail car
     expect(await accessibilityViolations(page)).toEqual([]);
 
     // Its mail: under its name, closed by its signature.
-    await page.getByLabel("Signature, in English").fill("The data team");
+    await page.getByLabel("Signature", { exact: true }).fill("The data team");
     await page.getByRole("button", { name: "Save the mail settings" }).click();
     await expect(savedHere(page)).toBeVisible();
     await page.getByRole("button", { name: "Send me a test email" }).click();

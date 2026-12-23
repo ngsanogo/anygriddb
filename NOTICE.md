@@ -58,6 +58,7 @@ The main ones:
 | `@lingui/core`, `@lingui/react`, `@codemirror/*` (formula editor)                       | MIT        |
 | `@modelcontextprotocol/server`, `@modelcontextprotocol/node` (MCP server)               | Apache-2.0 |
 | `hono`, `@hono/node-server` (used by the MCP server)                                    | MIT        |
+| `ical.js` (calendar files)                                                              | MPL-2.0    |
 | `uqr` (the code an authenticator app scans)                                             | MIT        |
 
 `packages/core/src/query/windows-zones.ts` is generated from the Unicode

@@ -1450,6 +1450,10 @@ msgid "{total, plural, one {about # row} other {about # rows}}"
 msgstr "{total, plural, one {environ # ligne} other {environ # lignes}}"
 
 #: components/table/import-report.tsx
+msgid "{unchanged, plural, one {# row already held what the file says: it was left as it is.} other {# rows already held what the file says: they were left as they are.}}"
+msgstr "{unchanged, plural, one {# ligne avait déjà les valeurs du fichier : elle est restée telle quelle.} other {# lignes avaient déjà les valeurs du fichier : elles sont restées telles quelles.}}"
+
+#: components/table/import-report.tsx
 msgid "{unlistedErrors, plural, one {# more rejected row is not listed.} other {# more rejected rows are not listed.}}"
 msgstr "{unlistedErrors, plural, one {# ligne rejetée de plus n’est pas listée.} other {# lignes rejetées de plus ne sont pas listées.}}"
 
@@ -2019,8 +2023,8 @@ msgid "A JSON document's value at a path, such as $.client.name or $.lines[0]."
 msgstr "La valeur d’un JSON à un chemin, comme $.client.nom ou $.lignes[0]."
 
 #: components/admin/limits-tab.tsx
-msgid "A JSON file imported"
-msgstr "Un fichier JSON importé"
+msgid "A JSON or calendar file imported"
+msgstr "Un fichier JSON ou un calendrier importé"
 
 #: components/views/kanban-view.tsx
 msgid "A kanban needs a single select field that the client's database holds."
@@ -5615,8 +5619,8 @@ msgid "CRM"
 msgstr "CRM"
 
 #: components/table/import-page.tsx
-msgid "CSV, TSV, JSON, or Excel (.xlsx). The first row names the columns."
-msgstr "CSV, TSV, JSON ou Excel (.xlsx). La première ligne donne les noms de colonnes."
+msgid "CSV, TSV, JSON, or Excel (.xlsx), whose first row names the columns, or a calendar (.ics), read as one row per date."
+msgstr "CSV, TSV, JSON ou Excel (.xlsx), dont la première ligne donne les noms de colonnes, ou un calendrier (.ics), lu à raison d’une ligne par date."
 
 #: lib/key-names.ts
 msgctxt "keyboard key"
@@ -5737,6 +5741,10 @@ msgstr "Dates"
 msgid "Dates grouped by"
 msgstr "Dates regroupées par"
 
+#: components/admin/limits-tab.tsx
+msgid "Dates of an event that repeats"
+msgstr "Dates d’un événement répété"
+
 #: components/dashboards/widget-form.tsx
 msgid "Dates of the columns grouped by"
 msgstr "Dates des colonnes regroupées par"
@@ -5779,6 +5787,10 @@ msgstr "Les jours sont lus dans ce fuseau horaire : {zone}."
 #: components/admin/api-tokens-tab.tsx
 msgid "Days it lives"
 msgstr "Durée (jours)"
+
+#: components/admin/limits-tab.tsx
+msgid "Days of a calendar imported ahead"
+msgstr "Jours d’un calendrier importés à l’avance"
 
 #: components/admin/limits-tab.tsx
 msgid "Days of usage Health shows"
@@ -7306,8 +7318,8 @@ msgid "File too large (2 GiB at most, 32 GiB once unpacked)"
 msgstr "Fichier trop volumineux (2 Gio au maximum, 32 Gio une fois décompressé)"
 
 #: components/table/import-page.tsx
-msgid "File too large (256 MB, 64 MB for Excel, 20 MB for JSON)."
-msgstr "Fichier trop volumineux (256 Mo, 64 Mo pour Excel, 20 Mo pour JSON)."
+msgid "File too large (256 MB, 64 MB for Excel, 20 MB for JSON or a calendar)."
+msgstr "Fichier trop volumineux (256 Mo, 64 Mo pour Excel, 20 Mo pour JSON ou un calendrier)."
 
 #: components/shell/new-base-page.tsx
 msgid "File too large: a spreadsheet takes 64 MB at most."
@@ -9120,6 +9132,7 @@ msgstr "Libellé"
 msgid "Label for {field}"
 msgstr "Libellé de {field}"
 
+#: components/admin/identity-tab.tsx
 #: components/admin/settings-tab.tsx
 #: components/shell/user-menu.tsx
 msgid "Language"
@@ -11097,15 +11110,29 @@ msgstr "Non suivis"
 msgid "Note (optional)"
 msgstr "Note (facultative)"
 
-#: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
+msgid "Note in invitations"
+msgstr "Note dans les invitations"
+
+#: components/admin/auth-labels.ts
 msgid "Note in invitations, in English"
 msgstr "Note dans les invitations, en anglais"
 
 #: components/admin/auth-labels.ts
-#: components/admin/identity-tab.tsx
 msgid "Note in invitations, in French"
 msgstr "Note dans les invitations, en français"
+
+#: components/admin/auth-labels.ts
+msgid "Note in invitations, in German"
+msgstr "Note dans les invitations, en allemand"
+
+#: components/admin/auth-labels.ts
+msgid "Note in invitations, in Portuguese"
+msgstr "Note dans les invitations, en portugais"
+
+#: components/admin/auth-labels.ts
+msgid "Note in invitations, in Spanish"
+msgstr "Note dans les invitations, en espagnol"
 
 #: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
@@ -14788,19 +14815,30 @@ msgid "Sign-ups waiting at one address"
 msgstr "Inscriptions en attente pour une adresse"
 
 #: components/admin/change-labels.ts
+#: components/admin/identity-tab.tsx
 #: components/table/circuit-editor.tsx
 msgid "Signature"
 msgstr "Signature"
 
 #: components/admin/auth-labels.ts
-#: components/admin/identity-tab.tsx
 msgid "Signature, in English"
 msgstr "Signature, en anglais"
 
 #: components/admin/auth-labels.ts
-#: components/admin/identity-tab.tsx
 msgid "Signature, in French"
 msgstr "Signature, en français"
+
+#: components/admin/auth-labels.ts
+msgid "Signature, in German"
+msgstr "Signature, en allemand"
+
+#: components/admin/auth-labels.ts
+msgid "Signature, in Portuguese"
+msgstr "Signature, en portugais"
+
+#: components/admin/auth-labels.ts
+msgid "Signature, in Spanish"
+msgstr "Signature, en espagnol"
 
 #: components/record/record-panel.tsx
 msgid "signed"
@@ -16830,6 +16868,10 @@ msgstr "Le journal des connexions"
 msgid "The sign-in trail, as {format}"
 msgstr "Le journal des connexions, en {format}"
 
+#: components/admin/identity-tab.tsx
+msgid "The signature and the invitation note of this language. Saving keeps every language."
+msgstr "La signature et la note d’invitation de cette langue. L’enregistrement conserve chaque langue."
+
 #: components/fields/formula-docs.ts
 msgid "The smallest value, number or date."
 msgstr "La plus petite valeur, nombre ou date."
@@ -17613,8 +17655,8 @@ msgid "This kind of field is not a column of a table that lives in an external s
 msgstr "Ce type de champ n’est pas une colonne d’une table qui vit dans une source externe. Le choix multiple, la durée, le collaborateur, la pièce jointe, les liens, les recherches, les cumuls, ainsi que les dates, les auteurs et le numéro propres à la ligne en restent exclus."
 
 #: lib/errors.ts
-msgid "This kind of file is not imported: use a CSV, TSV, JSON, or Excel (.xlsx) file"
-msgstr "Ce type de fichier ne s’importe pas : utilisez un fichier CSV, TSV, JSON ou Excel (.xlsx)"
+msgid "This kind of file is not imported: use a CSV, TSV, JSON, Excel (.xlsx), or calendar (.ics) file"
+msgstr "Ce type de fichier ne s’importe pas : utilisez un fichier CSV, TSV, JSON, Excel (.xlsx) ou de calendrier (.ics)"
 
 #: components/public/share-access.tsx
 msgid "This link does not exist, has expired, or was revoked."

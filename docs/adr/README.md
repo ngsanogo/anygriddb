@@ -218,7 +218,7 @@ record, whose number and file never change.
 | [0052](0052-operator-mail.md)                                   | Operator announcements by email                                               | Accepted                                                                                                                             |
 | [0054](0054-support-role.md)                                    | Helpdesk role                                                                 | Accepted; its column superseded by 0131; amended by 0163                                                                             |
 | [0071](0071-auditor.md)                                         | Read-only auditor role                                                        | Accepted (extends 0054); its column superseded by 0131; its list of what an auditor may call superseded by 0134; amended by 0163     |
-| [0072](0072-instance-identity.md)                               | Instance branding: name, logo, email sender                                   | Accepted                                                                                                                             |
+| [0072](0072-instance-identity.md)                               | Instance branding: name, logo, email sender                                   | Accepted; amended by 0225                                                                                                            |
 | [0073](0073-proof-before-a-change.md)                           | Re-authentication for every administrative change                             | Accepted                                                                                                                             |
 | [0074](0074-emergency-access.md)                                | Base owners notified of administrator access                                  | Accepted (extends 0057); amended by 0177                                                                                             |
 | [0075](0075-handing-over.md)                                    | Offboarding: transferring a user's work                                       | Accepted; amended by 0177                                                                                                            |
@@ -287,7 +287,7 @@ record, whose number and file never change.
 | [0025](0025-isolated-xlsx-parsing.md)                        | XLSX parsing in an isolated worker                        | Accepted; amended by 0183, 0203                           |
 | [0037](0037-airtable-import.md)                              | Airtable import through its Web API                       | Accepted                                                  |
 | [0039](0039-snapshot-archives.md)                            | Base snapshots as ZIP archives, with files and members    | Accepted; amended by 0108                                 |
-| [0064](0064-imports-read-as-they-are-written.md)             | Streaming imports                                         | Accepted; amended by 0188                                 |
+| [0064](0064-imports-read-as-they-are-written.md)             | Streaming imports                                         | Accepted; amended by 0188, 0226                           |
 | [0065](0065-table-copies-in-sql.md)                          | Table copies executed in SQL                              | Accepted; amended by 0117                                 |
 | [0076](0076-snapshot-rows-as-lines.md)                       | Streaming base snapshots that preserve row numbers        | Accepted (extends 0039); amended by 0117                  |
 | [0077](0077-restore-points.md)                               | Restore points                                            | Accepted (extends 0076); amended by 0108, 0117, 0181      |
@@ -302,8 +302,9 @@ record, whose number and file never change.
 | [0181](0181-groups-come-back-while-still-in-the-base.md)     | Restore points restore group access                       | Accepted (amends 0077)                                    |
 | [0183](0183-an-archive-is-counted-as-it-inflates.md)         | Decompression limits and bounded parsing concurrency      | Accepted (amends 0025)                                    |
 | [0203](0203-a-file-is-read-in-a-process-of-its-own.md)       | Uploaded files parsed in a confined child process         | Accepted (amends 0025)                                    |
-| [0188](0188-an-import-reads-a-file-from-a-link.md)           | Import from a URL                                         | Accepted (amends 0064, 0125); amended by 0192             |
-| [0192](0192-a-share-link-is-read-as-its-file.md)             | Import from file-sharing links, workbooks included        | Accepted (amends 0078, 0188)                              |
+| [0188](0188-an-import-reads-a-file-from-a-link.md)           | Import from a URL                                         | Accepted (amends 0064, 0125); amended by 0192, 0226       |
+| [0192](0192-a-share-link-is-read-as-its-file.md)             | Import from file-sharing links, workbooks included        | Accepted (amends 0078, 0188); amended by 0226             |
+| [0226](0226-a-calendar-is-read-as-rows.md)                   | Import from calendar files, a row per date                | Accepted (amends 0064, 0188, 0192)                        |
 | [0197](0197-the-instance-makes-its-own-backups.md)           | Built-in scheduled backups                                | Accepted (amends 0160)                                    |
 
 ## Sharing
@@ -323,7 +324,8 @@ record, whose number and file never change.
 | [0012](0012-react-aria-and-dom-grid.md)        | React Aria Components and a DOM-based grid                          | Accepted; amended by 0045 and 0102                          |
 | [0013](0013-lingui-and-error-codes.md)         | Lingui for translation; stable error codes                          | Accepted; source language superseded by 0041                |
 | [0041](0041-english-source-locale.md)          | English as the source language, French through PO files and Weblate | Accepted (supersedes 0013 source); amended by 0216 and 0219 |
-| [0216](0216-more-interface-languages.md)       | More interface languages, each kept complete                        | Accepted (amends 0041)                                      |
+| [0216](0216-more-interface-languages.md)       | More interface languages, each kept complete                        | Accepted (amends 0041); amended by 0225                     |
+| [0225](0225-mail-texts-in-each-language.md)    | Mail signatures and invitation notes in each language               | Accepted (amends 0072, 0216)                                |
 | [0219](0219-mail-in-its-readers-language.md)   | Mail in the language its reader reads the app in                    | Accepted (amends 0041)                                      |
 | [0045](0045-cell-editors-and-exact-numbers.md) | Cell editors on React Aria; exact numbers edited as text            | Accepted (amends 0012)                                      |
 | [0191](0191-long-work-is-a-page.md)            | Long-running tasks as pages instead of dialogs                      | Accepted                                                    |

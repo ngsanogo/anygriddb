@@ -8,6 +8,7 @@ import {
   ownValue,
   readCellValue,
   refusalDetail,
+  sameAsSeen,
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { refusedFileCells } from "../attachments.js";
@@ -19,7 +20,7 @@ import type { ImportReport, KeyedLine, Refusal } from "./import-report.js";
 import type { ImportRequest } from "./import-request.js";
 import { outsideSelection } from "./link-selection.js";
 import { rulesOwner } from "./acting-context.js";
-import { readByIds, rowsNotWritable } from "./rows.js";
+import { readByIds, rowsNotWritable, visibleFields } from "./rows.js";
 
 /** A line of the file, read as its columns hold it. */
 type ReadLine = { line: number; values: Record<string, CellValue> };
@@ -366,6 +367,49 @@ async function refuseKeys(
   });
 }
 
+/**
+ * Leaves alone the rows that hold what their line says already: they keep
+ * the date of their last change, their history, and what starts when a row
+ * changes. Only fields the importer may read are compared, so the count
+ * tells them nothing they could not see.
+ */
+async function leaveUnchanged(
+  db: Database,
+  { writer, importable }: ImportColumns,
+  rows: ImportRows,
+  report: ImportReport,
+): Promise<ImportRows> {
+  const fields = [
+    ...new Set(rows.updates.flatMap((item) => Object.keys(item.values))),
+  ];
+  const seen = visibleFields(writer, fields);
+  if (rows.updates.length === 0 || seen?.length !== fields.length) return rows;
+  const current = await readByIds(
+    db,
+    writer,
+    rows.updates.map((item) => item.rowId),
+    "UTC",
+    fields,
+  );
+  const held = new Map(current.map((row) => [row.id, row]));
+  const updates = rows.updates.filter(({ rowId, values }) => {
+    const row = held.get(rowId);
+    return (
+      !row ||
+      Object.entries(values).some(
+        ([name, value]) =>
+          !sameAsSeen(
+            importable.get(name)?.fieldType ?? "text",
+            ownValue(row, name),
+            value,
+          ),
+      )
+    );
+  });
+  report.unchanged += rows.updates.length - updates.length;
+  return { ...rows, updates };
+}
+
 /** The rows of a batch that may be written, the others refused by line. */
 export async function allowedRows(
   db: Database,
@@ -376,5 +420,6 @@ export async function allowedRows(
 ): Promise<ImportRows> {
   const filled = refuseBlanks(columns, rows, report);
   const reached = await refuseFiles(db, input, columns, filled, report);
-  return refuseKeys(db, input, columns, reached, report);
+  const allowed = await refuseKeys(db, input, columns, reached, report);
+  return leaveUnchanged(db, columns, allowed, report);
 }

@@ -10,6 +10,7 @@ import {
   ceilingOf,
   isFieldType,
   isWritableType,
+  isIsoDate,
 } from "@tableurdb/core";
 import { confinedArgs } from "./confined-process.js";
 import { folderPrefix } from "./files/local-folder.js";
@@ -17,6 +18,7 @@ import {
   type FileRefusal,
   IMPORT_LIMITS,
   type ImportPreview,
+  type FileNames,
   type Inflation,
   isFileRefusal,
   type ReadChoice,
@@ -141,7 +143,7 @@ export type ReaderTask =
       format: ImportFormat;
       path: string;
       maxRows: number;
-      blank: string;
+      names: FileNames;
       inflated: Inflation;
       choice: ReadChoice;
     }
@@ -254,6 +256,12 @@ function cleanShape(value: unknown): SheetShape | undefined {
   if (shape.encoding !== undefined) {
     if (shape.encoding !== "windows-1252") return undefined;
     built.encoding = "windows-1252";
+  }
+  if (shape.until !== undefined) {
+    if (typeof shape.until !== "string" || !isIsoDate(shape.until)) {
+      return undefined;
+    }
+    built.until = shape.until;
   }
   return built;
 }
@@ -653,7 +661,7 @@ export async function scanImportFileIsolated(
   format: ImportFormat,
   path: string,
   maxRows: number,
-  blank: string,
+  names: FileNames,
   limits?: ParseLimits,
   choice: ReadChoice = {},
 ): Promise<{ shape: SheetShape; preview: ImportPreview }> {
@@ -668,7 +676,7 @@ export async function scanImportFileIsolated(
         format,
         path,
         maxRows,
-        blank,
+        names: { field: names.field, event: names.event },
         inflated: inflationOf(zip),
         choice,
       },

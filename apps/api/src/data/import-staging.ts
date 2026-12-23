@@ -21,6 +21,7 @@ const shapeSchema = z.object({
   total: z.int().min(0),
   sheet: z.int().min(0).optional(),
   encoding: z.literal("windows-1252").optional(),
+  until: z.iso.date().optional(),
 });
 
 /** A file waiting for its import: whose it is, and how to read it. */
