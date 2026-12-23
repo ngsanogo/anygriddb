@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.33.0 - 2026-12-24
+
 ### Added
 
 - **Find and replace, in the grid.** Ctrl H (⌘ ⇧ H on a Mac), a cell's menu
