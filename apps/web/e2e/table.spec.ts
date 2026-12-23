@@ -880,10 +880,17 @@ test.describe("a table's rows", () => {
       data: { tableId: tableIdOf(page), name: "Shared", viewType: "grid" },
     });
     const viewId = /"id":"([0-9a-f-]{36})"/.exec(await made.text())?.[1] ?? "";
+    // The rows are read as the page opens, and once more when its live link
+    // does: past that second read, only the view's change has them read.
+    let reads = 0;
+    const settled = page.waitForResponse(
+      (answer) => answer.url().includes("rows.read") && ++reads === 2,
+    );
     await page.goto(
       `${/^\/b\/[^/]+\/t\/[^/]+/.exec(table)?.[0] ?? ""}/${viewId}`,
     );
     await expect(names).toHaveText(["Bravo", "Alpha", "Alpha", "Charlie"]);
+    await settled;
     await names.last().dblclick();
     await page.keyboard.press("End");
     await page.keyboard.type(" the");

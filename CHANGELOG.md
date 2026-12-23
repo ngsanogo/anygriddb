@@ -58,6 +58,9 @@ first.
   the row's panel, still open when the browser's Back or Forward was
   pressed lost its text without a word. It is saved, as it is by a click
   elsewhere.
+- **A view someone else sorts or filters shows its rows so at once.** The new
+  setting was shown over the rows in their former order, until something else
+  had them read again.
 
 ## 0.32.0 - 2026-12-22
 
