@@ -212,7 +212,7 @@ export function useAdminSections(): AdminSection[] {
         {
           to: "/admin/connections",
           label: t`Mail and sign-on`,
-          keywords: t`email, SMTP, single sign-on, OpenID Connect, SAML, syslog, SIEM, collector, TLS`,
+          keywords: t`email, SMTP, single sign-on, OpenID Connect, SAML, GitHub, syslog, SIEM, collector, TLS`,
         },
         {
           to: "/admin/connections/notifications",

@@ -22,8 +22,7 @@ import { compareProof } from "../auth/proofs.js";
 import { SESSION_COOKIE } from "../auth/session.js";
 import { confirmStepUp, stepUpIsFresh, stepUpNeeds } from "../auth/step-up.js";
 import { cancelAnyJob, listAllJobs } from "../jobs.js";
-import { resolveOidc } from "../integrations/oidc.js";
-import { resolveSaml } from "../integrations/saml.js";
+import { liveProviders } from "../integrations/sign-on.js";
 import { resolveSmtp } from "../integrations/smtp.js";
 import { sendMail, smtpReady, smtpRefusal } from "../mail.js";
 import { testMailBody, testMailSubject } from "../mail-i18n.js";
@@ -118,10 +117,9 @@ export const adminInstanceProcedures = {
   settings: asking({ asks: ["settings.manage"] }).query(({ ctx }) =>
     handle(ctx, async () => {
       await requireInstance(ctx);
-      const [smtp, oidc, saml] = await Promise.all([
+      const [smtp, live] = await Promise.all([
         resolveSmtp(ctx.db, ctx.env),
-        resolveOidc(ctx.db, ctx.env),
-        resolveSaml(ctx.db, ctx.env),
+        liveProviders(ctx.db, ctx.env),
       ]);
       return {
         ...(await readSettings(ctx.db)),
@@ -129,7 +127,7 @@ export const adminInstanceProcedures = {
         logo: await readLogoVersion(ctx.db),
         // What some choices depend on: email for resets, SSO for its factor.
         smtpReady: smtpReady(smtp.config),
-        ssoReady: oidc.config !== null || saml.config !== null,
+        ssoReady: live.size > 0,
       };
     }),
   ),

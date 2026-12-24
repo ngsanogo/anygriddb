@@ -301,7 +301,7 @@ a key given by `.env` is and one given by a file is not.
 
 ### Email and single sign-on: Administration, or the environment
 
-SMTP / OIDC / SAML: Administration → Connections → Mail and sign-on after the first account, or
+SMTP / OIDC / SAML (GitHub: Administration only): Administration → Connections → Mail and sign-on after the first account, or
 `.env` (`SMTP_*`, `OIDC_*`, `OIDC_TRUST_ADDRESSES`, `SAML_*`, `SAML_TRUST_ADDRESSES`;
 `.env.example` names each). Environment wins; Administration shows it without
 secrets and cannot change it (ADR 0083). Half a config is none: every line
@@ -366,6 +366,27 @@ verified there.
 3. Have it send a persistent NameID: an account is then found by it whatever
    its address becomes.
 4. SAML cannot say that an address is verified: read the next paragraph.
+
+**GitHub** (github.com)
+
+1. At GitHub, in the settings of your organization or your account (Developer
+   settings → OAuth apps), register an application with the **Authorization
+   callback URL** shown here, and make it a client secret.
+2. Give the client ID and the secret. To let in only the members of an
+   organization, type its name as in its address, `github.com/<name>`.
+3. **Check and save GitHub** asks GitHub whether it knows the application and
+   the organization, and saves nothing it refuses. The instance must reach
+   `github.com` and `api.github.com`.
+4. An organization that restricts OAuth apps must approve this one, or none of
+   its members is seen as one.
+
+It is set in Administration alone, not by the environment. A person is found by
+the number of their GitHub account, and reached the first time by its main
+address, which GitHub must say is verified. The organization is asked at each
+sign-in: who left it no longer comes in, but a session already open lasts until
+it ends, so disable the account here too. If the organization changes its name,
+save the new one. Without an organization, anyone with a GitHub account may
+sign up as far as **Who may sign up** lets them.
 
 **From the provider's own page of applications**, the **Sign-in address**
 opens a sign-in here. A SAML provider that posts its answer by itself works

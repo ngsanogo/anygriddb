@@ -271,7 +271,7 @@ export async function listUsers(
       sqlTag<boolean>`exists (select 1 from password_hashes p where p.user_id = u.id)`.as(
         "hasPassword",
       ),
-      // Bound to a sign-on provider's subject (OIDC, SAML).
+      // Bound to a sign-on provider's subject (OIDC, SAML, GitHub).
       signOn.as("signOn"),
       hasFactor.as("mfa"),
       lastSeen.as("lastSeen"),

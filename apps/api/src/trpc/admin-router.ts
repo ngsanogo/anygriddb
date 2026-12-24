@@ -6,6 +6,7 @@ import { rolesRouter } from "./admin-roles-router.js";
 import { adminInstanceProcedures } from "./admin-instance-router.js";
 import {
   apiTokensRouter,
+  githubRouter,
   oidcRouter,
   samlRouter,
   scimRouter,
@@ -40,6 +41,7 @@ export const adminRouter = t.router({
   reviews: reviewsAdminRouter,
   oidc: oidcRouter,
   saml: samlRouter,
+  github: githubRouter,
   siem: siemRouter,
   syslog: syslogRouter,
   trailShipping: trailShippingRouter,

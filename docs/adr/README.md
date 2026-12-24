@@ -211,6 +211,7 @@ record, whose number and file never change.
 | [0176](0176-a-sign-up-link-lets-its-mailbox-choose.md)             | Password chosen through the sign-up verification link                       | Accepted (amends 0058)                               |
 | [0194](0194-a-saml-response-signed-where-its-provider-signs.md)    | SAML signature accepted on the response or the assertion                    | Accepted (amends 0050)                               |
 | [0204](0204-an-identity-provider-of-ones-own.md)                   | Self-hosted identity providers: private CA, SAML begun at the provider      | Accepted (amends 0053)                               |
+| [0230](0230-sign-in-with-a-github-account.md)                      | Sign-in with a GitHub account, held to an organization                      | Accepted (extends 0053, 0114)                        |
 
 ## Administration
 

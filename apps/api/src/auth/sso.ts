@@ -1,4 +1,5 @@
 import { giveOwnInstanceRole } from "./instance-roles.js";
+import type { SignOnProvider } from "./sign-on-provider.js";
 import { AppError, labelSchema, madeNames } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { signupDecision } from "../admin.js";
@@ -12,7 +13,7 @@ import { readGateSettings } from "../settings.js";
  * address alone then finds the account, as the provider must verify it.
  */
 type SsoIdentity = {
-  provider: "oidc" | "saml";
+  provider: SignOnProvider;
   issuer: string;
   subject: string | null;
 };
@@ -33,26 +34,26 @@ type BindingOptions = {
    * them. One that is not makes no account, and reaches none.
    */
   proved: boolean;
-  /** Whether the other protocol's provider is still set up here. */
-  otherProtocolLive?: boolean;
+  /** The providers set up here now; not said, a binding to any holds. */
+  live?: ReadonlySet<SignOnProvider>;
   /** Told when an account that existed is bound to a subject. */
   onBound?: (userId: string) => void;
 };
 
 /**
  * Whether a binding keeps this identity off the account. There is one
- * provider per protocol: a binding to another issuer of the same protocol
- * is to a provider since replaced, and one of the other protocol holds
- * while that provider is still set up.
+ * provider of each kind: a binding to another issuer of the same kind is
+ * to a provider since replaced, and one of another kind holds while that
+ * provider is still set up.
  */
 function bindingHolds(
   binding: { provider: string; issuer: string },
   identity: SsoIdentity,
-  otherProtocolLive: boolean,
+  live: ReadonlySet<string> | undefined,
 ): boolean {
   return binding.provider === identity.provider
     ? binding.issuer === identity.issuer
-    : otherProtocolLive;
+    : (live?.has(binding.provider) ?? true);
 }
 
 /** Refuses an identity whose account a binding already holds. */
@@ -60,18 +61,14 @@ async function assertAccountFree(
   tx: Database,
   identity: SsoIdentity,
   userId: string,
-  otherProtocolLive: boolean,
+  live: ReadonlySet<SignOnProvider> | undefined,
 ): Promise<void> {
   const bindings = await tx
     .selectFrom("ssoIdentities")
     .select(["provider", "issuer"])
     .where("userId", "=", userId)
     .execute();
-  if (
-    bindings.some((binding) =>
-      bindingHolds(binding, identity, otherProtocolLive),
-    )
-  ) {
+  if (bindings.some((binding) => bindingHolds(binding, identity, live))) {
     throw new AppError("sso_account_linked");
   }
 }
@@ -149,12 +146,7 @@ export async function userForIdentity(
       .executeTakeFirst();
     let userId = existing?.id;
     if (userId) {
-      await assertAccountFree(
-        tx,
-        identity,
-        userId,
-        options.otherProtocolLive ?? true,
-      );
+      await assertAccountFree(tx, identity, userId, options.live);
       if (await proofFirst(tx, userId)) {
         return {
           userId,
@@ -220,7 +212,7 @@ export async function bindAfterProof(
   provider: SsoIdentity["provider"],
   binding: { issuer: string; subject: string },
   userId: string,
-  otherProtocolLive: boolean,
+  live: ReadonlySet<SignOnProvider>,
 ): Promise<void> {
   await tx
     .selectFrom("users")
@@ -228,12 +220,7 @@ export async function bindAfterProof(
     .where("id", "=", userId)
     .forUpdate()
     .executeTakeFirst();
-  await assertAccountFree(
-    tx,
-    { provider, ...binding },
-    userId,
-    otherProtocolLive,
-  );
+  await assertAccountFree(tx, { provider, ...binding }, userId, live);
   const written = await tx
     .insertInto("ssoIdentities")
     .values({ provider, ...binding, userId })

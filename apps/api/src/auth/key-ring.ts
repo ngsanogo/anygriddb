@@ -17,6 +17,7 @@ export type KeyUse =
   | "totp"
   | "sso-state"
   | "oidc"
+  | "github"
   | "smtp"
   | "siem"
   | "webhook"

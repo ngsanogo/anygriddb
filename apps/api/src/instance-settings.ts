@@ -18,8 +18,7 @@ import { dropPasswordChallenges } from "./auth/challenge.js";
 import { parseSignInCidr, SignInAllowList } from "./auth/sign-in-allowlist.js";
 import { assertPasswordAdminExists } from "./auth/sso-only.js";
 import type { Env } from "./env.js";
-import { resolveOidc } from "./integrations/oidc.js";
-import { resolveSaml } from "./integrations/saml.js";
+import { liveProviders } from "./integrations/sign-on.js";
 import { readSettings, writeSettings } from "./settings.js";
 
 /**
@@ -63,11 +62,7 @@ export async function saveInstanceSettings(
     throw new AppError("set_by_environment");
   }
   if (patch.ssoOnly === true) {
-    const [oidc, saml] = await Promise.all([
-      resolveOidc(deps.db, deps.env),
-      resolveSaml(deps.db, deps.env),
-    ]);
-    if (oidc.config === null && saml.config === null) {
+    if ((await liveProviders(deps.db, deps.env)).size === 0) {
       throw new AppError("sso_required");
     }
     if (!(await readSettings(deps.db)).ssoOnly) {

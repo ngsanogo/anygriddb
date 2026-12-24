@@ -8,6 +8,17 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **People can sign in with their GitHub account.** Register an OAuth app at
+  GitHub, then give its client ID and secret under **Administration →
+  Connections → Mail and sign-on → GitHub**: they are checked before they are
+  saved. Name an organization there and only its members come in, asked at every
+  sign-in; without one, the sign-up rule of the instance decides, as it does for
+  a password. An account is found by its number at GitHub, whatever its name or
+  its address becomes, and is reached the first time by its main address, once
+  GitHub says it is verified (ADR 0230).
+
 ## 0.34.0 - 2026-12-24
 
 **Nothing to do by hand before upgrading from 0.33.0.** If options of a list

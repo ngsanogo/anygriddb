@@ -1,3 +1,4 @@
+import type { SignOnProvider } from "./sign-on-provider.js";
 import { createHash, randomBytes } from "node:crypto";
 import type { Database } from "@tableurdb/db";
 import {
@@ -72,7 +73,7 @@ const SESSION_TOKEN = /^[A-Za-z0-9_-]{43,128}$/;
  * A session without it was opened with a password.
  */
 export type SignOn = {
-  provider: "oidc" | "saml";
+  provider: SignOnProvider;
   sidHash?: string | null;
   mustEndAt?: Date | null;
   /** A first binding, written only once the account's factor is proved. */

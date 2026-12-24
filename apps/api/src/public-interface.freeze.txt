@@ -605,6 +605,8 @@ refusal sso_client_refused 403
 refusal sso_answer_invalid 403
 refusal sso_address_unproved 403
 refusal sso_account_linked 403
+refusal github_not_member 403
+refusal github_address_unverified 403
 refusal access_denied 403
 refusal view_linked 403
 refusal view_limits 403
@@ -865,6 +867,9 @@ refusal oidc_tls 400
 refusal oidc_no_discovery 400
 refusal oidc_other_issuer 400
 refusal invalid_saml 400
+refusal github_unreachable 400
+refusal github_client_unknown 400
+refusal github_no_organization 400
 refusal password_sign_in_disabled 403
 refusal sso_required 400
 refusal sso_last_provider 409
