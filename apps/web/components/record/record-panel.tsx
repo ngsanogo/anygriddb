@@ -1,4 +1,10 @@
-import { cellText, rowError, rowHidden, ownValue } from "@tableurdb/core";
+import {
+  cellText,
+  ownValue,
+  readLongList,
+  rowError,
+  rowHidden,
+} from "@tableurdb/core";
 import {
   Avatar,
   Button,
@@ -648,18 +654,11 @@ function History({ row }: { row: RowItem }) {
   const byName = new Map(
     table.table.columns.map((column) => [column.name, column]),
   );
-  // A value as the history writes it: a link by the titles of the rows
-  // linked now, the others counted, never by their ids.
-  const show = (key: string, value: unknown) => {
-    const column = byName.get(key);
-    if (!column) return JSON.stringify(value ?? null);
-    const links =
-      column.fieldType === "relation_one_to_many" ||
-      column.fieldType === "relation_many_to_many"
-        ? linkedTitles(value, row[key as keyof RowItem])
-        : undefined;
-    const kept = column.fieldType === "attachment" ? attachmentList(value) : [];
-    const text = links
+  // Linked rows as the history writes them: by the titles of those linked
+  // now, the others counted, never by their ids.
+  const linkNames = (key: string, value: unknown) => {
+    const links = linkedTitles(value, row[key as keyof RowItem]);
+    return links
       ? [
           ...links.titles,
           ...(links.unlinked > 0
@@ -667,15 +666,41 @@ function History({ row }: { row: RowItem }) {
                 t`${plural(links.unlinked, { one: "# row no longer linked", other: "# rows no longer linked" })}`,
               ]
             : []),
-        ].join(", ") || "∅"
-      : kept.length > 0
-        ? kept
-            .map(({ key: stored, filename }) =>
-              // Deleted for good since, its name with it.
-              filename === stored ? t`a file no longer kept` : filename,
-            )
-            .join(", ")
-        : cellDisplay(value, column, locale, table.people) || "∅";
+        ].join(", ")
+      : undefined;
+  };
+  // A list too long to be kept whole: its length, and what changed in it.
+  const linkText = (key: string, value: unknown) => {
+    const long = readLongList(value);
+    if (!long) return linkNames(key, value);
+    const removed = linkNames(key, long.removed);
+    const added = linkNames(key, long.added);
+    return [
+      plural(long.count, { one: "# linked row", other: "# linked rows" }),
+      ...(removed ? [t`removed: ${{ rows: removed }}`] : []),
+      ...(added ? [t`added: ${{ rows: added }}`] : []),
+    ].join(" · ");
+  };
+  const show = (key: string, value: unknown) => {
+    const column = byName.get(key);
+    if (!column) return JSON.stringify(value ?? null);
+    const links =
+      column.fieldType === "relation_one_to_many" ||
+      column.fieldType === "relation_many_to_many"
+        ? linkText(key, value)
+        : undefined;
+    const kept = column.fieldType === "attachment" ? attachmentList(value) : [];
+    const text =
+      links !== undefined
+        ? links || "∅"
+        : kept.length > 0
+          ? kept
+              .map(({ key: stored, filename }) =>
+                // Deleted for good since, its name with it.
+                filename === stored ? t`a file no longer kept` : filename,
+              )
+              .join(", ")
+          : cellDisplay(value, column, locale, table.people) || "∅";
     return text.length > 280 ? `${text.slice(0, 280)}…` : text;
   };
   // Whether one field of a change can be put back alone.

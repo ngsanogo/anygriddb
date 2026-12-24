@@ -478,6 +478,11 @@ msgstr "{0, plural, one {# tarefa, entrega ou execução de automatização falh
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# linha} other {# linhas}}"
 
+#. placeholder {0}: long.count
+#: components/record/record-panel.tsx
+msgid "{0, plural, one {# linked row} other {# linked rows}}"
+msgstr "{0, plural, one {# linha ligada} other {# linhas ligadas}}"
+
 #. placeholder {0}: impact.liveTables
 #: components/admin/sources-tab.tsx
 msgid "{0, plural, one {# live table} other {# live tables}}"
@@ -3181,6 +3186,10 @@ msgstr "Adicionar o webhook"
 #: components/admin/identity-tab.tsx
 msgid "Added to an invitation to a base, between the name of who invites and the link. The link and the day it expires are always there."
 msgstr "Acrescentada a um convite para uma base, entre o nome de quem convida e o link. O link e o dia em que expira estão sempre presentes."
+
+#: components/record/record-panel.tsx
+msgid "added: {rows}"
+msgstr "adicionadas: {rows}"
 
 #: lib/errors.ts
 msgid "Adding rows is not allowed on this table: an administrator can enable it in its source"
@@ -9545,6 +9554,10 @@ msgstr "Ligação a outra tabela"
 msgid "Link to rows"
 msgstr "Ligação a linhas"
 
+#: components/admin/limits-tab.tsx
+msgid "Linked rows a history keeps one by one"
+msgstr "Linhas ligadas que um histórico guarda uma a uma"
+
 #: components/fields/field-link-settings.tsx
 msgid "Linked table"
 msgstr "Tabela ligada"
@@ -13086,6 +13099,10 @@ msgstr "Removido por {by} em {day}"
 #: components/admin/accounts-tab.tsx
 msgid "Removed by the identity provider"
 msgstr "Removida pelo fornecedor de identidade"
+
+#: components/record/record-panel.tsx
+msgid "removed: {rows}"
+msgstr "retiradas: {rows}"
 
 #: components/settings/account-settings.tsx
 msgid "Removes your sign-in and attributes your audit history and comments to a deleted account. Values you entered in bases stay until a manager deletes those rows. A base you alone own needs another owner first, and the only administrator cannot leave."

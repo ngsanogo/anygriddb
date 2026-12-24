@@ -176,6 +176,7 @@ describe("the catalogue of limits", () => {
       "write.rows_per_call": 500,
       "restore.points_per_base": 20,
       "write.links_per_cell": 500,
+      "trail.links_listed": 100,
       "display.table_activity": 8,
       "display.history_events": 200,
       "snapshot.rows": 100_000,

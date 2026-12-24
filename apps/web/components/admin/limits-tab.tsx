@@ -220,6 +220,7 @@ function useLimitNames(): Record<LimitId, string> {
     "write.rows_per_call": t`Rows one change writes`,
     "restore.points_per_base": t`Restore points of a base`,
     "write.links_per_cell": t`Links written to one cell`,
+    "trail.links_listed": t`Linked rows a history keeps one by one`,
     "display.table_activity": t`Tables a base's activity names`,
     "display.history_events": t`Changes a row's history shows at a time`,
     "snapshot.rows": t`Rows of a table in a snapshot`,

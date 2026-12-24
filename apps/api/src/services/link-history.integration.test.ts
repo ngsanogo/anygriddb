@@ -4,6 +4,7 @@
  * whether the rows are made, deleted or put back.
  */
 import { randomBytes } from "node:crypto";
+import { readLongList } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
@@ -283,6 +284,62 @@ describe("a row that many rows name", () => {
         named(event.newValue, "skills"),
       ]),
     ).toContainEqual([[skill], []]);
+  });
+
+  it("keeps what changes in a long list, not the list again", async () => {
+    const field = await shownOn(teams);
+    const theirs = await shownOn(skills);
+    const [crowd = ""] = await createRows(
+      deps(),
+      await scopeOf(teams),
+      [{ values: { title: "Crowd" } }],
+      META,
+    );
+    const [craft = ""] = await createRows(
+      deps(),
+      await scopeOf(skills),
+      [{ values: { title: "Craft" } }],
+      META,
+    );
+    const both = person([
+      { column: "team", targetIds: [crowd] },
+      { column: "skills", targetIds: [craft] },
+    ]);
+    const add = async (count: number) =>
+      createRows(
+        deps(),
+        await scopeOf(people),
+        Array.from({ length: count }, () => both),
+        META,
+      );
+    const many = await add(150);
+    let one: string[] = [];
+    let skillEvents: Awaited<ReturnType<typeof eventsOf>> = [];
+    const [joinedOne] = await leftBy(teams, crowd, async () => {
+      skillEvents = await leftBy(skills, craft, async () => {
+        one = await add(1);
+      });
+    });
+    for (const [event, name] of [
+      [joinedOne, field],
+      [skillEvents[0], theirs],
+    ] as const) {
+      expect(event?.oldValue).toEqual({ [name]: { count: 150, removed: [] } });
+      expect(event?.newValue).toEqual({ [name]: { count: 151, added: one } });
+    }
+    const gone = many.slice(0, 2);
+    const [leftTwo] = await leftBy(teams, crowd, async () =>
+      deleteRows(deps(), await scopeOf(people), gone, META),
+    );
+    expect(leftTwo?.newValue).toEqual({ [field]: { count: 149, added: [] } });
+    const lost = readLongList(
+      (leftTwo?.oldValue as Record<string, unknown> | undefined)?.[field],
+    );
+    expect(lost?.count).toBe(151);
+    expect([...(lost?.removed ?? [])].sort()).toEqual([...gone].sort());
+    // Put back, they are in the list again: nothing is read from the trail.
+    await restoreRows(deps(), await scopeOf(people), gone, META);
+    expect(await listed(teams, crowd, field)).toEqual([...many, ...one].sort());
   });
 
   it("leaves the named row's history as it was when the write is refused", async () => {

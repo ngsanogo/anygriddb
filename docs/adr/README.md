@@ -134,6 +134,7 @@ record, whose number and file never change.
 | [0121](0121-the-whole-trail-leaves.md)               | Complete audit trail export with database-assigned ordering  | Accepted (amends 0120); amended by 0174       |
 | [0154](0154-what-leaves-a-trail-says-so.md)          | Exports and purges of the audit trail are themselves audited | Accepted                                      |
 | [0174](0174-the-copy-carries-every-trail.md)         | Audit export covers signatures and client tables             | Accepted (amends 0120, 0121)                  |
+| [0231](0231-a-long-list-keeps-what-changed.md)       | A long list of links keeps what changed in it                | Accepted                                      |
 
 ## Statuses and signatures
 
