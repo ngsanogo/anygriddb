@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- **The home lists each base with the tables it holds.** A base was a name
+  and a count of tables; its tables are links now, in the folders they sit
+  in, eight at most, then how many more the base holds. A workspace's page
+  lists them the same way. A base's own page groups its tables by folder,
+  lists its dashboards, and keeps its other pages as a row of links rather
+  than four boxed tiles. The tables opened last stay on the home. Nothing
+  waiting is no longer a section of its own.
+
 ## 0.34.0 - 2026-12-24
 
 **Nothing to do by hand before upgrading from 0.33.0.** If options of a list
@@ -92,14 +102,6 @@ in the table's history: they may hold the wrong one since.
   every row it found, the same value over the same value: each got a line in
   its history and a new date of change. Those rows are now counted apart, and
   importing a file again writes only what differs.
-- **The home lists each base with the tables it holds.** A base was a name
-  and a count of tables; its tables are links now, in the folders they sit
-  in, eight at most, then how many more the base holds. A workspace's page
-  lists them the same way. A base's own page groups its tables by folder,
-  lists its dashboards, and keeps its other pages as a row of links rather
-  than four boxed tiles. The tables opened last stay on the home. Nothing
-  waiting is no longer a section of its own.
-
 - **A template's fields have English keys.** A base made from a template gave
   the API, an automation's texts and a webhook keys in French (`statut`,
   `montant`), whatever its language. They are now those of the English names
