@@ -1055,14 +1055,6 @@ export interface RoleEndNotices {
   toldAt: Generated<Timestamp>;
 }
 
-export interface RowTemplates {
-  createdAt: Generated<Timestamp>;
-  fieldValues: Json;
-  id: Generated<string>;
-  name: string;
-  tableId: string;
-}
-
 export interface RowSignatures {
   displayName: string;
   fingerprint: string | null;
@@ -1074,6 +1066,14 @@ export interface RowSignatures {
   userId: string;
   writeOrder: Generated<Int8 | null>;
   xactId: Generated<string | null>;
+}
+
+export interface RowTemplates {
+  createdAt: Generated<Timestamp>;
+  fieldValues: Json;
+  id: Generated<string>;
+  name: string;
+  tableId: string;
 }
 
 export interface Sessions {

@@ -6,7 +6,6 @@ import {
   createRowTemplateInputSchema,
   deleteRowTemplateInputSchema,
   listRowTemplatesInputSchema,
-  type Permission,
   updateRowTemplateInputSchema,
   viewAllowance,
 } from "@tableurdb/core";
@@ -22,12 +21,18 @@ import {
 import { publishViews } from "../realtime/channels.js";
 import { logPublish } from "./catalog-shared.js";
 import type { Context } from "./context.js";
-import { guardTable, handle } from "./guard.js";
+import {
+  authorize,
+  guardTable,
+  handle,
+  type TableAccess,
+  tableAccess,
+} from "./guard.js";
 import { asking } from "./init.js";
 
-/** Who asks, the table, and the fields they see of it. */
-async function reach(ctx: Context, tableId: string, asked: Permission) {
-  const { user, bindings, table } = await guardTable(ctx, tableId, asked);
+/** The fields a reader sees of a table, once it is theirs to open. */
+async function reach(ctx: Context, access: TableAccess) {
+  const { user, bindings, table } = access;
   const { engine } = await loadEngine(ctx.db, table.id, () => false);
   return {
     user,
@@ -46,10 +51,29 @@ async function reach(ctx: Context, tableId: string, asked: Permission) {
   };
 }
 
-async function reachToChange(ctx: Context, tableId: string) {
-  const reached = await reach(ctx, tableId, "views.manage");
+async function reachToChange(ctx: Context, access: TableAccess) {
+  const reached = await reach(ctx, access);
   if (reached.bound) throw new AppError("access_denied");
   return reached;
+}
+
+/**
+ * The same, from a template's id: who asks comes first, and whoever holds
+ * no role on its table is answered as if it named nothing.
+ */
+async function reachTemplate(ctx: Context, templateId: string) {
+  const actor = await authorize(ctx);
+  const tableId = await rowTemplateTable(ctx.db, templateId);
+  return reachToChange(
+    ctx,
+    await tableAccess(
+      ctx,
+      actor,
+      tableId,
+      "views.manage",
+      "unknown_row_template",
+    ),
+  );
 }
 
 export const catalogRowTemplateProcedures = {
@@ -59,8 +83,7 @@ export const catalogRowTemplateProcedures = {
       handle(ctx, async () => {
         const { table, bound, fields } = await reach(
           ctx,
-          input.tableId,
-          "rows.read",
+          await guardTable(ctx, input.tableId, "rows.read"),
         );
         return {
           templates: bound
@@ -75,7 +98,10 @@ export const catalogRowTemplateProcedures = {
     .input(createRowTemplateInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user, table, fields } = await reachToChange(ctx, input.tableId);
+        const { user, table, fields } = await reachToChange(
+          ctx,
+          await guardTable(ctx, input.tableId, "views.manage"),
+        );
         const made = await createRowTemplate(ctx.db, user.id, input, fields);
         await publishViews(ctx.bus, table.baseId, table.id, logPublish(ctx));
         return made;
@@ -85,9 +111,9 @@ export const catalogRowTemplateProcedures = {
     .input(updateRowTemplateInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user, table, fields } = await reachToChange(
+        const { user, table, fields } = await reachTemplate(
           ctx,
-          await rowTemplateTable(ctx.db, input.templateId),
+          input.templateId,
         );
         await updateRowTemplate(ctx.db, user.id, input, fields);
         await publishViews(ctx.bus, table.baseId, table.id, logPublish(ctx));
@@ -98,10 +124,7 @@ export const catalogRowTemplateProcedures = {
     .input(deleteRowTemplateInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user, table } = await reachToChange(
-          ctx,
-          await rowTemplateTable(ctx.db, input.templateId),
-        );
+        const { user, table } = await reachTemplate(ctx, input.templateId);
         await deleteRowTemplate(ctx.db, user.id, input.templateId);
         await publishViews(ctx.bus, table.baseId, table.id, logPublish(ctx));
         return { ok: true as const };

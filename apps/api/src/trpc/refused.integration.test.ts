@@ -222,6 +222,13 @@ describe("every way in refuses whom its declared permission is missing", () => {
         viewType: "grid",
       })
     ).id;
+    world.templateId = (
+      await owner.call().catalog.createRowTemplate({
+        tableId: table.id,
+        name: "Visit",
+        values: { ref: "V" },
+      })
+    ).id;
     world.commentId = (
       await owner.call().rows.addComment({
         tableId: table.id,
@@ -436,6 +443,7 @@ describe("every way in refuses whom its declared permission is missing", () => {
     // the base is told the same of the world's and of an id never made.
     const held = [
       "viewId",
+      "templateId",
       "dashboardId",
       "widgetId",
       "folderId",
