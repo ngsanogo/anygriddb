@@ -79,4 +79,12 @@ describe("the turn of a queued task", () => {
     const specs = JSON.parse(String(sent[2]?.[0])) as { priority?: number }[];
     expect(specs.map((spec) => spec.priority)).toEqual([1, undefined]);
   });
+
+  it("is after an import someone waits for, for a file followed", async () => {
+    const { db, sent } = recording();
+    await addJob(db, TASKS.automationImport, { automationId: "a" });
+    await addJob(db, TASKS.productJob, { jobId: "j" });
+    await addJob(db, TASKS.automationRun, { automationId: "a" });
+    expect(sent.map((parameters) => parameters[7])).toEqual([1, null, null]);
+  });
 });

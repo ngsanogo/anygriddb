@@ -24,7 +24,12 @@ import { setMemberRole } from "./data/members.js";
 import { readPage } from "./data/rows.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
-import { createRows, findLiveTable, loadRowScope } from "./services/rows.js";
+import {
+  changeStatus,
+  createRows,
+  findLiveTable,
+  loadRowScope,
+} from "./services/rows.js";
 import { createTestDatabase } from "./test-database.js";
 
 /** What the address answers: its host's name is public, and made up. */
@@ -56,6 +61,20 @@ vi.mock("./outbound/index.js", async (original) => {
         contentType: "text/csv",
         filename: served.name,
       };
+    },
+  };
+});
+
+/** How many rows each deletion asked for, refused ones included. */
+const deletions = vi.hoisted(() => [] as number[]);
+
+vi.mock("./services/rows.js", async (original) => {
+  const actual = await original<typeof import("./services/rows.js")>();
+  return {
+    ...actual,
+    deleteRows: (...call: Parameters<typeof actual.deleteRows>) => {
+      deletions.push(call[2].length);
+      return actual.deleteRows(...call);
     },
   };
 });
@@ -335,6 +354,47 @@ describe("an automation that follows a file at an address", () => {
       expect(await lastStep(trashing)).toMatchObject({
         report: { trashed: 2, kept: 0 },
       });
+    });
+
+    it("finds the one sealed row among many in a few deletions", async () => {
+      const before = await refs();
+      const table = await findLiveTable(db, tableId);
+      if (!table) throw new Error("no table");
+      const scope = await loadRowScope(
+        db,
+        { userId: owner, bindings: await loadBindings(db, owner) },
+        table,
+      );
+      const made = await createRows(
+        deps,
+        scope,
+        Array.from({ length: 150 }, (_, at) => ({
+          values: { ref: `Old ${String(at)}` },
+        })),
+        { source: "web" },
+      );
+      const sealed = made[70] ?? "";
+      const asOwner = { ...scope, role: "owner" as const };
+      await changeStatus(deps, asOwner, sealed, "submitted", { source: "web" });
+      await changeStatus(deps, asOwner, sealed, "locked", { source: "web" });
+      const trashing = await follow({ gone: "trash" });
+      served.file = "Ref,Name,Left\nG1,One,1\nG3,Three,3\n";
+      deletions.length = 0;
+      expect(await run(trashing)).toEqual({ status: "success" });
+      expect(await lastStep(trashing)).toMatchObject({
+        report: { trashed: 149, kept: 1 },
+      });
+      // One by one, a sealed row would cost 151 of them, at each run.
+      expect(deletions.length).toBeLessThanOrEqual(20);
+      expect(await refs()).toEqual([...before, "Old 70"]);
+
+      // The next run finds it alone, and still leaves it.
+      deletions.length = 0;
+      expect(await run(trashing)).toEqual({ status: "success" });
+      expect(await lastStep(trashing)).toMatchObject({
+        report: { trashed: 0, kept: 1 },
+      });
+      expect(deletions).toEqual([1]);
     });
 
     it("takes nothing out for an empty file or a key it cannot read", async () => {

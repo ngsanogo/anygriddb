@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- **An import or an export someone starts goes before the files automations
+  follow** that wait at the same moment: on the hour, it no longer waits for all
+  of them to be read.
+- **A followed file whose missing rows go to the trash** spends less on a row
+  that cannot be deleted, a sealed one for instance: found by halves, it no
+  longer has the rows beside it deleted one by one.
+
 ## 0.34.0 - 2026-12-24
 
 **Nothing to do by hand before upgrading from 0.33.0.** If options of a list
