@@ -2181,7 +2181,7 @@ msgstr "Une adresse HTTPS publique qui télécharge le fichier. Un lien de parta
 
 #: lib/errors.ts
 msgid "A public link, a calendar feed or a webhook filters on this field: someone who may change that filter changes how the field is worked out"
-msgstr "Un lien public, un flux de calendrier ou un webhook filtre sur ce champ : seul quelqu’un qui peut changer ce filtre change la façon de calculer le champ"
+msgstr "Un lien public, un flux de calendrier ou un webhook filtre sur ce champ : seul quelqu’un qui peut changer ce filtre change la façon de calculer le champ"
 
 #: lib/errors.ts
 msgid "A quotation mark is opened in this file and never closed"
