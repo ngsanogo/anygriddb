@@ -9,21 +9,34 @@
  *
  * SonarCloud analyses each push on its own, beside this job: the analysis
  * of this very commit is waited for, ten minutes at most, and a commit it
- * did not analyse does not pass. Its answers are public: no token.
+ * did not analyse does not pass. One commit of main is judged otherwise:
+ * SonarCloud passes over a push that another overtook, and never analyses
+ * it. The analysis of a later commit that holds it, as GitHub says, read
+ * its code too, and judges it. SonarCloud's answers are public: no token;
+ * GitHub's are asked with the job's own when it has one (GITHUB_TOKEN).
  */
 import { pathToFileURL } from "node:url";
 
 const SITE = "https://sonarcloud.io";
-/** SonarCloud names a project after its repository, `owner_name`. */
-export function projectOf(env) {
+const HOST = "https://api.github.com";
+
+/** The repository the check runs in, `owner/name`. */
+export function repositoryOf(env) {
   const repository = env.GITHUB_REPOSITORY || "tableurdb/tableurdb";
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
     throw new Error("GITHUB_REPOSITORY is not a repository.");
   }
-  return repository.replace("/", "_");
+  return repository;
 }
 
+/** SonarCloud names a project after its repository, `owner_name`. */
+export function projectOf(env) {
+  return repositoryOf(env).replace("/", "_");
+}
+
+const REPOSITORY = repositoryOf(process.env);
 const PROJECT = projectOf(process.env);
+const COMMIT = /^[0-9a-f]{40}$/;
 const KINDS = ["bugs", "vulnerabilities", "codeSmells"];
 const WAIT_MS = 10 * 60 * 1000;
 const PAUSE_MS = 15 * 1000;
@@ -32,7 +45,7 @@ const ANSWER_MS = 20 * 1000;
 /** What this run judges, from its environment, or the refusal. */
 export function subjectOf(env) {
   const sha = env.HEAD_SHA ?? "";
-  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("HEAD_SHA is not a commit.");
+  if (!COMMIT.test(sha)) throw new Error("HEAD_SHA is not a commit.");
   if (env.EVENT_NAME !== "pull_request") return { sha, pull: undefined };
   const pull = env.PULL_NUMBER ?? "";
   if (!/^[1-9][0-9]{0,9}$/.test(pull)) {
@@ -77,11 +90,35 @@ async function ask(fetcher, path, query) {
 }
 
 /**
+ * Whether `later`, the commit of main SonarCloud analysed last, holds
+ * `sha`: it is ahead of it, and nothing of `sha` is missing from it.
+ */
+async function holds(fetcher, token, later, sha) {
+  if (!COMMIT.test(later ?? "")) return false;
+  const answer = await fetcher(
+    `${HOST}/repos/${REPOSITORY}/compare/${sha}...${later}`,
+    {
+      headers: {
+        accept: "application/vnd.github+json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      signal: AbortSignal.timeout(ANSWER_MS),
+    },
+  );
+  if (!answer.ok) {
+    throw new Error(`GitHub answered ${answer.status} to the comparison.`);
+  }
+  const { status, behind_by: behind } = await answer.json();
+  return status === "ahead" && behind === 0;
+}
+
+/**
  * The status SonarCloud gives the subject once it has analysed its commit,
  * or undefined until then. Two merges close together: main's status may be
- * of the later one by the time the first is judged.
+ * of the later one by the time the first is judged, and the first may never
+ * be analysed at all.
  */
-async function analysed(fetcher, { sha, pull }) {
+async function analysed({ fetcher, token }, { sha, pull }) {
   if (pull) {
     const { pullRequests } = await ask(fetcher, "project_pull_requests/list", {
       project: PROJECT,
@@ -98,18 +135,20 @@ async function analysed(fetcher, { sha, pull }) {
     project: PROJECT,
     ps: "100",
   });
-  return analyses.some(({ revision }) => revision === sha)
+  if (analyses.some(({ revision }) => revision === sha)) return main?.status;
+  return (await holds(fetcher, token, main?.commit?.sha, sha))
     ? main?.status
     : undefined;
 }
 
 /** Waits for the commit's analysis. An answer that fails is asked again. */
-async function statusOf(subject, { fetcher, pause, now }) {
+async function statusOf(subject, tools) {
+  const { pause, now } = tools;
   const until = now() + WAIT_MS;
   let last = `SonarCloud has not analysed ${subject.sha}.`;
   for (;;) {
     try {
-      const status = await analysed(fetcher, subject);
+      const status = await analysed(tools, subject);
       if (status) return status;
       last = `SonarCloud has not analysed ${subject.sha}.`;
     } catch (error) {
@@ -154,6 +193,7 @@ if (
   try {
     const { passed, lines } = await judge(subjectOf(process.env), {
       fetcher: fetch,
+      token: process.env.GITHUB_TOKEN || undefined,
       pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       now: Date.now,
     });

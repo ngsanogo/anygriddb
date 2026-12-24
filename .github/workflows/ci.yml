@@ -333,6 +333,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PULL_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          # On main alone, to ask whether a later commit holds this one: a
+          # pull request's run is given no token.
+          GITHUB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: node scripts/open-issues.mjs
 
   # The one check the ruleset needs from this workflow: it passes only when
