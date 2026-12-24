@@ -785,7 +785,9 @@ function asNumber(ctx: ExprContext, typed: Typed): string {
       return typed.elem === "number"
         ? ctx.d.listSum(typed.sql)
         : ctx.d.nullOf("number");
-    default:
+    case "date":
+    case "datetime":
+    case "null":
       return ctx.d.nullOf("number");
   }
 }
@@ -818,7 +820,8 @@ function asBool(typed: Typed, d: SqlDialect = POSTGRES): string {
       return d.truth(`${d.listLength(typed.sql)} > 0`);
     case "null":
       return "(1 = 0)";
-    default:
+    case "date":
+    case "datetime":
       return `(${typed.sql} is not null)`;
   }
 }

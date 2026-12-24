@@ -116,7 +116,8 @@ function markText(dialect: DialectName, kind: WatchKind, ref: string): string {
       return `convert(varchar(40), ${ref}, 126)`;
     case "oracle":
       return `to_char(cast(${ref} as timestamp with time zone) at time zone '+00:00', 'YYYY-MM-DD"T"HH24:MI:SS.FF6TZH:TZM')`;
-    default:
+    case "mariadb":
+    case "mysql":
       return `cast(${ref} as char)`;
   }
 }
@@ -136,7 +137,8 @@ function markValue(
       return `convert(${declaredType(column)}, ${placeholder}, 126)`;
     case "oracle":
       return `to_timestamp_tz(${placeholder}, 'YYYY-MM-DD"T"HH24:MI:SS.FF6TZH:TZM')`;
-    default:
+    case "mariadb":
+    case "mysql":
       // MySQL reads the text in the column's type, in the session's zone.
       return placeholder;
   }
@@ -152,7 +154,8 @@ function behind(dialect: DialectName, value: string, seconds: number): string {
       return `dateadd(second, -${whole}, ${value})`;
     case "oracle":
       return `(${value} - numtodsinterval(${whole}, 'SECOND'))`;
-    default:
+    case "mariadb":
+    case "mysql":
       return `(${value} - interval ${whole} second)`;
   }
 }
@@ -174,7 +177,8 @@ function clockOf(dialect: DialectName, column: WatchColumn): string {
         : `cast(sysdatetime() as ${type})`;
     case "oracle":
       return "systimestamp";
-    default:
+    case "mariadb":
+    case "mysql":
       return "now(6)";
   }
 }
@@ -189,7 +193,8 @@ function ahead(dialect: DialectName, value: string, seconds: number): string {
       return `dateadd(second, ${whole}, ${value})`;
     case "oracle":
       return `(${value} + numtodsinterval(${whole}, 'SECOND'))`;
-    default:
+    case "mariadb":
+    case "mysql":
       return `(${value} + interval ${whole} second)`;
   }
 }

@@ -144,7 +144,8 @@ function json(sql: string, kind: JsonKind): string {
       return instantText(sql);
     case "date":
       return `convert(char(10), ${sql}, 23)`;
-    default:
+    case "number":
+    case "text":
       return sql;
   }
 }
@@ -173,7 +174,7 @@ function listValue(sql: string, kind: ScalarKind): string {
       return `cast(left(${sql}, len(${sql}) - 6) as datetime2(7))`;
     case "boolean":
       return `(case when ${sql} = 'true' then cast(1 as bit) when ${sql} = 'false' then cast(0 as bit) end)`;
-    default:
+    case "text":
       return sql;
   }
 }
@@ -258,7 +259,7 @@ function listElement(sql: string, kind: ScalarKind): string {
       return jsonString(`convert(char(10), ${sql}, 23)`);
     case "datetime":
       return jsonString(instantText(sql));
-    default:
+    case "text":
       return jsonString(sql);
   }
 }
