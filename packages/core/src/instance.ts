@@ -628,20 +628,15 @@ export const apiSettingsPatchSchema = instanceSettingsPatchSchema
 
 /**
  * The stored settings, key by key: a value that no longer fits (a bound
- * moved) falls back to its own default, never the others. An instance
- * that required a second factor of everyone (`requireMfa`) keeps it.
+ * moved) falls back to its own default, never the others.
  */
 export function parseInstanceSettings(
   raw: Readonly<Record<string, unknown>>,
 ): InstanceSettings {
-  const source: Record<string, unknown> = { ...raw };
-  if (source.mfaScope === undefined && source.requireMfa === true) {
-    source.mfaScope = "everyone";
-  }
   const settings = { ...INSTANCE_DEFAULTS } as Record<string, unknown>;
   for (const key of KEYS) {
-    if (source[key] === undefined) continue;
-    const parsed = fields[key].safeParse(source[key]);
+    if (raw[key] === undefined) continue;
+    const parsed = fields[key].safeParse(raw[key]);
     if (parsed.success) settings[key] = parsed.data;
   }
   return settings as InstanceSettings;

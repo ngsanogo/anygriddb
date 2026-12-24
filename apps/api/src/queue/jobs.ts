@@ -22,8 +22,6 @@ export const TASKS = {
   webhooksEvent: "webhooks_event",
   /** One attempt of one delivery of the journal (ADR 0125). */
   deliveryAttempt: "delivery_attempt",
-  /** An attempt queued by 0.9.1 or before, for a webhook: the same work. */
-  webhookAttempt: "webhook_attempt",
   /** One row event for people newly put in a user field. */
   assignmentsEvent: "assignments_event",
   /** One row event for the automations of its table. */
@@ -81,8 +79,6 @@ export const TASKS = {
   sortIndexes: "sort_indexes",
   /** Daily usage snapshot and load-bucket purge (ROADMAP #40, #41). */
   usageSnapshot: "usage_snapshot",
-  /** An attempt queued by 0.9.1 or before, for a channel: the same work. */
-  integrationDelivery: "integration_delivery",
   /** Daily person-notification digests (ADR 0123). */
   notificationDigestDaily: "notification_digest_daily",
   /** Weekly person-notification digests (ADR 0123). */

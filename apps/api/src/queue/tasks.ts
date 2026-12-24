@@ -403,8 +403,6 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
       handleWebhookEvent(await hookDeps(), event),
     ),
     [TASKS.deliveryAttempt]: deliveryAttempt,
-    [TASKS.webhookAttempt]: deliveryAttempt,
-    [TASKS.integrationDelivery]: deliveryAttempt,
     [TASKS.assignmentsEvent]: consumer(async (event) =>
       handleAssignments(await notifyDeps(), event),
     ),
@@ -822,8 +820,6 @@ export const TASK_ASKS: Record<TaskName, Declaration> = {
   row_events: { exception: "instance" },
   webhooks_event: { asks: ["rows.read", "data.export"] },
   delivery_attempt: { exception: "instance" },
-  webhook_attempt: { exception: "instance" },
-  integration_delivery: { exception: "instance" },
   assignments_event: { filters: ["rows.read"] },
   automations_event: { exception: "instance", also: ["rows.write"] },
   automation_run: AUTOMATION_RUN_ASKS,
