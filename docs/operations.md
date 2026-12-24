@@ -1427,7 +1427,8 @@ Before opening the instance to users:
 1. Release image pinned by digest; `PUBLIC_URL` + `AUTH_ENCRYPTION_KEY`; Health shows trusted cert path.
 2. DB + files on encrypted storage.
 3. SMTP test from Support (or invite/admin-created accounts only).
-4. OIDC or SAML: Test issuer/certificate, then one real sign-in.
+4. OIDC, SAML or GitHub: Test issuer/certificate (GitHub is checked as it is
+   saved), then one real sign-in.
 5. Optional SSO-only (admins keep a password).
 6. Optional sign-in addresses + `TABLEURDB_TRUSTED_PROXIES`.
 7. SCIM: push one user + group; assign a base role.
