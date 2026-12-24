@@ -12,7 +12,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { formatNumber } from "../../lib/format";
 import { useFormatBytes } from "../../lib/format-bytes";
@@ -29,6 +28,7 @@ import {
 } from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 import { LoadFailed } from "../shell/load-failed";
+import { sayAndReport } from "../../lib/act";
 
 type Trashed =
   RouterOutputs["admin"]["baseOverview"]["trashed"]["items"][number];
@@ -95,7 +95,7 @@ export function BasesTab(props: {
         queryKey: api.admin.baseOverview.pathKey(),
       });
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
 

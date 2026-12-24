@@ -18,7 +18,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import type { Presence } from "../../lib/realtime";
 import { useKeptPlace } from "../../lib/kept-places";
@@ -73,6 +72,7 @@ import { useGridKeys } from "./use-grid-keys";
 import { useHeldEdit } from "./use-held-edit";
 import { useRangeEdits } from "./use-range-edits";
 import type { RowsState } from "./use-rows";
+import { sayAndReport } from "../../lib/act";
 
 const ROW_HEIGHTS = {
   short: 32,
@@ -889,7 +889,7 @@ export function GridView(props: GridProps) {
                       estimated: {
                         onCount: () => {
                           rows.countExactly().catch((cause: unknown) => {
-                            toast.error(errorText(cause));
+                            sayAndReport(cause, errorText);
                           });
                         },
                       },

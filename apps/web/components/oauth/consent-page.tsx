@@ -2,7 +2,6 @@ import { Button, Checkbox, Loading, SkeletonText } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
 import { useSession } from "../../lib/session";
@@ -10,6 +9,7 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { NotebookPage } from "../shell/notebook-page";
+import { sayAndReport } from "../../lib/act";
 
 export type OauthConsentSearch = {
   client_id: string;
@@ -202,7 +202,7 @@ export function OauthConsentPage({ search }: { search: OauthConsentSearch }) {
                   if (state) next.searchParams.set("state", state);
                   window.location.assign(next.toString());
                 } catch (cause) {
-                  toast.error(errorText(cause));
+                  sayAndReport(cause, errorText);
                   setBusy(false);
                 }
               })();

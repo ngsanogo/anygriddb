@@ -1,4 +1,5 @@
 import { MAX_CELL_FILES } from "@tableurdb/core";
+import { NoFault } from "./no-fault";
 import { reach } from "./reach";
 
 /** A file a form sent ahead of its answer: the key the answer names, and what the form shows. */
@@ -15,7 +16,7 @@ const FULL = new Set([
   "instance_storage_full",
 ]);
 
-export class FileRefused extends Error {
+export class FileRefused extends NoFault {
   constructor(
     readonly reason: FileRefusal,
     /** The server's code, which `useErrorText` says in words. */

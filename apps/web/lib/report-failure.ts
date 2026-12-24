@@ -7,13 +7,13 @@
  * A few reports per page at most, each failure once: a page that fails in
  * a loop says so once. A report that cannot be sent is dropped.
  */
-import { TRPCClientError } from "@trpc/client";
+import { hasReason, unreached } from "./errors";
 import {
   bodyBytes,
   releaseKeepalive,
   reserveKeepalive,
 } from "./keepalive-budget";
-import { Unreached } from "./reach";
+import { NoFault } from "./no-fault";
 
 export type FailureKind = "render" | "error" | "rejection";
 
@@ -59,6 +59,16 @@ function post(report: FailureReport): void {
   postFailure(report);
 }
 
+/**
+ * Whether a failure is the page's own. A call the server refused, by any
+ * of its doors, or could not be reached for is not: the server knows of
+ * the first, and nothing can be sent during the second. Nor is what an
+ * action throws to stop with nothing having failed (`NoFault`).
+ */
+export function isOwnFault(cause: unknown): boolean {
+  return !(cause instanceof NoFault || unreached(cause) || hasReason(cause));
+}
+
 /** Makes a reporter with its own count of what it already told. */
 export function failureReporter(
   send: (report: FailureReport) => void = post,
@@ -66,10 +76,7 @@ export function failureReporter(
 ) {
   const told = new Set<string>();
   return function report(kind: FailureKind, cause: unknown): void {
-    // A call the server refused, or could not be reached for, is not the
-    // page failing: the server knows of the first, and nothing can be
-    // sent during the second.
-    if (cause instanceof TRPCClientError || cause instanceof Unreached) return;
+    if (!isOwnFault(cause)) return;
     const message = (
       cause instanceof Error ? cause.message : String(cause)
     ).slice(0, MAX_MESSAGE);

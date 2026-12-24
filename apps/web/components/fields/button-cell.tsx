@@ -7,6 +7,7 @@ import { type CatalogColumn, grants, type RowItem } from "../../lib/types";
 import { useTable } from "../table/table-context";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
+import { sayAndReport } from "../../lib/act";
 
 /** The URL a button opens for a row, or null unless it is http(s). */
 export function buttonUrl(
@@ -82,7 +83,7 @@ export function ButtonCell({
         toast.info(t`Already running`);
       } else toast.success(t`The button's automations ran`);
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
 

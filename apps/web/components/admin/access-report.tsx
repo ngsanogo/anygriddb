@@ -1,11 +1,11 @@
 import { Button } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Download } from "lucide-react";
-import { toast } from "sonner";
 import { datedName, downloadCsv } from "../../lib/download";
 import { useErrorText } from "../../lib/errors";
 import { trpc } from "../../lib/trpc";
 import { RuledSection } from "../shell/notebook-page";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * Who has access (ROADMAP #49: beside the security policy): every account,
@@ -30,7 +30,7 @@ export function AccessReport() {
               const report = await trpc.admin.accessReport.mutate();
               downloadCsv(datedName("tableurdb-access", "csv"), report.csv);
             } catch (cause) {
-              toast.error(errorText(cause));
+              sayAndReport(cause, errorText);
             }
           })()
         }

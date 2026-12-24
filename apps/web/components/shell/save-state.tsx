@@ -1,6 +1,5 @@
 import { cn } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
-import { TRPCClientError } from "@trpc/client";
 import { AlertCircle, Check, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useErrorText } from "../../lib/errors";
@@ -118,9 +117,7 @@ export function useSaving() {
           at: null,
           refusal: refused ? cause.message : errorText(cause),
         });
-        if (!refused && !(cause instanceof TRPCClientError)) {
-          reportFailure("error", cause);
-        }
+        reportFailure("error", cause);
         return false;
       }
     },

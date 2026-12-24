@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { useSession } from "../../lib/session";
@@ -14,6 +13,7 @@ import type { AccountsSearch } from "./accounts-search";
 import { useReadsAll } from "./admin-access";
 import { useAlertText } from "./alerts-section";
 import { LoadFailed } from "../shell/load-failed";
+import { sayAndReport } from "../../lib/act";
 
 /** Counting only: the total comes back with the first row. */
 const COUNT = { offset: 0, limit: 1 } as const;
@@ -219,7 +219,7 @@ export function AdminOverview() {
           queryKey: api.admin.releaseStatus.queryKey(),
         });
       } catch (error) {
-        toast.error(errorText(error));
+        sayAndReport(error, errorText);
       }
     };
     cards.push(

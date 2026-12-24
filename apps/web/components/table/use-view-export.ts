@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { downloadJobFile, useTrackJob } from "../../lib/jobs";
 import { trpc, useTRPC } from "../../lib/trpc";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * Downloads a view's rows as a file, as the page shows them: its fields,
@@ -54,7 +55,7 @@ export function useViewExport(input: {
       try {
         ({ jobId } = await trpc.jobs.startExport.mutate(asked));
       } catch (cause) {
-        toast.error(errorText(cause));
+        sayAndReport(cause, errorText);
         return;
       }
       const job = await trackJob(jobId, {

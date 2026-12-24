@@ -5,13 +5,17 @@ import {
   releaseKeepalive,
   reserveKeepalive,
 } from "./keepalive-budget";
-import { Unreached } from "./reach";
+import { Refused } from "../components/shell/dialogs";
+import { RefusedBeforeCall, Unreached } from "./reach";
 import {
   failureReporter,
+  isOwnFault,
   postFailure,
   reportUncaught,
   type FailureReport,
 } from "./report-failure";
+import { FileRefused } from "./send-file";
+import { StepGivenUp } from "./undo-stack";
 
 afterEach(() => {
   releaseKeepalive(KEEPALIVE_BUDGET_BYTES);
@@ -60,6 +64,37 @@ describe("failures a page reports", () => {
       report("error", new Error(`failure ${String(index)}`));
     }
     expect(sent).toHaveLength(5);
+  });
+
+  it("leaves out what the server refused, by whichever door it said so", () => {
+    const { sent, report } = reporter();
+    // A procedure's refusal, with its reason.
+    report(
+      "error",
+      Object.assign(new TRPCClientError("Request rejected"), {
+        data: { reason: { code: "no_row" } },
+      }),
+    );
+    // One refused before any procedure ran: the rate limit.
+    report("error", new RefusedBeforeCall("rate_limited"));
+    // An HTTP route's body, and a job that ended on a refusal.
+    report("error", { error: "Not found", code: "no_row" });
+    report("error", { status: "failed", reason: { code: "no_row" } });
+    expect(sent).toEqual([]);
+    expect(isOwnFault(new RefusedBeforeCall("rate_limited"))).toBe(false);
+  });
+
+  it("leaves out what stopped an action with nothing having failed", () => {
+    const { sent, report } = reporter();
+    report("error", new FileRefused("too_large"));
+    report("error", new StepGivenUp());
+    report("error", new Refused("Type the base's name to delete it"));
+    expect(sent).toEqual([]);
+    // The page's own fault, met by the same action, is told.
+    const fault = new TypeError("step is not a function");
+    expect(isOwnFault(fault)).toBe(true);
+    report("error", fault);
+    expect(sent).toHaveLength(1);
   });
 
   it("tells what no code caught, but not a size observer's notice", () => {

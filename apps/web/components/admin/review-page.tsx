@@ -3,7 +3,6 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Lock } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { datedName, downloadCsv } from "../../lib/download";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
@@ -24,6 +23,7 @@ import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { useReviewProgress } from "./reviews-tab";
 import { BackLink } from "../shell/back-link";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * One review in Administration (ADR 0150): where it stands, every line,
@@ -101,7 +101,7 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
                     file.csv,
                   );
                 } catch (cause) {
-                  toast.error(errorText(cause));
+                  sayAndReport(cause, errorText);
                 }
               })()
             }
@@ -144,7 +144,7 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
                       answerInput(line, answer, note),
                     ),
                   answer,
-                  (cause) => toast.error(errorText(cause)),
+                  (cause) => sayAndReport(cause, errorText),
                 );
                 await refresh();
               }}

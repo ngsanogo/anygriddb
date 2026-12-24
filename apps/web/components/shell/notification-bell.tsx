@@ -9,7 +9,6 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { useChannel } from "../../lib/realtime";
 import { mayRead, useSession } from "../../lib/session";
@@ -23,6 +22,7 @@ import {
 } from "./notification-items";
 import { useWhen } from "../../lib/i18n";
 import { LoadFailed } from "./load-failed";
+import { sayAndReport } from "../../lib/act";
 
 const OPEN_EVENT = "tdb:notifications";
 
@@ -107,7 +107,7 @@ export function NotificationBell() {
                   await trpc.notifications.markRead.mutate({});
                   void refresh();
                 } catch (cause) {
-                  toast.error(errorText(cause));
+                  sayAndReport(cause, errorText);
                 }
               }}
             >

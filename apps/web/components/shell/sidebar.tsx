@@ -92,6 +92,7 @@ import { useErrorText } from "../../lib/errors";
 import { useKeyNames } from "../../lib/key-names";
 import { useSnapshotGaps } from "../../lib/snapshot-report";
 import { tableAddress } from "../../lib/table-address";
+import { sayAndReport } from "../../lib/act";
 
 type CatalogFolder = CatalogBase["folders"][number];
 
@@ -419,7 +420,7 @@ export function Sidebar({
       await invalidate();
       return true;
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
       return false;
     }
   }
@@ -441,7 +442,7 @@ export function Sidebar({
         baseId: base.id,
       }));
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
       return;
     }
     await trackJob(jobId, {
@@ -482,7 +483,7 @@ export function Sidebar({
         withData,
       }));
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
       return;
     }
     await trackJob(jobId, {

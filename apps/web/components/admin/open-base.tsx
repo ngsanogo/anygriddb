@@ -11,6 +11,7 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { PromptDialog } from "../shell/dialogs";
 import { useInvalidateCatalog } from "../shell/sidebar";
 import { useWhen } from "../../lib/i18n";
+import { sayAndReport } from "../../lib/act";
 
 type Opening = {
   userId: string;
@@ -62,7 +63,7 @@ export function OpenBase({
       await trpc.admin.baseOverview.close.mutate({ baseId });
       await refresh();
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     } finally {
       setBusy(false);
     }

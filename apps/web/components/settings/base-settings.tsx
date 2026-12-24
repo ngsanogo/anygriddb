@@ -44,7 +44,7 @@ import { TableRulesPanel } from "./table-rules-panel";
 import { WebhooksPanel } from "./webhooks-panel";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { useAct } from "../../lib/act";
+import { sayAndReport, useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import { Earlier } from "../history/earlier";
 import { useWhen } from "../../lib/i18n";
@@ -120,7 +120,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
       });
       if (job?.status === "done" && job.download) downloadJobFile(job.id);
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     } finally {
       setExporting(false);
     }
@@ -525,7 +525,7 @@ function BaseMutes({
         queryKey: api.notifications.preferences.queryKey(),
       });
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
 
@@ -683,7 +683,7 @@ function TableAccess({
       await changeRole(subject, role);
       return true;
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
       return false;
     }
   }

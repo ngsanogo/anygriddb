@@ -15,6 +15,7 @@ import { useSession } from "./session";
 import { trpc, useTRPC, type RouterOutputs } from "./trpc";
 import { useLingui } from "@lingui/react/macro";
 import { unreached, useErrorText } from "./errors";
+import { sayAndReport } from "./act";
 
 export type Job = RouterOutputs["jobs"]["get"];
 export type JobStatus = Job["status"];
@@ -247,7 +248,7 @@ export function useTrackJob() {
         label: t`Cancel`,
         onClick: () => {
           trpc.jobs.cancel.mutate({ jobId }).catch((cause: unknown) => {
-            toast.error(errorText(cause));
+            sayAndReport(cause, errorText);
           });
         },
       };
@@ -265,7 +266,9 @@ export function useTrackJob() {
           );
         });
       } catch (cause) {
-        toast.error(errorText(cause), { id: jobId });
+        sayAndReport(cause, errorText, (said) =>
+          toast.error(said, { id: jobId }),
+        );
         return undefined;
       }
       if (job.status === "done") {

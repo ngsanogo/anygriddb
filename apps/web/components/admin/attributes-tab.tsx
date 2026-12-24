@@ -11,7 +11,6 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
@@ -26,6 +25,7 @@ import {
   scimFieldOf,
   useScimFieldLabel,
 } from "./attributes";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * The attributes an instance knows of a person (ADR 0142): what a row
@@ -94,7 +94,7 @@ export function AttributesTab() {
       setScimField("");
       await refresh();
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
     setBusy(false);
   }
@@ -112,7 +112,7 @@ export function AttributesTab() {
       });
       await refresh();
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
 

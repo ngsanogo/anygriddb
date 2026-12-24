@@ -25,6 +25,7 @@ import {
   useAdminPage,
   useAdminPageSize,
 } from "./admin-page-size";
+import { sayAndReport } from "../../lib/act";
 
 /** Who is signed in now, and ending their sessions (ADR 0042). */
 export function SessionsTab() {
@@ -63,7 +64,7 @@ export function SessionsTab() {
     try {
       await end(action, done);
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
   const total = sessions.data?.total ?? 0;

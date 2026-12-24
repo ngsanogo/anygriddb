@@ -12,7 +12,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
@@ -24,6 +23,7 @@ import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { adminCell, AdminTableHead } from "./admin-list";
 import { CopyField } from "./copy-field";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * Applications that ask a person for access (ADR 0094): an administrator
@@ -198,7 +198,7 @@ export function OauthClientsTab() {
                 setTyped("");
                 await refresh();
               } catch (cause) {
-                toast.error(errorText(cause));
+                sayAndReport(cause, errorText);
               }
             });
           }}

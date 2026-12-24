@@ -55,7 +55,6 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { toast } from "sonner";
 import { rowLink } from "../../lib/address-search";
 import { useCopy } from "../../lib/clipboard";
 import { useGiveBack } from "../../lib/give-back";
@@ -90,7 +89,7 @@ import { RowStatus, useSubmitRow, useSubmitRowLabel } from "./row-status";
 import { canSubmitRow } from "./row-status-model";
 import { useTableCircuit } from "./use-table-circuit";
 import { useLingui } from "@lingui/react/macro";
-import { useAct } from "../../lib/act";
+import { sayAndReport, useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, plural } from "@lingui/core/macro";
@@ -648,7 +647,7 @@ function History({ row }: { row: RowItem }) {
         }),
       });
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
       await audit.refetch();
     }
   }

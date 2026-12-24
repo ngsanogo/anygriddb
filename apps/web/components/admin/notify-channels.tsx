@@ -44,6 +44,7 @@ import type {
   Provider,
   ScheduledAutomation,
 } from "./notify-model";
+import { sayAndReport } from "../../lib/act";
 
 export function ChannelTable(props: {
   channels: readonly Integration[];
@@ -91,7 +92,7 @@ export function ChannelTable(props: {
           queryKey: api.admin.notify.failing.queryKey(),
         });
       })
-      .catch((error: unknown) => toast.error(errorText(error)));
+      .catch((error: unknown) => sayAndReport(error, errorText));
   }
 
   function sendTest(id: string) {

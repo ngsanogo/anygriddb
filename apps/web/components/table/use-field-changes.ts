@@ -6,6 +6,7 @@ import { useErrorText } from "../../lib/errors";
 import { useTrashActions } from "../../lib/trash";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { CatalogColumn } from "../../lib/types";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * What a field's menu changes in the table itself, each change followed
@@ -25,7 +26,7 @@ export function useFieldChanges(input: {
   const { trashed } = useTrashActions();
   const readCatalog = () =>
     queryClient.invalidateQueries({ queryKey: api.catalog.list.queryKey() });
-  const failed = (cause: unknown) => toast.error(errorText(cause));
+  const failed = (cause: unknown) => sayAndReport(cause, errorText);
 
   const makePrimary = (column: CatalogColumn) => {
     void trpc.catalog.setPrimaryColumn

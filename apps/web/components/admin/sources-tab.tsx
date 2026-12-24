@@ -37,7 +37,7 @@ import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
-import { useAct } from "../../lib/act";
+import { sayAndReport, useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
@@ -125,7 +125,7 @@ export function SourcesTab() {
       );
       await refresh();
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
 

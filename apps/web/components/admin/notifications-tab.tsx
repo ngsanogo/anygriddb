@@ -7,7 +7,6 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
@@ -18,6 +17,7 @@ import { useProviderLabel } from "./notify-common";
 import { IntegrationForm } from "./notify-form";
 import { draftOf, newDraft } from "./notify-model";
 import { ProbeCard } from "./notify-probe";
+import { sayAndReport } from "../../lib/act";
 
 const PROBES = ["metrics", "sentry", "otlp"] as const;
 
@@ -151,7 +151,7 @@ function PrivateNetworks() {
                   return;
                 }
                 void allow(false).catch((error: unknown) =>
-                  toast.error(errorText(error)),
+                  sayAndReport(error, errorText),
                 );
               }}
             />

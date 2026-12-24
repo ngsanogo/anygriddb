@@ -6,6 +6,7 @@ import { useErrorText } from "../../lib/errors";
 import { printAlone } from "../../lib/print-alone";
 import { trpc } from "../../lib/trpc";
 import type { ViewPrint } from "./view-print";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * Prints a view whole (ADR 0153): its rows are read once, as the reader
@@ -58,7 +59,7 @@ export function useViewPrint(input: {
         viewName: shown,
       });
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
     toast.dismiss(waiting);
     asking.current = false;

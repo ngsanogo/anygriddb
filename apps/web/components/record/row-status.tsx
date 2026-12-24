@@ -5,7 +5,6 @@ import { useLingui } from "@lingui/react/macro";
 import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { AlertTriangle, Lock, PenLine, Unlock } from "lucide-react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { cellDisplay, formatInstant } from "../../lib/format";
 import { trpc } from "../../lib/trpc";
@@ -20,6 +19,7 @@ import {
 import { circuitWord } from "./circuit-labels";
 import { useTableCircuit } from "./use-table-circuit";
 import { useTakeStep } from "./take-step";
+import { sayAndReport } from "../../lib/act";
 
 const STATUS_LABELS: Record<string, MessageDescriptor> = {
   draft: msg`Draft`,
@@ -52,7 +52,7 @@ export function useSubmitRow(): (rowId: string) => Promise<void> {
         });
       }
     } catch (error: unknown) {
-      toast.error(errorText(error));
+      sayAndReport(error, errorText);
     }
   };
 }

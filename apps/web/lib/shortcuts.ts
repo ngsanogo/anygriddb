@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "./errors";
 import { useMayRead } from "./session";
 import { trpc, useTRPC } from "./trpc";
+import { sayAndReport } from "./act";
 
 type PinTarget = { baseId: string } | { tableId: string };
 
@@ -27,7 +27,7 @@ export function useShortcuts() {
           queryKey: api.shortcuts.list.queryKey(),
         });
       } catch (cause) {
-        toast.error(errorText(cause));
+        sayAndReport(cause, errorText);
       }
     },
     [api, queryClient, errorText],

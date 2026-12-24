@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
@@ -14,6 +13,7 @@ import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { CopyField } from "./copy-field";
 import { TokenList } from "./token-list";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * Provisioning by an identity provider (SCIM 2.0): its address, the tokens
@@ -97,7 +97,7 @@ export function ScimTab() {
                 setName("");
                 await refresh();
               } catch (cause) {
-                toast.error(errorText(cause));
+                sayAndReport(cause, errorText);
               }
             });
           }}

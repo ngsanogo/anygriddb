@@ -1,3 +1,5 @@
+import { NoFault } from "./no-fault";
+
 export type UndoEntry = {
   label: string;
   undo: () => Promise<void>;
@@ -15,7 +17,7 @@ export type UndoSizes = { past: number; future: number };
  * What a step throws when the person gave it up, by leaving unanswered a
  * question it asked: nothing failed, and the step stays where it was.
  */
-export class StepGivenUp extends Error {
+export class StepGivenUp extends NoFault {
   constructor() {
     super("Step given up");
     this.name = "StepGivenUp";

@@ -18,6 +18,7 @@ import { ConfirmDialog } from "../shell/dialogs";
 import { RuledSection } from "../shell/notebook-page";
 import { useInvalidateCatalog } from "../shell/sidebar";
 import { LoadFailed } from "../shell/load-failed";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * A base's restore points (ADR 0077): the whole base kept on the instance
@@ -71,7 +72,7 @@ export function RestorePoints({
       });
       await refresh();
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     } finally {
       setMaking(false);
     }
@@ -84,7 +85,7 @@ export function RestorePoints({
         restorePointId: point.id,
       }));
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
       return;
     }
     await track(jobId, {

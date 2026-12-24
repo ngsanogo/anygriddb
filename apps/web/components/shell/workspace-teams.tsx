@@ -2,13 +2,13 @@ import { NAME_CHARS } from "@tableurdb/core";
 import { Button, Select, Tooltip } from "@tableurdb/ui";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { trpc } from "../../lib/trpc";
 import { ConfirmDialog, PromptDialog } from "./dialogs";
 import { RuledSection } from "./notebook-page";
 import type { ChangeWorkspace, WorkspaceRead } from "./workspace-members";
+import { sayAndReport } from "../../lib/act";
 
 type Team = WorkspaceRead["teams"][number];
 
@@ -163,7 +163,7 @@ function TeamMembers(props: {
   // Whoever left the workspace meanwhile is no longer a choice.
   const chosen = outside.some((member) => member.id === picked) ? picked : "";
   const run = (action: () => Promise<unknown>) =>
-    change(action).catch((cause: unknown) => toast.error(errorText(cause)));
+    change(action).catch((cause: unknown) => sayAndReport(cause, errorText));
   const seat = { workspaceId: workspace.id, teamId: team.id };
 
   return (

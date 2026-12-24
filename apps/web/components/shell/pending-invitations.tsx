@@ -9,6 +9,7 @@ import type { Given } from "../../lib/types";
 import { useRoleLabel } from "../settings/role-label";
 import { LoadFailed } from "./load-failed";
 import { useInvalidateCatalog } from "./sidebar";
+import { sayAndReport } from "../../lib/act";
 
 type Invitation = {
   id: string;
@@ -58,7 +59,7 @@ export function PendingInvitations() {
       });
       if (accept) await invalidateCatalog();
     } catch (error) {
-      toast.error(errorText(error));
+      sayAndReport(error, errorText);
     } finally {
       setAnswering(null);
     }

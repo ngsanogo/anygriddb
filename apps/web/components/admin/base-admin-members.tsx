@@ -4,7 +4,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -18,6 +17,7 @@ import { useGiveBaseRole } from "./give-base-role";
 import { GiveRoleToAccount } from "./give-role";
 import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
+import { sayAndReport } from "../../lib/act";
 
 type Member = {
   userId: string;
@@ -87,7 +87,7 @@ export function BaseAdminMembers({
       await refresh();
       return true;
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
       return false;
     } finally {
       setBusy(false);
