@@ -30,6 +30,7 @@ import {
   CornerDownRight,
   Link as LinkIcon,
   History as HistoryIcon,
+  LayoutTemplate,
   MessageSquare,
   MoreHorizontal,
   Pencil,
@@ -871,6 +872,7 @@ export function RecordPanel({
   commentDraft,
   onCommentDraft,
   onDuplicate,
+  onSaveTemplate,
   onDelete,
 }: {
   row: RowItem | undefined;
@@ -883,6 +885,8 @@ export function RecordPanel({
   onCommentDraft: (rowId: string, draft: CommentDraft) => void;
   /** Given when the reader may add rows to the table. */
   onDuplicate?: () => void;
+  /** Given when the reader may write what a new row starts from. */
+  onSaveTemplate?: (() => void) | undefined;
   /** Given when the reader may delete rows from the table. */
   onDelete?: () => void;
 }) {
@@ -1011,6 +1015,12 @@ export function RecordPanel({
               <DropdownMenuItem onSelect={onDuplicate}>
                 <CopyPlus className="h-4 w-4" aria-hidden />
                 {t`Duplicate row`}
+              </DropdownMenuItem>
+            ) : null}
+            {onSaveTemplate ? (
+              <DropdownMenuItem onSelect={onSaveTemplate}>
+                <LayoutTemplate className="h-4 w-4" aria-hidden />
+                {t`Save as a template…`}
               </DropdownMenuItem>
             ) : null}
             {canSubmitRow(row, table.role, circuit.data) && submitLabel ? (

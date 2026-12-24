@@ -1,6 +1,11 @@
 import type { CatalogColumn, CatalogTable } from "../../lib/types";
 import { FieldEditor, type FieldEditorTarget } from "../fields/field-editor";
 import { DeleteFieldDialog } from "./delete-field-dialog";
+import {
+  RowTemplateDialog,
+  RowTemplatesDialog,
+  type TemplateDraft,
+} from "./row-templates";
 import { RowTrashDialog } from "./row-trash-dialog";
 import type { ReasonAnswer } from "./use-reason";
 
@@ -8,7 +13,9 @@ import type { ReasonAnswer } from "./use-reason";
 export type TableDialog =
   | { kind: "field"; target: FieldEditorTarget }
   | { kind: "delete-field"; column: CatalogColumn }
-  | { kind: "trash" };
+  | { kind: "trash" }
+  | { kind: "templates" }
+  | { kind: "template"; draft: TemplateDraft; listed: boolean };
 
 /**
  * The dialog the page opened, with what it changes read again once it
@@ -17,6 +24,9 @@ export type TableDialog =
 export function TableDialogs(props: {
   dialog: TableDialog | null;
   onClose: () => void;
+  onOpen: (dialog: TableDialog) => void;
+  /** The fields in the view's order, as a template asks them. */
+  columns: readonly CatalogColumn[];
   table: CatalogTable;
   tables: readonly CatalogTable[];
   removeField: (column: CatalogColumn) => Promise<void>;
@@ -53,6 +63,26 @@ export function TableDialogs(props: {
           askReason={props.askReason}
           onClose={onClose}
           onRestored={props.refreshRows}
+        />
+      );
+    case "templates":
+      return (
+        <RowTemplatesDialog
+          onEdit={(draft) =>
+            props.onOpen({ kind: "template", draft, listed: true })
+          }
+          onClose={onClose}
+        />
+      );
+    case "template":
+      return (
+        <RowTemplateDialog
+          draft={dialog.draft}
+          columns={props.columns}
+          // Opened from the list, it goes back to it.
+          onClose={
+            dialog.listed ? () => props.onOpen({ kind: "templates" }) : onClose
+          }
         />
       );
   }

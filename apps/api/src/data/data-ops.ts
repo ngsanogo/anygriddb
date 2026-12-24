@@ -81,6 +81,7 @@ import { insertNativeBatch, updateNativeBatch } from "../services/rows.js";
 import { updateExternalRows } from "../sources/writes.js";
 import { addColumn, insertTable, setPrimaryColumn } from "./schema-ops.js";
 import { closedStates } from "./status-circuits.js";
+import { copyRowTemplates, rowTemplatesToCopy } from "./row-templates.js";
 import { createView } from "./views.js";
 import { queueSortIndexes } from "./sort-indexes.js";
 
@@ -864,6 +865,13 @@ export async function duplicateTable(
       },
     );
   }
+
+  await copyRowTemplates(
+    db,
+    { userId, tableId: created.id, source: "web" },
+    await rowTemplatesToCopy(db, source, engine.table.columns),
+    engine.table.columns.filter((column) => kept.has(column.name)),
+  );
 
   const signaturesLeft = input.withData
     ? await copyRows(db, userId, {

@@ -2101,3 +2101,108 @@ test("an automation tells whoever its row names, where a row starts it", async (
   expect(held).toBe(1);
   await context.close();
 });
+
+test("a new row starts from a template, written by hand or made from a row", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Row Templates");
+  await threeRows(page);
+  const dialog = page.getByRole("dialog");
+  const menu = page.getByRole("button", { name: "Add a row from a template" });
+
+  // Beside "Add a row", it leaves the bar on one line.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const top = async (name: string) =>
+    (await page.getByRole("button", { name }).boundingBox())?.y;
+  expect(await top("Undo")).toBe(await top("Add a row and open it"));
+
+  // From nothing: the list, its form, then the list again.
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Row templates…" }).click();
+  await expect(dialog.getByText("No template yet.")).toBeVisible();
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "New template" }).click();
+  await dialog.getByRole("button", { name: "Save the template" }).click();
+  await expect(dialog.getByText("Give the template a name.")).toBeVisible();
+  await dialog.getByLabel("Template name").fill("Visit");
+  await dialog.getByLabel("Name", { exact: true }).fill("Visit of ");
+  await dialog.getByLabel("Amount", { exact: true }).fill("1,234.5");
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Save the template" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Edit Visit" }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).last().click();
+
+  // The row is added with its values, and opens.
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Visit", exact: true }).click();
+  await expect(cells(page, "name")).toHaveCount(4);
+  await expect(cells(page, "name").last()).toHaveText("Visit of");
+  await expect(cells(page, "amount").last()).toHaveText(/1,?234\.5/);
+
+  // From a row, by its menu in the grid.
+  await cells(page, "name").nth(1).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Save as a template…" }).click();
+  await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("Alpha");
+  await dialog.getByLabel("Template name").fill("Closed");
+  await dialog.getByRole("button", { name: "Save the template" }).click();
+  await expect(dialog).toHaveCount(0);
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Closed", exact: true }).click();
+  await expect(cells(page, "name").last()).toHaveText("Alpha");
+  await expect(cells(page, "status").last()).toHaveText("Done");
+
+  // Deleted, it is offered no more, and its rows stay.
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Row templates…" }).click();
+  await dialog.getByRole("button", { name: "Delete Closed" }).click();
+  await page
+    .getByRole("dialog", { name: "Delete the template" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(dialog.getByRole("button", { name: "Edit Closed" })).toHaveCount(
+    0,
+  );
+  await expect(cells(page, "name")).toHaveCount(5);
+});
+
+test("two options that exchange their names keep their rows, and the view its own", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Option Names");
+  await threeRows(page);
+  const tableId = tableIdOf(page);
+  const listed = await page.request.get(
+    `/trpc/catalog.views?input=${encodeURIComponent(JSON.stringify({ tableId }))}`,
+  );
+  const { result } = (await listed.json()) as {
+    result: { data: { views: Array<{ id: string }> } };
+  };
+  await send(page, "catalog.updateView", {
+    viewId: result.data.views[0]?.id,
+    config: {
+      filter: {
+        conjunction: "and",
+        conditions: [{ column: "status", op: "is", value: "To do" }],
+      },
+    },
+  });
+  await page.reload();
+  await expect(cells(page, "name")).toHaveText(["Bravo", "Charlie"]);
+
+  await fieldMenu(page, "Status", "Edit field");
+  const dialog = page.getByRole("dialog", { name: "Edit field" });
+  const names = dialog.getByLabel("Option name");
+  await expect(names).toHaveCount(3);
+  await names.nth(0).fill("Done");
+  await names.nth(2).fill("To do");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  // The same rows, under the other name, with nothing read again by hand.
+  await expect(cells(page, "status")).toHaveText(["Done", "Done"]);
+  await expect(cells(page, "name")).toHaveText(["Bravo", "Charlie"]);
+  await page.reload();
+  await expect(cells(page, "name")).toHaveText(["Bravo", "Charlie"]);
+});

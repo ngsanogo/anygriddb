@@ -85,6 +85,7 @@ function ImportInto(props: { step?: ImportStep }) {
         external: frame.table.external !== null,
       }}
       step={props.step}
+      mayFollow={frame.rights.automations}
       onStep={(step) =>
         void navigate({
           to: "/b/$baseId/t/$tableId/import",
@@ -121,6 +122,7 @@ export function BaseImport(props: { baseId: string; step?: ImportStep }) {
           <ImportPage
             target={{ kind: "new", baseId: base.id }}
             step={props.step}
+            mayFollow={grants(base.role, "automations.manage")}
             onStep={(step) =>
               void navigate({
                 to: "/b/$baseId/import",

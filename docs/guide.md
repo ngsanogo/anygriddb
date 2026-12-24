@@ -19,6 +19,10 @@ selected, in one field, or in every text field of the view. It shows what
 it is about to change first, leaves the rows you may not edit, and is
 undone in one step.
 
+Rows that start alike take a template: the menu beside **Add a row** lists
+those of the table, and a row's own menu makes one from it. Everyone who adds
+rows can use it.
+
 What you see is one query, run in the database that holds the rows.
 Formulas, lookups, and rollups are computed there, so a filter or a sort
 on them is the database's own. A formula names a field in braces,
@@ -125,12 +129,19 @@ each of its weeks, up to a year ahead. Its columns are always the same, the
 last one an identifier. Import the calendar again with that field as the key,
 and the rows already there are updated instead of added twice.
 
+A table can follow a file or a calendar that has an address. Import it from its
+link: once its rows are in, choose the column that finds each row again, and how
+often to read it. A row found is updated, another is added, and a row gone from
+the file stays in the table, or goes to the trash if you choose so. A cell changed by hand in a field the file fills
+takes the file's value again at the next reading. What follows is an automation
+of the table, where it is changed, paused, or deleted.
+
 ## Run an automation
 
 An automation starts when something happens on a table, then does what
 its author asked: change a row, create or delete one, send mail, notify
-people, call an HTTPS address, post to Slack or to Teams, take a branch,
-go through other rows, or run a script.
+people, call an HTTPS address, post to Slack or to Teams, import a file
+from an address, take a branch, go through other rows, or run a script.
 
 Open the table, then **Rules**, then **Automations**. Name it, choose
 when it starts, and what it does. A text can take a field of the row as

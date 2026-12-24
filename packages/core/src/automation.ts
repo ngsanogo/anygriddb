@@ -9,6 +9,7 @@ import {
 import { columnNameSchema } from "./names";
 import { AppError } from "./errors";
 import { ceilingOf } from "./limits";
+import { LOCALES } from "./locales";
 
 export { MAX_CALL_HEADERS };
 
@@ -114,6 +115,72 @@ const postAddressSchema = z
 
 /** A message to a chat channel, before the row's values are put in it. */
 const chatMessageSchema = z.string().trim().min(1).max(3_000);
+
+/** A file's address, as a person copies it: a calendar's own way included. */
+const fileAddressSchema = z
+  .string()
+  .trim()
+  .max(2_000)
+  .refine((value) => /^(https|webcals?):\/\//i.test(value), {
+    error: "Invalid automation",
+  });
+
+/**
+ * Brings the rows of a file at an address into the automation's own table
+ * (ADR 0227), read again at each run: a line whose key finds a row changes
+ * it, another adds one, and a row gone from the file stays. A column is
+ * named as the file names it, so that one moved in the file still finds
+ * its field.
+ */
+const importFileSchema = z
+  .object({
+    type: z.literal("import_file"),
+    url: fileAddressSchema,
+    /** Where each column of the file goes. */
+    fields: z
+      .array(
+        z
+          .object({
+            header: z.string().min(1).max(200),
+            column: columnNameSchema,
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(200),
+    /** The field its rows are found by: one of `fields`. */
+    key: columnNameSchema,
+    /** What becomes of a row whose key left the file; it stays when absent. */
+    gone: z.literal("trash").optional(),
+    /** A workbook's worksheet; the first one shown when absent. */
+    sheet: z.string().min(1).max(200).optional(),
+    /**
+     * The language of the columns the import itself names: a calendar's, and
+     * those without a title. The instance's when absent.
+     */
+    locale: z.enum(LOCALES).optional(),
+    /** Unknown select values become new options instead of refusals. */
+    addOptions: z.boolean().default(true),
+    decimalMark: z.enum([".", ","]).optional(),
+    dayOrder: z.enum(["day-first", "month-first"]).optional(),
+    /** Where a day alone starts, in a field with no zone of its own. */
+    timeZone: z
+      .string()
+      .max(64)
+      .refine(isTimeZone, { error: "Invalid automation" })
+      .optional(),
+    stripTextGuard: z.boolean().optional(),
+  })
+  .strict()
+  .refine(
+    ({ fields, key }) =>
+      new Set(fields.map((field) => field.column)).size === fields.length &&
+      new Set(fields.map((field) => field.header)).size === fields.length &&
+      fields.some((field) => field.column === key),
+    { error: "Invalid automation" },
+  );
+
+export type ImportFileAction = z.infer<typeof importFileSchema>;
 
 const automationStepSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("update_record"), values: valuesSchema }).strict(),
@@ -230,6 +297,7 @@ export const automationActionSchema = z.union([
       actions: stepsSchema(1),
     })
     .strict(),
+  importFileSchema,
 ]);
 
 export type AutomationAction = z.infer<typeof automationActionSchema>;
@@ -256,6 +324,14 @@ const NO_ROW_TRIGGERS = new Set<AutomationTrigger["type"]>([
   "schedule",
   "webhook",
 ]);
+
+/**
+ * Triggers a file is imported on: those that come from outside the table.
+ * On a row's own, each write would read the whole file again.
+ */
+export const IMPORT_TRIGGERS: ReadonlySet<AutomationTrigger["type"]> = new Set<
+  AutomationTrigger["type"]
+>(["schedule", "webhook"]);
 
 /** A secret's name, as a script writes it: `{{secret.NAME}}`. */
 const secretNameSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/);
@@ -320,6 +396,9 @@ function checkShape(
     ROWLESS_TRIGGERS.has(input.trigger.type) &&
     input.actions.some((action) => ROW_ACTIONS.has(action.type))
   ) {
+    context.addIssue({ code: "custom", message: "Invalid automation" });
+  }
+  if (!IMPORT_TRIGGERS.has(input.trigger.type) && importsFile(input.actions)) {
     context.addIssue({ code: "custom", message: "Invalid automation" });
   }
   // Whoever a row names is told of that row: a loop's, where none started it.
@@ -486,6 +565,18 @@ export function webhookTemplateValues(body: unknown): Record<string, string> {
   return values;
 }
 
+/** Whether an automation imports a file into its table. */
+export function importsFile(actions: readonly AutomationAction[]): boolean {
+  return actions.some((action) => action.type === "import_file");
+}
+
+/** Whether one of these actions deletes the rows gone from a file. */
+export function trashesGoneRows(actions: readonly AutomationAction[]): boolean {
+  return actions.some(
+    (action) => action.type === "import_file" && action.gone === "trash",
+  );
+}
+
 /** Whether an automation runs a script, at the top or inside a branch or a loop. */
 export function hasScript(actions: readonly AutomationAction[]): boolean {
   const among = (list: readonly AutomationStep[]) =>
@@ -494,6 +585,7 @@ export function hasScript(actions: readonly AutomationAction[]): boolean {
     if (action.type === "branch") {
       return among(action.then) || among(action.otherwise ?? []);
     }
+    if (action.type === "import_file") return false;
     return action.type === "for_each" ? among(action.actions) : among([action]);
   });
 }
@@ -544,7 +636,7 @@ export function tablesTakenOut(
         out = true;
       }
       visit(action.actions);
-    } else visit([action]);
+    } else if (action.type !== "import_file") visit([action]);
   }
   return out ? [tableId, ...[...loops].filter((id) => id !== tableId)] : [];
 }

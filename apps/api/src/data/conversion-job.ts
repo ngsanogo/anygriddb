@@ -9,7 +9,7 @@ import {
   buildCountValues,
   buildDropConversionColumns,
   buildDropConversionGuard,
-  buildRenameOption,
+  buildRenameOptions,
   convertColumnJobInputSchema,
 } from "@tableurdb/core";
 import {
@@ -129,18 +129,13 @@ async function prepare(
       async (tx) => {
         await sql`set local lock_timeout = '3s'`.execute(tx);
         // Written first: the guard refuses any write but the batches'.
-        for (const rename of plan.renames) {
-          await runRows(
-            tx,
-            buildRenameOption({
-              table: table.physicalName,
-              column: input.name,
-              multiple: plan.column.fieldType === "multi_select",
-              from: rename.from,
-              to: rename.to,
-            }),
-          );
-        }
+        const renamed = buildRenameOptions({
+          table: table.physicalName,
+          column: input.name,
+          multiple: plan.column.fieldType === "multi_select",
+          renames: plan.renames,
+        });
+        if (renamed) await runRows(tx, renamed);
         await runRows(tx, buildConversionGuard(table.physicalName, jobId));
         await runRows(
           tx,
@@ -259,10 +254,15 @@ export async function runConversion(
     table: TableRow;
     job: Pick<JobRow, "id" | "input">;
     progress: (done: number, total?: number | null) => Promise<void>;
+    /** Whether they may write the field on every row, when it runs. */
+    writesWhole: boolean;
   },
 ): Promise<{ converted: number; lost: number }> {
-  const { userId, table, job, progress } = input;
-  const asked = convertColumnJobInputSchema.parse(job.input);
+  const { userId, table, job, progress, writesWhole } = input;
+  const asked = {
+    ...convertColumnJobInputSchema.parse(job.input),
+    writesWhole,
+  };
   const current = await db
     .selectFrom("dataColumns")
     .select("fieldType")

@@ -8,6 +8,50 @@ first.
 
 ## Unreleased
 
+## 0.34.0 - 2026-12-24
+
+**Nothing to do by hand before upgrading from 0.33.0.** If options of a list
+were ever renamed several at once, or exchanged their names, look at those rows
+in the table's history: they may hold the wrong one since.
+
+### Added
+
+- **A new row can start from a template.** Beside **Add a row**, a menu lists
+  the table's templates: a name, and the values it puts in the fields. One is
+  written there, or made from a row by its menu, by those who may change the
+  views (`views.manage`); everyone who adds rows can use it, less the fields
+  hidden from them. An option renamed is followed. Files and links are not kept
+  (ADR 0228).
+
+### Changed
+
+- **An option renamed is followed wherever it is named** (ADR 0229): the
+  filters of the views, their colours and formats, the rules on rows, webhooks,
+  link fields, lookups and rollups, what automations check and write, and the
+  formulas that compare the field to it by `=`, `!=` or `SWITCH`. They kept the
+  former name: a view filtered on it was empty, a public link that left it out
+  was closed, and `IF({Status} = "Done", …)` no longer held. Another text of a
+  formula, and a script, stay as written.
+- **Two options merged into one** close a condition that kept one of them out,
+  until it is saved again. One that kept the other in takes the merged rows when
+  whoever merged them may write the field on every row, and is closed otherwise.
+- **A formula, a lookup, a rollup or a type that a public link, a calendar feed
+  or a webhook filters on** is changed by whoever may change that filter: the
+  permissions **Publish** and **Shared views**, or **Webhooks**. A made role
+  with **Tables and fields** alone is refused (`field_in_shared_filter`). The roles
+  that come with the product are not concerned.
+
+### Fixed
+
+- **Several options of a list renamed at once each keep their own rows.** The
+  names were changed one after the other: with "Low" become "Medium" and
+  "Medium" become "High" in one save, the rows of both ended in "High", and two
+  options that exchanged their names became one. The field's default value
+  could pass to another option the same way. In every version before; the
+  table's history holds what each row had.
+
+## 0.33.0 - 2026-12-24
+
 ### Added
 
 - **Find and replace, in the grid.** Ctrl H (⌘ ⇧ H on a Mac), a cell's menu
@@ -22,6 +66,20 @@ first.
   is a row for each of its dates, up to a year ahead, those moved or taken out
   as the calendar has them. Imported again with its identifier as the key, it
   updates the rows already there (ADR 0226).
+
+- **A table can follow a file at an address.** Once a file read from a link is
+  in, the import offers to read it again every hour, day or week: the rows its
+  key finds are updated, the others added, and a row gone from the file stays.
+  It is an automation, with a new action, **Import a file from an address**:
+  its runs say what was added, updated and refused, it can be tried, paused or
+  called from outside, and its author is told when it fails. It asks
+  `automations.manage` and `data.import` (ADR 0227).
+
+- **A followed file can take rows out.** Where a table follows a file at an
+  address, the rows whose key left the file go to the trash if you ask for it;
+  they stay otherwise, as before. It asks `rows.delete` too, and takes nothing
+  out when the file comes empty, when all its lines are refused, or when one of
+  its keys cannot be read (ADR 0227).
 
 ### Changed
 
@@ -70,6 +128,9 @@ first.
   browser's button or once the page is drawn again; it was forgotten, and
   the rows found with it. The address does not tell it: a search may hold
   someone's name.
+- **The earlier versions of an automation, a view or a base are read from the
+  keyboard.** Their list scrolls once it is long, and nothing in it could be
+  reached when none of them could be put back.
 - **What a page of settings refuses stays said.** When two of its settings
   were changed one right after the other and the first took longer to save,
   its "Saved at" took away the reason the second was refused. Nothing was

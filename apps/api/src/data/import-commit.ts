@@ -6,6 +6,7 @@ import { type ImportCounts, ImportReport } from "./import-report.js";
 import type { ImportRequest } from "./import-request.js";
 import {
   allowedRows,
+  FileKeys,
   type KnownRow,
   matchKeys,
   readLines,
@@ -14,7 +15,14 @@ import { writeToClientTable, writeToTable } from "./import-writes.js";
 import { readPage } from "./rows.js";
 import { closedStates } from "./status-circuits.js";
 
-type ImportResult = ImportCounts & { tableId: string; createdColumns: number };
+type ImportResult = ImportCounts & {
+  tableId: string;
+  createdColumns: number;
+  /** The field each source of the mapping went to, in its order. */
+  columns: string[];
+  /** The rows whose key left the file, for whoever asked (`findGone`). */
+  gone?: string[];
+};
 
 /** A client table's rows in a state that takes no change (ADR 0137). */
 async function sealedRows(
@@ -58,7 +66,12 @@ async function rowsByKey(
   await readAll(db, engine, [keyName], (page) => {
     for (const row of page) {
       const key = cellText(ownValue(row, keyName)).trim();
-      if (key === "" || known.has(key)) continue;
+      if (key === "") continue;
+      const first = known.get(key);
+      if (first) {
+        (first.twins ??= []).push(row.id);
+        continue;
+      }
       known.set(key, {
         id: row.id,
         locked: closed.has(String(row.tableurdb_status)) || sealed.has(row.id),
@@ -94,6 +107,9 @@ export async function importIntoTable(
   const resume = keyName || external ? undefined : input.resume;
   const report = new ImportReport(resume);
   const write = external ? writeToClientTable : writeToTable;
+  const keyColumn = keyName ? columns.importable.get(keyName) : undefined;
+  const keys =
+    input.findGone && keyColumn ? new FileKeys(input, keyColumn) : undefined;
   let unkeyed = false;
   let read = 0;
   await input.onProgress?.(0, source.total);
@@ -103,6 +119,7 @@ export async function importIntoTable(
       ? lines.filter((row) => row.line > resume.line)
       : lines;
     report.startBatch(batch);
+    keys?.read(batch);
     const valid = readLines(input, columns, batch, report);
     const rows = await allowedRows(
       db,
@@ -134,6 +151,10 @@ export async function importIntoTable(
   return {
     tableId: table.id,
     createdColumns: columns.created,
+    columns: input.mapping.flatMap(
+      ({ source: from }) => columns.targets.get(from) ?? [],
+    ),
     ...report.counts(),
+    ...(keys ? { gone: keys.gone(known) } : {}),
   };
 }

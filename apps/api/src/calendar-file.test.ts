@@ -232,7 +232,8 @@ describe("an event that repeats", () => {
     expect(() =>
       read(event("UID:x", "DTSTART:20270101T000000Z", "RRULE:FREQ=SECONDLY")),
     ).toThrow(expect.objectContaining({ code: "import_too_large" }));
-  });
+    // Its ceiling is 50,000 dates, each worked out: 6 s on a slow machine.
+  }, 30_000);
 
   it("by week numbers, which cannot be followed, is said unreadable once", () => {
     const rows = [

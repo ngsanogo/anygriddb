@@ -13,11 +13,15 @@ export type ImportReport = {
   updated: number;
   /** Rows that already held what their line says. */
   unchanged: number;
+  /** Rows gone from a followed file: in the trash, or left where they are. */
+  trashed: number;
+  kept: number;
   failed: number;
   errors: Array<{
     line: number;
     column: string;
-    value: string;
+    /** What the cell held; an automation's run does not keep it. */
+    value?: string;
     message: string;
     /** What a client's database refused, as an error code. */
     code?: string;
@@ -46,12 +50,26 @@ export function importReport(
     inserted: number("inserted"),
     updated: number("updated"),
     unchanged: number("unchanged"),
+    trashed: number("trashed"),
+    kept: number("kept"),
     failed: number("failed"),
     errors,
     replaced: number("replaced"),
     replacedLines,
     emptyFormulas: number("emptyFormulas"),
   };
+}
+
+/** The field each column went to, `headers` in the order they were sent. */
+export function importedFields(
+  result: Record<string, unknown> | null,
+  headers: readonly string[],
+): Array<{ header: string; column: string }> {
+  const columns = Array.isArray(result?.columns) ? result.columns : [];
+  return headers.flatMap((header, index) => {
+    const column: unknown = columns[index];
+    return typeof column === "string" ? [{ header, column }] : [];
+  });
 }
 
 /** What an import did, in one sentence. */
@@ -69,6 +87,8 @@ export function importSentence({
 /** What an import left out without refusing it, when it did. */
 export function importNotes({
   unchanged,
+  trashed,
+  kept,
   replaced,
   replacedLines,
   emptyFormulas,
@@ -83,6 +103,18 @@ export function importNotes({
           one: "# row already held what the file says: it was left as it is.",
           other:
             "# rows already held what the file says: they were left as they are.",
+        })
+      : "",
+    trashed > 0
+      ? plural(trashed, {
+          one: "# row gone from the file was put in the trash.",
+          other: "# rows gone from the file were put in the trash.",
+        })
+      : "",
+    kept > 0
+      ? plural(kept, {
+          one: "# row gone from the file could not be deleted, and stays.",
+          other: "# rows gone from the file could not be deleted, and stay.",
         })
       : "",
     replaced > 0
@@ -221,7 +253,9 @@ export function ImportRefusals({ result }: { result: ImportReport }) {
       <ul className="mt-1 flex max-h-48 flex-col gap-1 overflow-y-auto pl-4">
         {errors.map((error, index) => (
           <li key={index} className="break-words">
-            {t`Row ${{ line: error.line }}, ${{ field: error.column }}: “${{ value: error.value }}”. ${{ problem: problem(error) }}`}
+            {error.value === undefined
+              ? t`Row ${{ line: error.line }}, ${{ field: error.column }}. ${{ problem: problem(error) }}`
+              : t`Row ${{ line: error.line }}, ${{ field: error.column }}: “${{ value: error.value }}”. ${{ problem: problem(error) }}`}
           </li>
         ))}
         {unlistedErrors > 0 ? (

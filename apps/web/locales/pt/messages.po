@@ -1038,6 +1038,10 @@ msgstr "{inviter} envia-lhe um convite para {base} como {role}"
 msgid "{kept, plural, one {# kept} other {# kept}}"
 msgstr "{kept, plural, one {# mantido} other {# mantidos}}"
 
+#: components/table/import-report.tsx
+msgid "{kept, plural, one {# row gone from the file could not be deleted, and stays.} other {# rows gone from the file could not be deleted, and stay.}}"
+msgstr "{kept, plural, one {# linha que saiu do ficheiro não pôde ser eliminada e fica.} other {# linhas que saíram do ficheiro não puderam ser eliminadas e ficam.}}"
+
 #: components/shell/jobs-menu.tsx
 msgid "{kept, plural, one {# row was kept before it stopped.} other {# rows were kept before it stopped.}}"
 msgstr "{kept, plural, one {# linha foi guardada antes da paragem.} other {# linhas foram guardadas antes da paragem.}}"
@@ -1452,6 +1456,10 @@ msgstr "{total, plural, one {# linha} other {# linhas}}"
 #: components/shell/home-page.tsx
 msgid "{total, plural, one {about # row} other {about # rows}}"
 msgstr "{total, plural, one {cerca de # linha} other {cerca de # linhas}}"
+
+#: components/table/import-report.tsx
+msgid "{trashed, plural, one {# row gone from the file was put in the trash.} other {# rows gone from the file were put in the trash.}}"
+msgstr "{trashed, plural, one {# linha que saiu do ficheiro foi para o lixo.} other {# linhas que saíram do ficheiro foram para o lixo.}}"
 
 #: components/table/import-report.tsx
 msgid "{unchanged, plural, one {# row already held what the file says: it was left as it is.} other {# rows already held what the file says: they were left as they are.}}"
@@ -1942,6 +1950,10 @@ msgstr "Um ficheiro dessa versão já não está armazenado"
 msgid "A file in a cell"
 msgstr "Um ficheiro numa célula"
 
+#: components/table/automations-page.tsx
+msgid "A file is imported on a schedule, or when the automation's address is called: choose one of these triggers, or another action."
+msgstr "Um ficheiro é importado segundo um horário ou quando o endereço da automatização é chamado: escolha um destes acionadores, ou outra ação."
+
 #: components/record/record-panel.tsx
 msgid "a file no longer kept"
 msgstr "um ficheiro que já não é guardado"
@@ -2168,8 +2180,12 @@ msgid "A provider's logout token, its age"
 msgstr "A idade do token de fim de sessão de um fornecedor"
 
 #: components/table/import-page.tsx
-msgid "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it."
-msgstr "Um endereço HTTPS público que transfira o ficheiro. Também funciona um link de partilha do Google Sheets (a folha que mostra), Google Drive, Dropbox, SharePoint, GitHub ou GitLab, desde que o ficheiro esteja partilhado com quem tenha o link. É lido uma única vez: a tabela não o acompanha."
+msgid "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read now; once its rows are in, the table can follow it."
+msgstr "Um endereço HTTPS público que transfira o ficheiro. Também funciona um link de partilha do Google Sheets (a folha que mostra), Google Drive, Dropbox, SharePoint, GitHub ou GitLab, desde que o ficheiro esteja partilhado com quem tenha o link. É lido agora; depois de importadas as suas linhas, a tabela pode acompanhá-lo."
+
+#: lib/errors.ts
+msgid "A public link, a calendar feed or a webhook filters on this field: someone who may change that filter changes how the field is worked out"
+msgstr "Uma ligação pública, um feed de calendário ou um webhook filtra por este campo: só alguém que pode mudar esse filtro muda a forma como o campo é calculado"
 
 #: lib/errors.ts
 msgid "A quotation mark is opened in this file and never closed"
@@ -2227,6 +2243,10 @@ msgstr "Um papel entretanto eliminado"
 msgid "A role that ends within a week"
 msgstr "Um papel que termina dentro de uma semana"
 
+#: components/table/row-templates.tsx
+msgid "A row added from it starts with these values. Everyone who adds rows to this table can use it. Files and links are not kept."
+msgstr "Uma linha adicionada a partir dele começa com estes valores. Quem adiciona linhas a esta tabela pode usá-lo. Os ficheiros e as ligações não são guardados."
+
 #: lib/errors.ts
 msgid "A row cannot be placed next to itself"
 msgstr "Uma linha não pode ser colocada ao lado de si própria"
@@ -2259,6 +2279,10 @@ msgstr "Uma linha fora desta seleção não pode ser ligada; as ligações já e
 msgid "A row takes a step of its circuit"
 msgstr "Uma linha dá um passo do seu circuito"
 
+#: lib/errors.ts
+msgid "A row template already has this name"
+msgstr "Já existe um modelo de linha com este nome"
+
 #: components/settings/table-rules-panel.tsx
 msgid "A row that does not match is hidden from them in every view, export, and answer of the API. “Me”, in a collaborator field, keeps each member to their own rows."
 msgstr "Uma linha que não corresponda fica oculta para estes membros em todas as vistas, exportações e respostas da API. «Eu», num campo de colaborador, limita cada membro às suas próprias linhas."
@@ -2266,6 +2290,10 @@ msgstr "Uma linha que não corresponda fica oculta para estes membros em todas a
 #: components/settings/table-rules-panel.tsx
 msgid "A row that does not match is hidden from this member in every view, export, and answer of the API. “Me”, in a collaborator field, keeps each person to their own rows."
 msgstr "Uma linha que não corresponda fica oculta para este membro em todas as vistas, exportações e respostas da API. «Eu», num campo de colaborador, limita cada pessoa às suas próprias linhas."
+
+#: components/table/automations-page.tsx
+msgid "A row without a key stays, and so does every row when the file is empty or one of its keys cannot be read."
+msgstr "Uma linha sem chave fica, e ficam todas quando o ficheiro está vazio ou uma das suas chaves não pode ser lida."
 
 #: lib/errors.ts
 msgid "A rule narrows only a role given on this table. Give them a role here, and none on the base, which gives them the whole table"
@@ -3017,6 +3045,10 @@ msgstr "Adicionar uma linha"
 msgid "Add a row and open it"
 msgstr "Adicionar uma linha e abri-la"
 
+#: components/table/row-template-menu.tsx
+msgid "Add a row from a template"
+msgstr "Adicionar uma linha a partir de um modelo"
+
 #: components/table/automations-page.tsx
 msgid "Add a secret"
 msgstr "Adicionar um segredo"
@@ -3108,6 +3140,7 @@ msgstr "Adicionar a partir de um ficheiro"
 msgid "Add integration"
 msgstr "Adicionar uma integração"
 
+#: components/table/automations-page.tsx
 #: components/table/import-page.tsx
 msgid "Add missing select options"
 msgstr "Adicionar as opções de seleção em falta"
@@ -3176,6 +3209,10 @@ msgstr "Endereço copiado"
 #: components/admin/api-tokens-tab.tsx
 msgid "Address of the API"
 msgstr "Endereço da API"
+
+#: components/table/automations-page.tsx
+msgid "Address of the file"
+msgstr "Endereço do ficheiro"
 
 #: components/admin/auth-labels.ts
 msgid "Address outside the sign-up domains"
@@ -4456,6 +4493,7 @@ msgstr "Regressou demasiado tarde ou a partir de outro navegador"
 #: components/table/color-rules-editor.tsx
 #: components/table/format-rules-editor.tsx
 #: components/table/new-row-dialog.tsx
+#: components/table/row-templates.tsx
 #: lib/jobs.tsx
 msgid "Cancel"
 msgstr "Cancelar"
@@ -4743,12 +4781,17 @@ msgid "choices carried over as text: none, more than 200, or one longer than 80 
 msgstr "escolhas importadas como texto: nenhuma, mais de 200 ou uma com mais de 80 caracteres"
 
 #: components/admin/sources-tab.tsx
+#: components/table/follow-address.tsx
 msgid "Choose a column"
 msgstr "Escolher uma coluna"
 
 #: lib/errors.ts
 msgid "Choose a day to come"
 msgstr "Escolha um dia futuro"
+
+#: components/table/automations-page.tsx
+msgid "Choose a field"
+msgstr "Escolher um campo"
 
 #: components/table/automations-page.tsx
 msgid "Choose a field to fill."
@@ -4806,6 +4849,10 @@ msgstr "Escolha as bases abrangidas ou todas as bases."
 #: components/fields/field-link-settings.tsx
 msgid "Choose the field it reads."
 msgstr "Escolha o campo a ler."
+
+#: components/table/automations-page.tsx
+msgid "Choose the field that finds each row again: it must be one of the fields filled."
+msgstr "Escolha o campo que permite reencontrar cada linha: tem de ser um dos campos preenchidos."
 
 #: components/views/map-view.tsx
 msgid "Choose the fields that hold the latitude and the longitude."
@@ -4937,6 +4984,7 @@ msgstr "Segredo do cliente copiado"
 #: components/settings/table-rules-panel.tsx
 #: components/settings/webhooks-panel.tsx
 #: components/shell/trash-dialog.tsx
+#: components/table/row-templates.tsx
 #: components/table/row-trash-dialog.tsx
 msgid "Close"
 msgstr "Fechar"
@@ -5074,6 +5122,10 @@ msgstr "Coluna {column}"
 #: components/admin/sources-tab.tsx
 msgid "Column {column} (suggested)"
 msgstr "Coluna {column} (sugerida)"
+
+#: components/table/automations-page.tsx
+msgid "Column of the file for {field}"
+msgstr "Coluna do ficheiro para {field}"
 
 #: components/admin/sources-tab.tsx
 #: components/dashboards/widget-form.tsx
@@ -5844,6 +5896,7 @@ msgstr "eliminação"
 #: components/shell/sidebar.tsx
 #: components/table/automations-page.tsx
 #: components/table/delete-field-dialog.tsx
+#: components/table/row-templates.tsx
 #: components/table/use-row-writes.ts
 #: components/table/view-tabs.tsx
 msgid "Delete"
@@ -5863,6 +5916,10 @@ msgstr "Delete"
 #: components/shell/trashed-bases.tsx
 msgid "Delete “{name}” permanently?"
 msgstr "Eliminar «{name}» definitivamente?"
+
+#: components/table/row-templates.tsx
+msgid "Delete {name}"
+msgstr "Eliminar {name}"
 
 #: components/shell/trash-dialog.tsx
 #: components/shell/trashed-bases.tsx
@@ -5982,6 +6039,10 @@ msgstr "Eliminar a equipa {name}"
 #: components/shell/workspace-teams.tsx
 msgid "Delete the team {name}?"
 msgstr "Eliminar a equipa {name}?"
+
+#: components/table/row-templates.tsx
+msgid "Delete the template \"{name}\"?"
+msgstr "Eliminar o modelo «{name}»?"
 
 #: components/table/view-tabs.tsx
 msgid "Delete the view “{name}”?"
@@ -6435,6 +6496,10 @@ msgstr "Alteração"
 msgid "Edit {field}"
 msgstr "Editar {field}"
 
+#: components/table/row-templates.tsx
+msgid "Edit {name}"
+msgstr "Editar {name}"
+
 #: components/admin/account-actions.tsx
 msgid "Edit {name}'s account"
 msgstr "Editar a conta de {name}"
@@ -6469,6 +6534,10 @@ msgstr "Editar a célula (ou F2); escrever substitui o valor"
 #: components/table/view-tools.tsx
 msgid "Edit the field {name}"
 msgstr "Editar o campo {name}"
+
+#: components/table/row-templates.tsx
+msgid "Edit the template"
+msgstr "Editar o modelo"
 
 #: components/dashboards/dashboard-board.tsx
 msgid "Edit the widget"
@@ -6857,6 +6926,7 @@ msgstr "Todas as colunas estão vazias."
 
 #: components/admin/backups-section.tsx
 #: components/table/automations-page.tsx
+#: components/table/follow-address.tsx
 msgid "Every day"
 msgstr "Todos os dias"
 
@@ -6866,12 +6936,17 @@ msgstr "Todos os campos"
 
 #: components/admin/notify-common.tsx
 #: components/table/automations-page.tsx
+#: components/table/follow-address.tsx
 msgid "Every hour"
 msgstr "Todas as horas"
 
 #: components/admin/limits-tab.tsx
 msgid "Every limit the instance keeps to, where it is set, and what is used of it where the instance counts it. What is used is a count: it names no address and no account."
 msgstr "Todos os limites que a instância respeita, onde são definidos e o que deles é utilizado, quando a instância o conta. O que é utilizado é uma contagem: não indica nenhum endereço nem nenhuma conta."
+
+#: lib/errors.ts
+msgid "Every line of the file was refused"
+msgstr "Todas as linhas do ficheiro foram recusadas"
 
 #: components/admin/emergency-section.tsx
 msgid "Every link to a view or a form stops opening at once, password or not. Nothing is deleted: they open again when the policy allows them."
@@ -6928,6 +7003,7 @@ msgstr "Todos os tokens da instância"
 
 #: components/admin/backups-section.tsx
 #: components/table/automations-page.tsx
+#: components/table/follow-address.tsx
 msgid "Every week"
 msgstr "Todas as semanas"
 
@@ -7476,6 +7552,11 @@ msgstr "Localizar e substituir"
 msgid "Find and replace…"
 msgstr "Localizar e substituir…"
 
+#: components/table/automations-page.tsx
+#: components/table/follow-address.tsx
+msgid "Find each row by"
+msgstr "Encontrar cada linha por"
+
 #: components/shell/product-tour.tsx
 msgid "Finish"
 msgstr "Concluir"
@@ -7527,6 +7608,14 @@ msgstr "Pasta não encontrada"
 #: components/admin/limits-tab.tsx
 msgid "Folders of a snapshot"
 msgstr "Pastas de um instantâneo"
+
+#: components/table/follow-address.tsx
+msgid "Follow {host}"
+msgstr "Acompanhar {host}"
+
+#: components/table/follow-address.tsx
+msgid "Follow this address"
+msgstr "Acompanhar este endereço"
 
 #: components/admin/security-tab.tsx
 msgid "For"
@@ -7664,6 +7753,7 @@ msgid "Freeze up to here"
 msgstr "Fixar até aqui"
 
 #: components/table/automations-page.tsx
+#: components/table/follow-address.tsx
 msgid "Frequency"
 msgstr "Frequência"
 
@@ -7862,6 +7952,10 @@ msgstr "Indique o nome da base de dados."
 msgid "Give the days it lives, a whole number from 1 to 365."
 msgstr "Indique a validade em dias, um número inteiro de 1 a 365."
 
+#: components/table/automations-page.tsx
+msgid "Give the file's address: it starts with https://."
+msgstr "Indique o endereço do ficheiro: começa por https://."
+
 #: components/admin/group-page.tsx
 #: components/admin/groups-tab.tsx
 msgid "Give the group a name."
@@ -7916,6 +8010,10 @@ msgstr "Atribuir o papel de suporte"
 msgid "Give the table a name."
 msgstr "Dê um nome à tabela."
 
+#: components/table/row-templates.tsx
+msgid "Give the template a name."
+msgstr "Dê um nome ao modelo."
+
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/scim-tab.tsx
 #: components/settings/account-settings.tsx
@@ -7966,6 +8064,10 @@ msgstr "Ir para a base"
 #: components/shell/welcome-page.tsx
 msgid "Go to the home page"
 msgstr "Ir para a página inicial"
+
+#: components/table/follow-address.tsx
+msgid "Go to the trash"
+msgstr "Vão para o lixo"
 
 #: components/shell/command-palette.tsx
 msgid "Go to…"
@@ -8333,6 +8435,10 @@ msgstr "Importar {name}"
 #: components/table/view-toolbar.tsx
 msgid "Import a file"
 msgstr "Importar um ficheiro"
+
+#: components/table/automations-page.tsx
+msgid "Import a file from an address"
+msgstr "Importar um ficheiro de um endereço"
 
 #: components/table/import-page.tsx
 #: components/table/table-pages.tsx
@@ -9090,6 +9196,10 @@ msgstr "Manter o cabeçalho HTTP que tem"
 #: components/reviews/review-lines.tsx
 msgid "Keep the role of {whose} on {where}"
 msgstr "Manter o papel de {whose} em {where}"
+
+#: components/table/follow-address.tsx
+msgid "Keep the table up to date with this address"
+msgstr "Manter a tabela atualizada com este endereço"
 
 #: components/reviews/review-lines.tsx
 msgid "Kept by {by} on {day}"
@@ -10201,6 +10311,10 @@ msgstr "Nome e conteúdo"
 msgid "Name and logo"
 msgstr "Nome e logótipo"
 
+#: components/table/automations-page.tsx
+msgid "Name each column of the file once, as its first row does, and the field it fills."
+msgstr "Indique cada coluna do ficheiro uma só vez, tal como a sua primeira linha, e o campo que preenche."
+
 #: components/table/circuit-editor.tsx
 msgid "Name of state {n}"
 msgstr "Nome do estado {n}"
@@ -10367,6 +10481,10 @@ msgstr "Novo papel"
 msgid "New row"
 msgstr "Nova linha"
 
+#: components/table/row-templates.tsx
+msgid "New row template"
+msgstr "Novo modelo de linha"
+
 #: components/table/circuit-editor.tsx
 msgid "New state"
 msgstr "Novo estado"
@@ -10383,6 +10501,10 @@ msgstr "Nova tabela em {name}"
 #: components/shell/workspace-teams.tsx
 msgid "New team"
 msgstr "Nova equipa"
+
+#: components/table/row-templates.tsx
+msgid "New template"
+msgstr "Novo modelo"
 
 #: components/admin/token-list.tsx
 msgid "New token"
@@ -10949,6 +11071,10 @@ msgstr "Ainda não há tabelas"
 #: components/shell/workspace-teams.tsx
 msgid "No team yet."
 msgstr "Ainda não há equipas."
+
+#: components/table/row-templates.tsx
+msgid "No template yet. Write one here, or save a row as a template from its menu."
+msgstr "Ainda não há modelos. Escreva um aqui, ou guarde uma linha como modelo a partir do seu menu."
 
 #: components/settings/account-settings.tsx
 msgid "No token yet."
@@ -12392,6 +12518,10 @@ msgstr "reposto"
 msgid "Put the row back"
 msgstr "Repor a linha"
 
+#: components/table/automations-page.tsx
+msgid "Put the rows gone from the file in the trash"
+msgstr "Enviar para o lixo as linhas que saíram do ficheiro"
+
 #: components/history/earlier.tsx
 msgid "Put this back"
 msgstr "Repor isto"
@@ -12470,6 +12600,10 @@ msgstr "leitura"
 #: components/settings/api-console.tsx
 msgid "Read a row (GET)"
 msgstr "Ler uma linha (GET)"
+
+#: components/table/automations-page.tsx
+msgid "Read again at each run. A row found by its key is updated, another is added."
+msgstr "Lido de novo em cada execução. Uma linha encontrada pela sua chave é atualizada, outra é adicionada."
 
 #: components/settings/table-rules-panel.tsx
 msgid "Read and write"
@@ -13505,6 +13639,10 @@ msgstr "Linha"
 msgid "Row {line}, {field}: “{value}”. {problem}"
 msgstr "Linha {line}, {field}: «{value}». {problem}"
 
+#: components/table/import-report.tsx
+msgid "Row {line}, {field}. {problem}"
+msgstr "Linha {line}, {field}. {problem}"
+
 #: components/grid/grid-rows.tsx
 #: components/record/record-panel.tsx
 msgid "Row {number}"
@@ -13565,6 +13703,23 @@ msgstr "Estado da linha"
 #: components/record/row-status.tsx
 msgid "Row status"
 msgstr "Estado da linha"
+
+#: components/admin/trails.tsx
+msgid "Row template"
+msgstr "Modelo de linha"
+
+#: components/table/row-templates.tsx
+#: components/table/view-toolbar.tsx
+msgid "Row templates"
+msgstr "Modelos de linha"
+
+#: components/admin/limits-tab.tsx
+msgid "Row templates of a table"
+msgstr "Modelos de linha de uma tabela"
+
+#: components/table/row-template-menu.tsx
+msgid "Row templates…"
+msgstr "Modelos de linha…"
 
 #: components/views/list-view.tsx
 msgid "Row title"
@@ -13661,6 +13816,10 @@ msgstr "Linhas exportadas de uma vez"
 #: components/admin/limits-tab.tsx
 msgid "Rows found in a search"
 msgstr "Linhas encontradas numa pesquisa"
+
+#: components/table/follow-address.tsx
+msgid "Rows gone from the file"
+msgstr "Linhas que saíram do ficheiro"
 
 #: components/admin/limits-tab.tsx
 msgid "Rows imported at once"
@@ -13831,6 +13990,11 @@ msgstr "Guardar a lista de endereços"
 msgid "Save and verify"
 msgstr "Guardar e verificar"
 
+#: components/grid/grid-menu.tsx
+#: components/record/record-panel.tsx
+msgid "Save as a template…"
+msgstr "Guardar como modelo…"
+
 #: components/admin/notify-form.tsx
 #: components/admin/notify-probe.tsx
 msgid "Save changes"
@@ -13879,6 +14043,10 @@ msgstr "Guardar os mosaicos dos mapas"
 #: components/admin/identity-tab.tsx
 msgid "Save the name and the note"
 msgstr "Guardar o nome e a nota"
+
+#: components/table/row-templates.tsx
+msgid "Save the template"
+msgstr "Guardar o modelo"
 
 #: components/shell/save-state.tsx
 msgid "Saved at {time}"
@@ -15278,6 +15446,10 @@ msgstr "Mudança de estado recusada"
 msgid "Status circuit"
 msgstr "Circuito de estados"
 
+#: components/table/follow-address.tsx
+msgid "Stay in the table"
+msgstr "Ficam na tabela"
+
 #: components/table/automations-page.tsx
 msgid "Step"
 msgstr "Passo"
@@ -15334,6 +15506,10 @@ msgstr "Deixar de ser proprietário de {base}?"
 #: components/shell/workspace-members.tsx
 msgid "Stop being an owner of this workspace?"
 msgstr "Deixar de ser proprietário deste espaço?"
+
+#: components/table/automations-page.tsx
+msgid "Stop filling {field}"
+msgstr "Deixar de preencher {field}"
 
 #: components/public/unsubscribe-page.tsx
 msgid "Stop these emails"
@@ -15774,6 +15950,14 @@ msgstr "Avisar os administradores"
 msgid "Tell me about"
 msgstr "Avisar-me de"
 
+#: components/table/row-templates.tsx
+msgid "Template name"
+msgstr "Nome do modelo"
+
+#: components/table/row-templates.tsx
+msgid "Template saved"
+msgstr "Modelo guardado"
+
 #: components/admin/notify-common.tsx
 #: components/settings/webhooks-panel.tsx
 msgid "Test"
@@ -16205,6 +16389,18 @@ msgstr "Os campos já estavam atualizados"
 msgid "The file at this address is too large to import (256 MB, 64 MB for Excel, 20 MB for JSON)."
 msgstr "O ficheiro neste endereço é demasiado grande para importar (256 MB, 64 MB para Excel, 20 MB para JSON)."
 
+#: components/table/follow-address.tsx
+msgid "The file is read again on its own. A row found by its key is updated, another is added."
+msgstr "O ficheiro é lido de novo automaticamente. Uma linha encontrada pela sua chave é atualizada, outra é adicionada."
+
+#: lib/errors.ts
+msgid "The file no longer has a column named “{detail}”. Name it as the file does now, in the automation."
+msgstr "O ficheiro já não tem uma coluna chamada «{detail}». Na automatização, dê-lhe o nome que tem agora no ficheiro."
+
+#: lib/errors.ts
+msgid "The file no longer has a column the automation reads"
+msgstr "O ficheiro já não tem uma coluna que a automatização lê"
+
 #: lib/errors.ts
 msgid "The file of this import is no longer kept. Drop it again, without the lines this import had already added, if any"
 msgstr "O ficheiro desta importação já não está guardado. Largue-o de novo, sem as linhas que esta importação já tinha adicionado, se existirem"
@@ -16361,6 +16557,10 @@ msgstr "O fornecedor de identidade identifica-se com outro endereço. Introduza 
 #: components/admin/scim-tab.tsx
 msgid "The identity provider will no longer be able to provision anything with this token."
 msgstr "O fornecedor de identidade deixará de poder aprovisionar o que quer que seja com este token."
+
+#: lib/errors.ts
+msgid "The import before this one is not finished"
+msgstr "A importação anterior ainda não terminou"
 
 #: components/admin/limits-tab.tsx
 msgid "The installation token"
@@ -16764,6 +16964,10 @@ msgstr "a posição da linha"
 msgid "the row's status"
 msgstr "o estado da linha"
 
+#: components/table/row-templates.tsx
+msgid "The rows already added from it stay as they are."
+msgstr "As linhas já adicionadas a partir dele ficam como estão."
+
 #: components/grid/rows-error.tsx
 msgid "The rows could not be read: {reason}"
 msgstr "Não foi possível ler as linhas: {reason}"
@@ -16923,6 +17127,10 @@ msgstr "As autoridades do sistema e uma fornecida com a instância"
 #: components/admin/sources-tab.tsx
 msgid "The table is read from its copy: it can no longer be changed in TableurDB, and its changes arrive with each refresh, deletes included."
 msgstr "A tabela é lida a partir da sua cópia: já não pode ser alterada no TableurDB e as suas alterações chegam a cada atualização, eliminações incluídas."
+
+#: components/table/follow-address.tsx
+msgid "The table now follows this address. Its automations show each reading, and let you change or stop it."
+msgstr "A tabela acompanha agora este endereço. As suas automatizações mostram cada leitura, e permitem alterá-la ou pará-la."
 
 #: components/shell/sidebar.tsx
 msgid "The table, its views, and the links to it go to the base's trash for {days} days."
@@ -17809,6 +18017,10 @@ msgid "This row no longer exists in the client's database"
 msgstr "Esta linha já não existe na base de dados do cliente"
 
 #: lib/errors.ts
+msgid "This row template no longer exists"
+msgstr "Este modelo de linha já não existe"
+
+#: lib/errors.ts
 msgid "This row was changed outside TableurDB since it was sealed: take it back out of this state, check it, then seal it again"
 msgstr "Esta linha foi alterada fora do TableurDB desde que foi selada: retire-a deste estado, verifique-a e volte a selá-la"
 
@@ -17855,6 +18067,10 @@ msgstr "O anfitrião desta fonte não é permitido: o operador tem de o permitir
 #: components/shell/not-shared.tsx
 msgid "This table does not exist or is not shared with you."
 msgstr "Esta tabela não existe ou não foi partilhada consigo."
+
+#: lib/errors.ts
+msgid "This table has as many row templates as it can hold: delete one first"
+msgstr "Esta tabela tem tantos modelos de linha quantos pode ter: elimine um primeiro"
 
 #: components/dashboards/widget-form.tsx
 msgid "This table has no date or number field to put its rows in order."
@@ -19007,6 +19223,10 @@ msgstr "O quê"
 #: components/admin/limits-tab.tsx
 msgid "What a cell, a formula and a view hold"
 msgstr "O que uma célula, uma fórmula e uma vista contêm"
+
+#: components/table/row-templates.tsx
+msgid "What a new row can start from. Everyone who adds rows to this table can use them."
+msgstr "A partir de que pode começar uma nova linha. Quem adiciona linhas a esta tabela pode usá-los."
 
 #: components/admin/limits-tab.tsx
 msgid "What a page reads and shows"

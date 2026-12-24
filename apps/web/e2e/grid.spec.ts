@@ -861,6 +861,76 @@ test.describe("a file of more rows than one batch", () => {
     await expect(titles.nth(1)).toContainText("Standup, moved");
   });
 
+  test("follows the address a file was read from", async ({ page }) => {
+    await signUpWithTable(page, "Flora Follow");
+    // The stack reads no address: the file it would have found is sent.
+    await page.route("**/api/import/link?*", async (route) => {
+      const sent = await page.request.post(
+        route.request().url().replace("/link?", "/preview?"),
+        {
+          headers: { origin: new URL(page.url()).origin },
+          multipart: {
+            file: {
+              name: "stock.csv",
+              mimeType: "text/csv",
+              buffer: Buffer.from("Ref,Item\nA,Apple\nB,Bread\n"),
+            },
+          },
+        },
+      );
+      await route.fulfill({ response: sent });
+    });
+    await page.goto(page.url().replace(/\/t\/.*$/, "/import"));
+    const main = page.getByRole("main");
+    await main
+      .getByLabel("Or import from a link")
+      .fill("https://203.0.113.10/stock.csv");
+    await main.getByLabel("Or import from a link").press("Enter");
+    await expect(main.getByText("stock.csv: 2 rows found.")).toBeVisible();
+    await main.getByRole("button", { name: "See the preview" }).click();
+    await main.getByRole("button", { name: /^Import 2 rows/ }).click();
+    const follow = main.getByRole("region", {
+      name: "Keep the table up to date with this address",
+    });
+    await expect(follow).toBeVisible({ timeout: 30_000 });
+    // Without a key every reading would add the rows again.
+    const start = follow.getByRole("button", { name: "Follow this address" });
+    await expect(start).toBeDisabled();
+    await follow.getByLabel("Find each row by").selectOption("Ref");
+    await follow.getByLabel("Frequency").selectOption("Every hour");
+    await follow
+      .getByLabel("Rows gone from the file")
+      .selectOption("Go to the trash");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await start.click();
+    await expect(
+      main.getByText("The table now follows this address."),
+    ).toBeVisible();
+
+    // It is an automation of the table, where it is changed or stopped.
+    await main.getByRole("button", { name: "Open the table" }).click();
+    await expect(page).toHaveURL(/\/t\//);
+    await page.goto(
+      page.url().replace(/(\/t\/[0-9a-f-]+).*$/, "$1/automations"),
+    );
+    await page.getByRole("link", { name: /Follow 203\.0\.113\.10/ }).click();
+    await expect(page.getByLabel("Address of the file")).toHaveValue(
+      "https://203.0.113.10/stock.csv",
+    );
+    await expect(page.getByLabel("Column of the file for Item")).toHaveValue(
+      "Item",
+    );
+    await expect(
+      page.getByLabel("Put the rows gone from the file in the trash"),
+    ).toBeChecked();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page.getByLabel("Find each row by").selectOption("");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(
+      page.getByText("Choose the field that finds each row again"),
+    ).toBeVisible();
+  });
+
   test("says how it read a file, and keeps what it holds", async ({ page }) => {
     await signUpWithTable(page, "Elsa Encodings");
     const openImport = async () => {

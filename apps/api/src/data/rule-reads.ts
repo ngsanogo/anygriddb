@@ -1,12 +1,18 @@
 import {
   AppError,
   type Binding,
+  can,
   filterColumnNames,
+  filterGroupSchema,
+  isComputedType,
+  type Permission,
   PERMISSIONS,
   tableRules,
+  writesWhole,
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
-import type { CatalogRows } from "./engine.js";
+import { sql } from "kysely";
+import { type CatalogRows, columnConfig, type ColumnRow } from "./engine.js";
 import { dependents, loadBaseRows, ownColumns } from "./schema-ops.js";
 
 /** What, in a change of a field, changes how its values are worked out. */
@@ -41,14 +47,7 @@ export async function assertRulesHold(
   );
   // A name the table does not have is said by the change itself.
   if (!column) return;
-  const reached = [column];
-  for (let at = 0; at < reached.length; at += 1) {
-    const from = reached[at];
-    if (!from) continue;
-    for (const next of dependents(rows, from.tableId, from)) {
-      if (!reached.some((item) => item.id === next.id)) reached.push(next);
-    }
-  }
+  const reached = workedOutFrom(rows, column);
   const read = new Map<string, ReadonlySet<string>>();
   for (const item of reached) {
     const names =
@@ -56,6 +55,135 @@ export async function assertRulesHold(
       rulesRead(rows, bindings, item.tableId, table.baseId);
     read.set(item.tableId, names);
     if (names.has(item.name)) throw new AppError("field_in_rule");
+  }
+  if (redefines(column, change)) {
+    await assertSharedHold(db, bindings, table.baseId, reached);
+  } else if (
+    change.optionRenames !== undefined &&
+    !writesWhole(bindings, table, column.name)
+  ) {
+    // The filters that name the options follow; a formula of them may not.
+    await assertSharedHold(db, bindings, table.baseId, reached.slice(1));
+  }
+}
+
+const now = () => sql<Date>`now()`;
+
+/** A field first, then those worked out from it, here or through a link. */
+function workedOutFrom(rows: CatalogRows, column: ColumnRow): ColumnRow[] {
+  const reached = [column];
+  for (const from of reached) {
+    const next = [
+      ...dependents(rows, from.tableId, from),
+      ...choosingBy(rows, from),
+    ];
+    for (const field of next) {
+      if (!reached.some((item) => item.id === field.id)) reached.push(field);
+    }
+  }
+  return reached;
+}
+
+/** The lookups and rollups that choose their linked rows by a field. */
+function choosingBy(rows: CatalogRows, field: ColumnRow): ColumnRow[] {
+  const into = new Set(
+    rows.relations
+      .filter((relation) => relation.toTableId === field.tableId)
+      .map((relation) => relation.fromColumnId),
+  );
+  const links = rows.columns.filter((column) => into.has(column.id));
+  return rows.columns.filter((column) => {
+    if (column.fieldType !== "lookup" && column.fieldType !== "rollup") {
+      return false;
+    }
+    const { relation, filter } = columnConfig(column);
+    return (
+      filter !== undefined &&
+      filterColumnNames(filter).includes(field.name) &&
+      links.some(
+        (link) => link.tableId === column.tableId && link.name === relation,
+      )
+    );
+  });
+}
+
+/**
+ * Whether a change gives a field other values than those the rows hold. The
+ * options of a list do not: a filter follows one renamed (ADR 0229), and is
+ * refused when it names one removed.
+ */
+function redefines(column: ColumnRow, change: FieldChange): boolean {
+  return (
+    change.formulaSource !== undefined ||
+    (change.fieldType !== undefined && change.fieldType !== column.fieldType) ||
+    (change.config !== undefined && isComputedType(column.fieldType))
+  );
+}
+
+/**
+ * Refuses the same to someone who may not say what leaves the base, when a
+ * filter that says it reads one of the fields: a view's, behind a link or a
+ * calendar feed, or a webhook's. It would let out rows it keeps back.
+ */
+async function assertSharedHold(
+  db: Database,
+  bindings: readonly Binding[],
+  baseId: string,
+  fields: readonly ColumnRow[],
+): Promise<void> {
+  const reads = (tableId: string, stored: unknown) => {
+    const filter = filterGroupSchema.safeParse(stored);
+    if (!filter.success) return false;
+    const names = filterColumnNames(filter.data);
+    return fields.some(
+      (field) => field.tableId === tableId && names.includes(field.name),
+    );
+  };
+  const held = (permissions: readonly Permission[]) =>
+    [...new Set(fields.map((field) => field.tableId))].filter(
+      (id) =>
+        !permissions.every((act) => can(bindings, act, "table", id, baseId)),
+    );
+  const viewed = held(["views.manage", "publish"]);
+  if (viewed.length > 0) {
+    const views = await db
+      .selectFrom("views as v")
+      .select(["v.tableId", "v.config"])
+      .where("v.tableId", "in", viewed)
+      .where("v.deletedAt", "is", null)
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("delegatedAccesses as a")
+            .select("a.id")
+            .where("a.kind", "in", ["link", "feed"])
+            .where("a.revokedAt", "is", null)
+            .where((on) =>
+              on.or([on("a.endsAt", "is", null), on("a.endsAt", ">", now())]),
+            )
+            .where((on) =>
+              on.or([
+                on("a.viewId", "=", on.ref("v.id")),
+                on("a.baseId", "=", baseId),
+              ]),
+            ),
+        ),
+      )
+      .execute();
+    if (views.some((view) => reads(view.tableId, view.config?.filter))) {
+      throw new AppError("field_in_shared_filter");
+    }
+  }
+  const sent = held(["webhooks.manage"]);
+  if (sent.length === 0) return;
+  const hooks = await db
+    .selectFrom("webhooks")
+    .select(["tableId", "filter"])
+    .where("tableId", "in", sent)
+    .where("filter", "is not", null)
+    .execute();
+  if (hooks.some((hook) => reads(hook.tableId, hook.filter))) {
+    throw new AppError("field_in_shared_filter");
   }
 }
 

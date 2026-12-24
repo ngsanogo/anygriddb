@@ -97,6 +97,8 @@ record, whose number and file never change.
 | [0116](0116-a-conversion-keeps-what-fits.md)        | Field type conversion: keep what fits, report what does not | Accepted                  |
 | [0141](0141-a-fields-rules-on-its-values.md)        | Field validation rules: bounds, length, input mask          | Accepted; amended by 0210 |
 | [0210](0210-a-date-keeps-to-a-span.md)              | A date or an instant keeps to an earliest and a latest      | Accepted (amends 0141)    |
+| [0228](0228-a-new-row-starts-from-a-template.md)    | A new row may start from a template of its table            | Accepted                  |
+| [0229](0229-settings-follow-a-renamed-option.md)    | What names an option follows it when it is renamed          | Accepted                  |
 
 ## Client databases (sources)
 
@@ -302,9 +304,10 @@ record, whose number and file never change.
 | [0181](0181-groups-come-back-while-still-in-the-base.md)     | Restore points restore group access                       | Accepted (amends 0077)                                    |
 | [0183](0183-an-archive-is-counted-as-it-inflates.md)         | Decompression limits and bounded parsing concurrency      | Accepted (amends 0025)                                    |
 | [0203](0203-a-file-is-read-in-a-process-of-its-own.md)       | Uploaded files parsed in a confined child process         | Accepted (amends 0025)                                    |
-| [0188](0188-an-import-reads-a-file-from-a-link.md)           | Import from a URL                                         | Accepted (amends 0064, 0125); amended by 0192, 0226       |
-| [0192](0192-a-share-link-is-read-as-its-file.md)             | Import from file-sharing links, workbooks included        | Accepted (amends 0078, 0188); amended by 0226             |
+| [0188](0188-an-import-reads-a-file-from-a-link.md)           | Import from a URL                                         | Accepted (amends 0064, 0125); amended by 0192, 0226, 0227 |
+| [0192](0192-a-share-link-is-read-as-its-file.md)             | Import from file-sharing links, workbooks included        | Accepted (amends 0078, 0188); amended by 0226, 0227       |
 | [0226](0226-a-calendar-is-read-as-rows.md)                   | Import from calendar files, a row per date                | Accepted (amends 0064, 0188, 0192)                        |
+| [0227](0227-a-table-follows-an-address.md)                   | Tables kept up to date from a URL by an automation        | Accepted (amends 0188, 0192)                              |
 | [0197](0197-the-instance-makes-its-own-backups.md)           | Built-in scheduled backups                                | Accepted (amends 0160)                                    |
 
 ## Sharing

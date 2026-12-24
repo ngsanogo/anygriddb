@@ -155,6 +155,8 @@ export {
   isTimeZone,
   parseColumnConfig,
   withOptionDefault,
+  newOptionNames,
+  type OptionRename,
   rollupFitsTarget,
   linkColumnConfig,
   readerColumnConfig,
@@ -346,6 +348,9 @@ export {
   createAutomationInputSchema,
   fillSecrets,
   hasScript,
+  IMPORT_TRIGGERS,
+  importsFile,
+  trashesGoneRows,
   nextScheduleRun,
   renderBodyTemplate,
   renderTemplate,
@@ -363,6 +368,7 @@ export {
   type AutomationSecretInput,
   type AutomationStep,
   type AutomationTrigger,
+  type ImportFileAction,
 } from "./automation";
 export {
   automationFieldsGone,
@@ -507,6 +513,7 @@ export {
   rolePermissions,
   roleRank,
   readsWhole,
+  writesWhole,
   tableRules,
   takingOut,
   type Binding,
@@ -652,6 +659,29 @@ export {
   type ImportFormat,
   wholeOrderSchema,
 } from "./schemas";
+
+export {
+  automationOptionsRenamed,
+  filterOptionsRenamed,
+  formulaOptionsRenamed,
+  renamedOptions,
+  type RenamedOptions,
+  viewOptionsRenamed,
+} from "./option-renames";
+
+export {
+  assertTemplateValues,
+  createRowTemplateInputSchema,
+  deleteRowTemplateInputSchema,
+  isTemplateField,
+  listRowTemplatesInputSchema,
+  MAX_ROW_TEMPLATES,
+  rowTemplateValuesSchema,
+  type RowTemplateValues,
+  templateOptionRenamed,
+  templateValuesTaken,
+  updateRowTemplateInputSchema,
+} from "./row-template";
 
 export {
   BASE_TEMPLATES,
@@ -1003,7 +1033,7 @@ export {
   buildReadCells,
   buildReadStatus,
   buildReadStatuses,
-  buildRenameOption,
+  buildRenameOptions,
   buildReadHeldCells,
   buildRestoreRow,
   buildSetLink,

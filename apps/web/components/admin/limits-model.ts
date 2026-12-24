@@ -61,6 +61,7 @@ export const FAMILY_OF = {
   "view.groups": "reads",
   "view.sort_indexes": "reads",
   "table.fields": "reads",
+  "table.row_templates": "reads",
   "display.list_rows": "reads",
   "display.map_places": "reads",
   "display.calendar_rows": "reads",

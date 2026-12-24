@@ -97,6 +97,18 @@ export type ImportRequest = {
   onProgress?: (done: number, total: number) => Promise<void>;
   /** Called once rows are committed, with how many so far. */
   onWritten?: (written: { inserted: number; updated: number }) => void;
+  /**
+   * A line with no key is refused: a file read again and again would add
+   * it each time.
+   */
+  keyRequired?: boolean;
+  /**
+   * Say which rows there before the import had a key the file no longer
+   * has. An import that does not read every key says none.
+   */
+  findGone?: boolean;
+  /** What the trail says wrote its rows; an import when absent. */
+  origin?: string;
   /** Take off a CSV export's apostrophe in text fields too. */
   stripTextGuard?: boolean;
   /** Names this import's one event; each batch updates its count. */

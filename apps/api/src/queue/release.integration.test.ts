@@ -193,6 +193,23 @@ describe("the jobs of a stopped process", () => {
     expect(await releaseStoppedWorkers(db)).toEqual({ retried: 0, failed: 0 });
   });
 
+  it("says a stopped import stopped, as any run", async () => {
+    await taken("worker-left", {
+      task: TASKS.automationImport,
+      payload: { automationId },
+      once: true,
+    });
+    const stopped = () =>
+      db
+        .selectFrom("automationRuns")
+        .select("error")
+        .where("automationId", "=", automationId)
+        .execute();
+    const before = (await stopped()).length;
+    expect(await releaseStoppedWorkers(db)).toEqual({ retried: 0, failed: 1 });
+    expect(await stopped()).toHaveLength(before + 1);
+  });
+
   it("says a stopped run on a client table's row, named by its key", async () => {
     // No session holds this worker: its process is gone.
     await taken("worker-gone", {

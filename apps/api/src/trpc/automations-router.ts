@@ -4,6 +4,8 @@ import {
   type AutomationTrigger,
   createAutomationInputSchema,
   updateAutomationInputSchema,
+  importsFile,
+  trashesGoneRows,
   tablesTakenOut,
 } from "@tableurdb/core";
 import { z } from "zod";
@@ -51,6 +53,7 @@ async function automationDeps(ctx: Context): Promise<AutomationDeps> {
     log: (error, message) => logFault(ctx.req, error, message),
     // A run started by hand opens its automation's secrets as any other.
     key: ctx.env.AUTH_ENCRYPTION_KEY,
+    rowsFixed: ctx.env,
   };
 }
 
@@ -70,9 +73,10 @@ async function assertFormView(ctx: Context, tableId: string, viewId?: string) {
 /**
  * What saving an automation asks of whoever saves it, who becomes its
  * author, beyond managing automations: its names read as they see the
- * table, its form a form of the table, a write of each table it writes,
- * and an export of each table its values leave (into another table, or
- * out of the instance). Wherever it is saved from: an earlier version put
+ * table, its form a form of the table, a write of each table it writes, an
+ * import into its own when it brings a file in, a deletion there when it
+ * takes out what left the file, and an export of each table its values
+ * leave (into another table, or out of the instance). Wherever it is saved from: an earlier version put
  * back is the same change (ADR 0198).
  */
 export async function assertSaving(
@@ -87,6 +91,12 @@ export async function assertSaving(
   }
   for (const tableId of writtenTables(input.actions)) {
     await guardTable(ctx, tableId, "rows.write");
+  }
+  if (importsFile(input.actions)) {
+    await guardTable(ctx, table.id, "data.import");
+  }
+  if (trashesGoneRows(input.actions)) {
+    await guardTable(ctx, table.id, "rows.delete");
   }
   for (const tableId of tablesTakenOut(input.actions, table.id)) {
     await guardTable(ctx, tableId, "data.export");
@@ -127,7 +137,13 @@ async function automationAccess(ctx: Context, automationId: string) {
 /** What a run started by hand asks, for real or as a trial. */
 const BY_HAND = {
   asks: ["automations.manage"],
-  also: ["rows.read", "rows.write", "rows.delete", "data.export"],
+  also: [
+    "rows.read",
+    "rows.write",
+    "rows.delete",
+    "data.import",
+    "data.export",
+  ],
 } as const;
 const byHandInput = z.object({
   automationId: z.uuid(),
@@ -179,7 +195,7 @@ export const automationsRouter = t.router({
     ),
   create: asking({
     asks: ["automations.manage"],
-    also: ["rows.write", "data.export"],
+    also: ["rows.write", "rows.delete", "data.import", "data.export"],
   })
     .input(createAutomationInputSchema)
     .mutation(({ ctx, input }) =>
@@ -202,7 +218,7 @@ export const automationsRouter = t.router({
     ),
   update: asking({
     asks: ["automations.manage"],
-    also: ["rows.write", "data.export"],
+    also: ["rows.write", "rows.delete", "data.import", "data.export"],
   })
     .input(updateAutomationInputSchema)
     .mutation(({ ctx, input }) =>
@@ -336,7 +352,7 @@ export const automationsRouter = t.router({
    */
   pressButton: asking({
     asks: ["rows.write"],
-    also: ["rows.read", "rows.delete", "data.export"],
+    also: ["rows.read", "rows.delete", "data.import", "data.export"],
   })
     .input(
       z.object({

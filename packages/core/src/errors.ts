@@ -107,6 +107,7 @@ export const ERRORS = {
   unknown_table: [BAD, "Unknown table"],
   unknown_folder: [BAD, "Unknown folder"],
   unknown_view: [BAD, "Unknown view"],
+  unknown_row_template: [BAD, "Unknown row template"],
   unknown_column: [BAD, "Unknown column"],
   unknown_dashboard: [BAD, "Unknown dashboard"],
   unknown_group: [BAD, "Unknown group"],
@@ -124,6 +125,8 @@ export const ERRORS = {
   unknown_template: [BAD, "Unknown template"],
   table_already_exists: [409, "Table already exists"],
   folder_already_exists: [409, "Folder already exists"],
+  row_template_already_exists: [409, "Row template already exists"],
+  too_many_row_templates: [BAD, "Too many row templates"],
   group_already_exists: [409, "Group already exists"],
   group_provisioned: [403, "Group kept by the identity provider"],
   folder_wrong_base: [BAD, "Folder is not in this base"],
@@ -231,6 +234,14 @@ export const ERRORS = {
    * changing how it is worked out would move the rule.
    */
   field_in_rule: [403, "A rule that applies to you reads this field"],
+  /**
+   * The filter of a view behind a link or a feed, or of a webhook, reads the
+   * field, and whoever changes how it is worked out may not change that filter.
+   */
+  field_in_shared_filter: [
+    403,
+    "A public link, a calendar feed or a webhook filters on this field",
+  ],
   /** A step with four eyes is taken by someone else than the last one. */
   four_eyes: [
     409,
@@ -375,6 +386,12 @@ export const ERRORS = {
   download_address_refused: [BAD, "Only a public HTTPS address can be read"],
   /** The address answered with a web page, often a sign-in, not a file. */
   download_is_a_page: [BAD, "This address gives a web page, not a file"],
+  /** A followed file no longer has a column its automation reads. */
+  import_column_gone: [BAD, "The file no longer has this column"],
+  /** Not one line of a followed file could be written. */
+  import_all_refused: [BAD, "Every line of the file was refused"],
+  /** An automation's import still at work when its next run comes. */
+  import_still_running: [BAD, "The import before this one is not finished"],
   too_many_jobs: [BAD, "Too many jobs"],
   unknown_job: [BAD, "Unknown job"],
   invalid_job: [BAD, "Invalid job"],

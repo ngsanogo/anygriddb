@@ -30,6 +30,8 @@ export const TASKS = {
   automationsEvent: "automations_event",
   /** One run of one automation, at most once. */
   automationRun: "automation_run",
+  /** A run that imports a file: among the imports, not the webhooks. */
+  automationImport: "automation_import",
   /** One import, export, copy, or snapshot that a person follows. */
   productJob: "product_job",
   /** Periodic work, from the crontab. */
@@ -99,6 +101,7 @@ export const TASK_ATTEMPTS = {
   // Once: what it did may have left the instance already (a mail sent, an
   // address called), or a person follows it and starts it again.
   [TASKS.automationRun]: 1,
+  [TASKS.automationImport]: 1,
   [TASKS.productJob]: 1,
   // Once: the next run, from the crontab, does what this one did not.
   [TASKS.signInFeed]: 1,

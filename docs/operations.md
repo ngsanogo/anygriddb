@@ -694,7 +694,7 @@ that is not declared, all clients share one rate-limit and sign-in address.
 
 Nothing leaves the instance unless an operator or an administrator points
 it somewhere: mail, single sign-on, an object store, client databases,
-webhooks and automations' calls, notification channels, the trails'
+webhooks and automations' calls, the files they follow, notification channels, the trails'
 collectors, traces (OTLP), an error store, the release check (Health, off by default), and
 the map's tiles (fetched by the browser, none by default). An import from
 Airtable calls it with the token the person gives. Offline, those fail;

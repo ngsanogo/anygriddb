@@ -23,6 +23,54 @@ import {
 
 const TABLE = "11111111-1111-4111-8111-111111111111";
 
+describe("an import of a file at an address", () => {
+  const file = {
+    type: "import_file",
+    url: "https://files.example.org/stock.csv",
+    fields: [
+      { header: "Ref", column: "ref" },
+      { header: "Name", column: "title" },
+    ],
+    key: "ref",
+  };
+  const takes = (trigger: unknown, action: unknown) =>
+    createAutomationInputSchema.safeParse({
+      tableId: TABLE,
+      name: "Follow",
+      trigger,
+      actions: [action],
+    }).success;
+  const call = { type: "webhook" };
+
+  it("takes a public file's address or a calendar's, on a clock or a call", () => {
+    expect(takes(call, file)).toBe(true);
+    expect(
+      takes(
+        { type: "schedule", every: "hour", timeZone: "UTC" },
+        { ...file, url: "webcal://calendar.example.org/team.ics" },
+      ),
+    ).toBe(true);
+  });
+
+  it("refuses a row's trigger, another scheme, and a key it does not fill", () => {
+    expect(takes({ type: "row_created" }, file)).toBe(false);
+    expect(takes(call, { ...file, url: "http://files.example.org/a" })).toBe(
+      false,
+    );
+    expect(takes(call, { ...file, key: "owner" })).toBe(false);
+    expect(
+      takes(call, { ...file, fields: [file.fields[0], file.fields[0]] }),
+    ).toBe(false);
+  });
+
+  it("refuses it inside a loop, and asks no export for it", () => {
+    expect(
+      takes(call, { type: "for_each", tableId: TABLE, actions: [file] }),
+    ).toBe(false);
+    expect(tablesTakenOut([file as AutomationAction], TABLE)).toEqual([]);
+  });
+});
+
 describe("a message to Slack or Teams", () => {
   it("writes the body each service takes, cut to what it shows", () => {
     expect(JSON.parse(writeSlackMessage("Row ready"))).toEqual({

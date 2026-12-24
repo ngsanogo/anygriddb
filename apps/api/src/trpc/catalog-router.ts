@@ -5,6 +5,7 @@ import { catalogFieldProcedures } from "./catalog-fields-router.js";
 import { catalogSharingProcedures } from "./catalog-sharing-router.js";
 import { catalogTableProcedures } from "./catalog-tables-router.js";
 import { catalogRevertProcedures } from "./catalog-revert-router.js";
+import { catalogRowTemplateProcedures } from "./catalog-row-templates-router.js";
 import { catalogTrashProcedures } from "./catalog-trash-router.js";
 import { catalogViewProcedures } from "./catalog-views-router.js";
 import { t } from "./init.js";
@@ -19,6 +20,7 @@ export const catalogRouter = t.router({
   ...catalogTableProcedures,
   ...catalogFieldProcedures,
   ...catalogViewProcedures,
+  ...catalogRowTemplateProcedures,
   ...catalogAccessProcedures,
   ...catalogSharingProcedures,
   ...catalogTrashProcedures,
