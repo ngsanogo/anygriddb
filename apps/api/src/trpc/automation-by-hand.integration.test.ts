@@ -9,6 +9,7 @@
  */
 import type { AutomationAction, Permission } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";
 import { writeSettings } from "../settings.js";
@@ -42,6 +43,7 @@ describe("an automation started by hand", () => {
   let keeper: TestBrowser;
   let planner: TestBrowser;
   let ownerId = "";
+  let baseId = "";
   let tableId = "";
   let button = "";
   let archive = "";
@@ -88,8 +90,7 @@ describe("an automation started by hand", () => {
     owner = browser();
     ownerId = await signUpProved(owner, db, account("owner"));
     await enrollTotp(owner);
-    const baseId = (await owner.call().catalog.createBase({ name: "Wards" }))
-      .id;
+    baseId = (await owner.call().catalog.createBase({ name: "Wards" })).id;
     tableId = (
       await owner.call().catalog.createTable({
         baseId,
@@ -160,7 +161,13 @@ describe("an automation started by hand", () => {
     const plannerId = await madeOnTable(
       planner,
       "planner",
-      ["rows.read", "rows.write", "automations.manage", "webhooks.manage"],
+      [
+        "rows.read",
+        "rows.write",
+        "automations.manage",
+        "webhooks.manage",
+        "data.export",
+      ],
       bench.admin,
     );
     await owner.call().catalog.setTableAcl({
@@ -270,15 +277,8 @@ describe("an automation started by hand", () => {
         expect.objectContaining({
           rowId: north,
           status: "failed",
-          error: "Error: Hal (line 1)",
-          steps: [
-            {
-              type: "1.run_script",
-              ok: false,
-              error: "Error: Hal (line 1)",
-              log: ["Seen Hal"],
-            },
-          ],
+          error: null,
+          steps: [{ type: "1.run_script", ok: false }],
         }),
         expect.objectContaining({
           rowId: null,
@@ -287,11 +287,88 @@ describe("an automation started by hand", () => {
           steps: [{ type: "1.run_script", ok: false }],
         }),
       ]);
-      // Whoever no rule narrows is told both.
-      expect((await runsOf(telling)).map((run) => run.rowId)).toEqual([
-        north,
-        south,
+      // Whoever no rule narrows is told both, and what was written.
+      const whole = await runsOf(telling);
+      expect(whole.map((run) => run.rowId)).toEqual([north, south]);
+      expect(whole[0]).toMatchObject({
+        error: "Error: Hal (line 1)",
+        steps: [{ log: ["Seen Hal"] }],
+      });
+      // Whoever starts it reads what it wrote under their own rules.
+      await planner
+        .call()
+        .automations.runNow({ automationId: telling, rowId: north });
+      const [own, ...others] = (
+        await planner.call().automations.runs({ automationId: telling })
+      ).runs;
+      expect(own).toMatchObject({
+        error: "Error: Hal (line 1)",
+        steps: [{ log: ["Seen Hal"] }],
+      });
+      expect(JSON.stringify(others)).not.toContain("Hal");
+    });
+
+    it("tell a manager who reads less than its scripts nothing they wrote, on no row either", async () => {
+      const weekly = (
+        await owner.call().automations.create({
+          tableId,
+          name: "Weekly",
+          enabled: true,
+          trigger: {
+            type: "schedule",
+            every: "week",
+            at: "09:00",
+            weekday: 0,
+            timeZone: "UTC",
+          },
+          actions: [{ type: "run_script", code: 'console.log("ready");' }],
+        })
+      ).id;
+      // As the queue leaves one: about no row, started by no one.
+      await db
+        .insertInto("automationRuns")
+        .values({
+          automationId: weekly,
+          rowId: null,
+          trigger: "schedule",
+          status: "failed",
+          steps: sql`${JSON.stringify([
+            { type: "1.update_record", ok: true },
+            {
+              type: "2.run_script",
+              ok: false,
+              error: "Error: Kim",
+              log: ["Seen Kim"],
+            },
+          ])}::jsonb`,
+          error: "Error: Kim",
+          finishedAt: new Date(),
+        })
+        .execute();
+      const told = async (who: TestBrowser) =>
+        (await who.call().automations.runs({ automationId: weekly })).runs;
+      expect(JSON.stringify(await told(planner))).not.toContain("Kim");
+      expect(await told(planner)).toEqual([
+        expect.objectContaining({
+          trigger: "schedule",
+          status: "failed",
+          error: null,
+          steps: [
+            { type: "1.update_record", ok: true },
+            { type: "2.run_script", ok: false },
+          ],
+        }),
       ]);
+      expect((await told(owner))[0]).toMatchObject({ error: "Error: Kim" });
+      // The keeper reads the whole of the base, until it holds a table that
+      // no role gives them: the script may have read it.
+      expect((await told(keeper))[0]).toMatchObject({ error: "Error: Kim" });
+      await owner.call().catalog.createTable({
+        baseId,
+        name: "Salaries",
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      });
+      expect(JSON.stringify(await told(keeper))).not.toContain("Kim");
     });
 
     it("name to the manager only the rows their rule lets them read, among a webhook's deliveries", async () => {

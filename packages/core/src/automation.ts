@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { filterGroupSchema } from "./filter";
+import { type FilterGroup, filterGroupSchema } from "./filter";
 import { isTimeZone } from "./field-config";
 import {
   headerValueSchema,
@@ -639,6 +639,29 @@ export function tablesTakenOut(
     } else if (action.type !== "import_file") visit([action]);
   }
   return out ? [tableId, ...[...loops].filter((id) => id !== tableId)] : [];
+}
+
+/**
+ * The filters that decide which rows an automation takes up, each with the
+ * table whose fields it reads: its trigger's, its branches' and its loops'.
+ */
+export function automationFilters(automation: {
+  tableId: string;
+  trigger: AutomationTrigger;
+  actions: readonly AutomationAction[];
+}): Array<{ tableId: string; filter: FilterGroup }> {
+  const { tableId, trigger, actions } = automation;
+  return [
+    ...(trigger.type === "enters_filter"
+      ? [{ tableId, filter: trigger.filter }]
+      : []),
+    ...actions.flatMap((action) => {
+      if (action.type === "branch") return [{ tableId, filter: action.when }];
+      return action.type === "for_each" && action.filter
+        ? [{ tableId: action.tableId, filter: action.filter }]
+        : [];
+    }),
+  ];
 }
 
 /**

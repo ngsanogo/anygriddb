@@ -635,6 +635,29 @@ export async function seesEveryField(
 }
 
 /**
+ * Whether someone reads every row and every field of a base's tables: what
+ * a script of another author wrote may quote any of them.
+ */
+export async function readsWholeBase(
+  db: Database,
+  reader: Reader,
+  baseId: string,
+): Promise<boolean> {
+  return (await tablesOfBase(db, baseId)).every((tableId) => {
+    const rules = tableRules(reader.bindings, tableId, baseId);
+    return (
+      roleGrants(
+        effectiveTableRole(reader.bindings, tableId, baseId),
+        "rows.read",
+      ) &&
+      rules?.narrows !== true &&
+      !rules?.rows("rows.read") &&
+      viewAllowance(reader.bindings, tableId, baseId) === null
+    );
+  });
+}
+
+/**
  * The read engine for one reader: tables they cannot read compile to
  * empty, and their field and row rules apply to every table it reads.
  * Every read on behalf of a person goes through here.
