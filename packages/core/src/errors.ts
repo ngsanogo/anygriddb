@@ -244,7 +244,7 @@ export const ERRORS = {
    */
   field_in_shared_filter: [
     403,
-    "A public link, a calendar feed or a webhook filters on this field",
+    "A public link, a calendar feed, a webhook or an automation that sends values out filters on this field",
   ],
   /** A step with four eyes is taken by someone else than the last one. */
   four_eyes: [

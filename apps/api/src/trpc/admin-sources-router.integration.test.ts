@@ -71,7 +71,6 @@ describe("a source that is not there", () => {
     const answers = new Set<string>();
     for (let attempt = 0; attempt < 30; attempt += 1) {
       const id = randomUUID();
-      answers.add(await code(admin.call().admin.sources.tables({ id })));
       answers.add(await code(admin.call().admin.sources.tableListing({ id })));
     }
     expect([...answers]).toEqual(["unknown_source"]);

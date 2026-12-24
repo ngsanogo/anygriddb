@@ -25,6 +25,7 @@ import {
   writtenTables,
   setAutomationEnabled,
   stepsOutline,
+  withoutScriptWords,
   type AutomationDeps,
 } from "../automations.js";
 import type { Context } from "./context.js";
@@ -36,7 +37,12 @@ import {
   tableAccess,
 } from "./guard.js";
 import { asking, t } from "./init.js";
-import { readerEngine, seesEveryField, tablesOfBase } from "../data/acl.js";
+import {
+  readerEngine,
+  readsWholeBase,
+  seesEveryField,
+  tablesOfBase,
+} from "../data/acl.js";
 import type { TableRow } from "../data/engine.js";
 import { liveColumn, liveView } from "../data/live.js";
 import { assertRowsInScope } from "../data/rows.js";
@@ -290,6 +296,11 @@ export const automationsRouter = t.router({
       handle(ctx, async () => {
         const access = await automationAccess(ctx, input.automationId);
         const runs = await listRuns(ctx.db, input.automationId, input.limit);
+        const whole = await readsWholeBase(
+          ctx.db,
+          { userId: access.user.id, bindings: access.bindings },
+          access.table.baseId,
+        );
         const read = await rowsTheyRead(
           ctx,
           access,
@@ -298,17 +309,21 @@ export const automationsRouter = t.router({
         return {
           // A run on a row their rule keeps from them: when, how it was
           // started and whether it held, not which row nor what its
-          // scripts wrote of it.
-          runs: runs.map((run) =>
-            run.rowId === null || read.has(run.rowId)
-              ? run
-              : {
-                  ...run,
-                  rowId: null,
-                  steps: stepsOutline(run.steps),
-                  error: null,
-                },
-          ),
+          // scripts wrote of it. On any other, what its scripts wrote is
+          // for whoever reads all they may have read, or started it now.
+          runs: runs.map(({ starterId, ...run }) => {
+            if (run.rowId !== null && !read.has(run.rowId)) {
+              return {
+                ...run,
+                rowId: null,
+                steps: stepsOutline(run.steps),
+                error: null,
+              };
+            }
+            const theirs =
+              run.trigger === "manual" && starterId === access.user.id;
+            return whole || theirs ? run : withoutScriptWords(run);
+          }),
         };
       }),
     ),

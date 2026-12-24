@@ -14,6 +14,7 @@ import {
   secretNames,
   slackEscaped,
   teamsEscaped,
+  automationFilters,
   tablesTakenOut,
   templateKeys,
   webhookTemplateValues,
@@ -718,6 +719,37 @@ describe("the tables an automation takes values out of", () => {
     }) as AutomationAction;
   const loop = (tableId: string, actions: AutomationAction[]) =>
     ({ type: "for_each", tableId, limit: 1, actions }) as AutomationAction;
+
+  it("follows filters of the trigger, of a branch and of a loop, each on its table", () => {
+    const by = (column: string) => ({
+      conjunction: "and" as const,
+      conditions: [{ column, op: "is" as const, value: "x" }],
+    });
+    const actions = [
+      { type: "branch", when: by("b"), then: [] },
+      { type: "for_each", tableId: OTHER, filter: by("c"), actions: [] },
+      loop(OTHER, []),
+      { type: "delete_record" },
+    ] as unknown as AutomationAction[];
+    expect(
+      automationFilters({
+        tableId: TABLE,
+        trigger: { type: "enters_filter", filter: by("a") },
+        actions,
+      }),
+    ).toEqual([
+      { tableId: TABLE, filter: by("a") },
+      { tableId: TABLE, filter: by("b") },
+      { tableId: OTHER, filter: by("c") },
+    ]);
+    expect(
+      automationFilters({
+        tableId: TABLE,
+        trigger: { type: "row_created" },
+        actions: [{ type: "delete_record" }],
+      }),
+    ).toEqual([]);
+  });
 
   it("is none while the values stay in the instance and in their table", () => {
     const update: AutomationAction = { type: "update_record", values: {} };

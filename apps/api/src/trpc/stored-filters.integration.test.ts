@@ -463,6 +463,73 @@ describe("a stored filter whose field changed or went", () => {
       expect(await define(keeper, id, "open")).toBe("field_in_shared_filter");
     });
 
+    it("changes no formula that says which rows an automation sends out", async () => {
+      const { id, viewId } = await byFormula();
+      const call = owner.call();
+      const share = await db
+        .selectFrom("delegatedAccesses")
+        .select("id")
+        .where("viewId", "=", viewId)
+        .executeTakeFirstOrThrow();
+      await call.catalog.revokeShare({ shareId: share.id });
+      const { id: desk } = await call.catalog.createTable({
+        baseId,
+        name: `Desk ${String(serial)}`,
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      });
+      const open = where({ column: "open", op: "is", value: "yes" });
+      const mail = {
+        type: "send_email" as const,
+        to: "desk@example.org",
+        subject: "Case",
+        body: "{{title}}",
+      };
+      const keep = {
+        type: "update_record" as const,
+        values: { title: "Seen" },
+      };
+      type Made = Parameters<typeof call.automations.create>[0];
+      const held: Array<Pick<Made, "tableId" | "trigger" | "actions">> = [
+        {
+          tableId: id,
+          trigger: { type: "enters_filter", filter: open },
+          actions: [mail],
+        },
+        {
+          tableId: id,
+          trigger: { type: "row_created" },
+          actions: [{ type: "branch", when: open, then: [mail] }],
+        },
+        {
+          tableId: desk,
+          trigger: { type: "row_created" },
+          actions: [
+            {
+              type: "for_each",
+              tableId: id,
+              filter: open,
+              limit: 10,
+              actions: [mail],
+            },
+          ],
+        },
+      ];
+      for (const parts of held) {
+        const made = await call.automations.create({ name: "Tell", ...parts });
+        expect(await define(keeper, id, "open")).toBe("field_in_shared_filter");
+        expect(await define(keeper, id, "other")).toBe("ok");
+        await call.automations.delete({ automationId: made.id });
+      }
+      // One whose values stay in the table holds nobody back.
+      await call.automations.create({
+        tableId: id,
+        name: "Mark",
+        trigger: { type: "enters_filter", filter: open },
+        actions: [keep],
+      });
+      expect(await define(keeper, id, "open")).toBe("ok");
+    });
+
     it("every setting that names an option follows it, through a link too", async () => {
       const { id } = await cases({ column: "secret", op: "is", value: "Open" });
       const call = owner.call();

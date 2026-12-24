@@ -37,6 +37,7 @@ import type { Bus } from "./realtime/bus.js";
 import { importCeiling, type RowsFixed } from "./row-ceilings.js";
 import { deleteRows, type RowScope, type WriteMeta } from "./services/rows.js";
 import { madeNamesFor } from "./settings.js";
+import { uploadSlots } from "./upload-slots.js";
 
 /** The refused lines a run keeps, the first of them. */
 const REFUSALS_KEPT = 20;
@@ -92,7 +93,33 @@ export function mappingByHeader(
   return { mapping, upsertSource };
 }
 
-/** One import of an automation at a time: the next run finds the next file. */
+/**
+ * Files followed at once outside the queue, by a person who tries or runs
+ * an automation, or presses its button: a few for the process, one each.
+ * An import holds a connection of the pool while the address answers, and
+ * the queue's own number bounds only what the queue starts.
+ */
+const byHand = uploadSlots(2, 1);
+
+/** Does `work` in one of those places, when a person waits for it. */
+async function inPlace<Result>(
+  person: string | undefined,
+  work: () => Promise<Result>,
+): Promise<Result> {
+  if (person === undefined) return work();
+  const giveBack = byHand.take(person);
+  if (!giveBack) throw new AppError("imports_busy");
+  try {
+    return await work();
+  } finally {
+    giveBack();
+  }
+}
+
+/**
+ * One import of an automation at a time: the next run finds the next file.
+ * A trial writes nothing: it neither waits for one nor holds one back.
+ */
 async function alone<Result>(
   db: Database,
   automationId: string,
@@ -157,6 +184,8 @@ export async function importFollowed(
     origin: { source: string; fixedReason: string; depth: number };
     resolveUser: (text: string) => string | undefined;
     trial: boolean;
+    /** Who waits for it, when a person started it and not the queue. */
+    waiting?: string;
   },
 ): Promise<FollowedReport | undefined> {
   const { action, scope, userId } = input;
@@ -169,7 +198,7 @@ export async function importFollowed(
   ) {
     throw new AppError("access_denied");
   }
-  return alone(deps.db, input.automationId, async () => {
+  const read = async () => {
     const folder = await localFolder("import");
     const written = { any: false };
     try {
@@ -246,5 +275,8 @@ export async function importFollowed(
       await folder.remove();
       if (written.any) await announceRows(deps, table.id, "refresh", []);
     }
-  });
+  };
+  return inPlace(input.waiting, () =>
+    input.trial ? read() : alone(deps.db, input.automationId, read),
+  );
 }

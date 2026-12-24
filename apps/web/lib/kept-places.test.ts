@@ -75,6 +75,19 @@ describe("the place kept in each view", () => {
     expect(() => places.store()).not.toThrow();
   });
 
+  it("forgets them all once their person has left, for the page drawn next too", () => {
+    const held: Record<string, string> = {};
+    const places = new KeptPlaces(tab(held));
+    places.note(orders, { line: 376, cell });
+    places.store();
+    expect(JSON.stringify(held)).toContain("r-376");
+    places.forget();
+    expect(places.of(orders)).toBeNull();
+    // The page leaves, and writes what it still holds.
+    places.store();
+    expect(JSON.stringify(held)).not.toContain("r-376");
+  });
+
   it("lets go of the views left longest ago", () => {
     const places = new KeptPlaces(tab());
     const nth = (at: number) => ({ view: `v${String(at)}`, reading: "all" });

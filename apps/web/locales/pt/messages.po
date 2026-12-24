@@ -2189,8 +2189,8 @@ msgid "A public HTTPS address that downloads the file. A share link from Google 
 msgstr "Um endereço HTTPS público que transfira o ficheiro. Também funciona um link de partilha do Google Sheets (a folha que mostra), Google Drive, Dropbox, SharePoint, GitHub ou GitLab, desde que o ficheiro esteja partilhado com quem tenha o link. É lido agora; depois de importadas as suas linhas, a tabela pode acompanhá-lo."
 
 #: lib/errors.ts
-msgid "A public link, a calendar feed or a webhook filters on this field: someone who may change that filter changes how the field is worked out"
-msgstr "Uma ligação pública, um feed de calendário ou um webhook filtra por este campo: só alguém que pode mudar esse filtro muda a forma como o campo é calculado"
+msgid "A public link, a calendar feed, a webhook or an automation that sends values out filters on this field: someone who may change that filter changes how the field is worked out"
+msgstr "Uma ligação pública, um feed de calendário, um webhook ou uma automatização que envia valores para fora filtra por este campo: só alguém que pode mudar esse filtro muda a forma como o campo é calculado"
 
 #: lib/errors.ts
 msgid "A quotation mark is opened in this file and never closed"

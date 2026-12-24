@@ -176,8 +176,8 @@ services:
         #!/bin/sh
         set -eu
         psql -v ON_ERROR_STOP=1 --username postgres --dbname "$$POSTGRES_DB" \
-          --set=role="$$TABLEURDB_DB_USER" --set=pass="$$POSTGRES_PASSWORD" \
-          --set=db="$$POSTGRES_DB" <<'SQL'
+          --set=role="$$TABLEURDB_DB_USER" --set=db="$$POSTGRES_DB" <<'SQL'
+        \getenv pass POSTGRES_PASSWORD
         SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') AS absent \gset
         \if :absent
           CREATE ROLE :"role" LOGIN PASSWORD :'pass'

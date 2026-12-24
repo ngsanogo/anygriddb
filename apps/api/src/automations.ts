@@ -1057,6 +1057,28 @@ export function stepsOutline(
   return steps?.map(({ type, ok }) => ({ type, ok })) ?? null;
 }
 
+/**
+ * A run as told to someone who reads less of the base than its scripts may
+ * have: a script reads as the run's author, and its words may quote any
+ * row. The other steps say what they said.
+ */
+export function withoutScriptWords<
+  Told extends { steps: readonly Step[] | null; error: string | null },
+>(run: Told): Told {
+  const isScript = (step: Step) => step.type.endsWith(".run_script");
+  return {
+    ...run,
+    steps:
+      run.steps?.map((step) =>
+        isScript(step) ? { type: step.type, ok: step.ok } : step,
+      ) ?? null,
+    // A run stops at the step that fails, and repeats its error.
+    error: run.steps?.some((step) => isScript(step) && !step.ok)
+      ? null
+      : run.error,
+  };
+}
+
 export async function listRuns(
   db: Database,
   automationId: string,
@@ -1075,6 +1097,7 @@ export async function listRuns(
       "r.startedAt",
       "r.finishedAt",
       "u.displayName as triggeredBy",
+      "r.triggeredBy as starterId",
     ])
     .where("r.automationId", "=", automationId)
     .orderBy("r.startedAt", "desc")
@@ -1953,6 +1976,9 @@ async function runForEach(
   return null;
 }
 
+/** The runs a person waits for, made in their request and not by the queue. */
+const HAND_STARTED: ReadonlySet<string> = new Set(["manual", "button"]);
+
 /** An import of the file at an address into the automation's own table. */
 async function runImportFile(
   run: Run,
@@ -1970,6 +1996,9 @@ async function runImportFile(
       origin: run.origin,
       resolveUser: run.resolveUser,
       trial: run.request.trial === true,
+      ...(HAND_STARTED.has(run.request.trigger)
+        ? { waiting: run.request.triggeredBy ?? run.creatorId }
+        : {}),
     });
     const said = report ? { report } : {};
     // Some lines refused are said beside the others; all of them is a

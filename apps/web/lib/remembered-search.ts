@@ -26,6 +26,23 @@ export function browserSession(): SearchMemory {
   };
 }
 
+/** What the name of every remembered address starts with. */
+const REMEMBERED = "tableurdb.admin.";
+
+/** Forgets every address the tab remembers: the next person's start bare. */
+export function forgetSearches(
+  store: () => Storage = () => sessionStorage,
+): void {
+  try {
+    const held = store();
+    for (const key of Object.keys(held)) {
+      if (key.startsWith(REMEMBERED)) held.removeItem(key);
+    }
+  } catch {
+    // A store the browser refuses holds nothing.
+  }
+}
+
 /**
  * Remembers a page's address for the tab. A value the schema drops is
  * dropped here too. An empty address clears the memory.
