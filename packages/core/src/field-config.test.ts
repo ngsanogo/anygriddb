@@ -655,6 +655,16 @@ describe("a list's default", () => {
     );
   });
 
+  it("stays the option it named when another takes its name", () => {
+    const swap = [
+      { from: "Open", to: "Done" },
+      { from: "Done", to: "Open" },
+    ];
+    expect(
+      withOptionDefault(list("Open", "Done", "Open"), "Open", swap),
+    ).toEqual(list("Done", "Done", "Open"));
+  });
+
   it("is refused when it is new and no option", () => {
     expect(() => withOptionDefault(list("Closed", "Open"), "Open")).toThrow(
       "Invalid default",

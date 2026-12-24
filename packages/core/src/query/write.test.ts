@@ -24,7 +24,7 @@ import {
   buildReadReferencingIds,
   buildReadStatus,
   buildRemoveLinks,
-  buildRenameOption,
+  buildRenameOptions,
   buildRestoreRow,
   buildSetForeignKeys,
   buildSetLink,
@@ -940,12 +940,11 @@ describe("what a link is built on", () => {
       ],
       [
         () =>
-          buildRenameOption({
+          buildRenameOptions({
             ...t,
             column: hostile,
             multiple: false,
-            from: "a",
-            to: "b",
+            renames: [{ from: "a", to: "b" }],
           }),
         "invalid_column_name",
       ],
@@ -991,21 +990,27 @@ describe("what a link is built on", () => {
       expect(code(page(10, after))).toBe("invalid_row_id");
   });
 
-  it("renames an option in a list field where the list holds it, in a single where it is the value", () => {
-    const list = buildRenameOption({
-      ...t,
-      multiple: true,
-      from: "a",
-      to: "b",
-    });
-    expect(list.text).toContain('where $1::text = any("client")');
-    expect(list.values).toEqual(["a", "b"]);
-    expect(
-      buildRenameOption({ ...t, multiple: false, from: "a", to: "b" }),
-    ).toEqual({
-      text: 'update "t_orders" set "client" = $2::text where "client" = $1::text',
-      values: ["a", "b"],
-    });
+  it("renames a field's options in one statement, their names bound", () => {
+    const renames = [
+      { from: "a", to: "b" },
+      { from: "b", to: "a" },
+      { from: "a", to: "c" },
+      { from: "d", to: "d" },
+    ];
+    for (const multiple of [true, false]) {
+      const built = buildRenameOptions({ ...t, multiple, renames });
+      expect(built?.text).toMatch(/^update "t_orders" set "client" = /);
+      expect(built?.values).toEqual([
+        '[{"was":"a","now":"b"},{"was":"b","now":"a"}]',
+      ]);
+    }
+  });
+
+  it("writes nothing when no option changes its name", () => {
+    const same = [{ from: "a", to: "a" }];
+    for (const renames of [[], same]) {
+      expect(buildRenameOptions({ ...t, multiple: false, renames })).toBeNull();
+    }
   });
 });
 

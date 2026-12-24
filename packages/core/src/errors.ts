@@ -234,6 +234,14 @@ export const ERRORS = {
    * changing how it is worked out would move the rule.
    */
   field_in_rule: [403, "A rule that applies to you reads this field"],
+  /**
+   * The filter of a view behind a link or a feed, or of a webhook, reads the
+   * field, and whoever changes how it is worked out may not change that filter.
+   */
+  field_in_shared_filter: [
+    403,
+    "A public link, a calendar feed or a webhook filters on this field",
+  ],
   /** A step with four eyes is taken by someone else than the last one. */
   four_eyes: [
     409,

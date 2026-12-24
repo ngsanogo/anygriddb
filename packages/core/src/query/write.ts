@@ -15,6 +15,7 @@ import {
   type ParameterizedSql,
 } from "./params";
 import { AppError } from "../errors";
+import { newOptionNames, type OptionRename } from "../field-config";
 import { compareCodeUnits } from "../text-order";
 import { MAX_READ_LIMIT } from "./read";
 import { FAR_ROW_NUMBER } from "./snapshot-rows";
@@ -839,25 +840,29 @@ export function buildCountDuplicates(input: {
   };
 }
 
-/** Renames a select option in the stored values. Runs under the row audit trigger. */
-export function buildRenameOption(input: {
+/**
+ * Gives the stored values their options' new names, all at once: each is
+ * read under the name it holds, so an option takes the name another leaves.
+ * Two that take one name are one, in a cell too, where the first of them
+ * was. Nothing when no name changes. Runs under the row audit trigger.
+ */
+export function buildRenameOptions(input: {
   table: string;
   column: string;
   multiple: boolean;
-  from: string;
-  to: string;
-}): ParameterizedSql {
+  renames: readonly OptionRename[];
+}): ParameterizedSql | null {
   assertIdentifier(input.table, "table name");
   assertIdentifier(input.column, "column name");
+  const names = newOptionNames(input.renames);
+  if (names.size === 0) return null;
+  const table = quoteIdent(input.table);
   const column = quoteIdent(input.column);
-  return input.multiple
-    ? {
-        // Two options merged leave one in a cell, where the first of them was.
-        text: `update ${quoteIdent(input.table)} set ${column} = (select array_agg(d.v order by d.at) from (select u.v, min(u.ord) as at from unnest(array_replace(${column}, $1::text, $2::text)) with ordinality as u(v, ord) group by u.v) d) where $1::text = any(${column})`,
-        values: [input.from, input.to],
-      }
-    : {
-        text: `update ${quoteIdent(input.table)} set ${column} = $2::text where ${column} = $1::text`,
-        values: [input.from, input.to],
-      };
+  const given = `jsonb_to_recordset($1::text::jsonb) as r("was" text, "now" text)`;
+  return {
+    text: input.multiple
+      ? `update ${table} set ${column} = (select array_agg(d.v order by d.at) from (select coalesce(r."now", u.v) as v, min(u.ord) as at from unnest(${column}) with ordinality as u(v, ord) left join ${given} on r."was" = u.v group by 1) d) where ${column} && array(select r."was" from ${given})`
+      : `update ${table} set ${column} = r."now" from ${given} where ${column} = r."was"`,
+    values: [JSON.stringify([...names].map(([was, now]) => ({ was, now })))],
+  };
 }

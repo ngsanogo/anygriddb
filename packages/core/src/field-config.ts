@@ -563,6 +563,24 @@ export function parseColumnConfig(
   return parsed.data;
 }
 
+/** An option given another name, or that of another it becomes one with. */
+export type OptionRename = { from: string; to: string };
+
+/**
+ * The options that change name, by the name they had. Asked together, they
+ * change together: one may take the name another leaves.
+ */
+export function newOptionNames(
+  renames: readonly OptionRename[],
+): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+  for (const { from, to } of renames) {
+    if (!names.has(from)) names.set(from, to);
+  }
+  for (const [from, to] of names) if (from === to) names.delete(from);
+  return names;
+}
+
 /**
  * A list's default is one of its options. It follows an option that is
  * renamed and goes with one that is taken out; a new one that names no
@@ -571,21 +589,22 @@ export function parseColumnConfig(
 export function withOptionDefault(
   config: ColumnConfig,
   before: string | number | boolean | undefined,
-  renames: ReadonlyArray<{ from: string; to: string }> = [],
+  renames: readonly OptionRename[] = [],
 ): ColumnConfig {
   const { defaultValue, ...rest } = config;
   const names = selectOptionNames(config);
-  if (
-    defaultValue === undefined ||
-    (typeof defaultValue === "string" && names.includes(defaultValue))
-  ) {
-    return config;
-  }
+  const isOption = (value: unknown): value is string =>
+    typeof value === "string" && names.includes(value);
+  // Sent back as it was, it is still the option it named, whose name another
+  // may have taken in the same change.
+  const renamed =
+    typeof defaultValue === "string" && defaultValue === before
+      ? newOptionNames(renames).get(defaultValue)
+      : undefined;
+  if (isOption(renamed)) return { ...rest, defaultValue: renamed };
+  if (defaultValue === undefined || isOption(defaultValue)) return config;
   if (defaultValue !== before) throw new AppError("invalid_default");
-  const renamed = renames.find((rename) => rename.from === defaultValue)?.to;
-  return renamed !== undefined && names.includes(renamed)
-    ? { ...rest, defaultValue: renamed }
-    : rest;
+  return rest;
 }
 
 export function selectOptionNames(config: ColumnConfig): string[] {

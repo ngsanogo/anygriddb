@@ -806,6 +806,23 @@ export function readsWhole(
   );
 }
 
+/** Whether the bindings let a field be written on every row of its table. */
+export function writesWhole(
+  bindings: readonly Binding[],
+  table: { id: string; baseId: string },
+  column: string,
+): boolean {
+  if (!can(bindings, "rows.write", "table", table.id, table.baseId)) {
+    return false;
+  }
+  const rules = tableRules(bindings, table.id, table.baseId);
+  return (
+    !rules ||
+    (rules.rows("rows.write") === undefined &&
+      rules.writableOn(column) === undefined)
+  );
+}
+
 /**
  * Whether the bindings give `permission`. For a table, pass its `baseId`
  * so the base role applies when the table has no override.

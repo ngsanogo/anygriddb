@@ -17,6 +17,33 @@ first.
   hidden from them. An option renamed is followed. Files and links are not kept
   (ADR 0228).
 
+### Changed
+
+- **An option renamed is followed wherever it is named** (ADR 0229): the
+  filters of the views, their colours and formats, the rules on rows, webhooks,
+  link fields, lookups and rollups, what automations check and write, and the
+  formulas that compare the field to it by `=`, `!=` or `SWITCH`. They kept the
+  former name: a view filtered on it was empty, a public link that left it out
+  was closed, and `IF({Status} = "Done", …)` no longer held. Another text of a
+  formula, and a script, stay as written.
+- **Two options merged into one** close a condition that kept one of them out,
+  until it is saved again. One that kept the other in takes the merged rows when
+  whoever merged them may write the field on every row, and is closed otherwise.
+- **A formula, a lookup, a rollup or a type that a public link, a calendar feed
+  or a webhook filters on** is changed by whoever may change that filter: the
+  permissions **Publish** and **Shared views**, or **Webhooks**. A made role
+  with **Tables and fields** alone is refused (`field_in_shared_filter`). The roles
+  that come with the product are not concerned.
+
+### Fixed
+
+- **Several options of a list renamed at once each keep their own rows.** The
+  names were changed one after the other: with "Low" become "Medium" and
+  "Medium" become "High" in one save, the rows of both ended in "High", and two
+  options that exchanged their names became one. The field's default value
+  could pass to another option the same way. In every version before; the
+  table's history holds what each row had.
+
 ## 0.33.0 - 2026-12-24
 
 ### Added

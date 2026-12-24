@@ -14,6 +14,7 @@ import {
   duplicateColumnInputSchema,
   previewConversionInputSchema,
   readsWhole,
+  writesWhole,
   setPrimaryColumnInputSchema,
   updateColumnInputSchema,
 } from "@tableurdb/core";
@@ -33,7 +34,7 @@ import {
 import { assertRulesHold } from "../data/rule-reads.js";
 import { trashColumn } from "../data/trash.js";
 import { enqueueJob } from "../jobs.js";
-import { publishCatalog } from "../realtime/channels.js";
+import { publishCatalog, publishViews } from "../realtime/channels.js";
 import type { Context } from "./context.js";
 import { readableTables } from "../data/acl.js";
 import { guardTable, handle } from "./guard.js";
@@ -115,6 +116,7 @@ export const catalogFieldProcedures = {
         const change = {
           ...input,
           readsWhole: readsField(ctx, bindings, table, input.name),
+          writesWhole: writesWhole(bindings, table, input.name),
         };
         // A long conversion goes to the background: its job says when it ends.
         const long = await planLongConversion(ctx.db, table, change);
@@ -130,6 +132,10 @@ export const catalogFieldProcedures = {
         }
         await updateColumn(ctx.db, user.id, table, change);
         await publishCatalog(ctx.bus, table.baseId, logPublish(ctx));
+        // Its views' filters followed: a page that is open reads them again.
+        if (input.optionRenames?.length) {
+          await publishViews(ctx.bus, table.baseId, table.id, logPublish(ctx));
+        }
         return { ok: true as const, jobId: null };
       }),
     ),

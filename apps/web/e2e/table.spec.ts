@@ -2166,3 +2166,43 @@ test("a new row starts from a template, written by hand or made from a row", asy
   );
   await expect(cells(page, "name")).toHaveCount(5);
 });
+
+test("two options that exchange their names keep their rows, and the view its own", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Option Names");
+  await threeRows(page);
+  const tableId = tableIdOf(page);
+  const listed = await page.request.get(
+    `/trpc/catalog.views?input=${encodeURIComponent(JSON.stringify({ tableId }))}`,
+  );
+  const { result } = (await listed.json()) as {
+    result: { data: { views: Array<{ id: string }> } };
+  };
+  await send(page, "catalog.updateView", {
+    viewId: result.data.views[0]?.id,
+    config: {
+      filter: {
+        conjunction: "and",
+        conditions: [{ column: "status", op: "is", value: "To do" }],
+      },
+    },
+  });
+  await page.reload();
+  await expect(cells(page, "name")).toHaveText(["Bravo", "Charlie"]);
+
+  await fieldMenu(page, "Status", "Edit field");
+  const dialog = page.getByRole("dialog", { name: "Edit field" });
+  const names = dialog.getByLabel("Option name");
+  await expect(names).toHaveCount(3);
+  await names.nth(0).fill("Done");
+  await names.nth(2).fill("To do");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  // The same rows, under the other name, with nothing read again by hand.
+  await expect(cells(page, "status")).toHaveText(["Done", "Done"]);
+  await expect(cells(page, "name")).toHaveText(["Bravo", "Charlie"]);
+  await page.reload();
+  await expect(cells(page, "name")).toHaveText(["Bravo", "Charlie"]);
+});

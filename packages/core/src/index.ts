@@ -155,6 +155,8 @@ export {
   isTimeZone,
   parseColumnConfig,
   withOptionDefault,
+  newOptionNames,
+  type OptionRename,
   rollupFitsTarget,
   linkColumnConfig,
   readerColumnConfig,
@@ -511,6 +513,7 @@ export {
   rolePermissions,
   roleRank,
   readsWhole,
+  writesWhole,
   tableRules,
   takingOut,
   type Binding,
@@ -656,6 +659,15 @@ export {
   type ImportFormat,
   wholeOrderSchema,
 } from "./schemas";
+
+export {
+  automationOptionsRenamed,
+  filterOptionsRenamed,
+  formulaOptionsRenamed,
+  renamedOptions,
+  type RenamedOptions,
+  viewOptionsRenamed,
+} from "./option-renames";
 
 export {
   assertTemplateValues,
@@ -1021,7 +1033,7 @@ export {
   buildReadCells,
   buildReadStatus,
   buildReadStatuses,
-  buildRenameOption,
+  buildRenameOptions,
   buildReadHeldCells,
   buildRestoreRow,
   buildSetLink,

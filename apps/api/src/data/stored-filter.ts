@@ -5,7 +5,7 @@
  * it reads as it was written: it no longer parses, names a field the table
  * no longer has (in the trash, deleted for good), holds a value its field
  * no longer takes (the field changed type, an option it keeps out was
- * renamed or removed), or names a field that can no longer be read (a
+ * removed or merged into another), or names a field that can no longer be read (a
  * lookup whose field went). Whoever may change it is told why: a view's
  * page, a webhook's settings.
  */

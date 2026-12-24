@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import {
   isSideFieldType,
@@ -18,7 +19,7 @@ import {
   buildLockOutWriters,
   checkFilter,
   buildRenameConversionIndex,
-  buildRenameOption,
+  buildRenameOptions,
   buildSetDefault,
   buildUniqueIndex,
   type ColumnConfig,
@@ -43,11 +44,16 @@ import {
   automationTriggerSchema,
   filterColumnNames,
   filterGroupSchema,
+  automationOptionsRenamed,
+  type AutomationParts,
   forgetFieldInAutomation,
   filterNamesGone,
+  filterOptionsRenamed,
   filterRenaming,
   type FilterGroup,
+  type OptionRename,
   forgetColumnInConfig,
+  formulaOptionsRenamed,
   madeNames,
   normalizeViewConfig,
   OPTION_COLORS,
@@ -57,10 +63,15 @@ import {
   rollupFitsTarget,
   parseFormula,
   REMOVED_FIELD,
+  renamedOptions,
+  type RenamedOptions,
   rowTemplateValuesSchema,
+  selectOptionNames,
   storedFilter,
   templateOptionRenamed,
+  type ViewConfig,
   viewConfigToRead,
+  viewOptionsRenamed,
   ceilingOf,
   MAX_TABLE_FIELDS,
 } from "@tableurdb/core";
@@ -817,7 +828,7 @@ async function renameTemplateOptions(
   tx: AuditTx,
   tableId: string,
   name: string,
-  renames: ReadonlyArray<{ from: string; to: string }>,
+  renames: readonly OptionRename[],
 ): Promise<void> {
   if (renames.length === 0) return;
   const templates = await tx
@@ -858,11 +869,121 @@ async function forgetColumn(
   tableId: string,
   name: string,
 ): Promise<void> {
-  const rename = (stored: unknown): FilterGroup | undefined => {
+  await rewriteSettings(tx, tableId, name, {
+    view: (config) => forgetColumnInConfig(config, name),
+    filter: (filter) => filterRenaming(filter, name, REMOVED_FIELD),
+    automation: (parts) => forgetFieldInAutomation(parts, tableId, name),
+  });
+  await tx
+    .updateTable("rowTemplates")
+    .set({ fieldValues: sqlTag`field_values - ${name}::text` })
+    .where("tableId", "=", tableId)
+    .where(sqlTag<boolean>`field_values ? ${name}`)
+    .execute();
+}
+
+/**
+ * Once options of a field are renamed, every setting that names one names
+ * it as the rows now do (`option-renames.ts`): those of the field, and those
+ * of the fields of other tables that show it through a link.
+ */
+async function followRenamedOptions(
+  tx: AuditTx,
+  tableId: string,
+  name: string,
+  renamed: RenamedOptions,
+): Promise<void> {
+  const fields = [{ tableId, name }];
+  // The list grows as it is read: a field shown through a link may be shown
+  // through another in its turn, or come back to one already seen.
+  for (const field of fields) {
+    for (const shown of await shownThroughLinks(tx, field)) {
+      const seen = fields.some(
+        (known) => known.tableId === shown.tableId && known.name === shown.name,
+      );
+      if (!seen) fields.push(shown);
+    }
+    await renameFormulaOptions(tx, field, renamed);
+    await rewriteSettings(tx, field.tableId, field.name, {
+      view: (config) => viewOptionsRenamed(config, field.name, renamed),
+      filter: (filter) => filterOptionsRenamed(filter, field.name, renamed),
+      automation: (parts) =>
+        automationOptionsRenamed(parts, field.tableId, field.name, renamed),
+    });
+  }
+}
+
+/** The formulas of the table that compare the field to one of its options. */
+async function renameFormulaOptions(
+  tx: AuditTx,
+  field: { tableId: string; name: string },
+  renamed: RenamedOptions,
+): Promise<void> {
+  const formulas = await tx
+    .selectFrom("dataColumns")
+    .select(["id", "fieldType", "config"])
+    .where("tableId", "=", field.tableId)
+    .where("fieldType", "=", "formula")
+    .execute();
+  for (const formula of formulas) {
+    const config = columnConfig(formula);
+    if (!config.expr) continue;
+    const expr = formulaOptionsRenamed(config.expr, field.name, renamed);
+    if (isDeepStrictEqual(expr, config.expr)) continue;
+    await tx
+      .updateTable("dataColumns")
+      .set({ config: { ...config, expr } as Record<string, unknown> })
+      .where("id", "=", formula.id)
+      .execute();
+  }
+}
+
+/** The lookups that show the values of a field through a link to its table. */
+async function shownThroughLinks(
+  tx: AuditTx,
+  field: { tableId: string; name: string },
+): Promise<Array<{ tableId: string; name: string }>> {
+  const lookups = await tx
+    .selectFrom("relations as r")
+    .innerJoin("dataColumns as link", "link.id", "r.fromColumnId")
+    .innerJoin("dataColumns as c", "c.tableId", "link.tableId")
+    .select(["c.tableId", "c.name"])
+    .where("r.toTableId", "=", field.tableId)
+    .where("c.fieldType", "=", "lookup")
+    .where(sqlTag<boolean>`c.config ->> 'relation' = link.name`)
+    .where(sqlTag<boolean>`c.config ->> 'target' = ${field.name}`)
+    .execute();
+  return lookups;
+}
+
+/** How the settings that name a field are written again. */
+type SettingsRewrite = {
+  view: (config: ViewConfig) => ViewConfig;
+  filter: (filter: FilterGroup) => FilterGroup;
+  automation: (
+    parts: AutomationParts,
+  ) => Pick<AutomationParts, "trigger" | "actions"> | null;
+};
+
+/**
+ * Writes again each setting of the base that names the field `name` of a
+ * table and that `rewrite` changes: its views, its webhooks, its row rules,
+ * the filters of the fields that read the table through a link, and the
+ * automations of the base.
+ */
+async function rewriteSettings(
+  tx: AuditTx,
+  tableId: string,
+  name: string,
+  rewrite: SettingsRewrite,
+): Promise<void> {
+  const refiltered = (stored: unknown): FilterGroup | undefined => {
     const parsed = filterGroupSchema.safeParse(stored);
-    return parsed.success && filterColumnNames(parsed.data).includes(name)
-      ? filterRenaming(parsed.data, name, REMOVED_FIELD)
-      : undefined;
+    if (!parsed.success || !filterColumnNames(parsed.data).includes(name)) {
+      return undefined;
+    }
+    const next = rewrite.filter(parsed.data);
+    return isDeepStrictEqual(next, parsed.data) ? undefined : next;
   };
   const views = await tx
     .selectFrom("views")
@@ -870,22 +991,15 @@ async function forgetColumn(
     .where("tableId", "=", tableId)
     .execute();
   for (const view of views) {
-    const next = forgetColumnInConfig(
-      normalizeViewConfig(view.config, view.viewType),
-      name,
-    );
+    const config = normalizeViewConfig(view.config, view.viewType);
+    const next = rewrite.view(config);
+    if (isDeepStrictEqual(next, config)) continue;
     await tx
       .updateTable("views")
       .set({ config: next as Record<string, unknown> })
       .where("id", "=", view.id)
       .execute();
   }
-  await tx
-    .updateTable("rowTemplates")
-    .set({ fieldValues: sqlTag`field_values - ${name}::text` })
-    .where("tableId", "=", tableId)
-    .where(sqlTag<boolean>`field_values ? ${name}`)
-    .execute();
   const hooks = await tx
     .selectFrom("webhooks")
     .select(["id", "filter"])
@@ -893,7 +1007,7 @@ async function forgetColumn(
     .where("filter", "is not", null)
     .execute();
   for (const hook of hooks) {
-    const filter = rename(hook.filter);
+    const filter = refiltered(hook.filter);
     if (!filter) continue;
     await tx
       .updateTable("webhooks")
@@ -926,7 +1040,7 @@ async function forgetColumn(
       typeof selection === "object" &&
       selection !== null &&
       "filter" in selection
-        ? rename(selection.filter)
+        ? refiltered(selection.filter)
         : undefined;
     const counted =
       typeof config.relation === "string" &&
@@ -934,7 +1048,7 @@ async function forgetColumn(
         (link) =>
           link.tableId === column.tableId && link.name === config.relation,
       )
-        ? rename(config.filter)
+        ? refiltered(config.filter)
         : undefined;
     if (!offered && !counted) continue;
     await tx
@@ -962,23 +1076,19 @@ async function forgetColumn(
       .array(automationActionSchema)
       .safeParse(automation.actions);
     if (!trigger.success || !actions.success) continue;
-    const next = forgetFieldInAutomation(
-      {
-        tableId: automation.tableId,
-        trigger: trigger.data,
-        actions: actions.data,
-      },
-      tableId,
-      name,
-    );
+    const next = rewrite.automation({
+      tableId: automation.tableId,
+      trigger: trigger.data,
+      actions: actions.data,
+    });
     if (!next) continue;
     await tx
       .updateTable("automations")
-      .set({ trigger: next.trigger, actions: next.actions })
+      .set({ trigger: next.trigger, actions: [...next.actions] })
       .where("id", "=", automation.id)
       .execute();
   }
-  await rewriteRules(tx, tableId, rename);
+  await rewriteRules(tx, tableId, refiltered);
 }
 
 /**
@@ -1149,7 +1259,7 @@ export type ColumnUpdate = {
   config?: Record<string, unknown>;
   formulaSource?: string;
   reason?: string;
-  optionRenames?: ReadonlyArray<{ from: string; to: string }>;
+  optionRenames?: readonly OptionRename[];
   /** Where a day and an instant meet: the zone of the person converting. */
   timeZone?: string;
   /**
@@ -1157,6 +1267,11 @@ export type ColumnUpdate = {
    * options are then named, never taken from values they would tell.
    */
   readsWhole?: boolean;
+  /**
+   * False for someone who does not write the field on every row: options
+   * they merge let no stored filter keep more rows.
+   */
+  writesWhole?: boolean;
 };
 
 /** Past this many rows a conversion runs in the background, by batches. */
@@ -1334,7 +1449,7 @@ export type ColumnPlan = {
   converting: boolean;
   config: ColumnConfig;
   unique: boolean;
-  renames: ReadonlyArray<{ from: string; to: string }>;
+  renames: readonly OptionRename[];
   /** What was asked of the settings: options left out come from the values. */
   asked: Record<string, unknown>;
 };
@@ -1572,22 +1687,17 @@ export async function applyColumnUpdate(
         );
       }
       // Under the names the rows hold now, before they are read for a type.
-      for (const rename of renames) {
-        if (
-          column.fieldType === "single_select" ||
-          column.fieldType === "multi_select"
-        ) {
-          await runRows(
-            tx,
-            buildRenameOption({
-              table: table.physicalName,
-              column: column.name,
-              multiple: column.fieldType === "multi_select",
-              from: rename.from,
-              to: rename.to,
-            }),
-          );
-        }
+      if (
+        column.fieldType === "single_select" ||
+        column.fieldType === "multi_select"
+      ) {
+        const renamed = buildRenameOptions({
+          table: table.physicalName,
+          column: column.name,
+          multiple: column.fieldType === "multi_select",
+          renames,
+        });
+        if (renamed) await runRows(tx, renamed);
       }
       if (rewrites && filled) {
         for (const statement of buildConversionSwitch({
@@ -1695,12 +1805,17 @@ export async function applyColumnUpdate(
         column.fieldType === "multi_select"
       ) {
         // As asked, not as planned: a job has renamed the rows' already.
-        await renameTemplateOptions(
-          tx,
-          table.id,
-          column.name,
-          input.optionRenames ?? [],
+        const asked = input.optionRenames ?? [];
+        await renameTemplateOptions(tx, table.id, column.name, asked);
+        const renamed = renamedOptions(
+          selectOptionNames(columnConfig(column)),
+          selectOptionNames(config),
+          asked,
+          input.writesWhole ?? true,
         );
+        if (renamed) {
+          await followRenamedOptions(tx, table.id, column.name, renamed);
+        }
       }
       if (column.isPrimary && !PRIMARY_TYPES.has(fieldType)) {
         await tx

@@ -1044,6 +1044,40 @@ describe("a field converted", () => {
     });
   });
 
+  describe("several options renamed at once", () => {
+    const swap = [
+      { from: "Rouge", to: "Vert" },
+      { from: "Vert", to: "Bleu" },
+      { from: "Bleu", to: "Rouge" },
+    ];
+    const rename = (id: string, name: string) =>
+      owner.call().catalog.updateColumn({
+        tableId: id,
+        name,
+        config: { options: options("Vert", "Bleu", "Rouge") },
+        optionRenames: swap,
+      });
+    const given = { options: options("Rouge", "Vert", "Bleu") };
+
+    it("gives each row its own option's new name, though another had it", async () => {
+      const { id, physical } = await tableWith(
+        [field("s", "single_select", given)],
+        [{ s: "Rouge" }, { s: "Vert" }, { s: "Bleu" }],
+      );
+      await rename(id, "s");
+      expect(await stored(physical, "s")).toEqual(["Vert", "Bleu", "Rouge"]);
+    });
+
+    it("does so for each of a cell's options, in their place", async () => {
+      const { id, physical } = await tableWith(
+        [field("m", "multi_select", given)],
+        [{ m: ["Bleu", "Rouge"] }, { m: ["Vert"] }],
+      );
+      await rename(id, "m");
+      expect(await stored(physical, "m")).toEqual(["{Rouge,Vert}", "{Bleu}"]);
+    });
+  });
+
   describe("a large table", () => {
     const ROWS = 100_000;
 
