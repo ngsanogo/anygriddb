@@ -112,6 +112,15 @@ export function databaseFailure(error: unknown): AppError | null {
 }
 
 /**
+ * A failure its caller is told of by its code, whichever door it came in
+ * by: a public error, or what TableurDB's database did (`databaseFailure`).
+ * Null for anything else, which is the server's own fault.
+ */
+export function publicFailure(error: unknown): AppError | null {
+  return error instanceof AppError ? error : databaseFailure(error);
+}
+
+/**
  * A unique violation as a public error. The constraint name only: the
  * conflicting value stays out of the client and the log.
  */

@@ -184,6 +184,7 @@ export {
   hasPhysicalColumn,
   isComputedType,
   type HeldKeys,
+  isListType,
   isPrimaryType,
   isRelationType,
   isSystemType,
@@ -194,6 +195,7 @@ export {
   type FieldType,
   type FieldTypeDefinition,
   type ValueKind,
+  type ListType,
   type WritableType,
 } from "./field-types";
 export { keysIn } from "./held-keys";
@@ -357,7 +359,9 @@ export {
   renderTemplate,
   scriptTemplateValues,
   secretNames,
+  stepsOf,
   automationFilters,
+  tablesNamed,
   tablesTakenOut,
   updateAutomationInputSchema,
   webhookTemplateValues,
@@ -724,6 +728,7 @@ export {
   viewConfigWithin,
   viewFilter,
   type ViewType,
+  VIEW_TYPES,
   withPageSettings,
   withRequiredFormFields,
 } from "./view-config";

@@ -4,7 +4,7 @@ import {
   type ErrorCode,
   type PublicError,
 } from "@tableurdb/core";
-import { databaseFailure } from "./data/pg-error.js";
+import { publicFailure } from "./data/pg-error.js";
 import { isLoopback } from "./env.js";
 
 type HeaderReply = {
@@ -275,7 +275,7 @@ export function replyFromError(error: unknown): {
   status: number;
   body: ReturnType<typeof publicErrorBody>;
 } {
-  const failure = error instanceof AppError ? error : databaseFailure(error);
+  const failure = publicFailure(error);
   if (failure) {
     return { status: failure.status, body: errorBody(publicError(failure)) };
   }

@@ -9,6 +9,7 @@ import {
   type SelectOption,
   unguarded,
   type WriteColumn,
+  isListType,
 } from "@tableurdb/core";
 import type { ImportSource } from "./import-request.js";
 
@@ -66,7 +67,7 @@ export function unguardedCell(
   if (column.fieldType === "text" || column.fieldType === "long_text") {
     return stripText ? unguarded(raw) : raw;
   }
-  return isSelect(column.fieldType)
+  return isListType(column.fieldType)
     ? unguardedChoice(raw, {
         options: column.config.options ?? [],
         multiple: column.fieldType === "multi_select",
@@ -135,10 +136,6 @@ export function missingOptions(
   return finder.added;
 }
 
-export function isSelect(fieldType: string): boolean {
-  return fieldType === "single_select" || fieldType === "multi_select";
-}
-
 /**
  * Column definitions for the mapped source columns to create. A select
  * takes the options found in the file, or one to start from: the import
@@ -154,7 +151,7 @@ export function newTableColumns(
       label: entry.create.label,
       fieldType: entry.create.fieldType,
     };
-    if (isSelect(entry.create.fieldType)) {
+    if (isListType(entry.create.fieldType)) {
       const options = found.get(entry.source) ?? [];
       definition.config = {
         options:

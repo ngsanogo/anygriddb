@@ -3,6 +3,7 @@ import {
   isDecimalString,
   MAX_GROUPS,
   toDecimalString,
+  isListType,
 } from "@tableurdb/core";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { optionsOf } from "../fields/cell-value";
@@ -48,9 +49,7 @@ export function groupLevels(
 ): GroupLevel[] {
   return groupBy.map((group) => {
     const column = columns.find((item) => item.name === group.column);
-    const colored =
-      column?.fieldType === "single_select" ||
-      column?.fieldType === "multi_select";
+    const colored = isListType(column?.fieldType);
     return {
       column: group.column,
       ...(column?.kind === "number" ? { exactNumber: true } : {}),

@@ -13,6 +13,7 @@ import {
   linkColumnConfig,
   readerColumnConfig,
   selectOptionNames,
+  isListType,
 } from "@tableurdb/core";
 import {
   columnConfig,
@@ -162,11 +163,7 @@ export function publicColumns(
         : null,
       /** Pre-v2 fields, kept until every client reads `config`. */
       formula: config.expr ?? null,
-      options:
-        column.fieldType === "single_select" ||
-        column.fieldType === "multi_select"
-          ? selectOptionNames(config)
-          : null,
+      options: isListType(column.fieldType) ? selectOptionNames(config) : null,
       computed:
         (column.fieldType === "lookup" || column.fieldType === "rollup") &&
         config.relation !== undefined

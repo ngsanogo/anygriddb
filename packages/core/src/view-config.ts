@@ -22,7 +22,8 @@ import {
   type FormatRule,
 } from "./view-format";
 
-const VIEW_TYPES = [
+/** The kinds of view, in the order a table offers them. */
+export const VIEW_TYPES = [
   "grid",
   "form",
   "kanban",

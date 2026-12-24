@@ -9,6 +9,7 @@ import {
   type DayOrder,
   type DecimalMark,
   type Locale,
+  isListType,
 } from "@tableurdb/core";
 import { getLocalTimeZone } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
@@ -154,7 +155,7 @@ export function useRefusedText(): (
             break;
         }
       }
-      if (fieldType === "single_select" || fieldType === "multi_select") {
+      if (isListType(fieldType)) {
         return t`“${{ field: label }}” has no such option`;
       }
       if (fieldType === "rating") {

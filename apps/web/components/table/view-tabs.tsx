@@ -16,28 +16,24 @@ import {
   AlignLeft,
   ArrowLeft,
   ArrowRight,
-  CalendarDays,
   ChevronDown,
   Copy,
-  FileText,
-  GanttChart,
   History,
-  Images,
   Info,
-  Kanban,
-  ListTree,
   Lock,
   LockOpen,
-  Map as MapIcon,
   Pencil,
   Share2,
   Plus,
-  Sheet,
   Trash2,
   User,
-  type LucideIcon,
 } from "lucide-react";
-import { LINK_PERMISSIONS, NAME_CHARS } from "@tableurdb/core";
+import {
+  LINK_PERMISSIONS,
+  NAME_CHARS,
+  VIEW_TYPES,
+  type ViewType,
+} from "@tableurdb/core";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Earlier } from "../history/earlier";
@@ -45,45 +41,11 @@ import { trpc } from "../../lib/trpc";
 import { grants, type Grant, type ViewItem } from "../../lib/types";
 import { ConfirmDialog, PromptDialog } from "../shell/dialogs";
 import { ShareDialog } from "./share-dialog";
+import { VIEW_ICONS, VIEW_LABELS, viewKind } from "./view-kinds";
 import { useScreenActions, type ScreenAction } from "../shell/screen-actions";
 import { useTrashActions, useTrashDays } from "../../lib/trash";
 import { useLingui } from "@lingui/react/macro";
 import { useAct } from "../../lib/act";
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
-import { raw } from "../../lib/known-text";
-
-export const VIEW_ICONS: Record<string, LucideIcon> = {
-  grid: Sheet,
-  form: FileText,
-  kanban: Kanban,
-  gallery: Images,
-  list: ListTree,
-  calendar: CalendarDays,
-  timeline: GanttChart,
-  map: MapIcon,
-};
-
-const VIEW_LABELS: Record<string, MessageDescriptor> = {
-  grid: msg`Grid`,
-  form: msg`Form`,
-  kanban: msg`Kanban`,
-  gallery: msg`Gallery`,
-  list: msg`List`,
-  calendar: msg`Calendar`,
-  timeline: msg`Timeline`,
-  map: msg`Map`,
-};
-
-type ViewType =
-  | "grid"
-  | "form"
-  | "kanban"
-  | "gallery"
-  | "list"
-  | "calendar"
-  | "timeline"
-  | "map";
 
 export function ViewTabs(props: {
   baseId: string;
@@ -180,7 +142,7 @@ export function ViewTabs(props: {
       data-tour-anchor="views"
     >
       {props.views.map((view, index) => {
-        const Icon = VIEW_ICONS[view.viewType] ?? Sheet;
+        const Icon = VIEW_ICONS[viewKind(view.viewType)];
         const active = view.id === props.activeId;
         const editable = props.userCanEditView(view);
         return (
@@ -356,15 +318,15 @@ export function ViewTabs(props: {
         <DropdownMenuContent>
           {/* A view is shared unless its author keeps it: asked when it
               is named, not by listing every type twice. */}
-          {(Object.keys(VIEW_LABELS) as ViewType[]).map((type) => {
-            const Icon = VIEW_ICONS[type] ?? Sheet;
+          {VIEW_TYPES.map((type) => {
+            const Icon = VIEW_ICONS[type];
             return (
               <DropdownMenuItem
                 key={type}
                 onSelect={() => setCreating({ type, personal: !collaborative })}
               >
                 <Icon className="h-4 w-4" aria-hidden />
-                {t(VIEW_LABELS[type] ?? raw(type))}
+                {t(VIEW_LABELS[type])}
               </DropdownMenuItem>
             );
           })}
@@ -378,7 +340,7 @@ export function ViewTabs(props: {
           title={creating.personal ? t`New personal view` : t`New view`}
           label={t`View name`}
           maxLength={NAME_CHARS}
-          initial={t(VIEW_LABELS[creating.type] ?? raw(creating.type))}
+          initial={t(VIEW_LABELS[creating.type])}
           submitLabel={t`Create`}
           onSubmit={(name) =>
             inDialog(async () => {

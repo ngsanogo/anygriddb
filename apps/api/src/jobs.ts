@@ -1,5 +1,5 @@
 import { actingUserId } from "./data/acting-context.js";
-import { databaseFailure } from "./data/pg-error.js";
+import { publicFailure } from "./data/pg-error.js";
 import { abandonConversion } from "./data/conversion-job.js";
 import { listOrder, sortText } from "./data/list-order.js";
 import { removeBase, removeTable } from "./data/tables.js";
@@ -454,9 +454,7 @@ export class JobStoppedAfter extends Error {
  * What TableurDB's database did to the run is said as a request says it.
  */
 export function jobError(error: unknown): PublicError {
-  return publicError(
-    error instanceof AppError ? error : (databaseFailure(error) ?? error),
-  );
+  return publicError(publicFailure(error));
 }
 
 const INTERRUPTED = publicError(new AppError("interrupted"));

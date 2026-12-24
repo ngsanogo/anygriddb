@@ -11,6 +11,8 @@
  * automation does not run.
  */
 import {
+  stepsOf,
+  tablesNamed,
   TEMPLATE_KEYS,
   type AutomationAction,
   type AutomationStep,
@@ -38,21 +40,7 @@ const TEMPLATE_KEY = /\{\{\s*([A-Za-z0-9_]{1,63})\s*\}\}/g;
 
 /** The tables whose fields an automation names: its own first. */
 export function automationTables(parts: AutomationParts): string[] {
-  const tables = new Set([parts.tableId]);
-  const steps = (list: readonly AutomationStep[]) => {
-    for (const step of list) {
-      if (step.type === "create_record") tables.add(step.tableId);
-    }
-  };
-  for (const action of parts.actions) {
-    if (action.type === "branch") {
-      steps([...action.then, ...(action.otherwise ?? [])]);
-    } else if (action.type === "for_each") {
-      tables.add(action.tableId);
-      steps(action.actions);
-    } else if (action.type !== "import_file") steps([action]);
-  }
-  return [...tables];
+  return [...new Set([parts.tableId, ...tablesNamed(parts.actions)])];
 }
 
 /** The texts a step fills with a row's values. */
@@ -369,14 +357,8 @@ export function unknownTextKeys(
   parts: AutomationParts,
   fields: (tableId: string) => TableFields | undefined,
 ): string[] {
-  const all = parts.actions.flatMap((action): readonly AutomationStep[] => {
-    if (action.type === "branch") {
-      return [...action.then, ...(action.otherwise ?? [])];
-    }
-    if (action.type === "for_each") return action.actions;
-    // Its address is read as it is written: no text of its puts a value in.
-    return action.type === "import_file" ? [] : [action];
-  });
+  // A file's import gives none: its address is read as it is written.
+  const all = stepsOf(parts.actions);
   const given: ReadonlySet<string> = new Set(TEMPLATE_KEYS);
   const scripted = all.some((step) => step.type === "run_script");
   const unknown = new Set<string>();

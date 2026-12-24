@@ -11,6 +11,7 @@ import {
   filterGap,
   hasScript,
   IMPORT_TRIGGERS,
+  stepsOf,
   type AutomationAction,
   type AutomationStep,
   type AutomationTrigger,
@@ -1275,15 +1276,7 @@ function SecretRow(props: {
 
 /** Whether an action, or one it holds, calls an address. */
 function hasCall(actions: readonly AutomationAction[]): boolean {
-  return actions.some((action) =>
-    action.type === "call_webhook"
-      ? true
-      : action.type === "branch"
-        ? hasCall(action.then) || hasCall(action.otherwise ?? [])
-        : action.type === "for_each"
-          ? hasCall(action.actions)
-          : false,
-  );
+  return stepsOf(actions).some((step) => step.type === "call_webhook");
 }
 
 /** Headers of a call: a name, and a value that may name a secret. */

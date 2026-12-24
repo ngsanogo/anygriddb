@@ -21,7 +21,6 @@ import {
   createRecords,
   deleteRecords,
   getRecord,
-  HttpError,
   listBases,
   OPERATION_ASKS,
   listRecords,
@@ -35,28 +34,18 @@ import {
   transitionRecord,
   updateRecords,
 } from "./public-api/index.js";
+import { publicFailure } from "./data/pg-error.js";
 import { logFault } from "./http.js";
 
 type Deps = { db: Database; bus: Bus; publicUrl: string; keys: KeyRing };
 
 function failure(error: unknown): { status: number; body: PublicError } {
-  if (error instanceof HttpError) {
-    return {
-      status: error.status,
-      body: publicError(
-        new AppError(error.status === 404 ? "not_found" : "request_rejected"),
-      ),
-    };
-  }
-  if (error instanceof AppError) {
-    return { status: error.status, body: publicError(error) };
-  }
   // What a schema refuses is what the caller sent, wherever it was read.
-  if (error instanceof z.ZodError) {
-    const refused = namedRefusal(error) ?? invalidInputFromZod(error);
-    return { status: refused.status, body: publicError(refused) };
-  }
-  return { status: 500, body: publicError(error) };
+  const told =
+    error instanceof z.ZodError
+      ? (namedRefusal(error) ?? invalidInputFromZod(error))
+      : publicFailure(error);
+  return { status: told?.status ?? 500, body: publicError(told) };
 }
 
 /** What a request names in its path or its query: a mismatch is the caller's. */

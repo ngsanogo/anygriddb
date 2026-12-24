@@ -10,6 +10,12 @@ first.
 
 ### Fixed
 
+- **The REST API and the administration API say that the database could not
+  be reached.** While TableurDB's own database gave no connection, they answered
+  `500 internal_error` where the app, the agents' tools and the operations guide
+  say `503 database_unreachable`, with the moment to ask again; a database whose
+  disk is full was a `500` too, and is `507 database_full`. A program that calls
+  them can now tell "try again shortly" from a fault to report.
 - **A button that fails on the page's own fault tells the instance,** which
   logs it for its operator, wherever the page says the failure in a toast: the
   lists of Administration, the account's page, a base's settings, a view's tabs,

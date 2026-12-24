@@ -5,13 +5,13 @@ import {
   type ImportCommitInput,
   resolveChangeReason,
   type WriteColumn,
+  isListType,
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { keysOutOfReach } from "../services/rows.js";
 import { type CatalogRows, loadEngine } from "./engine.js";
 import {
   findOptions,
-  isSelect,
   newTableColumns,
   OptionFinder,
 } from "./import-options.js";
@@ -106,7 +106,7 @@ function optionFinders(
 ): Map<number, OptionFinder> {
   const finders = new Map<number, OptionFinder>();
   for (const { source, create } of toCreate) {
-    if (create && isSelect(create.fieldType)) {
+    if (create && isListType(create.fieldType)) {
       finders.set(
         source,
         new OptionFinder([], create.fieldType === "multi_select"),
@@ -116,7 +116,7 @@ function optionFinders(
   const mayAdd = input.addOptions && input.canManage;
   for (const [source, name] of targets) {
     const column = importable.get(name);
-    if (!column || !isSelect(column.fieldType)) continue;
+    if (!column || !isListType(column.fieldType)) continue;
     // One made with the table holds a first option only until its values
     // are known.
     const made = precreated.has(source);
