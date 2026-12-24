@@ -467,7 +467,9 @@ function lockRows(dialect: DialectName, from: string, where: string): string {
       return `select 1 as "locked" from ${from} with (updlock, holdlock, rowlock) where ${where}`;
     case "oracle":
       return `select 1 as "locked" from ${from} where ${where} for update wait ${String(ORACLE_LOCK_WAIT_SECONDS)}`;
-    default:
+    case "mariadb":
+    case "mysql":
+    case "postgres":
       return `select 1 as "locked" from ${from} where ${where} for update`;
   }
 }
@@ -783,7 +785,8 @@ export function buildSideUpsert(
         values: params.values,
       };
     }
-    default:
+    case "mariadb":
+    case "mysql":
       return {
         text: `${into} on duplicate key update ${set.map((item) => `${item.name} = values(${item.name})`).join(", ")}`,
         values: params.values,

@@ -132,7 +132,8 @@ function json(sql: string, kind: JsonKind): string {
       return instantText(sql);
     case "date":
       return `to_char(${sql}, 'YYYY-MM-DD')`;
-    default:
+    case "number":
+    case "text":
       return sql;
   }
 }
@@ -188,7 +189,7 @@ function listValue(sql: string, kind: ScalarKind): string {
       return `cast(to_timestamp_tz(${sql}, 'YYYY-MM-DD"T"HH24:MI:SS.FFTZH:TZM') at time zone 'UTC' as timestamp(6))`;
     case "boolean":
       return `(case when ${sql} = 'true' then 1 when ${sql} = 'false' then 0 end)`;
-    default:
+    case "text":
       return sql;
   }
 }
@@ -204,7 +205,7 @@ function listElement(sql: string, kind: ScalarKind): string {
       return `to_char(${sql}, 'YYYY-MM-DD')`;
     case "datetime":
       return instantText(sql);
-    default:
+    case "text":
       return sql;
   }
 }

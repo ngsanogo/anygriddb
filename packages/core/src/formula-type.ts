@@ -79,7 +79,8 @@ function dialectNamed(name: DialectName | undefined): SqlDialect {
       return SQLSERVER;
     case "oracle":
       return ORACLE;
-    default:
+    case "postgres":
+    case undefined:
       return POSTGRES;
   }
 }

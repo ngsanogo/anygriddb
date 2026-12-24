@@ -70,7 +70,7 @@ export function TrashDialog(props: {
         return t`Field of ${{ table: entry.tableName ?? "—" }}`;
       case "view":
         return t`View of ${{ table: entry.tableName ?? "—" }}`;
-      default:
+      case "base":
         return "";
     }
   }

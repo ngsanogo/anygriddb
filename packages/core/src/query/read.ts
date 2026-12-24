@@ -1108,7 +1108,8 @@ function orderSql(prepared: Prepared, ref: ProjectedColumn): string {
       return ref.options
         ? `array_position(${prepared.params.bindTextArray(ref.options)}, ${x}[1])`
         : `nullif(array_to_string(${x}, ','), '')`;
-    default:
+    case "array":
+    case "users":
       return d.listSortText(x);
   }
 }

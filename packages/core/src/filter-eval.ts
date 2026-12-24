@@ -100,7 +100,7 @@ function evaluateCondition(
         value,
         context.me,
       );
-    default:
+    case "files":
       return null;
   }
 }

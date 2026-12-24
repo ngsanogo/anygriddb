@@ -60,7 +60,9 @@ export function sameFieldValue(
       const b = instantOf(right);
       return a !== null && b !== null ? a === b : sameCell(left, right);
     }
-    default:
+    case "checkbox":
+    case "files":
+    case "value":
       return sameCell(left, right);
   }
 }

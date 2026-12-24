@@ -1342,7 +1342,7 @@ function mysqlListValue(sql: string, kind: ScalarKind): string {
       return `cast(replace(left(${sql}, char_length(${sql}) - 6), 'T', ' ') as datetime(6))`;
     case "boolean":
       return `(case when ${sql} = 'true' then true when ${sql} = 'false' then false end)`;
-    default:
+    case "text":
       return sql;
   }
 }
@@ -1365,7 +1365,7 @@ function mysqlListElement(sql: string, kind: ScalarKind): string {
       return `json_quote(date_format(${sql}, '%Y-%m-%d'))`;
     case "datetime":
       return `json_quote(${mysqlJson(sql, "datetime")})`;
-    default:
+    case "text":
       return `json_quote(${sql})`;
   }
 }
@@ -1383,7 +1383,8 @@ function mysqlJson(sql: string, kind: JsonKind): string {
       return `concat(date_format(${sql}, '%Y-%m-%dT%H:%i:%s'), case when microsecond(${sql}) = 0 then '' else trim(trailing '0' from date_format(${sql}, '.%f')) end, '+00:00')`;
     case "date":
       return `date_format(${sql}, '%Y-%m-%d')`;
-    default:
+    case "number":
+    case "text":
       return sql;
   }
 }
@@ -1935,7 +1936,8 @@ function baseDialect(table: EngineTable): SqlDialect {
       return SQLSERVER;
     case "oracle":
       return ORACLE;
-    default:
+    case "postgres":
+    case undefined:
       return POSTGRES;
   }
 }
