@@ -9,6 +9,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
 import { createTestDatabase } from "../test-database.js";
+import { withAudit } from "./audit-context.js";
+import { ERASED_USER_ID } from "./erasure.js";
+import { purgeInvitations } from "./sharing.js";
 import {
   browserFactory,
   enrollTotp,
@@ -153,5 +156,47 @@ describe("invitations", () => {
         ben.call().auth.answerInvitation({ invitationId: id, accept: true }),
       ),
     ).toBe("invalid_invitation");
+  });
+
+  it("keeps an address no longer than its invitation waits", async () => {
+    const address = (name: string) => `${name}-${suffix}@example.org`;
+    const invite = async (name: string) => {
+      await owner.call().catalog.invite({
+        baseId: otherBaseId,
+        email: address(name),
+        role: "viewer",
+      });
+    };
+    for (const name of ["waiting", "late", "taken"]) await invite(name);
+    const past = new Date(Date.now() - 1_000);
+    const change = (
+      name: string,
+      set: { expiresAt: Date } | { acceptedAt: Date },
+    ) =>
+      withAudit(db, { userId: ERASED_USER_ID, source: "test" }, (tx) =>
+        tx
+          .updateTable("invitations")
+          .set(set)
+          .where("email", "=", address(name))
+          .execute(),
+      );
+    await change("late", { expiresAt: past });
+    await change("taken", { acceptedAt: past });
+    expect(await purgeInvitations(db)).toBeGreaterThanOrEqual(2);
+    const left = await db.selectFrom("invitations").select("email").execute();
+    expect(left.map((row) => row.email)).toContain(address("waiting"));
+    for (const name of ["late", "taken"]) {
+      expect(left.map((row) => row.email)).not.toContain(address(name));
+    }
+    expect(await purgeInvitations(db)).toBe(0);
+    // The trail says that they went, and names no address.
+    const said = await db
+      .selectFrom("auditEvents")
+      .select(["oldValue"])
+      .where("catalogTable", "=", "invitations")
+      .where("source", "=", "ended")
+      .execute();
+    expect(said.length).toBeGreaterThanOrEqual(2);
+    expect(JSON.stringify(said)).not.toContain("@example.org");
   });
 });

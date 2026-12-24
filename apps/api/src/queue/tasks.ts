@@ -72,6 +72,7 @@ import { purgeOauthGrants } from "../oauth/flow.js";
 import { sweepInactiveAccounts } from "../auth/inactivity.js";
 import { purgeResetLinks } from "../auth/password-reset.js";
 import { purgeSignupRequests } from "../auth/signup-requests.js";
+import { purgeInvitations } from "../data/sharing.js";
 import { readSettings } from "../settings.js";
 import { purgeStagedUploads } from "../data/staged-uploads.js";
 import { purgeStagedAttachments } from "../data/staged-attachments.js";
@@ -487,6 +488,7 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
               purgeAuthEvents(deps.db, settings.authRetentionDays),
             "purge of reset links": () => purgeResetLinks(deps.db),
             "purge of sign-ups": () => purgeSignupRequests(deps.db),
+            "purge of invitations": () => purgeInvitations(deps.db),
             "purge of expired sign-ins": () => purgeExpiredSignIns(deps.db),
             "purge of sign-in failures": () =>
               purgeSignInFailures(deps.db, settings),

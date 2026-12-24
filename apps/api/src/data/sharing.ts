@@ -18,6 +18,7 @@ import { hashPassword, verifyPassword } from "../auth/argon2.js";
 import { accessEnd } from "../auth/delegated.js";
 import { endOfChanged, liveAttribution } from "./attributions.js";
 import { withAudit } from "./audit-context.js";
+import { ERASED_USER_ID } from "./erasure.js";
 import { liveBase, liveTable, liveView } from "./live.js";
 import {
   bindingsFrom,
@@ -391,6 +392,31 @@ export async function revokeInvitation(
       .where("baseId", "=", baseId)
       .execute(),
   );
+}
+
+/**
+ * Deletes the invitations no one can answer any more, accepted or past
+ * their time: each holds an address, often of someone without an account
+ * here. The trail keeps what each gave, without the address. Returns how
+ * many went.
+ */
+export async function purgeInvitations(db: Database): Promise<number> {
+  const spent = await withAudit(
+    db,
+    { userId: ERASED_USER_ID, source: "ended" },
+    (tx) =>
+      tx
+        .deleteFrom("invitations")
+        .where((eb) =>
+          eb.or([
+            eb("acceptedAt", "is not", null),
+            eb("expiresAt", "<=", new Date()),
+          ]),
+        )
+        .returning("id")
+        .execute(),
+  );
+  return spent.length;
 }
 
 /**
