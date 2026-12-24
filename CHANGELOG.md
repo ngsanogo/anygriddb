@@ -22,7 +22,8 @@ first.
   twice: a row added under one that lists 20,000 wrote 0.9 MB of history. A
   collector that receives the trail's copy reads `count` with `removed` or
   `added` there; shorter lists, and what is already written, are unchanged
-  (ADR 0231).
+  (ADR 0231). Such a change no longer offers **Put the row back**, which was
+  always refused.
 
 ## 0.34.0 - 2026-12-24
 

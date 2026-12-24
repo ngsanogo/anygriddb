@@ -752,11 +752,13 @@ function History({ row }: { row: RowItem }) {
         const eventId =
           "id" in event && typeof event.id === "string" ? event.id : null;
         // A change of one field that can be put back alone offers that,
-        // and not the whole row besides: the two would do the same.
+        // and not the whole row besides: the two would do the same. One of
+        // which nothing can be put back, as the rows that link to this one,
+        // offers neither.
         const rowPuttable =
           eventId !== null &&
           event.action === "update" &&
-          grants(table.role, "rows.write") &&
+          (changed.length === 0 || changed.some(puttable)) &&
           !(changed.length === 1 && puttable(changed[0] ?? ""));
         return (
           <li key={index} className="flex gap-2 text-sm">
