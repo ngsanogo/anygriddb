@@ -1953,6 +1953,9 @@ async function runForEach(
   return null;
 }
 
+/** The runs a person waits for, made in their request and not by the queue. */
+const HAND_STARTED: ReadonlySet<string> = new Set(["manual", "button"]);
+
 /** An import of the file at an address into the automation's own table. */
 async function runImportFile(
   run: Run,
@@ -1970,6 +1973,9 @@ async function runImportFile(
       origin: run.origin,
       resolveUser: run.resolveUser,
       trial: run.request.trial === true,
+      ...(HAND_STARTED.has(run.request.trigger)
+        ? { waiting: run.request.triggeredBy ?? run.creatorId }
+        : {}),
     });
     const said = report ? { report } : {};
     // Some lines refused are said beside the others; all of them is a
