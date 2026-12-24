@@ -343,6 +343,16 @@ export function canBeUnique(fieldType: FieldType): boolean {
   return definitionOf(fieldType)?.uniqueAllowed === true;
 }
 
+/** The fields that hold options of their own: one chosen, or several. */
+export type ListType = "single_select" | "multi_select";
+
+/** Whether a field of this type holds options; any text may be asked. */
+export function isListType(
+  fieldType: string | null | undefined,
+): fieldType is ListType {
+  return fieldType === "single_select" || fieldType === "multi_select";
+}
+
 export function isSystemType(fieldType: FieldType): fieldType is SystemType {
   return definitionOf(fieldType)?.physical.role === "system";
 }
