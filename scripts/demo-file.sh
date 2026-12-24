@@ -12,13 +12,15 @@ if [[ $# -ne 1 || -z "$1" ]]; then
   exit 2
 fi
 docker="$(cd "$(dirname "${BASH_SOURCE[0]}")/../docker" && pwd)"
-# Compose answers every variable as it puts the files together. The port
-# alone is left to whoever starts the demo: a number nothing else here
-# holds takes its place, then gives it back.
+# Compose answers every variable as it puts the files together. The ports
+# alone are left to whoever starts the demo: a number nothing else here
+# holds takes their place, then gives them back.
 port=64999
+mail=64998
 file="$(
   env -i PATH="$PATH" HOME="${HOME:-/}" DOCKER_CONFIG="${DOCKER_CONFIG:-}" \
     TABLEURDB_DEMO_IMAGE="$1" TABLEURDB_DEMO_PORT="$port" \
+    TABLEURDB_DEMO_MAIL_PORT="$mail" \
     POSTGRES_USER=tableurdb POSTGRES_DB=tableurdb \
     POSTGRES_PASSWORD=unused AUTH_ENCRYPTION_KEY=unused \
     docker compose --env-file /dev/null --project-directory "$docker" \
@@ -38,10 +40,15 @@ cat <<HEAD
 #
 #   docker compose -f tableurdb-demo.yml run --rm -T demo
 #
-# TABLEURDB_DEMO_PORT chooses another port. To remove all of it:
+# TABLEURDB_DEMO_PORT chooses another port. Mail the instance sends is
+# caught at http://127.0.0.1:8025 (TABLEURDB_DEMO_MAIL_PORT chooses another).
+# To remove all of it:
 #
 #   docker compose -p tableurdb-demo down --volumes
 HEAD
-# shellcheck disable=SC2016 # Compose expands it, where the demo starts
+# shellcheck disable=SC2016 # Compose expands them, where the demo starts
 chosen='${TABLEURDB_DEMO_PORT:-3000}'
-printf '%s\n' "${file//$port/$chosen}"
+# shellcheck disable=SC2016 # Compose expands them, where the demo starts
+caught='${TABLEURDB_DEMO_MAIL_PORT:-8025}'
+file="${file//$port/$chosen}"
+printf '%s\n' "${file//$mail/$caught}"

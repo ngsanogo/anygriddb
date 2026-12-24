@@ -1,0 +1,24 @@
+# A local OpenID provider for compose.try.yml. The password is made up:
+# it never leaves this machine.
+issuer: https://dex:5556
+storage:
+  type: memory
+web:
+  https: 0.0.0.0:5556
+  tlsCert: /certs/dex/dex_cert.pem
+  tlsKey: /certs/dex/dex_key.pem
+oauth2:
+  skipApprovalScreen: true
+enablePasswordDB: true
+staticClients:
+  - id: tableurdb
+    redirectURIs:
+      - http://localhost:3000/auth/oidc/callback
+      - https://localhost:3000/auth/oidc/callback
+    name: TableurDB
+    secret: try-oidc
+staticPasswords:
+  - email: try@example.org
+    hash: "$2y$10$sm1XyoaQOzHrziKm5G/4feEvGCEFsI6Vpyi7mKmx6GKOEHbzRhtOS"
+    username: try
+    userID: "08a8684b-db88-4b73-90a9-3cd1661f5466"

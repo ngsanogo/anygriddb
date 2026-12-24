@@ -68,6 +68,8 @@ describe("the stack's services", () => {
       "compose.yml",
       "compose.s3.yml",
       "compose.managed.yml",
+      "compose.demo.yml",
+      "compose.try.yml",
     ]) {
       const text = await readFile(join(root, "docker", name), "utf8");
       assert.notEqual(services(text).size, 0, name);
@@ -103,6 +105,7 @@ describe("the stack's services", () => {
       "compose.s3.yml",
       "compose.managed.yml",
       "compose.demo.yml",
+      "compose.try.yml",
     ]) {
       const text = await readFile(join(root, "docker", name), "utf8");
       assert.notEqual(services(text).size, 0, name);

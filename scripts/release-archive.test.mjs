@@ -20,6 +20,7 @@ const NOT_INSTALLED = new Set([
   "compose.demo.yml", // a file of its own (scripts/demo-file.sh)
   "compose.dev.yml",
   "compose.e2e.yml",
+  "compose.try.yml",
   "compose.vps.yml",
 ]);
 

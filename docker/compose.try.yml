@@ -1,0 +1,155 @@
+# Companions to try OpenID Connect and a webhook on this machine. Not an
+# installation: Compose of a checkout, never a release.
+#
+# With TableurDB on the host (`pnpm dev`):
+#
+#   docker compose -p tableurdb-dev -f compose.yml -f compose.dev.yml \
+#     -f compose.try.yml up -d --wait certs db mail dex hooks
+#
+# A webhook is delivered from TableurDB in its image: this machine does
+# not route the documentation address. With `pnpm dev`, the catcher still
+# answers on https://127.0.0.1:8443/ for a reader.
+#
+# With the stack in its image:
+#
+#   docker compose -f compose.yml -f compose.try.yml up -d --build
+#
+# The browser and, on the host, the API must resolve the names:
+#
+#   127.0.0.1 dex
+#   203.0.113.10 hooks.example
+#
+# Administration → Connections → Mail and sign-on:
+#   issuer https://dex:5556
+#   client id tableurdb, secret try-oidc
+#   authority: PEM of internal-authority.crt on the service_certs volume
+#   sign in as try@example.org, password try-dex
+#
+# A webhook, or an automation's call: https://hooks.example:8443/
+# What it caught is listed at that same address.
+#
+# A webhook is refused a private address, so the catcher sits on a range
+# kept for documentation (203.0.113.0/24). TableurDB in its image reaches
+# it there. SAML and a real GitHub application are not here: the first has
+# no small image this stack may ship, the second talks to github.com.
+
+services:
+  # Compose replaces a service's whole command list: keep postgres and
+  # the application from compose.yml, and add Dex and the catcher.
+  certs:
+    command:
+      [
+        "tableurdb",
+        "tls",
+        "services",
+        "--out",
+        "/certs",
+        "--postgres",
+        "db:999:999",
+        "--application",
+        "app:1000:1000",
+        "--service",
+        "dex:1001:1001",
+        "--service",
+        "hooks.example:1000:1000",
+      ]
+
+  dex:
+    image: docker.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+    user: "1001:1001"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ulimits:
+      core: 0
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    volumes:
+      - ./try/dex.yaml:/etc/dex/config.yaml:ro
+      - service_certs:/certs:ro
+    ports:
+      - "127.0.0.1:5556:5556"
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-qO-",
+          "--no-check-certificate",
+          "https://127.0.0.1:5556/healthz",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - internal
+
+  hooks:
+    image: docker.io/library/node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
+    user: "1000:1000"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ulimits:
+      core: 0
+    cap_drop:
+      - ALL
+    read_only: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command: ["node", "/try/catch.js"]
+    volumes:
+      - ./try/catch.js:/try/catch.js:ro
+      - service_certs:/certs:ro
+    ports:
+      - "127.0.0.1:8443:8443"
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('https').get({hostname:'127.0.0.1',port:8443,path:'/health',rejectUnauthorized:false},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      tryhooks:
+        ipv4_address: 203.0.113.10
+        aliases: [hooks.example]
+
+  app:
+    environment:
+      # The catcher's certificate is the instance's own: Node's default
+      # authorities, which webhooks use, must know it.
+      NODE_EXTRA_CA_CERTS: /certs/internal-authority.crt
+    networks:
+      - internal
+      - tryhooks
+
+networks:
+  tryhooks:
+    ipam:
+      config:
+        - subnet: 203.0.113.0/24

@@ -23,6 +23,13 @@ first.
   a field's change that would undo a rule is refused (`row_check_in_use`).
   TableurDB's own tables only: a client's database holds its own constraints.
   A rule written with `REGEX_MATCH` holds a text to a regular expression.
+- **The demonstration catches the mail it sends**, at `http://127.0.0.1:8025`
+  on the same machine. A sign-up, a reset and an invitation can be tried
+  without a relay of one's own. `TABLEURDB_DEMO_MAIL_PORT` chooses another
+  port. It is still not an installation.
+- **A checkout can try OpenID Connect and a webhook** against companions
+  of its own (`docker/compose.try.yml`): a local provider and a catcher
+  on an address TableurDB accepts. Not part of an installation.
 - **A program is told what changed in a table since it last asked**
   (ADR 0232): `GET /api/v1/tables/{tableId}/changes`, and the tool
   `list_changes`. Asked once without `since`, it gives the place of now; after
