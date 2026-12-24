@@ -2252,6 +2252,10 @@ msgstr "A role that ends within a week"
 msgid "A row added from it starts with these values. Everyone who adds rows to this table can use it. Files and links are not kept."
 msgstr "A row added from it starts with these values. Everyone who adds rows to this table can use it. Files and links are not kept."
 
+#: components/fields/field-editor.tsx
+msgid "A row added or changed is refused when this formula reads false, and not when it reads nothing. It reads fields the row stores, not a link nor today’s date. Rows already there stay until one of those fields is changed."
+msgstr "A row added or changed is refused when this formula reads false, and not when it reads nothing. It reads fields the row stores, not a link nor today’s date. Rows already there stay until one of those fields is changed."
+
 #: lib/errors.ts
 msgid "A row cannot be placed next to itself"
 msgstr "A row cannot be placed next to itself"
@@ -2307,6 +2311,14 @@ msgstr "A rule narrows only a role given on this table. Give them a role here, a
 #: lib/errors.ts
 msgid "A rule of the client's database refuses this value"
 msgstr "A rule of the client's database refuses this value"
+
+#: lib/errors.ts
+msgid "A rule of this table refuses the row"
+msgstr "A rule of this table refuses the row"
+
+#: lib/errors.ts
+msgid "A rule reads true or false, from fields its row stores: not a link, what is read through one, nor today’s date"
+msgstr "A rule reads true or false, from fields its row stores: not a link, what is read through one, nor today’s date"
 
 #: lib/errors.ts
 msgid "A rule that applies to you reads this field: someone it does not limit changes how it is worked out"
@@ -12896,6 +12908,10 @@ msgstr "refreshed every"
 msgid "refreshes"
 msgstr "refreshes"
 
+#: components/fields/field-editor.tsx
+msgid "Refuse a row where this reads false"
+msgstr "Refuse a row where this reads false"
+
 #: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
 msgid "Refused file extensions"
@@ -17667,6 +17683,10 @@ msgstr "This cannot be undone. Your email and factors are removed. Comments stay
 #: lib/errors.ts
 msgid "This change would put the row outside what you can reach"
 msgstr "This change would put the row outside what you can reach"
+
+#: lib/errors.ts
+msgid "This change would undo a rule of the table’s rows, which reads this field"
+msgstr "This change would undo a rule of the table’s rows, which reads this field"
 
 #: lib/errors.ts
 msgid "This changed since you opened it. The history has been read again."

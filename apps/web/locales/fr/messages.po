@@ -2252,6 +2252,10 @@ msgstr "Un rôle qui prend fin dans la semaine"
 msgid "A row added from it starts with these values. Everyone who adds rows to this table can use it. Files and links are not kept."
 msgstr "Une ligne ajoutée à partir de ce modèle commence avec ces valeurs. Tous ceux qui ajoutent des lignes à cette table peuvent s’en servir. Les fichiers et les liens ne sont pas gardés."
 
+#: components/fields/field-editor.tsx
+msgid "A row added or changed is refused when this formula reads false, and not when it reads nothing. It reads fields the row stores, not a link nor today’s date. Rows already there stay until one of those fields is changed."
+msgstr "Une ligne ajoutée ou modifiée est refusée quand cette formule lit faux, et non quand elle ne lit rien. Elle lit des champs que la ligne enregistre, ni un lien ni la date du jour. Les lignes déjà là le restent jusqu’à ce que l’un de ces champs soit modifié."
+
 #: lib/errors.ts
 msgid "A row cannot be placed next to itself"
 msgstr "Une ligne ne peut pas être placée à côté d’elle-même"
@@ -2307,6 +2311,14 @@ msgstr "Une règle ne restreint qu’un rôle donné sur cette table. Donnez-lui
 #: lib/errors.ts
 msgid "A rule of the client's database refuses this value"
 msgstr "Une règle de la base du client refuse cette valeur"
+
+#: lib/errors.ts
+msgid "A rule of this table refuses the row"
+msgstr "Une règle de cette table refuse la ligne"
+
+#: lib/errors.ts
+msgid "A rule reads true or false, from fields its row stores: not a link, what is read through one, nor today’s date"
+msgstr "Une règle lit vrai ou faux, à partir de champs que sa ligne enregistre : ni un lien, ni ce qui est lu à travers un lien, ni la date du jour"
 
 #: lib/errors.ts
 msgid "A rule that applies to you reads this field: someone it does not limit changes how it is worked out"
@@ -12896,6 +12908,10 @@ msgstr "actualisée toutes les"
 msgid "refreshes"
 msgstr "rafraîchissements"
 
+#: components/fields/field-editor.tsx
+msgid "Refuse a row where this reads false"
+msgstr "Refuser une ligne où ceci lit faux"
+
 #: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
 msgid "Refused file extensions"
@@ -17667,6 +17683,10 @@ msgstr "Cette action est irréversible. Votre e-mail et vos facteurs sont retir�
 #: lib/errors.ts
 msgid "This change would put the row outside what you can reach"
 msgstr "Cette modification placerait la ligne hors de ce que vous pouvez atteindre"
+
+#: lib/errors.ts
+msgid "This change would undo a rule of the table’s rows, which reads this field"
+msgstr "Cette modification déferait une règle des lignes de la table, qui lit ce champ"
 
 #: lib/errors.ts
 msgid "This changed since you opened it. The history has been read again."

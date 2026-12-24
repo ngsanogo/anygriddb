@@ -29,6 +29,17 @@ on them is the database's own. A formula names a field in braces,
 `{Price} * 1.2`, and the functions it may call are listed in
 [`formulas.md`](formulas.md).
 
+A formula that reads true or false can be a rule of its rows: tick **Refuse
+a row where this reads false** in its dialog, and `{Ends} >= {Starts}`
+refuses a row that ends before it starts, whoever writes it and from where
+(the grid, a form, an import, the API). The refusal shows the formula's name,
+so name it as the sentence people should read: "Ends after it starts". A row
+where the formula reads nothing, because a field it needs is empty, is not
+refused. Rows already in the table stay until someone changes one of the
+fields the rule reads; filter a view on the formula to find them. A rule
+reads the fields of its own row, not a link nor today's date, and is for
+TableurDB's own tables.
+
 ## See who changed a value
 
 Open a row and its history. Each entry says who changed what, when, and

@@ -400,6 +400,16 @@ describe("PostgreSQL sources", () => {
     );
     // A computed number reads canonical, the same on every engine.
     expect(computed.rows[0]?.double).toBe("14.5");
+    // A rule of rows is for the instance's own tables: a client's database
+    // says its own (ADR 0233).
+    await expect(
+      addColumn(db, admin, invoicesId, {
+        label: "Owed",
+        fieldType: "formula",
+        formulaSource: "{amount} > 0",
+        config: { check: true },
+      }),
+    ).rejects.toMatchObject({ code: "row_check_invalid" });
     // Text read as dates needs no function of TableurDB's on the client.
     await addColumn(db, admin, invoicesId, {
       label: "Text dates",

@@ -2252,6 +2252,10 @@ msgstr "Un rol que termina en menos de una semana"
 msgid "A row added from it starts with these values. Everyone who adds rows to this table can use it. Files and links are not kept."
 msgstr "Una fila añadida a partir de ella empieza con estos valores. Quien añada filas a esta tabla puede usarla. Los archivos y los enlaces no se conservan."
 
+#: components/fields/field-editor.tsx
+msgid "A row added or changed is refused when this formula reads false, and not when it reads nothing. It reads fields the row stores, not a link nor today’s date. Rows already there stay until one of those fields is changed."
+msgstr "Una fila añadida o modificada se rechaza cuando esta fórmula da falso, y no cuando no da nada. Lee campos que la fila guarda, ni un vínculo ni la fecha de hoy. Las filas que ya están ahí siguen así hasta que se cambie uno de esos campos."
+
 #: lib/errors.ts
 msgid "A row cannot be placed next to itself"
 msgstr "Una fila no se puede colocar junto a sí misma"
@@ -2307,6 +2311,14 @@ msgstr "Una regla solo restringe un rol dado en esta tabla. Dele un rol aquí, y
 #: lib/errors.ts
 msgid "A rule of the client's database refuses this value"
 msgstr "Una regla de la base de datos del cliente rechaza este valor"
+
+#: lib/errors.ts
+msgid "A rule of this table refuses the row"
+msgstr "Una regla de esta tabla rechaza la fila"
+
+#: lib/errors.ts
+msgid "A rule reads true or false, from fields its row stores: not a link, what is read through one, nor today’s date"
+msgstr "Una regla da verdadero o falso, a partir de campos que su fila guarda: ni un vínculo, ni lo que se lee a través de uno, ni la fecha de hoy"
 
 #: lib/errors.ts
 msgid "A rule that applies to you reads this field: someone it does not limit changes how it is worked out"
@@ -12896,6 +12908,10 @@ msgstr "actualizada cada"
 msgid "refreshes"
 msgstr "actualizaciones"
 
+#: components/fields/field-editor.tsx
+msgid "Refuse a row where this reads false"
+msgstr "Rechazar una fila donde esto dé falso"
+
 #: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
 msgid "Refused file extensions"
@@ -17667,6 +17683,10 @@ msgstr "Esta acción no se puede deshacer. Su correo y sus factores se eliminan.
 #: lib/errors.ts
 msgid "This change would put the row outside what you can reach"
 msgstr "Este cambio dejaría la fila fuera de aquello a lo que usted puede acceder"
+
+#: lib/errors.ts
+msgid "This change would undo a rule of the table’s rows, which reads this field"
+msgstr "Este cambio desharía una regla de las filas de la tabla, que lee este campo"
 
 #: lib/errors.ts
 msgid "This changed since you opened it. The history has been read again."

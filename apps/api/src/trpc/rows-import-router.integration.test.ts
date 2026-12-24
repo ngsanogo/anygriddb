@@ -281,4 +281,40 @@ describe("an import committed", () => {
     expect(await importsOf("viewer")).toBe(before.viewer);
     expect(await tables()).toBe(tablesBefore);
   });
+  it("names the lines a rule of the table refuses, and writes the others", async () => {
+    const { id: shelf } = await owner.call().catalog.createTable({
+      baseId,
+      name: "Long reads",
+      columns: [
+        { name: "title", label: "Title", fieldType: "text" },
+        { name: "pages", label: "Pages", fieldType: "number" },
+        {
+          name: "long",
+          label: "Long enough",
+          fieldType: "formula",
+          formulaSource: "{Pages} >= 450",
+          config: { check: true },
+        },
+      ],
+    });
+    const committed = await owner.call().rows.importCommit({
+      importId: await staged("owner"),
+      target: { kind: "existing", tableId: shelf },
+      mapping: [
+        { source: 0, column: "title" },
+        { source: 1, column: "pages" },
+      ],
+    });
+    await work(committed.jobId);
+    const job = await owner.call().jobs.get({ jobId: committed.jobId });
+    expect(job).toMatchObject({
+      status: "done",
+      result: {
+        inserted: 1,
+        failed: 1,
+        errors: [{ line: 2, code: "row_check_failed", detail: "Long enough" }],
+      },
+    });
+    expect(await titles(shelf)).toEqual([["Emma", "474"]]);
+  });
 });

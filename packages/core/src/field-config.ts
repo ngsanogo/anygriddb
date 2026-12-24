@@ -236,6 +236,11 @@ export type ColumnConfig = {
   notify?: boolean;
   richText?: boolean;
   expr?: FormulaExpr;
+  /**
+   * A formula that is a rule of its rows (ADR 0233): a write that leaves a
+   * row where it reads false is refused.
+   */
+  check?: boolean;
   relation?: string;
   target?: string;
   fn?: RollupFn;
@@ -494,6 +499,7 @@ const CONFIG_SCHEMAS: Record<FieldType, z.ZodType<ColumnConfig>> = {
       number: numberFormatSchema.optional(),
       date: dateFormatSchema.optional(),
       appearance: textAppearanceSchema,
+      check: z.boolean().optional(),
     })
     .strict(),
   lookup: z

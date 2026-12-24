@@ -471,6 +471,22 @@ export function FieldEditor({
                   ) : null}
                 </div>
               ) : null}
+              {fieldType === "formula" && !external ? (
+                <div className="flex flex-col gap-1">
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={draft.check}
+                      onChange={(event) => set({ check: event.target.checked })}
+                    />
+                    {t`Refuse a row where this reads false`}
+                  </label>
+                  {draft.check ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t`A row added or changed is refused when this formula reads false, and not when it reads nothing. It reads fields the row stores, not a link nor today’s date. Rows already there stay until one of those fields is changed.`}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               {isWritableType(fieldType as FieldType) ? (
                 <label className="flex items-center gap-2 text-sm">
                   <Checkbox

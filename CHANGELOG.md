@@ -10,6 +10,18 @@ first.
 
 ### Added
 
+- **A formula can be a rule of its rows** (ADR 0233): "Refuse a row where this
+  reads false", in a formula field's dialog. `{Ends} >= {Starts}` then refuses
+  a stay that ends before it starts, wherever the row is written: the grid, a
+  form, an import (which names the lines refused and writes the others), an
+  automation, the API and the agents' tools (`400 row_check_failed`, its detail
+  the formula's label). Only false refuses: a formula that reads nothing,
+  because a field it needs is empty, lets the row through. Rows written before
+  the rule stay as they are until a field the rule reads is changed; a view
+  filtered on the formula lists them. A rule reads fields its row stores, so
+  not a link, a lookup, a rollup nor the day's date (`row_check_invalid`), and
+  a field's change that would undo a rule is refused (`row_check_in_use`).
+  TableurDB's own tables only: a client's database holds its own constraints.
 - **A program is told what changed in a table since it last asked**
   (ADR 0232): `GET /api/v1/tables/{tableId}/changes`, and the tool
   `list_changes`. Asked once without `since`, it gives the place of now; after

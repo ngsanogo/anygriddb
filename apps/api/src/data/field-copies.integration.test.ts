@@ -741,6 +741,14 @@ describe("the fields of a copy", () => {
           config: { appearance: "barcode" },
         },
         { name: "step", label: "Step", fieldType: "row_state" },
+        // A rule of the table's rows (ADR 0233).
+        {
+          name: "fair",
+          label: "Fair",
+          fieldType: "formula",
+          formula: { op: "gte", left: col("price"), right: col("stars") },
+          config: { check: true },
+        },
         {
           name: "look",
           label: "Look",
@@ -786,9 +794,7 @@ describe("the fields of a copy", () => {
       ...(await tableOf(things)),
     };
     expect(source.fields.map((field) => field.type)).toEqual(
-      expect.arrayContaining(
-        CREATABLE_TYPES.filter((type) => type !== "formula"),
-      ),
+      expect.arrayContaining([...CREATABLE_TYPES]),
     );
     expect(source.templates).toHaveLength(1);
     const copy = await duplicateTable(db, owner, await tableRow(things), {

@@ -87,6 +87,19 @@ describe("buildOpenApi", () => {
             config: { min: "1900-01-01", max: "2026-12-31" },
           }),
           column({ name: "note", label: "Note", fieldType: "text" }),
+          column({
+            name: "of_age",
+            label: "Of age",
+            fieldType: "formula",
+            kind: "boolean",
+            config: { check: true },
+          }),
+          column({
+            name: "minor",
+            label: "Minor",
+            fieldType: "formula",
+            kind: "boolean",
+          }),
         ],
       },
     ]);
@@ -114,6 +127,11 @@ describe("buildOpenApi", () => {
     const read = schemaOf(document, "PatientsFields").properties;
     expect(read.code).toEqual({ description: "Code", type: "string" });
     expect(read.age?.description).toBe("Age");
+    // A formula that is a rule of the records says so; another does not.
+    expect(read.of_age?.description).toBe(
+      "Of age. A rule of the records: a write that leaves it false is refused",
+    );
+    expect(read.minor?.description).toBe("Minor");
   });
 
   it("describes what a read gives apart from what a write takes", () => {
