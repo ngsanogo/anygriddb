@@ -74,6 +74,7 @@ import {
   viewOptionsRenamed,
   ceilingOf,
   MAX_TABLE_FIELDS,
+  isListType,
 } from "@tableurdb/core";
 
 export { PRIMARY_TYPES };
@@ -1342,10 +1343,7 @@ async function convertedConfig(
   readsWhole = true,
 ): Promise<ColumnConfig> {
   const next = { ...raw };
-  if (
-    (fieldType === "single_select" || fieldType === "multi_select") &&
-    next.options === undefined
-  ) {
+  if (isListType(fieldType) && next.options === undefined) {
     const fromCurrent = columnConfig(column).options ?? [];
     if (fromCurrent.length === 0 && !readsWhole) {
       throw new AppError("access_denied");
@@ -1543,8 +1541,7 @@ export async function planColumnUpdate(
     ? await convertedConfig(db, table, column, fieldType, raw, input.readsWhole)
     : parseColumnConfig(fieldType, {
         ...raw,
-        ...((fieldType === "single_select" || fieldType === "multi_select") &&
-        raw.options === undefined
+        ...(isListType(fieldType) && raw.options === undefined
           ? {
               options:
                 (current.options ?? []).length > 0
@@ -1687,10 +1684,7 @@ export async function applyColumnUpdate(
         );
       }
       // Under the names the rows hold now, before they are read for a type.
-      if (
-        column.fieldType === "single_select" ||
-        column.fieldType === "multi_select"
-      ) {
+      if (isListType(column.fieldType)) {
         const renamed = buildRenameOptions({
           table: table.physicalName,
           column: column.name,
@@ -1800,10 +1794,7 @@ export async function applyColumnUpdate(
         })
         .where("id", "=", column.id)
         .execute();
-      if (
-        column.fieldType === "single_select" ||
-        column.fieldType === "multi_select"
-      ) {
+      if (isListType(column.fieldType)) {
         // As asked, not as planned: a job has renamed the rows' already.
         const asked = input.optionRenames ?? [];
         await renameTemplateOptions(tx, table.id, column.name, asked);

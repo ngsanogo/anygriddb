@@ -3,6 +3,7 @@ import {
   canSortBy,
   MAX_VIEW_GROUPS,
   MAX_VIEW_SORTS,
+  isListType,
 } from "@tableurdb/core";
 import { cn, Input, Tooltip } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
@@ -223,11 +224,7 @@ export function ViewToolbar(props: {
     <ColorControl
       opened={opened("colour")}
       color={config.color}
-      selectable={columns.filter(
-        (column) =>
-          column.fieldType === "single_select" ||
-          column.fieldType === "multi_select",
-      )}
+      selectable={columns.filter((column) => isListType(column.fieldType))}
       onColor={(color) => onPatch({ color })}
       onEditRules={() => setRulesOpen(true)}
       formatOn={formatOn}

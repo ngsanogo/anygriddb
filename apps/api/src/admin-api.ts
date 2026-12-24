@@ -35,6 +35,7 @@ import type { Env } from "./env.js";
 import { saveInstanceSettings } from "./instance-settings.js";
 import { API_ERROR, TOO_LONG } from "./public-api/openapi.js";
 import { readSettings } from "./settings.js";
+import { publicFailure } from "./data/pg-error.js";
 import { logFault } from "./http.js";
 
 type Deps = {
@@ -112,12 +113,12 @@ async function run(
     }
     result = await body(actor);
   } catch (error) {
-    const failed = publicError(error);
-    const status = error instanceof AppError ? error.status : 500;
+    const told = publicFailure(error);
+    const status = told?.status ?? 500;
     if (status >= 500) {
       logFault(request, error, "administration api request failed");
     }
-    return reply.code(status).send(errorBody(failed));
+    return reply.code(status).send(errorBody(publicError(told)));
   }
   return reply.send(result);
 }

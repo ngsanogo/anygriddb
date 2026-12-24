@@ -107,19 +107,14 @@ describe("the security policy (ADR 0043)", () => {
     expect(patch({ requireMfa: true })).toBe(false);
   });
 
-  it("reads each key on its own, and carries requireMfa over", () => {
+  it("reads each key on its own, and nothing it does not know", () => {
     expect(
       parseInstanceSettings({ signup: "invite", lockoutThreshold: 99 }),
     ).toMatchObject({ signup: "invite", lockoutThreshold: 10 });
-    expect(parseInstanceSettings({ requireMfa: true }).mfaScope).toBe(
-      "everyone",
+    expect(parseInstanceSettings({ mfaScope: "admins" }).mfaScope).toBe(
+      "admins",
     );
-    expect(
-      parseInstanceSettings({ requireMfa: true, mfaScope: "admins" }).mfaScope,
-    ).toBe("admins");
-    expect(parseInstanceSettings({ requireMfa: false }).mfaScope).toBe(
-      "owners",
-    );
+    expect(parseInstanceSettings({ nowhere: true })).toEqual(INSTANCE_DEFAULTS);
   });
 
   it("normalizes sign-up domains", () => {
@@ -382,6 +377,29 @@ describe("how the instance presents itself (ADR 0072)", () => {
     expect(
       parseInstanceSettings({ instanceName: "x".repeat(200), banner: "Hello" }),
     ).toMatchObject({ instanceName: null, banner: "Hello" });
+  });
+});
+
+describe("a setting, said once", () => {
+  it("is in every schema, and changes alone", () => {
+    const keys = Object.keys(INSTANCE_DEFAULTS);
+    expect(Object.keys(instanceSettingsSchema.shape)).toEqual(keys);
+    expect(Object.keys(instanceSettingsPatchSchema.shape)).toEqual(keys);
+    for (const [key, value] of Object.entries(INSTANCE_DEFAULTS)) {
+      expect(
+        instanceSettingsPatchSchema.safeParse({ [key]: value }).success,
+        key,
+      ).toBe(true);
+    }
+  });
+
+  it("refuses a change to what is no setting", () => {
+    expect(instanceSettingsPatchSchema.safeParse({ nowhere: 1 }).success).toBe(
+      false,
+    );
+    expect(
+      instanceSettingsPatchSchema.safeParse({ maintenance: "yes" }).success,
+    ).toBe(false);
   });
 });
 

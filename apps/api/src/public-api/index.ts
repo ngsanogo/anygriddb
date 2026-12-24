@@ -21,7 +21,6 @@ export {
 } from "./operations.js";
 export {
   type Actor,
-  HttpError,
   listQuerySchema,
   type PublicApiDeps,
   readQuery,

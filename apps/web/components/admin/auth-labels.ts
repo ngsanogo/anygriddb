@@ -1,10 +1,15 @@
 import {
+  LOCALES,
+  MAIL_INVITATION_KEYS,
+  MAIL_SIGNATURE_KEYS,
   ownValue,
+  type Locale,
   type SignInAction,
   type SignInDetail,
   type SignInMethod,
 } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
+import { intlLocale } from "../../lib/format";
 
 /** Its words, or the value an older version wrote and that has none. */
 const said = (words: Readonly<Record<string, string>>, value: string) =>
@@ -15,7 +20,7 @@ const said = (words: Readonly<Record<string, string>>, value: string) =>
  * proved who they were, and what else was kept of the event. Shared by the trail and an account's page.
  */
 export function useAuthLabels() {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const actions: Record<SignInAction, string> = {
     account_created: t`Account created`,
     login_success: t`Signed in`,
@@ -63,6 +68,24 @@ export function useAuthLabels() {
     command: t`Command line`,
     environment: t`Environment`,
   };
+  // The mail's texts, one of each for every language the app speaks: each
+  // language is named as the reader's own names it.
+  const languages = new Intl.DisplayNames(intlLocale(i18n.locale), {
+    type: "language",
+  });
+  const mailTexts = Object.fromEntries(
+    LOCALES.flatMap((locale) => {
+      const language = languages.of(locale) ?? locale;
+      return [
+        [MAIL_SIGNATURE_KEYS[locale], t`Signature, in ${language}`],
+        [MAIL_INVITATION_KEYS[locale], t`Note in invitations, in ${language}`],
+      ];
+    }),
+  ) as Record<
+    | (typeof MAIL_SIGNATURE_KEYS)[Locale]
+    | (typeof MAIL_INVITATION_KEYS)[Locale],
+    string
+  >;
   // What has no words does not compile: a setting or a role added joins them.
   const details: Record<SignInDetail, string> = {
     invalid_credentials: t`Wrong email or password`,
@@ -182,16 +205,7 @@ export function useAuthLabels() {
     signInMessage: t`Note on the sign-in pages`,
     logo: t`Logo`,
     mailSenderName: t`Sender name`,
-    mailSignatureEn: t`Signature, in English`,
-    mailSignatureFr: t`Signature, in French`,
-    mailSignatureDe: t`Signature, in German`,
-    mailSignatureEs: t`Signature, in Spanish`,
-    mailSignaturePt: t`Signature, in Portuguese`,
-    mailInvitationEn: t`Note in invitations, in English`,
-    mailInvitationFr: t`Note in invitations, in French`,
-    mailInvitationDe: t`Note in invitations, in German`,
-    mailInvitationEs: t`Note in invitations, in Spanish`,
-    mailInvitationPt: t`Note in invitations, in Portuguese`,
+    ...mailTexts,
     inactive: t`After a time without activity`,
     smtp: t`Email (SMTP)`,
     oidc: t`OpenID Connect`,

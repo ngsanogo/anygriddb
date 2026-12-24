@@ -4445,7 +4445,7 @@ msgstr "Bytes"
 msgid "Calculated: not imported"
 msgstr "Berechnet: nicht importiert"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Calendar"
 msgstr "Kalender"
 
@@ -7715,7 +7715,7 @@ msgid "Forgot your password?"
 msgstr "Passwort vergessen?"
 
 #: components/table/automations-page.tsx
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Form"
 msgstr "Formular"
 
@@ -7860,7 +7860,7 @@ msgstr "vollständiger Abgleich alle"
 msgid "Full reconcile every N refreshes"
 msgstr "Vollständiger Abgleich alle N Aktualisierungen"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Gallery"
 msgstr "Galerie"
 
@@ -8146,7 +8146,7 @@ msgstr "Grün"
 msgid "Grey"
 msgstr "Grau"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Grid"
 msgstr "Raster"
 
@@ -9218,7 +9218,7 @@ msgstr "Überall hinspringen"
 msgid "Jump to the edge of the grid"
 msgstr "Zum Rand des Rasters springen"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Kanban"
 msgstr "Kanban"
 
@@ -9648,7 +9648,7 @@ msgstr "In eine Zelle geschriebene Verknüpfungen"
 msgid "Links: not imported"
 msgstr "Verknüpfungen: nicht importiert"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "List"
 msgstr "Liste"
 
@@ -9937,7 +9937,7 @@ msgstr "Von Ihrem Identitätsanbieter verwaltet: Entfernen Sie das Konto zuerst 
 msgid "Many accounts locked within an hour: see the sign-in trail"
 msgstr "Viele Konten innerhalb einer Stunde gesperrt: siehe Anmeldeprotokoll"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Map"
 msgstr "Karte"
 
@@ -11323,24 +11323,8 @@ msgid "Note in invitations"
 msgstr "Text in Einladungen"
 
 #: components/admin/auth-labels.ts
-msgid "Note in invitations, in English"
-msgstr "Text in Einladungen, auf Englisch"
-
-#: components/admin/auth-labels.ts
-msgid "Note in invitations, in French"
-msgstr "Text in Einladungen, auf Französisch"
-
-#: components/admin/auth-labels.ts
-msgid "Note in invitations, in German"
-msgstr "Text in Einladungen, auf Deutsch"
-
-#: components/admin/auth-labels.ts
-msgid "Note in invitations, in Portuguese"
-msgstr "Text in Einladungen, auf Portugiesisch"
-
-#: components/admin/auth-labels.ts
-msgid "Note in invitations, in Spanish"
-msgstr "Text in Einladungen, auf Spanisch"
+msgid "Note in invitations, in {language}"
+msgstr "Text in Einladungen, auf {language}"
 
 #: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
@@ -15079,24 +15063,8 @@ msgid "Signature"
 msgstr "Signatur"
 
 #: components/admin/auth-labels.ts
-msgid "Signature, in English"
-msgstr "Signatur, auf Englisch"
-
-#: components/admin/auth-labels.ts
-msgid "Signature, in French"
-msgstr "Signatur, auf Französisch"
-
-#: components/admin/auth-labels.ts
-msgid "Signature, in German"
-msgstr "Signatur, auf Deutsch"
-
-#: components/admin/auth-labels.ts
-msgid "Signature, in Portuguese"
-msgstr "Signatur, auf Portugiesisch"
-
-#: components/admin/auth-labels.ts
-msgid "Signature, in Spanish"
-msgstr "Signatur, auf Spanisch"
+msgid "Signature, in {language}"
+msgstr "Signatur, auf {language}"
 
 #: components/record/record-panel.tsx
 msgid "signed"
@@ -18388,7 +18356,7 @@ msgstr "Zeit abgelaufen"
 msgid "Time zone"
 msgstr "Zeitzone"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Timeline"
 msgstr "Zeitachse"
 

@@ -2,9 +2,8 @@ import { CommandGroup, CommandItem } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Sheet } from "lucide-react";
 import { useTRPC } from "../../lib/trpc";
-import { VIEW_ICONS } from "../table/view-tabs";
+import { VIEW_ICONS, viewKind } from "../table/view-kinds";
 import { viewOptions } from "./palette-views-model";
 
 /**
@@ -43,7 +42,7 @@ export function PaletteViews(props: {
   return (
     <CommandGroup heading={t`Views`}>
       {options.map((option) => {
-        const Icon = VIEW_ICONS[option.viewType] ?? Sheet;
+        const Icon = VIEW_ICONS[viewKind(option.viewType)];
         return (
           <CommandItem
             key={option.id}

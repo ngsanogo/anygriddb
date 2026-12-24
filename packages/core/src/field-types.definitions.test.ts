@@ -12,6 +12,7 @@ import {
   hasPhysicalColumn,
   isComputedType,
   isFieldType,
+  isListType,
   isPrimaryType,
   isRelationType,
   isSystemType,
@@ -20,6 +21,7 @@ import {
   storedValueKind,
   type FieldType,
 } from "./field-types";
+import { OPTION_COLORS, parseColumnConfig } from "./field-config";
 import {
   FIELD_SQL,
   isSideFieldType,
@@ -268,5 +270,36 @@ describe("what each field type is", () => {
       "tableurdb_updated_at",
       "tableurdb_updated_by",
     ]);
+  });
+});
+
+describe("the fields that hold options", () => {
+  it("are the two lists, and no other text", () => {
+    expect(FIELD_TYPES.filter((fieldType) => isListType(fieldType))).toEqual([
+      "single_select",
+      "multi_select",
+    ]);
+    expect(isListType("select")).toBe(false);
+    expect(isListType(undefined)).toBe(false);
+    expect(isListType(null)).toBe(false);
+  });
+
+  it("are exactly the types whose settings take options", () => {
+    const takesOptions = (fieldType: FieldType) => {
+      try {
+        parseColumnConfig(fieldType, {
+          options: [{ name: "A", color: OPTION_COLORS[0] }],
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    for (const fieldType of FIELD_TYPES) {
+      expect([fieldType, takesOptions(fieldType)]).toEqual([
+        fieldType,
+        isListType(fieldType),
+      ]);
+    }
   });
 });

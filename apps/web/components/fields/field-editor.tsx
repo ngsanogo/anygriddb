@@ -6,6 +6,7 @@ import {
   isPrimaryType,
   isWritableType,
   sameDocument,
+  isListType,
 } from "@tableurdb/core";
 import {
   Button,
@@ -38,7 +39,6 @@ import {
   type FieldDraft,
   type FieldEditorTarget,
   fieldRequest,
-  isListType,
   listToFill,
   optionsNamed,
   SIDE_TYPES,

@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { useErrorText } from "./errors";
+import { reportFailure } from "./report-failure";
 import { useSubmitGuard } from "./submit-guard";
 
 /**
@@ -27,6 +28,22 @@ export async function actOnce(
 }
 
 /**
+ * Says in a toast what kept an action from going through. What is not the
+ * server's answer is told to the instance too, as a page that failed, as a
+ * dialog and a settings page tell it: the reporter leaves out by itself a
+ * call the server refused or could not be reached for.
+ */
+export function sayAndReport(
+  cause: unknown,
+  errorText: (cause: unknown) => string,
+  show: (text: string) => unknown = toast.error,
+  report: typeof reportFailure = reportFailure,
+): void {
+  show(errorText(cause));
+  report("error", cause);
+}
+
+/**
  * A page's actions, one at a time: a click while one is under way is
  * dropped (two clicks on a button that mails sent two mails), what the
  * page shows is read again after each (`after`), and a refusal is said in
@@ -42,7 +59,7 @@ export function useAct(after?: () => Promise<unknown>): {
     busy,
     run: (action) =>
       actOnce(guard, action, after, (cause) => {
-        toast.error(errorText(cause));
+        sayAndReport(cause, errorText);
       }),
   };
 }

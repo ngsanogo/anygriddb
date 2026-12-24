@@ -23,6 +23,8 @@ import {
   SINGLE_SELECT_APPEARANCES,
   TEXT_APPEARANCES,
   toDecimalString,
+  isListType,
+  type ListType,
 } from "@tableurdb/core";
 import type { RouterInputs } from "../../lib/trpc";
 import type { CatalogColumn, CatalogTable } from "../../lib/types";
@@ -536,12 +538,6 @@ export function convertsValues(
 }
 
 /** The types whose values are chosen among options. */
-export type ListType = "single_select" | "multi_select";
-
-export function isListType(fieldType: string): fieldType is ListType {
-  return fieldType === "single_select" || fieldType === "multi_select";
-}
-
 /** New options of these names, each in the next colour. */
 export function optionsNamed(names: readonly string[]): FieldOption[] {
   return names.map((name, index) => ({
@@ -753,9 +749,7 @@ export function fieldRequest(
             : editedConfigOf(draft, stored);
   // A field becoming a list with no option named takes them from its values.
   const config =
-    converting &&
-    (fieldType === "single_select" || fieldType === "multi_select") &&
-    optionsOf(draft).length === 0
+    converting && isListType(fieldType) && optionsOf(draft).length === 0
       ? Object.fromEntries(
           Object.entries(settings ?? {}).filter(([key]) => key !== "options"),
         )

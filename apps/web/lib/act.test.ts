@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { actOnce } from "./act";
+import { TRPCClientError } from "@trpc/client";
+import { actOnce, sayAndReport } from "./act";
+import { failureReporter } from "./report-failure";
 import { SubmitGuard } from "./submit-guard";
 
 function pending() {
@@ -67,5 +69,44 @@ describe("actOnce", () => {
       await actOnce((send) => guard.run(send), action, undefined, say),
     ).toBe(true);
     expect(action).toHaveBeenCalledOnce();
+  });
+});
+
+describe("what kept an action from going through", () => {
+  const told = () => {
+    const sent: Array<{ kind: string; message: string }> = [];
+    const report = failureReporter(
+      (failure) => sent.push(failure),
+      () => "/admin",
+    );
+    return { sent, report };
+  };
+
+  it("is said, and told to the instance when the page itself failed", () => {
+    const { sent, report } = told();
+    const show = vi.fn();
+    sayAndReport(
+      new TypeError("rows is undefined"),
+      () => "Said",
+      show,
+      report,
+    );
+    expect(show).toHaveBeenCalledWith("Said");
+    expect(sent).toMatchObject([
+      { kind: "error", message: "rows is undefined", path: "/admin" },
+    ]);
+  });
+
+  it("is said and nothing more when the server refused", () => {
+    const { sent, report } = told();
+    const show = vi.fn();
+    sayAndReport(
+      new TRPCClientError("no_row"),
+      () => "Not there",
+      show,
+      report,
+    );
+    expect(show).toHaveBeenCalledWith("Not there");
+    expect(sent).toEqual([]);
   });
 });

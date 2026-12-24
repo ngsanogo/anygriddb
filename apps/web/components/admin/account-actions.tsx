@@ -58,6 +58,8 @@ export const ACCOUNT_ACTIONS = [
   "delete",
 ] as const;
 export type AccountAction = (typeof ACCOUNT_ACTIONS)[number];
+/** What one dialog confirms: handing over has a dialog of its own. */
+type ConfirmedAction = Exclude<AccountAction, "handoff">;
 
 /** Actions Support may take as well as an administrator (ADR 0054). */
 const SUPPORT_ACTIONS = new Set<AccountAction>([
@@ -122,7 +124,7 @@ export function useAccountActions({
     session.data?.instanceRoles.includes("account_manager") === true;
   const [open, setOpen] = useState<{
     target: AccountTarget;
-    action: AccountAction;
+    action: ConfirmedAction;
   } | null>(null);
   const [handed, setHanded] = useState<{ name: string; link: string } | null>(
     null,
@@ -457,7 +459,7 @@ export function useAccountActions({
     }
   };
 
-  function dialogText(action: AccountAction, target: AccountTarget) {
+  function dialogText(action: ConfirmedAction, target: AccountTarget) {
     const name = target.displayName;
     switch (action) {
       case "edit":
