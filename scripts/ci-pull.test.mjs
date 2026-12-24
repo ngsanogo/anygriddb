@@ -62,12 +62,8 @@ describe("pulling an image before the suites", () => {
         ...env,
       },
     });
-    let asked = "";
-    try {
-      asked = await readFile(calls, "utf8");
-    } catch {
-      asked = "";
-    }
+    // A pull never tried leaves no file.
+    const asked = await readFile(calls, "utf8").catch(() => "");
     return { status: run.status, stderr: run.stderr, asked };
   }
 

@@ -32,6 +32,32 @@ export const SECURITY_RULES = {
   ],
 };
 
+/** What Node gives a script without an import. */
+const NODE_GLOBALS = Object.fromEntries(
+  [
+    "AbortSignal",
+    "Buffer",
+    "URL",
+    "URLSearchParams",
+    "console",
+    "fetch",
+    "process",
+    "setTimeout",
+    "clearTimeout",
+    "structuredClone",
+    "performance",
+    "Blob",
+    "FormData",
+    "TextDecoder",
+    "TextEncoder",
+  ].map((name) => [name, "readonly"]),
+);
+const COMMONJS_GLOBALS = {
+  require: "readonly",
+  module: "writable",
+  __dirname: "readonly",
+};
+
 export default tseslint.config(
   {
     ignores: ["**/node_modules/**", "**/dist/**", "**/.turbo/**"],
@@ -51,7 +77,13 @@ export default tseslint.config(
     // A pattern that retries from every position takes seconds on a long
     // value built for it, and holds the whole process meanwhile. A test
     // reads what it wrote itself.
-    ignores: ["**/*.test.ts", "**/*.test.tsx", "**/*.test-helpers.ts"],
+    ignores: [
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "**/*.test-helpers.ts",
+      "**/*.test.mjs",
+      "**/*.test.js",
+    ],
     plugins: { regexp },
     rules: {
       "regexp/no-super-linear-backtracking": "error",
@@ -156,6 +188,36 @@ export default tseslint.config(
       "react-hooks/rules-of-hooks": "off",
       "no-empty-pattern": "off",
       "@typescript-eslint/no-invalid-void-type": "off",
+    },
+  },
+  {
+    // The scripts, the integrations and the tools' own configuration are
+    // plain JavaScript, in no TypeScript project: the rules that need types
+    // are not asked of them.
+    files: [
+      "scripts/**/*.mjs",
+      "integrations/**/*.js",
+      "apps/*/*.mjs",
+      "packages/*/*.mjs",
+      "eslint.config.js",
+    ],
+    ...tseslint.configs.disableTypeChecked,
+    languageOptions: {
+      ...tseslint.configs.disableTypeChecked.languageOptions,
+      globals: NODE_GLOBALS,
+    },
+  },
+  {
+    // The automation tool that loads these nodes reads CommonJS, and takes
+    // a credential as a class whose constructor sets its fields.
+    files: ["integrations/**/*.js"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: { ...NODE_GLOBALS, ...COMMONJS_GLOBALS },
+    },
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+      "@typescript-eslint/no-extraneous-class": "off",
     },
   },
   {
