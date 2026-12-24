@@ -247,6 +247,16 @@ export function ApiDocs({ baseId }: { baseId: string }) {
                 text={`curl -G -H "Authorization: Bearer $TABLEURDB_TOKEN" "${origin}/api/v1/tables/${table.id}/records" \\\n  --data-urlencode 'filter={"conjunction":"and","conditions":[{"column":"${table.columns[0]?.name ?? "id"}","op":"is_not_empty"}]}'`}
               />
             </RuledSection>
+            {table.external ? null : (
+              <RuledSection
+                title={t`Keep a copy in step`}
+                description={t`Ask once without since for the place of now, read every row, then send back the next of each answer as since: you are given the rows added or changed, as they are now, and the ids of those gone. Ask again at once while more is true. What changed while your program was down is told when it asks again. Not told to a token that reads some rows only; 410 changes_lost means the copy starts again from every row.`}
+              >
+                <Code
+                  text={`curl -H "Authorization: Bearer $TABLEURDB_TOKEN" \\\n  "${origin}/api/v1/tables/${table.id}/changes?since=$NEXT"`}
+                />
+              </RuledSection>
+            )}
             <RuledSection
               title={t`Create or update`}
               description={t`PATCH takes the same shape with an id per row; DELETE takes ?records=id1,id2. 100 rows per call. X-Reason header for fields that require a reason.`}

@@ -100,6 +100,22 @@ export const listQuerySchema = z.object({
     ),
 });
 
+/** What a read of a table's changes takes in its query (ADR 0232). */
+export const changesQuerySchema = z.object({
+  since: z
+    .string()
+    .min(1)
+    .max(300)
+    .optional()
+    .describe(
+      "The `next` of the answer before: what changed after it is told. Absent, nothing is told and `next` is the place of now: take it, read the table whole, then ask from it",
+    ),
+  limit: wholeNumber({ min: 1, max: 1000, fallback: 100 }).describe(
+    "Changes read a call: the records told are at most as many",
+  ),
+  fieldKey: listQuerySchema.shape.fieldKey,
+});
+
 /** What one record takes in its query. */
 export const recordQuerySchema = listQuerySchema.pick({ fieldKey: true });
 

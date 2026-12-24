@@ -12,8 +12,10 @@ import {
   type Actor,
   createRecords,
   deleteRecords,
+  changesQuerySchema,
   getRecord,
   listBases,
+  listChanges,
   listQuerySchema,
   listRecords,
   listTables,
@@ -191,6 +193,22 @@ export function registerPublicApiTools(
       run("getRecord", (actor) =>
         getRecord(deps, actor, tableId, recordId, fieldKey),
       ),
+  );
+
+  server.registerTool(
+    "list_changes",
+    {
+      title: "List changes",
+      description:
+        "What changed in a table since a place, for keeping a copy of it: the records added or changed, as they are now, and the ids of those that are gone. Call it once without `since` for the place of now, read the table whole, then send each answer's `next` back as `since`; call again at once while `more` is true. The error `changes_lost` means the place tells nothing any more: start again.",
+      inputSchema: z.strictObject({
+        tableId: z.uuid(),
+        ...changesQuerySchema.shape,
+      }),
+      annotations: reads,
+    },
+    async ({ tableId, ...query }) =>
+      run("listChanges", (actor) => listChanges(deps, actor, tableId, query)),
   );
 
   if (actor.scope?.readOnly) return;

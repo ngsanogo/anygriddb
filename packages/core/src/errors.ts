@@ -270,6 +270,16 @@ export const ERRORS = {
     403,
     "Field or row rules apply to you on this table: copy it without its rows",
   ],
+  /** A table's changes are told to whoever reads each of its rows (ADR 0232). */
+  changes_under_rules: [
+    403,
+    "Row rules apply to you on this table: its changes are not told, read it whole",
+  ],
+  /** The place no longer says what changed since: the copy starts again. */
+  changes_lost: [
+    410,
+    "What changed since can no longer be told: take a new place and read the table whole",
+  ],
   invalid_place: [BAD, "Invalid place"],
   reason_required: [BAD, "Reason required"],
   already_member: [409, "Already a member of this base"],

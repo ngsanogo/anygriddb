@@ -36,7 +36,9 @@ export type KeyUse =
   /** An address with no account, under which its failed sign-ins are counted (ADR 0158). */
   | "sign-in-address"
   /** The text a list gives for its next page (ADR 0208). */
-  | "list-cursor";
+  | "list-cursor"
+  /** The place a table's changes are read from (ADR 0232). */
+  | "changes-cursor";
 
 export type KeyRing = {
   /** The identifier written on what is sealed from now on. */

@@ -191,6 +191,8 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   meaning_required: msg`Say what the signature commits you to`,
   signature_in_app: msg`Sign this step in the application: a token cannot sign`,
   copy_under_rules: msg`Your field or row rules on this table hide part of it: copy it without its rows`,
+  changes_under_rules: msg`Row rules apply to you on this table: its changes are not told, read it whole`,
+  changes_lost: msg`What changed since can no longer be told: start again from the whole table`,
   invalid_place: msg`A row cannot be placed next to itself`,
   reason_required: msg`A reason is required`,
   already_member: msg`You already have a role on this base: open it as its member`,

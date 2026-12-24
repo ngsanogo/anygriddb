@@ -151,6 +151,7 @@ describe("buildOpenApi", () => {
       "/bases/base-1/tables",
       "/bases/base-1/openapi.json",
       `/tables/${ID}/records`,
+      `/tables/${ID}/changes`,
       `/tables/${ID}/records/{recordId}`,
       `/tables/${ID}/records/{recordId}/transition`,
     ]);
@@ -211,6 +212,7 @@ describe("buildOpenApi", () => {
       "createPurchaseOrdersRecords",
       "updatePurchaseOrdersRecords",
       "deletePurchaseOrdersRecords",
+      "listPurchaseOrdersChanges",
       "getPurchaseOrdersRecord",
       "transitionPurchaseOrdersRecord",
       "listBasesRecords",
@@ -374,6 +376,34 @@ describe("buildOpenApi", () => {
     ]);
   });
 
+  it("describes a table's changes, and leaves them out of a client's table", () => {
+    const document = build([{ id: ID, name: "Deals", columns }]);
+    const operation = (
+      document.paths[`/tables/${ID}/changes`] as {
+        get: {
+          parameters: Array<{ name: string; in: string }>;
+          responses: Record<string, { $ref?: string }>;
+        };
+      }
+    ).get;
+    expect(operation.parameters.map((parameter) => parameter.name)).toEqual([
+      "since",
+      "limit",
+      "fieldKey",
+    ]);
+    expect(operation.responses["410"]).toEqual({
+      $ref: "#/components/responses/ChangesLost",
+    });
+    expect(
+      Object.keys(
+        (document.components.schemas.DealsChanges as { properties: object })
+          .properties,
+      ),
+    ).toEqual(["records", "gone", "next", "more"]);
+    const client = build([{ id: ID, name: "Deals", columns, external: true }]);
+    expect(Object.keys(client.paths)).not.toContain(`/tables/${ID}/changes`);
+  });
+
   it("says that any request may be too long for the server to read", () => {
     const document = build([{ id: ID, name: "Deals", columns }]);
     const operations = Object.entries(document.paths).flatMap(
@@ -382,7 +412,7 @@ describe("buildOpenApi", () => {
           ([method, operation]) => [`${method} ${path}`, operation] as const,
         ),
     );
-    expect(operations).toHaveLength(9);
+    expect(operations).toHaveLength(10);
     // Node answers 431 before the route is read: every operation meets it.
     expect(
       operations

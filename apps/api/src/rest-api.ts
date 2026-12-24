@@ -22,6 +22,7 @@ import {
   createRecords,
   deleteRecords,
   getRecord,
+  listChanges,
   listBases,
   OPERATION_ASKS,
   listRecords,
@@ -175,6 +176,16 @@ export function registerRestApi(app: FastifyInstance, deps: Deps): void {
       run(request, reply, deps, async (actor) => {
         const { tableId } = read(tableParams, request.params);
         return listRecords(shared, actor, tableId, request.query);
+      }),
+  );
+
+  app.get(
+    "/api/v1/tables/:tableId/changes",
+    declaredRoute(OPERATION_ASKS.listChanges),
+    (request, reply) =>
+      run(request, reply, deps, async (actor) => {
+        const { tableId } = read(tableParams, request.params);
+        return listChanges(shared, actor, tableId, request.query);
       }),
   );
 

@@ -159,6 +159,7 @@ describe("the MCP server", () => {
       get_openapi: reads,
       list_records: reads,
       get_record: reads,
+      list_changes: reads,
       create_records: {
         readOnlyHint: false,
         destructiveHint: false,

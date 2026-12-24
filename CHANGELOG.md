@@ -8,6 +8,22 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **A program is told what changed in a table since it last asked**
+  (ADR 0232): `GET /api/v1/tables/{tableId}/changes`, and the tool
+  `list_changes`. Asked once without `since`, it gives the place of now; after
+  a whole read of the table, each call from the `next` of the one before gives
+  the records added or changed, as they are now, and the ids of those gone. A
+  program that keeps a copy no longer reads the table again to find them, and
+  loses nothing while it is down: a place stands for a year. A change is told
+  once every write begun before it has ended. Not told: a client's table, a
+  table read under a rule of rows (`403 changes_under_rules`), and a value a
+  record takes from other records. A field added or changed, or a backup
+  restored, ends a place (`410 changes_lost`): the copy starts again from a
+  whole read. An upgrade adds one index to the change trail, which takes a
+  moment on a long one.
+
 ### Fixed
 
 - **The REST API and the administration API say that the database could not

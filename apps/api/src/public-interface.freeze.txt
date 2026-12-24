@@ -157,6 +157,33 @@ rest POST /tables/{table}/records/by-key answers 404
 rest POST /tables/{table}/records/by-key answers 409
 rest POST /tables/{table}/records/by-key answers 429
 rest POST /tables/{table}/records/by-key answers 431
+rest GET /tables/{table}/changes query since?: string
+rest GET /tables/{table}/changes query limit?: integer
+rest GET /tables/{table}/changes query fieldKey?: string
+rest GET /tables/{table}/changes query fieldKey? = name
+rest GET /tables/{table}/changes query fieldKey? = label
+rest GET /tables/{table}/changes answers 200
+rest GET /tables/{table}/changes gives: object
+rest GET /tables/{table}/changes gives.records: array
+rest GET /tables/{table}/changes gives.records[]: object
+rest GET /tables/{table}/changes gives.records[].id: string uuid
+rest GET /tables/{table}/changes gives.records[].createdTime: string date-time
+rest GET /tables/{table}/changes gives.records[].lastModifiedTime: string date-time
+rest GET /tables/{table}/changes gives.records[].status: string
+rest GET /tables/{table}/changes gives.records[].fields: object
+rest GET /tables/{table}/changes gives.records[].fields.f_title?: string
+rest GET /tables/{table}/changes gives.gone: array
+rest GET /tables/{table}/changes gives.gone[]: string uuid
+rest GET /tables/{table}/changes gives.next: string
+rest GET /tables/{table}/changes gives.more: boolean
+rest GET /tables/{table}/changes answers 400
+rest GET /tables/{table}/changes answers 401
+rest GET /tables/{table}/changes answers 403
+rest GET /tables/{table}/changes answers 404
+rest GET /tables/{table}/changes answers 409
+rest GET /tables/{table}/changes answers 410
+rest GET /tables/{table}/changes answers 429
+rest GET /tables/{table}/changes answers 431
 rest GET /tables/{table}/records/{recordId} path recordId: string uuid
 rest GET /tables/{table}/records/{recordId} query fieldKey?: string
 rest GET /tables/{table}/records/{recordId} query fieldKey? = name
@@ -546,6 +573,13 @@ tool get_record.recordId: string
 tool get_record.fieldKey?: string
 tool get_record.fieldKey? = name
 tool get_record.fieldKey? = label
+tool list_changes: object
+tool list_changes.tableId: string uuid
+tool list_changes.since?: string
+tool list_changes.limit?: integer
+tool list_changes.fieldKey?: string
+tool list_changes.fieldKey? = name
+tool list_changes.fieldKey? = label
 tool create_records: object
 tool create_records.tableId: string uuid
 tool create_records.records: array
@@ -767,6 +801,8 @@ refusal four_eyes_copied 409
 refusal meaning_required 400
 refusal signature_in_app 403
 refusal copy_under_rules 403
+refusal changes_under_rules 403
+refusal changes_lost 410
 refusal invalid_place 400
 refusal reason_required 400
 refusal already_member 409

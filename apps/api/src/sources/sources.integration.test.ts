@@ -28,7 +28,7 @@ import {
   errorCode,
   signUpProved,
 } from "../trpc/caller.test-helpers.js";
-import { listRecords } from "../public-api/operations.js";
+import { listChanges, listRecords } from "../public-api/operations.js";
 import { readPage } from "../data/rows.js";
 import { addColumn, insertBase } from "../data/schema-ops.js";
 import { loadRowScope, updateRows } from "../services/rows.js";
@@ -1048,6 +1048,11 @@ describe("PostgreSQL sources", () => {
     expect(live.map((record) => record.id)).toEqual(ids(1));
     // Rows alike of a view without a key have nothing to start after.
     expect(await list(towns)).toHaveLength(24);
+    // What changes in a client's table is written by the client, where
+    // no trail follows it: its changes are not told (ADR 0232).
+    expect(await errorCode(listChanges(api, actor, parcels, {}))).toBe(
+      "external_action_unavailable",
+    );
     // A text the page did not give is refused, and never sent to the client.
     await expect(
       listRecords(api, actor, parcels, {

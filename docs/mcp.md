@@ -91,6 +91,7 @@ in the last file above, or put the authority in the system's own store.
 | `get_openapi`       | A base's OpenAPI 3.1 document                           | `GET /api/v1/bases/:baseId/openapi.json` |
 | `list_records`      | A page of rows, through a view, a filter, a sort, words | `GET /api/v1/tables/:tableId/records`    |
 | `get_record`        | One row                                                 | `GET …/records/:id`                      |
+| `list_changes`      | What changed in a table since a place, for a kept copy  | `GET /api/v1/tables/:tableId/changes`    |
 | `create_records`    | Up to 100 rows                                          | `POST …/records`                         |
 | `update_records`    | Up to 100 rows, each by its id                          | `PATCH …/records`                        |
 | `save_records`      | Up to 100 rows, each found by a key field or created    | `POST …/records/by-key`                  |
@@ -101,7 +102,13 @@ A page of `list_records` says in `next` what to send as `after` for the one
 that follows, and null after the last. Read without a sort, a table loses no
 row between two pages when others are deleted meanwhile.
 
-A read-only token is offered the first five. One that may not delete is
+`list_changes` is for keeping a copy of a table. Called without `since`, it
+gives the place of now; after a whole read, each call from the `next` of the
+one before gives the rows added or changed, as they are now, and the ids of
+those gone. It is refused to a token that reads some rows of the table only,
+and on a client's table.
+
+A read-only token is offered the first six. One that may not delete is
 offered all but the last.
 
 A write goes the way the grid's does: it is refused on a locked or signed

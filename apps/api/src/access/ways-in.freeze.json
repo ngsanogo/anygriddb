@@ -183,6 +183,98 @@
       "names nothing": "401 unauthenticated"
     }
   },
+  "changes (REST)": {
+    "nobody": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "owner, by session": {
+      "live": "200 nothing",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "owner, by token": {
+      "live": "200 nothing",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "stranger, by session": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "stranger, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "reader, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "contributor, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "a role without data.export, by token": {
+      "live": "403 access_denied",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator in emergency access, by session": {
+      "live": "200 nothing",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator in emergency access, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator acting as the stranger, by session": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator who owes a second factor, by session": {
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
+    },
+    "administrator who owes a second factor, by token": {
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
+    },
+    "disabled author, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "disabled author, by token": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    }
+  },
   "list_records (MCP)": {
     "nobody": {
       "live": "401 unauthenticated",

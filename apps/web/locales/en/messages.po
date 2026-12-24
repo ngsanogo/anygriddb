@@ -3901,6 +3901,10 @@ msgstr "Ask an administrator to reset your password"
 msgid "Ask for TableurDB's own second factor too"
 msgstr "Ask for TableurDB's own second factor too"
 
+#: components/settings/api-docs.tsx
+msgid "Ask once without since for the place of now, read every row, then send back the next of each answer as since: you are given the rows added or changed, as they are now, and the ids of those gone. Ask again at once while more is true. What changed while your program was down is told when it asks again. Not told to a token that reads some rows only; 410 changes_lost means the copy starts again from every row."
+msgstr "Ask once without since for the place of now, read every row, then send back the next of each answer as since: you are given the rows added or changed, as they are now, and the ids of those gone. Ask again at once while more is true. What changed while your program was down is told when it asks again. Not told to a token that reads some rows only; 410 changes_lost means the copy starts again from every row."
+
 #: components/admin/auth-labels.ts
 msgid "Asked by the person"
 msgstr "Asked by the person"
@@ -9226,6 +9230,10 @@ msgstr "Kanban"
 msgid "Keep"
 msgstr "Keep"
 
+#: components/settings/api-docs.tsx
+msgid "Keep a copy in step"
+msgstr "Keep a copy in step"
+
 #: components/shell/new-base-page.tsx
 msgid "Keep at least one sheet."
 msgstr "Keep at least one sheet."
@@ -13765,6 +13773,10 @@ msgstr "Row locked"
 #: lib/errors.ts
 msgid "Row not found"
 msgstr "Row not found"
+
+#: lib/errors.ts
+msgid "Row rules apply to you on this table: its changes are not told, read it whole"
+msgstr "Row rules apply to you on this table: its changes are not told, read it whole"
 
 #: components/record/record-panel.tsx
 msgid "Row side notes"
@@ -19333,6 +19345,10 @@ msgstr "What administrators are told about: here, on the first page of Administr
 #: components/admin/security-tab.tsx
 msgid "What an automation may run on this instance besides its own actions."
 msgstr "What an automation may run on this instance besides its own actions."
+
+#: lib/errors.ts
+msgid "What changed since can no longer be told: start again from the whole table"
+msgstr "What changed since can no longer be told: start again from the whole table"
 
 #: components/fields/formula-docs.ts
 msgid "What comes after the first delimiter; blank when it is not there."
