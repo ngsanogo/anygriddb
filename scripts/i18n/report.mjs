@@ -7,6 +7,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { shapeFault } from "./message-shape.mjs";
 import { parsePoFile } from "./parse-po.mjs";
 import { frenchTypographySlip } from "../../packages/core/src/french-typography.ts";
 
@@ -23,16 +24,6 @@ const enPo = path.join(localesDir, "en/messages.po");
 const TRANSLATED = readdirSync(localesDir).filter(
   (locale) => locale !== "en" && !locale.startsWith("."),
 );
-
-function extractPlaceholders(text) {
-  const names = [];
-  const re = /\{([a-zA-Z_][\w]*)\}/g;
-  let m;
-  while ((m = re.exec(text))) {
-    if (!names.includes(m[1])) names.push(m[1]);
-  }
-  return names.sort((a, b) => a.localeCompare(b, "en"));
-}
 
 /** French typography (`packages/core/src/french-typography.ts`), French only. */
 const frenchTypography = (msgstr) => frenchTypographySlip(msgstr) !== null;
@@ -57,9 +48,9 @@ for (const locale of TRANSLATED) {
   let total = 0;
   let empty = 0;
   let identical = 0;
-  let placeholderMismatch = 0;
+  let shape = 0;
   let typography = 0;
-  const mismatchSamples = [];
+  const shapeSamples = [];
   const typographySamples = [];
   for (const entry of entries) {
     if (!entry.msgid) continue;
@@ -67,20 +58,16 @@ for (const locale of TRANSLATED) {
     const msgstr = entry.msgstr ?? "";
     if (msgstr === "") empty++;
     if (msgstr === entry.msgid) identical++;
-    const idPh = extractPlaceholders(entry.msgid);
-    const strPh = extractPlaceholders(msgstr);
     if (locale === "fr" && frenchTypography(msgstr)) {
       typography++;
       if (typographySamples.length < 10) typographySamples.push(msgstr);
     }
-    if (idPh.join(",") !== strPh.join(",")) {
-      placeholderMismatch++;
-      if (mismatchSamples.length < 10) {
-        mismatchSamples.push({
-          msgid: entry.msgid.slice(0, 80),
-          idPh,
-          strPh,
-        });
+    // An empty one is counted above: it has no shape to hold to its source.
+    const fault = msgstr === "" ? null : shapeFault(entry.msgid, msgstr);
+    if (fault) {
+      shape++;
+      if (shapeSamples.length < 10) {
+        shapeSamples.push({ msgid: entry.msgid.slice(0, 80), fault });
       }
     }
   }
@@ -92,15 +79,17 @@ for (const locale of TRANSLATED) {
   console.log(
     `  ${label} msgstr === msgid:       ${identical} (ok for shared terms)`,
   );
-  console.log(`  ${label} placeholder mismatches: ${placeholderMismatch}`);
+  console.log(`  ${label} values, plurals, tags:  ${shape}`);
   if (locale === "fr")
     console.log(`  French typography:         ${typography}`);
   console.log(`  only in en, not ${locale}:       ${onlyEn}`);
   console.log(`  only in ${locale}:               ${onlyLocale}`);
-  if (mismatchSamples.length) {
-    console.log(`  sample ${label} mismatches:`);
-    for (const s of mismatchSamples) {
-      console.log(`    ${JSON.stringify(s.msgid)} id=${s.idPh} str=${s.strPh}`);
+  if (shapeSamples.length) {
+    console.log(
+      `  ${label}: a translation keeps its source's values, plurals and tags`,
+    );
+    for (const sample of shapeSamples) {
+      console.log(`    ${JSON.stringify(sample.msgid)}: ${sample.fault}`);
     }
   }
   if (typographySamples.length) {
@@ -115,7 +104,7 @@ for (const locale of TRANSLATED) {
     empty > 0 ||
     onlyEn > 0 ||
     onlyLocale > 0 ||
-    placeholderMismatch > 0 ||
+    shape > 0 ||
     typography > 0
   ) {
     failed = true;
