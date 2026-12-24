@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+## 0.34.0 - 2026-12-24
+
+**Nothing to do by hand before upgrading from 0.33.0.** If options of a list
+were ever renamed several at once, or exchanged their names, look at those rows
+in the table's history: they may hold the wrong one since.
+
 ### Added
 
 - **A new row can start from a template.** Beside **Add a row**, a menu lists
