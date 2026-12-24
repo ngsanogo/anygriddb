@@ -10,6 +10,7 @@ import {
   cellValueSchema,
 } from "./cell-values";
 import { AppError } from "./errors";
+import { newOptionNames, type OptionRename } from "./field-config";
 import { isRelationType } from "./field-types";
 import { ceilingOf } from "./limits";
 import { columnNameSchema, labelSchema } from "./names";
@@ -85,15 +86,15 @@ export function templateValuesTaken(
 }
 
 /**
- * What a template puts in a field of options once they are renamed, one
- * after the other as the rows' own values are; two that become one stay once.
+ * What a template puts in a field of options once they are renamed, as the
+ * rows' own values are; two that become one stay once.
  */
 export function templateOptionRenamed(
   value: CellValue,
-  renames: ReadonlyArray<{ from: string; to: string }>,
+  renames: readonly OptionRename[],
 ): CellValue {
-  const renamed = (option: string) =>
-    renames.reduce((name, { from, to }) => (name === from ? to : name), option);
+  const names = newOptionNames(renames);
+  const renamed = (option: string) => names.get(option) ?? option;
   if (typeof value === "string") return renamed(value);
   if (Array.isArray(value)) return [...new Set(value.map(renamed))];
   return value;

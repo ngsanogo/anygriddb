@@ -61,16 +61,19 @@ describe("templateOptionRenamed", () => {
     { from: "Open", to: "New" },
   ];
 
-  it("renames one after the other, as the rows are", () => {
-    expect(templateOptionRenamed("To do", renames)).toBe("New");
+  it("gives each option its own new name, though another had it", () => {
+    expect(templateOptionRenamed("To do", renames)).toBe("Open");
+    expect(templateOptionRenamed("Open", renames)).toBe("New");
     expect(templateOptionRenamed("Done", renames)).toBe("Done");
   });
 
   it("keeps two that become one once, where the first was", () => {
-    expect(templateOptionRenamed(["To do", "Done", "Open"], renames)).toEqual([
-      "New",
-      "Done",
-    ]);
+    expect(
+      templateOptionRenamed(
+        ["To do", "Done", "Open"],
+        [{ from: "To do", to: "Open" }],
+      ),
+    ).toEqual(["Open", "Done"]);
   });
 
   it("touches nothing that names no option", () => {

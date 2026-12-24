@@ -17,6 +17,15 @@ first.
   hidden from them. An option renamed is followed. Files and links are not kept
   (ADR 0228).
 
+### Fixed
+
+- **Several options of a list renamed at once each keep their own rows.** The
+  names were changed one after the other: with "Low" become "Medium" and
+  "Medium" become "High" in one save, the rows of both ended in "High", and two
+  options that exchanged their names became one. The field's default value
+  could pass to another option the same way. In every version before; the
+  table's history holds what each row had.
+
 ## 0.33.0 - 2026-12-24
 
 ### Added

@@ -18,7 +18,7 @@ import {
   buildLockOutWriters,
   checkFilter,
   buildRenameConversionIndex,
-  buildRenameOption,
+  buildRenameOptions,
   buildSetDefault,
   buildUniqueIndex,
   type ColumnConfig,
@@ -47,6 +47,7 @@ import {
   filterNamesGone,
   filterRenaming,
   type FilterGroup,
+  type OptionRename,
   forgetColumnInConfig,
   madeNames,
   normalizeViewConfig,
@@ -817,7 +818,7 @@ async function renameTemplateOptions(
   tx: AuditTx,
   tableId: string,
   name: string,
-  renames: ReadonlyArray<{ from: string; to: string }>,
+  renames: readonly OptionRename[],
 ): Promise<void> {
   if (renames.length === 0) return;
   const templates = await tx
@@ -1149,7 +1150,7 @@ export type ColumnUpdate = {
   config?: Record<string, unknown>;
   formulaSource?: string;
   reason?: string;
-  optionRenames?: ReadonlyArray<{ from: string; to: string }>;
+  optionRenames?: readonly OptionRename[];
   /** Where a day and an instant meet: the zone of the person converting. */
   timeZone?: string;
   /**
@@ -1334,7 +1335,7 @@ export type ColumnPlan = {
   converting: boolean;
   config: ColumnConfig;
   unique: boolean;
-  renames: ReadonlyArray<{ from: string; to: string }>;
+  renames: readonly OptionRename[];
   /** What was asked of the settings: options left out come from the values. */
   asked: Record<string, unknown>;
 };
@@ -1572,22 +1573,17 @@ export async function applyColumnUpdate(
         );
       }
       // Under the names the rows hold now, before they are read for a type.
-      for (const rename of renames) {
-        if (
-          column.fieldType === "single_select" ||
-          column.fieldType === "multi_select"
-        ) {
-          await runRows(
-            tx,
-            buildRenameOption({
-              table: table.physicalName,
-              column: column.name,
-              multiple: column.fieldType === "multi_select",
-              from: rename.from,
-              to: rename.to,
-            }),
-          );
-        }
+      if (
+        column.fieldType === "single_select" ||
+        column.fieldType === "multi_select"
+      ) {
+        const renamed = buildRenameOptions({
+          table: table.physicalName,
+          column: column.name,
+          multiple: column.fieldType === "multi_select",
+          renames,
+        });
+        if (renamed) await runRows(tx, renamed);
       }
       if (rewrites && filled) {
         for (const statement of buildConversionSwitch({
