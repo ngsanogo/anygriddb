@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+## 0.35.0 - 2026-12-24
+
+**Nothing to do by hand before upgrading from 0.34.0.** A program that receives
+the copy of the change trail meets a new form for the lists of links longer
+than 100 rows: see **The history of a row that more than 100 rows link to**
+below.
+
 ### Added
 
 - **People can sign in with their GitHub account.** Register an OAuth app at
