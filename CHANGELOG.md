@@ -16,6 +16,10 @@ first.
   say `503 database_unreachable`, with the moment to ask again; a database whose
   disk is full was a `500` too, and is `507 database_full`. A program that calls
   them can now tell "try again shortly" from a fault to report.
+- **A button that fails on the page's own fault tells the instance,** which
+  logs it for its operator, wherever the page says the failure in a toast: the
+  lists of Administration, the account's page, a base's settings, a view's tabs,
+  a row's panel. Only dialogs and settings pages told it so far.
 
 ## 0.35.0 - 2026-12-24
 
