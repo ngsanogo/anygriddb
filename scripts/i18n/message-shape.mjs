@@ -8,6 +8,8 @@
 
 const CHOICES = new Set(["plural", "select", "selectordinal"]);
 
+const byName = (a, b) => a.localeCompare(b, "en");
+
 class Unreadable extends Error {}
 
 /** Reads one message from `at`, up to the brace that closes it when nested. */
@@ -32,6 +34,13 @@ function read(text, at, nested, shape) {
     i += 1;
   }
   if (nested) throw new Unreadable("a brace is left open");
+  return i;
+}
+
+/** Where the text goes on after the spaces at `at`. */
+function afterSpace(text, at) {
+  let i = at;
+  while (i < text.length && /\s/.test(text[i])) i += 1;
   return i;
 }
 
@@ -60,14 +69,25 @@ function readValue(text, at, shape) {
   if (typed[2] === "}") throw new Unreadable(`{${name}} offers no choice`);
   const keys = [];
   for (;;) {
-    const key = /^\s*(?:offset:\d+\s*)?([^\s{}]+)\s*\{|^\s*\}/.exec(
-      text.slice(i),
-    );
-    if (!key) throw new Unreadable(`a choice of {${name}} cannot be read`);
-    i += key[0].length;
-    if (key[1] === undefined) break;
-    keys.push(key[1]);
-    i = read(text, i, true, shape);
+    i = afterSpace(text, i);
+    if (text[i] === "}") {
+      i += 1;
+      break;
+    }
+    let end = i;
+    while (end < text.length && !/[\s{}]/.test(text[end])) end += 1;
+    const key = text.slice(i, end);
+    // A plural's `offset:1` stands before its first key, and is none.
+    if (/^offset:\d+$/.test(key)) {
+      i = end;
+      continue;
+    }
+    i = afterSpace(text, end);
+    if (key === "" || text[i] !== "{") {
+      throw new Unreadable(`a choice of {${name}} cannot be read`);
+    }
+    keys.push(key);
+    i = read(text, i + 1, true, shape);
   }
   shape.choices.push({ name, kind, keys });
   return i;
@@ -87,9 +107,9 @@ export function messageShape(text) {
   }
   for (const [, tag] of text.matchAll(/<\/?(\w+)\s*\/?>/g)) shape.tags.add(tag);
   return {
-    values: [...shape.values].sort(),
+    values: [...shape.values].sort(byName),
     choices: shape.choices,
-    tags: [...shape.tags].sort(),
+    tags: [...shape.tags].sort(byName),
   };
 }
 
