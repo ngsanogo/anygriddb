@@ -39,6 +39,8 @@ function without(
 export function useAnswers(options: {
   /** What a link or the page filled already, not in the reader's language. */
   given: Readonly<Record<string, FormAnswer>>;
+  /** What its fields open on besides, written in the reader's language. */
+  opens?: Readonly<Record<string, FormAnswer>>;
   /** The fields a link fills and hides: sent, and not drawn. */
   hidden?: ReadonlySet<string>;
   locale: Locale;
@@ -49,8 +51,9 @@ export function useAnswers(options: {
 }) {
   const { given, locale, oneRow, onAnswer } = options;
   const hidden = options.hidden ?? NONE;
-  const [opened, setOpened] = useState(given);
-  const [values, setValues] = useState<Record<string, FormAnswer>>(given);
+  const start = { ...given, ...options.opens };
+  const [opened, setOpened] = useState(start);
+  const [values, setValues] = useState<Record<string, FormAnswer>>(start);
   // The files each attachment field sent, shown by name; the answer names
   // their keys.
   const [files, setFiles] = useState<Record<string, SentFile[]>>({});
@@ -116,8 +119,8 @@ export function useAnswers(options: {
     },
     /** Back to what it opened with, once it is sent. */
     clear: () => {
-      setOpened(given);
-      setValues(given);
+      setOpened(start);
+      setValues(start);
       setFiles({});
     },
   };

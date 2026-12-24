@@ -17,56 +17,10 @@ import { useEffect, useState, type SubmitEvent } from "react";
 import { useErrorText } from "../../lib/errors";
 import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn } from "../../lib/types";
-import { isComputedField, isLinkField } from "../fields/field-meta";
-import { editingOf, type Editing } from "../fields/field-editing";
+import { answersHolding, isForwardLink, newRowFields } from "./new-row-fields";
 import { useTable } from "./table-context";
 import { AnswerFields } from "../views/answer-fields";
-import type { FormAnswer } from "../views/form-answers";
 import { useAnswers } from "../views/use-answers";
-
-/**
- * What the dialog asks: what is typed, picked on a calendar, among stars
- * or options, or ticked, a person, or a file, which a field may require.
- */
-const INPUTS: ReadonlySet<Editing["by"]> = new Set([
-  "typing",
-  "date",
-  "rating",
-  "options",
-  "checkbox",
-  "people",
-  "files",
-]);
-
-/** A link the new row holds itself: a client's own foreign key. */
-function isForwardLink(column: CatalogColumn): boolean {
-  return (
-    isLinkField(column.fieldType) &&
-    column.relation?.kind === "one_to_many" &&
-    column.relation.direction === "forward"
-  );
-}
-
-/**
- * The fields a new row may fill, in grid order. A link is one of them in a
- * client's table only, where it is a key the row itself holds. In a table
- * of TableurDB's own a link is set on a row that exists: offered here, it
- * was sent as a value, and the row was refused for a field it does not
- * have.
- */
-export function newRowFields(
-  columns: readonly CatalogColumn[],
-  external: boolean,
-) {
-  return columns.filter(
-    (column) =>
-      column.insertable &&
-      !column.error &&
-      !isComputedField(column.fieldType) &&
-      (INPUTS.has(editingOf(column.fieldType).by) ||
-        (external && isForwardLink(column))),
-  );
-}
 
 /** One linked row, looked up by its label. */
 function LinkInput(props: {
@@ -153,21 +107,6 @@ function LinkInput(props: {
   );
 }
 
-/** What a card or a day already knows of the row, as the inputs hold it. */
-function draftsOf(initial: Readonly<Record<string, unknown>>) {
-  const drafts: Record<string, FormAnswer> = {};
-  for (const [name, value] of Object.entries(initial)) {
-    if (
-      typeof value === "string" ||
-      typeof value === "boolean" ||
-      (Array.isArray(value) && value.every((item) => typeof item === "string"))
-    ) {
-      drafts[name] = value;
-    }
-  }
-  return drafts;
-}
-
 /**
  * A new row filled before it is sent: a client's database checks it as a
  * whole (a required value, a linked row), and a table of TableurDB's own
@@ -180,7 +119,7 @@ export function NewRowDialog(props: {
   columns: readonly CatalogColumn[];
   /** A client's table, whose database decides what a new row needs. */
   external: boolean;
-  /** Values a card or a day already gives the row. */
+  /** Values a card, a day or a template already gives the row. */
   initial?: Readonly<Record<string, unknown>>;
   onClose: () => void;
   onCreate: (values: Record<string, unknown>) => Promise<string | undefined>;
@@ -193,8 +132,8 @@ export function NewRowDialog(props: {
     required: column.required,
   }));
   const answers = useAnswers({
-    // What the page gave the row is not in the reader's language.
-    given: draftsOf(props.initial ?? {}),
+    given: {},
+    opens: answersHolding(props.columns, props.initial ?? {}, locale),
     locale,
     oneRow: isForwardLink,
   });

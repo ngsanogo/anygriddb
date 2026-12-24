@@ -1068,6 +1068,14 @@ export interface RowSignatures {
   xactId: Generated<string | null>;
 }
 
+export interface RowTemplates {
+  createdAt: Generated<Timestamp>;
+  fieldValues: Json;
+  id: Generated<string>;
+  name: string;
+  tableId: string;
+}
+
 export interface Sessions {
   createdAt: Generated<Timestamp>;
   expiresAt: Timestamp;
@@ -1422,6 +1430,7 @@ export interface DB {
   restorePoints: RestorePoints;
   roleEndNotices: RoleEndNotices;
   rowSignatures: RowSignatures;
+  rowTemplates: RowTemplates;
   sessions: Sessions;
   signInFailures: SignInFailures;
   signInFeeds: SignInFeeds;

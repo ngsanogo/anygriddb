@@ -25,17 +25,27 @@ export function useNewRow(input: {
   // Where it goes, when it was asked for above or below another.
   const [place, setPlace] = useState<RowPlace | undefined>();
 
+  /**
+   * A new row that starts from a template, opened in its panel. What the
+   * template says goes before what the view would give the row.
+   */
+  const addFrom = useCallback(
+    (template: Readonly<Record<string, unknown>>) => {
+      const known = { ...start(), ...template };
+      if (fillFirst) {
+        setPlace(undefined);
+        setValues(known);
+        return;
+      }
+      void addRow(known).then((id) => {
+        if (id) openRecord(id);
+      });
+    },
+    [fillFirst, addRow, openRecord, start],
+  );
+
   /** A new row, opened in its panel: the toolbar's button. */
-  const addAndOpen = useCallback(() => {
-    const known = start();
-    if (fillFirst) {
-      setValues(known);
-      return;
-    }
-    void addRow(known).then((id) => {
-      if (id) openRecord(id);
-    });
-  }, [fillFirst, addRow, openRecord, start]);
+  const addAndOpen = useCallback(() => addFrom({}), [addFrom]);
 
   /** A new row at the end of the grid: its last line. */
   const addInGrid = useCallback((): Promise<string | undefined> => {
@@ -86,6 +96,7 @@ export function useNewRow(input: {
     filling: values,
     place,
     addAndOpen,
+    addFrom,
     addInGrid,
     addBeside,
     addWith,

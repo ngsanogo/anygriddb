@@ -10,7 +10,12 @@ import { productTourDone } from "../../lib/product-tour";
 import { useChannel, useCommentChanges, usePresence } from "../../lib/realtime";
 import { useCatalog, useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
-import type { CatalogColumn, Collaborator, RowItem } from "../../lib/types";
+import {
+  type CatalogColumn,
+  type Collaborator,
+  grants,
+  type RowItem,
+} from "../../lib/types";
 import type { FieldEditorTarget } from "../fields/field-editor";
 import { useCircuitStates } from "../fields/use-row-states";
 import { GridTips } from "../grid/grid-tips";
@@ -35,6 +40,8 @@ import {
 } from "./field-menu";
 import { NewRowDialog } from "./new-row-dialog";
 import { ReasonDialog } from "./reason-dialog";
+import { templateOfRow, valuesOfTemplate } from "./row-template-model";
+import { useRowTemplates } from "./row-templates";
 import { resolveRowTint } from "./row-tint";
 import { RowViews } from "./row-views";
 import { TableContext, type TableContextValue } from "./table-context";
@@ -108,16 +115,22 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const table = base?.tables.find((item) => item.id === tableId);
   const role = table?.role ?? base?.role ?? null;
   const views = useQuery(api.catalog.views.queryOptions({ tableId }));
+  const refreshTemplates = () =>
+    queryClient.invalidateQueries({
+      queryKey: api.catalog.rowTemplates.queryKey({ tableId }),
+    });
   // A view someone else made, renamed, ordered or removed: the tabs are
   // read again.
   useChannel(baseId, {
     message: (message) => {
       if (message.type === "views" && message.tableId === tableId) {
         void views.refetch();
+        void refreshTemplates();
       }
     },
     resync: () => {
       void views.refetch();
+      void refreshTemplates();
     },
   });
   // What others say on the rows: the thread open in the panel, and how
@@ -323,6 +336,17 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const editField = (target: FieldEditorTarget) =>
     setDialog({ kind: "field", target });
   const openDialog = (kind: "trash") => setDialog({ kind });
+  // What a new row may start from (ADR 0228): offered to who adds rows, and
+  // written by who may change the views and sees more than some of them.
+  const templates = useRowTemplates(tableId, canAdd && external === null);
+  const writesTemplates =
+    canAdd && grants(role, "views.manage") && templates.data?.editable === true;
+  const saveAsTemplate = (row: RowItem) =>
+    setDialog({
+      kind: "template",
+      draft: { name: "", values: templateOfRow(row, allColumns) },
+      listed: false,
+    });
   // The automations, the status circuit and an import are pages of their
   // own under the table's address.
   const openPage = (page: "automations" | "circuit" | "import") => {
@@ -532,6 +556,18 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           onNewRow={
             canAdd && viewType !== "form" ? newRow.addAndOpen : undefined
           }
+          templates={
+            external
+              ? undefined
+              : {
+                  items: templates.data?.templates ?? [],
+                  onPick: (values) =>
+                    newRow.addFrom(valuesOfTemplate(values, allColumns)),
+                  onManage: writesTemplates
+                    ? () => setDialog({ kind: "templates" })
+                    : undefined,
+                }
+          }
           shape={isGrid ? "grid" : viewType === "form" ? "form" : "rows"}
           filterOpen={filterOpen}
           onFilterOpen={setFilterOpen}
@@ -658,6 +694,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                 }}
                 onDeleteRows={deleteRows}
                 onDuplicateRows={duplicateRows}
+                onSaveTemplate={writesTemplates ? saveAsTemplate : undefined}
                 onInsertBeside={byHand && canAdd ? newRow.addBeside : undefined}
                 onMoveRows={byHand ? moveRows : undefined}
                 onResize={(column, width) =>
@@ -700,6 +737,9 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
               onDuplicate={
                 canAdd ? () => void duplicateRows([openRow.id]) : undefined
               }
+              onSaveTemplate={
+                writesTemplates ? () => saveAsTemplate(openRow) : undefined
+              }
               onDelete={
                 canDelete
                   ? () => {
@@ -723,6 +763,8 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
       <TableDialogs
         dialog={dialog}
         onClose={() => setDialog(null)}
+        onOpen={setDialog}
+        columns={ordered}
         table={table}
         tables={base.tables}
         removeField={fields.remove}

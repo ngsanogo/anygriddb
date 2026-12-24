@@ -57,7 +57,9 @@ import {
   rollupFitsTarget,
   parseFormula,
   REMOVED_FIELD,
+  rowTemplateValuesSchema,
   storedFilter,
+  templateOptionRenamed,
   viewConfigToRead,
   ceilingOf,
   MAX_TABLE_FIELDS,
@@ -810,6 +812,35 @@ export async function loadBaseRows(
   return loadCatalogRows(db, ids);
 }
 
+/** The templates of a new row follow a renamed option, as the rows do. */
+async function renameTemplateOptions(
+  tx: AuditTx,
+  tableId: string,
+  name: string,
+  renames: ReadonlyArray<{ from: string; to: string }>,
+): Promise<void> {
+  if (renames.length === 0) return;
+  const templates = await tx
+    .selectFrom("rowTemplates")
+    .select(["id", "fieldValues"])
+    .where("tableId", "=", tableId)
+    .where(sqlTag<boolean>`field_values ? ${name}`)
+    .forUpdate()
+    .execute();
+  for (const { id, fieldValues } of templates) {
+    const values = rowTemplateValuesSchema.safeParse(fieldValues);
+    const held = values.success ? values.data[name] : undefined;
+    if (!values.success || held === undefined) continue;
+    const next = templateOptionRenamed(held, renames);
+    if (JSON.stringify(next) === JSON.stringify(held)) continue;
+    await tx
+      .updateTable("rowTemplates")
+      .set({ fieldValues: { ...values.data, [name]: next } })
+      .where("id", "=", id)
+      .execute();
+  }
+}
+
 /**
  * Once a field is deleted for good, every reference views make to it
  * goes, but a condition of a stored filter names `REMOVED_FIELD` in its
@@ -849,6 +880,12 @@ async function forgetColumn(
       .where("id", "=", view.id)
       .execute();
   }
+  await tx
+    .updateTable("rowTemplates")
+    .set({ fieldValues: sqlTag`field_values - ${name}::text` })
+    .where("tableId", "=", tableId)
+    .where(sqlTag<boolean>`field_values ? ${name}`)
+    .execute();
   const hooks = await tx
     .selectFrom("webhooks")
     .select(["id", "filter"])
@@ -1653,6 +1690,18 @@ export async function applyColumnUpdate(
         })
         .where("id", "=", column.id)
         .execute();
+      if (
+        column.fieldType === "single_select" ||
+        column.fieldType === "multi_select"
+      ) {
+        // As asked, not as planned: a job has renamed the rows' already.
+        await renameTemplateOptions(
+          tx,
+          table.id,
+          column.name,
+          input.optionRenames ?? [],
+        );
+      }
       if (column.isPrimary && !PRIMARY_TYPES.has(fieldType)) {
         await tx
           .updateTable("dataColumns")

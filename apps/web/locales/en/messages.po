@@ -2235,6 +2235,10 @@ msgstr "A role since deleted"
 msgid "A role that ends within a week"
 msgstr "A role that ends within a week"
 
+#: components/table/row-templates.tsx
+msgid "A row added from it starts with these values. Everyone who adds rows to this table can use it. Files and links are not kept."
+msgstr "A row added from it starts with these values. Everyone who adds rows to this table can use it. Files and links are not kept."
+
 #: lib/errors.ts
 msgid "A row cannot be placed next to itself"
 msgstr "A row cannot be placed next to itself"
@@ -2266,6 +2270,10 @@ msgstr "A row outside this selection cannot be linked; links already in place st
 #: components/table/automations-page.tsx
 msgid "A row takes a step of its circuit"
 msgstr "A row takes a step of its circuit"
+
+#: lib/errors.ts
+msgid "A row template already has this name"
+msgstr "A row template already has this name"
 
 #: components/settings/table-rules-panel.tsx
 msgid "A row that does not match is hidden from them in every view, export, and answer of the API. “Me”, in a collaborator field, keeps each member to their own rows."
@@ -3028,6 +3036,10 @@ msgstr "Add a row"
 #: components/table/view-toolbar.tsx
 msgid "Add a row and open it"
 msgstr "Add a row and open it"
+
+#: components/table/row-template-menu.tsx
+msgid "Add a row from a template"
+msgstr "Add a row from a template"
 
 #: components/table/automations-page.tsx
 msgid "Add a secret"
@@ -4473,6 +4485,7 @@ msgstr "Came back too late, or from another browser"
 #: components/table/color-rules-editor.tsx
 #: components/table/format-rules-editor.tsx
 #: components/table/new-row-dialog.tsx
+#: components/table/row-templates.tsx
 #: lib/jobs.tsx
 msgid "Cancel"
 msgstr "Cancel"
@@ -4963,6 +4976,7 @@ msgstr "Client secret copied"
 #: components/settings/table-rules-panel.tsx
 #: components/settings/webhooks-panel.tsx
 #: components/shell/trash-dialog.tsx
+#: components/table/row-templates.tsx
 #: components/table/row-trash-dialog.tsx
 msgid "Close"
 msgstr "Close"
@@ -5874,6 +5888,7 @@ msgstr "delete"
 #: components/shell/sidebar.tsx
 #: components/table/automations-page.tsx
 #: components/table/delete-field-dialog.tsx
+#: components/table/row-templates.tsx
 #: components/table/use-row-writes.ts
 #: components/table/view-tabs.tsx
 msgid "Delete"
@@ -5893,6 +5908,10 @@ msgstr "Delete"
 #: components/shell/trashed-bases.tsx
 msgid "Delete “{name}” permanently?"
 msgstr "Delete “{name}” permanently?"
+
+#: components/table/row-templates.tsx
+msgid "Delete {name}"
+msgstr "Delete {name}"
 
 #: components/shell/trash-dialog.tsx
 #: components/shell/trashed-bases.tsx
@@ -6012,6 +6031,10 @@ msgstr "Delete the team {name}"
 #: components/shell/workspace-teams.tsx
 msgid "Delete the team {name}?"
 msgstr "Delete the team {name}?"
+
+#: components/table/row-templates.tsx
+msgid "Delete the template \"{name}\"?"
+msgstr "Delete the template \"{name}\"?"
 
 #: components/table/view-tabs.tsx
 msgid "Delete the view “{name}”?"
@@ -6465,6 +6488,10 @@ msgstr "Edit"
 msgid "Edit {field}"
 msgstr "Edit {field}"
 
+#: components/table/row-templates.tsx
+msgid "Edit {name}"
+msgstr "Edit {name}"
+
 #: components/admin/account-actions.tsx
 msgid "Edit {name}'s account"
 msgstr "Edit {name}'s account"
@@ -6499,6 +6526,10 @@ msgstr "Edit the cell (or F2); typing replaces the value"
 #: components/table/view-tools.tsx
 msgid "Edit the field {name}"
 msgstr "Edit the field {name}"
+
+#: components/table/row-templates.tsx
+msgid "Edit the template"
+msgstr "Edit the template"
 
 #: components/dashboards/dashboard-board.tsx
 msgid "Edit the widget"
@@ -7970,6 +8001,10 @@ msgstr "Give the support role"
 #: components/shell/new-table-dialog.tsx
 msgid "Give the table a name."
 msgstr "Give the table a name."
+
+#: components/table/row-templates.tsx
+msgid "Give the template a name."
+msgstr "Give the template a name."
 
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/scim-tab.tsx
@@ -10438,6 +10473,10 @@ msgstr "New role"
 msgid "New row"
 msgstr "New row"
 
+#: components/table/row-templates.tsx
+msgid "New row template"
+msgstr "New row template"
+
 #: components/table/circuit-editor.tsx
 msgid "New state"
 msgstr "New state"
@@ -10454,6 +10493,10 @@ msgstr "New table in {name}"
 #: components/shell/workspace-teams.tsx
 msgid "New team"
 msgstr "New team"
+
+#: components/table/row-templates.tsx
+msgid "New template"
+msgstr "New template"
 
 #: components/admin/token-list.tsx
 msgid "New token"
@@ -11020,6 +11063,10 @@ msgstr "No tables yet"
 #: components/shell/workspace-teams.tsx
 msgid "No team yet."
 msgstr "No team yet."
+
+#: components/table/row-templates.tsx
+msgid "No template yet. Write one here, or save a row as a template from its menu."
+msgstr "No template yet. Write one here, or save a row as a template from its menu."
 
 #: components/settings/account-settings.tsx
 msgid "No token yet."
@@ -13661,6 +13708,23 @@ msgstr "Row state"
 msgid "Row status"
 msgstr "Row status"
 
+#: components/admin/trails.tsx
+msgid "Row template"
+msgstr "Row template"
+
+#: components/table/row-templates.tsx
+#: components/table/view-toolbar.tsx
+msgid "Row templates"
+msgstr "Row templates"
+
+#: components/admin/limits-tab.tsx
+msgid "Row templates of a table"
+msgstr "Row templates of a table"
+
+#: components/table/row-template-menu.tsx
+msgid "Row templates…"
+msgstr "Row templates…"
+
 #: components/views/list-view.tsx
 msgid "Row title"
 msgstr "Row title"
@@ -13930,6 +13994,11 @@ msgstr "Save allowlist"
 msgid "Save and verify"
 msgstr "Save and verify"
 
+#: components/grid/grid-menu.tsx
+#: components/record/record-panel.tsx
+msgid "Save as a template…"
+msgstr "Save as a template…"
+
 #: components/admin/notify-form.tsx
 #: components/admin/notify-probe.tsx
 msgid "Save changes"
@@ -13978,6 +14047,10 @@ msgstr "Save the map tiles"
 #: components/admin/identity-tab.tsx
 msgid "Save the name and the note"
 msgstr "Save the name and the note"
+
+#: components/table/row-templates.tsx
+msgid "Save the template"
+msgstr "Save the template"
 
 #: components/shell/save-state.tsx
 msgid "Saved at {time}"
@@ -15881,6 +15954,14 @@ msgstr "Tell administrators"
 msgid "Tell me about"
 msgstr "Tell me about"
 
+#: components/table/row-templates.tsx
+msgid "Template name"
+msgstr "Template name"
+
+#: components/table/row-templates.tsx
+msgid "Template saved"
+msgstr "Template saved"
+
 #: components/admin/notify-common.tsx
 #: components/settings/webhooks-panel.tsx
 msgid "Test"
@@ -16886,6 +16967,10 @@ msgstr "the row's place"
 #: components/admin/trails.tsx
 msgid "the row's status"
 msgstr "the row's status"
+
+#: components/table/row-templates.tsx
+msgid "The rows already added from it stay as they are."
+msgstr "The rows already added from it stay as they are."
 
 #: components/grid/rows-error.tsx
 msgid "The rows could not be read: {reason}"
@@ -17936,6 +18021,10 @@ msgid "This row no longer exists in the client's database"
 msgstr "This row no longer exists in the client's database"
 
 #: lib/errors.ts
+msgid "This row template no longer exists"
+msgstr "This row template no longer exists"
+
+#: lib/errors.ts
 msgid "This row was changed outside TableurDB since it was sealed: take it back out of this state, check it, then seal it again"
 msgstr "This row was changed outside TableurDB since it was sealed: take it back out of this state, check it, then seal it again"
 
@@ -17982,6 +18071,10 @@ msgstr "This source's host is not allowed: the operator must allow it. Rows cann
 #: components/shell/not-shared.tsx
 msgid "This table does not exist or is not shared with you."
 msgstr "This table does not exist or is not shared with you."
+
+#: lib/errors.ts
+msgid "This table has as many row templates as it can hold: delete one first"
+msgstr "This table has as many row templates as it can hold: delete one first"
 
 #: components/dashboards/widget-form.tsx
 msgid "This table has no date or number field to put its rows in order."
@@ -19134,6 +19227,10 @@ msgstr "What"
 #: components/admin/limits-tab.tsx
 msgid "What a cell, a formula and a view hold"
 msgstr "What a cell, a formula and a view hold"
+
+#: components/table/row-templates.tsx
+msgid "What a new row can start from. Everyone who adds rows to this table can use them."
+msgstr "What a new row can start from. Everyone who adds rows to this table can use them."
 
 #: components/admin/limits-tab.tsx
 msgid "What a page reads and shows"

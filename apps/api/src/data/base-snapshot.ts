@@ -133,6 +133,7 @@ import { insertBase, insertTable, setPrimaryColumn } from "./schema-ops.js";
 import { removeBase } from "./tables.js";
 import { sqlArray } from "../auth/delegated.js";
 import type { FileStore } from "../files/index.js";
+import { copyRowTemplates, rowTemplatesToCopy } from "./row-templates.js";
 import { copyView } from "./views.js";
 import { type BasePlace, enrolHolders } from "./workspaces.js";
 import { ZipError, type ZipReader, ZipWriter } from "./zip.js";
@@ -668,6 +669,12 @@ async function describeBase(
           .filter((column) => column.fieldType === type)
           .map((column) => column.name),
       );
+    const held = new Set(stored.map((column) => column.name));
+    const rowTemplates = await rowTemplatesToCopy(
+      db,
+      table,
+      engine.table.columns.filter((column) => held.has(column.name)),
+    );
     tables.push({
       key,
       id: table.id,
@@ -682,6 +689,7 @@ async function describeBase(
         // the root when it was deleted.
         folder: table.folderId ? folderName.get(table.folderId) : undefined,
         ...(table.trailReads ? { trailReads: true as const } : {}),
+        ...(rowTemplates.length > 0 ? { rowTemplates } : {}),
         columns: stored.map(definitionOf),
         primary,
         ...keptOrder(own),
@@ -2785,6 +2793,12 @@ async function importViews(run: ImportRun): Promise<Map<string, string[]>> {
         tx.deleteFrom("views").where("tableId", "=", tableId).execute(),
       );
     }
+    await copyRowTemplates(
+      db,
+      { userId, tableId, source: "snapshot" },
+      table.rowTemplates ?? [],
+      engine.table.columns,
+    );
     const made: string[] = [];
     for (const view of table.views) {
       const created = await copyView(db, engine, userId, {

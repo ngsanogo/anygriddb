@@ -83,6 +83,7 @@ function useLimitNames(): Record<LimitId, string> {
     "view.groups": t`Levels of grouping`,
     "view.sort_indexes": t`Indexes of a table's sorted views`,
     "table.fields": t`Fields of a table`,
+    "table.row_templates": t`Row templates of a table`,
     "display.list_rows": t`Rows a list shows`,
     "display.map_places": t`Places a map shows`,
     "display.calendar_rows": t`Rows a calendar shows`,

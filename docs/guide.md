@@ -19,6 +19,10 @@ selected, in one field, or in every text field of the view. It shows what
 it is about to change first, leaves the rows you may not edit, and is
 undone in one step.
 
+Rows that start alike take a template: the menu beside **Add a row** lists
+those of the table, and a row's own menu makes one from it. Everyone who adds
+rows can use it.
+
 What you see is one query, run in the database that holds the rows.
 Formulas, lookups, and rollups are computed there, so a filter or a sort
 on them is the database's own. A formula names a field in braces,

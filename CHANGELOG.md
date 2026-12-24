@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **A new row can start from a template.** Beside **Add a row**, a menu lists
+  the table's templates: a name, and the values it puts in the fields. One is
+  written there, or made from a row by its menu, by those who may change the
+  views (`views.manage`); everyone who adds rows can use it, less the fields
+  hidden from them. An option renamed is followed. Files and links are not kept
+  (ADR 0228).
+
 ## 0.33.0 - 2026-12-24
 
 ### Added
