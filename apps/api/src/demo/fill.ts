@@ -9,7 +9,7 @@ import { hashPassword } from "../auth/argon2.js";
 import { assertPasswordPolicy } from "../auth/password-policy.js";
 import { accountFromSignup } from "../auth/signup-requests.js";
 import { createWorkspace } from "../data/workspaces.js";
-import { readSettings, writeSettings } from "../settings.js";
+import { GATE_TTL_MS, readSettings, writeSettings } from "../settings.js";
 import { fillBase, type Holders } from "./fill-uses.js";
 import { LABORATORY } from "./laboratory.js";
 import { OPERATIONS } from "./operations.js";
@@ -50,13 +50,20 @@ async function makePeople(db: Database, password: string): Promise<Holders> {
   return made as Holders;
 }
 
+const pause = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
 /**
  * An instance that has an account is never touched: one filled before is
- * `kept` as it was left, any other is `in_use`.
+ * `kept` as it was left, any other is `in_use`. It answers once the
+ * application serves what it set: `wait` is the pause that takes.
  */
 export async function fillDemo(
   db: Database,
   password: string,
+  wait: (ms: number) => Promise<void> = pause,
 ): Promise<"filled" | "kept" | "in_use"> {
   if (await hasAccounts(db)) {
     const demo = await db
@@ -71,11 +78,16 @@ export async function fillDemo(
   // An owner is asked for a second factor by default, before anything
   // else: a demo would open on its enrolment. Administration asks it still.
   await writeSettings(db, owner, { mfaScope: "admins" });
+  const set = Date.now();
   for (const { bases, ...workspace } of WORKSPACES) {
     const { id } = await createWorkspace(db, owner, workspace);
     for (const uses of bases) {
       await fillBase(db, holders, id, uses, password);
     }
   }
+  // The application is another process: it may go on answering with the
+  // policy it read just before, for as long as it keeps one. Said ready
+  // sooner, the demo sent whoever signed in at once to a second factor.
+  await wait(Math.max(0, GATE_TTL_MS - (Date.now() - set)));
   return "filled";
 }
