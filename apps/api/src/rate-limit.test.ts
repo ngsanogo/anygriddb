@@ -49,6 +49,9 @@ describe("rateBucket", () => {
       "signOn",
     );
     expect(rateBucket("GET", "/auth/saml/start")).toBe("signOn");
+    expect(rateBucket("GET", "/auth/github/callback?code=a&state=b")).toBe(
+      "signOn",
+    );
     expect(rateBucket("POST", "/auth/saml/acs")).toBe("signOn");
     expect(RATE_LIMITS.signOn).toBeGreaterThan(RATE_LIMITS.auth);
     expect(rateBucket("POST", "/oauth/token")).toBe("oauth");

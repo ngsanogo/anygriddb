@@ -115,6 +115,7 @@ describe("signing in, and an account's passkeys", () => {
     expect(await browser().call().session.providers()).toEqual({
       oidc: false,
       saml: false,
+      github: false,
     });
     const named = (extra: Record<string, string>) =>
       browserFactory({
@@ -128,10 +129,11 @@ describe("signing in, and an account's passkeys", () => {
       OIDC_CLIENT_SECRET: "a made-up client secret",
       OIDC_REDIRECT_URL: "https://grid.example.org/auth/oidc/callback",
     });
-    // The two answers alone: never the provider's address nor its client.
+    // The answers alone: never the provider's address nor its client.
     expect(await oidc.call().session.providers()).toEqual({
       oidc: true,
       saml: false,
+      github: false,
     });
     const saml = named({
       SAML_ENTRY_POINT: "https://id.example.org/saml",
@@ -142,6 +144,7 @@ describe("signing in, and an account's passkeys", () => {
     expect(await saml.call().session.providers()).toEqual({
       oidc: false,
       saml: true,
+      github: false,
     });
   });
 

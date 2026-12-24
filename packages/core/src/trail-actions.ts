@@ -67,6 +67,7 @@ export type SignInMethod =
   | "email"
   | "oidc"
   | "saml"
+  | "github"
   | "signup"
   | "admin"
   /** With a token of the administration API (ADR 0086). */
@@ -155,6 +156,7 @@ export type SignInDetail =
   | "smtp"
   | "oidc"
   | "saml"
+  | "github"
   | "siem"
   | "syslog"
   /** A notification channel saved, changed, or removed (ADR 0092). */

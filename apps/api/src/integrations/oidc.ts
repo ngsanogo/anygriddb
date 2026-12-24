@@ -394,7 +394,7 @@ export async function clearOidc(
   ip?: string,
 ): Promise<void> {
   await db.transaction().execute(async (tx) => {
-    await assertProviderRemains(tx, env, "instanceSaml");
+    await assertProviderRemains(tx, env, "oidc");
     await tx.deleteFrom("instanceOidc").where("id", "=", true).execute();
   });
   clearOidcCache(db);

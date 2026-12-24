@@ -1,3 +1,4 @@
+import { isSignOnProvider } from "./sign-on-provider.js";
 import { isAdminOf } from "./instance-roles.js";
 import { ceilingOf } from "@tableurdb/core";
 import { randomBytes } from "node:crypto";
@@ -70,18 +71,17 @@ export async function findLoginChallenge(
     challenge;
   return {
     ...rest,
-    signOn:
-      signOn === "oidc" || signOn === "saml"
-        ? {
-            provider: signOn,
-            sidHash: signOnSid,
-            mustEndAt,
-            binding:
-              bindIssuer !== null && bindSubject !== null
-                ? { issuer: bindIssuer, subject: bindSubject }
-                : null,
-          }
-        : null,
+    signOn: isSignOnProvider(signOn)
+      ? {
+          provider: signOn,
+          sidHash: signOnSid,
+          mustEndAt,
+          binding:
+            bindIssuer !== null && bindSubject !== null
+              ? { issuer: bindIssuer, subject: bindSubject }
+              : null,
+        }
+      : null,
   };
 }
 

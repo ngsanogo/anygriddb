@@ -142,6 +142,30 @@ describe("operator OIDC and SAML", () => {
     expect((await resolveSaml(db, env)).source).toBe("none");
   });
 
+  it("stores GitHub's application, its secret kept to itself", async () => {
+    const input = { clientId: "Iv1.madeup", organization: null };
+    expect(await admin.call().admin.github.get()).toMatchObject({
+      configured: false,
+      callbackUrl: "https://grid.example.org/auth/github/callback",
+    });
+    expect(await errorCode(admin.call().admin.github.update(input))).toBe(
+      "github_client_unknown",
+    );
+    const saved = await admin
+      .call()
+      .admin.github.update({ ...input, clientSecret: "super-secret" });
+    expect(saved).toMatchObject({ configured: true, hasClientSecret: true });
+    expect(JSON.stringify(saved)).not.toContain("super-secret");
+    expect(await browser().call().session.providers()).toEqual({
+      oidc: false,
+      saml: false,
+      github: true,
+    });
+    expect((await admin.call().admin.settings()).ssoReady).toBe(true);
+    await admin.call().admin.github.clear();
+    expect((await admin.call().admin.github.get()).configured).toBe(false);
+  });
+
   it("refuses an HTTP issuer, and a first save without a secret", async () => {
     expect(
       await errorCode(

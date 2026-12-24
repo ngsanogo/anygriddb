@@ -35,8 +35,7 @@ import { soleOwnerBases } from "./data/base-owners.js";
 import { hostSql, listOrder, sortText } from "./data/list-order.js";
 import type { Env } from "./env.js";
 import type { FileStore } from "./files/index.js";
-import { resolveOidc } from "./integrations/oidc.js";
-import { resolveSaml } from "./integrations/saml.js";
+import { liveProviders } from "./integrations/sign-on.js";
 import { loadSiemRow } from "./integrations/siem.js";
 import { resolveSmtp } from "./integrations/smtp.js";
 import { smtpReady } from "./mail.js";
@@ -945,10 +944,9 @@ export async function instanceRuntime(deps: {
 }) {
   const settings = await readSettings(deps.db);
   const env = deps.env;
-  const [smtp, oidc, saml, siem] = await Promise.all([
+  const [smtp, live, siem] = await Promise.all([
     resolveSmtp(deps.db, env),
-    resolveOidc(deps.db, env),
-    resolveSaml(deps.db, env),
+    liveProviders(deps.db, env),
     loadSiemRow(deps.db),
   ]);
   const operator = operatorFixedFromEnv(env);
@@ -958,8 +956,9 @@ export async function instanceRuntime(deps: {
     trustedProxies: operator.trustedProxies,
     proxyPlaintext: operator.proxyPlaintext,
     smtp: smtpReady(smtp.config),
-    oidc: oidc.config !== null,
-    saml: saml.config !== null,
+    oidc: live.has("oidc"),
+    saml: live.has("saml"),
+    github: live.has("github"),
     siem: siem !== null,
     syslog: env.SYSLOG !== undefined,
     sourceHosts: [...deps.sources.allowedHosts],

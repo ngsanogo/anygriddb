@@ -696,6 +696,11 @@ export function AuthPage({
               </a>
             </Button>
           ) : null}
+          {providers.data?.github ? (
+            <Button variant="outline" asChild>
+              <a href={`/auth/github/start`}>{t`Sign in with GitHub`}</a>
+            </Button>
+          ) : null}
           <p className="text-center text-sm text-muted-foreground">
             {mode === "login" &&
             !offersSignup({ policy, ssoOnly }) ? null : mode === "login" ? (

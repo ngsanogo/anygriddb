@@ -27,6 +27,13 @@ import {
   saveSaml,
 } from "../integrations/saml.js";
 import {
+  clearGithub,
+  githubUpdateSchema,
+  loadGithubRow,
+  publicGithub,
+  saveGithub,
+} from "../integrations/github.js";
+import {
   clearSiem,
   loadSiemRow,
   publicSiem,
@@ -290,6 +297,33 @@ export const samlRouter = t.router({
     handle(ctx, async () => {
       const admin = await requireInstance(ctx);
       await clearSaml(ctx.db, ctx.env, admin.id, ctx.req.ip);
+      return { ok: true as const };
+    }),
+  ),
+});
+
+/** Sign-in with a GitHub account (ADR 0230): saving it proves it. */
+export const githubRouter = t.router({
+  get: asking({ asks: ["settings.manage"] }).query(({ ctx }) =>
+    handle(ctx, async () => {
+      await requireInstance(ctx);
+      return publicGithub(await loadGithubRow(ctx.db), ctx.env.PUBLIC_URL);
+    }),
+  ),
+  update: asking({ asks: ["settings.manage"] })
+    .input(githubUpdateSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const admin = await requireInstance(ctx);
+        return saveGithub(ctx.db, ctx.env, admin.id, input, {
+          ip: ctx.req.ip,
+        });
+      }),
+    ),
+  clear: asking({ asks: ["settings.manage"] }).mutation(({ ctx }) =>
+    handle(ctx, async () => {
+      const admin = await requireInstance(ctx);
+      await clearGithub(ctx.db, ctx.env, admin.id, ctx.req.ip);
       return { ok: true as const };
     }),
   ),

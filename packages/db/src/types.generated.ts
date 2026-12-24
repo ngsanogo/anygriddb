@@ -705,6 +705,17 @@ export interface InstanceAlerts {
   subject: Generated<string>;
 }
 
+export interface InstanceGithub {
+  clientId: string;
+  clientSecretCiphertext: Buffer;
+  clientSecretNonce: Buffer;
+  id: Generated<boolean>;
+  organization: string | null;
+  organizationId: Int8 | null;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: string | null;
+}
+
 export interface InstanceIntegrations {
   config: Generated<Json>;
   consecutiveFailures: Generated<number>;
@@ -1395,6 +1406,7 @@ export interface DB {
   groups: Groups;
   installationTokens: InstallationTokens;
   instanceAlerts: InstanceAlerts;
+  instanceGithub: InstanceGithub;
   instanceIntegrations: InstanceIntegrations;
   instanceLogo: InstanceLogo;
   instanceOidc: InstanceOidc;
