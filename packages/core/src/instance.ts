@@ -155,6 +155,40 @@ const lines = (max: number) =>
     .regex(/^[\P{Cc}\n\r\t]*$/u)
     .transform((text) => text.replace(/\r\n?/g, "\n"));
 
+/** The setting that holds a language's text: `mailSignatureFr` for French. */
+type LocaleKey<
+  Prefix extends string,
+  Language extends Locale = Locale,
+> = `${Prefix}${Capitalize<Language>}`;
+
+/** A text's setting for each language the app speaks, by language. */
+function localeKeys<Prefix extends string>(
+  prefix: Prefix,
+): { [Language in Locale]: LocaleKey<Prefix, Language> } {
+  return Object.fromEntries(
+    LOCALES.map((locale) => [
+      locale,
+      `${prefix}${locale.slice(0, 1).toUpperCase()}${locale.slice(1)}`,
+    ]),
+  ) as { [Language in Locale]: LocaleKey<Prefix, Language> };
+}
+
+/** The same thing under each of those settings: a language added brings its own. */
+function inEachLanguage<Prefix extends string, Value>(
+  keys: { [Language in Locale]: LocaleKey<Prefix, Language> },
+  value: Value,
+): Record<LocaleKey<Prefix>, Value> {
+  return Object.fromEntries(
+    LOCALES.map((locale) => [keys[locale], value]),
+  ) as Record<LocaleKey<Prefix>, Value>;
+}
+
+/** The setting that holds a language's signature. */
+export const MAIL_SIGNATURE_KEYS = localeKeys("mailSignature");
+
+/** The setting that holds a language's invitation note. */
+export const MAIL_INVITATION_KEYS = localeKeys("mailInvitation");
+
 const fields = {
   signup: z.enum(SIGNUP_POLICIES),
   defaultLocale: z.enum(LOCALES),
@@ -310,39 +344,13 @@ const fields = {
    */
   mailSenderName: oneLine(80).nullable(),
   /** What closes every mail, in each language mail is written in. */
-  mailSignatureEn: lines(1_000).nullable(),
-  mailSignatureFr: lines(1_000).nullable(),
-  mailSignatureDe: lines(1_000).nullable(),
-  mailSignatureEs: lines(1_000).nullable(),
-  mailSignaturePt: lines(1_000).nullable(),
+  ...inEachLanguage(MAIL_SIGNATURE_KEYS, lines(1_000).nullable()),
   /**
    * A note of the instance's own in an invitation to a base, between who
    * invites and the link. The link and its expiry are always there.
    */
-  mailInvitationEn: lines(2_000).nullable(),
-  mailInvitationFr: lines(2_000).nullable(),
-  mailInvitationDe: lines(2_000).nullable(),
-  mailInvitationEs: lines(2_000).nullable(),
-  mailInvitationPt: lines(2_000).nullable(),
+  ...inEachLanguage(MAIL_INVITATION_KEYS, lines(2_000).nullable()),
 };
-
-/** The setting that holds a language's signature. */
-export const MAIL_SIGNATURE_KEYS = {
-  en: "mailSignatureEn",
-  fr: "mailSignatureFr",
-  de: "mailSignatureDe",
-  es: "mailSignatureEs",
-  pt: "mailSignaturePt",
-} as const satisfies Record<Locale, keyof typeof fields>;
-
-/** The setting that holds a language's invitation note. */
-export const MAIL_INVITATION_KEYS = {
-  en: "mailInvitationEn",
-  fr: "mailInvitationFr",
-  de: "mailInvitationDe",
-  es: "mailInvitationEs",
-  pt: "mailInvitationPt",
-} as const satisfies Record<Locale, keyof typeof fields>;
 
 export type InstanceSettings = {
   [Key in keyof typeof fields]: z.output<(typeof fields)[Key]>;
@@ -396,202 +404,29 @@ export const INSTANCE_DEFAULTS: InstanceSettings = {
   instanceName: null,
   signInMessage: null,
   mailSenderName: null,
-  mailSignatureEn: null,
-  mailSignatureFr: null,
-  mailSignatureDe: null,
-  mailSignatureEs: null,
-  mailSignaturePt: null,
-  mailInvitationEn: null,
-  mailInvitationFr: null,
-  mailInvitationDe: null,
-  mailInvitationEs: null,
-  mailInvitationPt: null,
+  ...inEachLanguage(MAIL_SIGNATURE_KEYS, null),
+  ...inEachLanguage(MAIL_INVITATION_KEYS, null),
 };
 
 const KEYS = Object.keys(fields) as Array<keyof InstanceSettings>;
 
-/** Instance settings with their defaults; unknown keys are dropped. */
-export const instanceSettingsSchema = z.object({
-  signup: fields.signup.default(INSTANCE_DEFAULTS.signup),
-  defaultLocale: fields.defaultLocale.default(INSTANCE_DEFAULTS.defaultLocale),
-  maintenance: fields.maintenance.default(INSTANCE_DEFAULTS.maintenance),
-  banner: fields.banner.default(INSTANCE_DEFAULTS.banner),
-  mfaScope: fields.mfaScope.default(INSTANCE_DEFAULTS.mfaScope),
-  ssoMfa: fields.ssoMfa.default(INSTANCE_DEFAULTS.ssoMfa),
-  ssoOnly: fields.ssoOnly.default(INSTANCE_DEFAULTS.ssoOnly),
-  signInAllowlist: fields.signInAllowlist.default(
-    INSTANCE_DEFAULTS.signInAllowlist,
-  ),
-  lockoutThreshold: fields.lockoutThreshold.default(
-    INSTANCE_DEFAULTS.lockoutThreshold,
-  ),
-  lockoutMinutes: fields.lockoutMinutes.default(
-    INSTANCE_DEFAULTS.lockoutMinutes,
-  ),
-  sessionIdleMinutes: fields.sessionIdleMinutes.default(
-    INSTANCE_DEFAULTS.sessionIdleMinutes,
-  ),
-  sessionMaxHours: fields.sessionMaxHours.default(
-    INSTANCE_DEFAULTS.sessionMaxHours,
-  ),
-  passwordMinLength: fields.passwordMinLength.default(
-    INSTANCE_DEFAULTS.passwordMinLength,
-  ),
-  passwordReset: fields.passwordReset.default(INSTANCE_DEFAULTS.passwordReset),
-  tokenMaxDays: fields.tokenMaxDays.default(INSTANCE_DEFAULTS.tokenMaxDays),
-  publicLinks: fields.publicLinks.default(INSTANCE_DEFAULTS.publicLinks),
-  signupDomains: fields.signupDomains.default(INSTANCE_DEFAULTS.signupDomains),
-  authRetentionDays: fields.authRetentionDays.default(
-    INSTANCE_DEFAULTS.authRetentionDays,
-  ),
-  invitations: fields.invitations.default(INSTANCE_DEFAULTS.invitations),
-  baseCreation: fields.baseCreation.default(INSTANCE_DEFAULTS.baseCreation),
-  apiTokens: fields.apiTokens.default(INSTANCE_DEFAULTS.apiTokens),
-  inactiveDays: fields.inactiveDays.default(INSTANCE_DEFAULTS.inactiveDays),
-  lockAlerts: fields.lockAlerts.default(INSTANCE_DEFAULTS.lockAlerts),
-  releaseCheck: fields.releaseCheck.default(INSTANCE_DEFAULTS.releaseCheck),
-  automationScripts: fields.automationScripts.default(
-    INSTANCE_DEFAULTS.automationScripts,
-  ),
-  trailToCollector: fields.trailToCollector.default(
-    INSTANCE_DEFAULTS.trailToCollector,
-  ),
-  attachmentMaxBytes: fields.attachmentMaxBytes.default(
-    INSTANCE_DEFAULTS.attachmentMaxBytes,
-  ),
-  limits: fields.limits.default(INSTANCE_DEFAULTS.limits),
-  attachmentRefusedExtensions: fields.attachmentRefusedExtensions.default(
-    INSTANCE_DEFAULTS.attachmentRefusedExtensions,
-  ),
-  attachmentRefusedKinds: fields.attachmentRefusedKinds.default(
-    INSTANCE_DEFAULTS.attachmentRefusedKinds,
-  ),
-  trashDays: fields.trashDays.default(INSTANCE_DEFAULTS.trashDays),
-  restorePointDays: fields.restorePointDays.default(
-    INSTANCE_DEFAULTS.restorePointDays,
-  ),
-  auditRetentionDays: fields.auditRetentionDays.default(
-    INSTANCE_DEFAULTS.auditRetentionDays,
-  ),
-  alertBackupHours: fields.alertBackupHours.default(
-    INSTANCE_DEFAULTS.alertBackupHours,
-  ),
-  alertStoragePercent: fields.alertStoragePercent.default(
-    INSTANCE_DEFAULTS.alertStoragePercent,
-  ),
-  alertCertificateDays: fields.alertCertificateDays.default(
-    INSTANCE_DEFAULTS.alertCertificateDays,
-  ),
-  alertSources: fields.alertSources.default(INSTANCE_DEFAULTS.alertSources),
-  alertFailures: fields.alertFailures.default(INSTANCE_DEFAULTS.alertFailures),
-  backupSchedule: fields.backupSchedule.default(
-    INSTANCE_DEFAULTS.backupSchedule,
-  ),
-  backupKeepDays: fields.backupKeepDays.default(
-    INSTANCE_DEFAULTS.backupKeepDays,
-  ),
-  backupRecipient: fields.backupRecipient.default(
-    INSTANCE_DEFAULTS.backupRecipient,
-  ),
-  mapTileUrl: fields.mapTileUrl.default(INSTANCE_DEFAULTS.mapTileUrl),
-  mapTileCredit: fields.mapTileCredit.default(INSTANCE_DEFAULTS.mapTileCredit),
-  instanceName: fields.instanceName.default(INSTANCE_DEFAULTS.instanceName),
-  signInMessage: fields.signInMessage.default(INSTANCE_DEFAULTS.signInMessage),
-  mailSenderName: fields.mailSenderName.default(
-    INSTANCE_DEFAULTS.mailSenderName,
-  ),
-  mailSignatureEn: fields.mailSignatureEn.default(
-    INSTANCE_DEFAULTS.mailSignatureEn,
-  ),
-  mailSignatureFr: fields.mailSignatureFr.default(
-    INSTANCE_DEFAULTS.mailSignatureFr,
-  ),
-  mailSignatureDe: fields.mailSignatureDe.default(
-    INSTANCE_DEFAULTS.mailSignatureDe,
-  ),
-  mailSignatureEs: fields.mailSignatureEs.default(
-    INSTANCE_DEFAULTS.mailSignatureEs,
-  ),
-  mailSignaturePt: fields.mailSignaturePt.default(
-    INSTANCE_DEFAULTS.mailSignaturePt,
-  ),
-  mailInvitationEn: fields.mailInvitationEn.default(
-    INSTANCE_DEFAULTS.mailInvitationEn,
-  ),
-  mailInvitationFr: fields.mailInvitationFr.default(
-    INSTANCE_DEFAULTS.mailInvitationFr,
-  ),
-  mailInvitationDe: fields.mailInvitationDe.default(
-    INSTANCE_DEFAULTS.mailInvitationDe,
-  ),
-  mailInvitationEs: fields.mailInvitationEs.default(
-    INSTANCE_DEFAULTS.mailInvitationEs,
-  ),
-  mailInvitationPt: fields.mailInvitationPt.default(
-    INSTANCE_DEFAULTS.mailInvitationPt,
-  ),
-});
+type Fields = typeof fields;
 
-export const instanceSettingsPatchSchema = z
-  .object({
-    signup: fields.signup.optional(),
-    defaultLocale: fields.defaultLocale.optional(),
-    maintenance: fields.maintenance.optional(),
-    banner: fields.banner.optional(),
-    mfaScope: fields.mfaScope.optional(),
-    ssoMfa: fields.ssoMfa.optional(),
-    ssoOnly: fields.ssoOnly.optional(),
-    signInAllowlist: fields.signInAllowlist.optional(),
-    lockoutThreshold: fields.lockoutThreshold.optional(),
-    lockoutMinutes: fields.lockoutMinutes.optional(),
-    sessionIdleMinutes: fields.sessionIdleMinutes.optional(),
-    sessionMaxHours: fields.sessionMaxHours.optional(),
-    passwordMinLength: fields.passwordMinLength.optional(),
-    passwordReset: fields.passwordReset.optional(),
-    tokenMaxDays: fields.tokenMaxDays.optional(),
-    publicLinks: fields.publicLinks.optional(),
-    signupDomains: fields.signupDomains.optional(),
-    authRetentionDays: fields.authRetentionDays.optional(),
-    invitations: fields.invitations.optional(),
-    baseCreation: fields.baseCreation.optional(),
-    apiTokens: fields.apiTokens.optional(),
-    inactiveDays: fields.inactiveDays.optional(),
-    lockAlerts: fields.lockAlerts.optional(),
-    releaseCheck: fields.releaseCheck.optional(),
-    automationScripts: fields.automationScripts.optional(),
-    trailToCollector: fields.trailToCollector.optional(),
-    attachmentMaxBytes: fields.attachmentMaxBytes.optional(),
-    limits: fields.limits.optional(),
-    attachmentRefusedExtensions: fields.attachmentRefusedExtensions.optional(),
-    attachmentRefusedKinds: fields.attachmentRefusedKinds.optional(),
-    trashDays: fields.trashDays.optional(),
-    restorePointDays: fields.restorePointDays.optional(),
-    auditRetentionDays: fields.auditRetentionDays.optional(),
-    alertBackupHours: fields.alertBackupHours.optional(),
-    alertStoragePercent: fields.alertStoragePercent.optional(),
-    alertCertificateDays: fields.alertCertificateDays.optional(),
-    alertSources: fields.alertSources.optional(),
-    alertFailures: fields.alertFailures.optional(),
-    backupSchedule: fields.backupSchedule.optional(),
-    backupKeepDays: fields.backupKeepDays.optional(),
-    backupRecipient: fields.backupRecipient.optional(),
-    mapTileUrl: fields.mapTileUrl.optional(),
-    mapTileCredit: fields.mapTileCredit.optional(),
-    instanceName: fields.instanceName.optional(),
-    signInMessage: fields.signInMessage.optional(),
-    mailSenderName: fields.mailSenderName.optional(),
-    mailSignatureEn: fields.mailSignatureEn.optional(),
-    mailSignatureFr: fields.mailSignatureFr.optional(),
-    mailSignatureDe: fields.mailSignatureDe.optional(),
-    mailSignatureEs: fields.mailSignatureEs.optional(),
-    mailSignaturePt: fields.mailSignaturePt.optional(),
-    mailInvitationEn: fields.mailInvitationEn.optional(),
-    mailInvitationFr: fields.mailInvitationFr.optional(),
-    mailInvitationDe: fields.mailInvitationDe.optional(),
-    mailInvitationEs: fields.mailInvitationEs.optional(),
-    mailInvitationPt: fields.mailInvitationPt.optional(),
-  })
-  .strict();
+/**
+ * Instance settings with their defaults; unknown keys are dropped. Made
+ * from `fields` and `INSTANCE_DEFAULTS`, so that a setting is said once.
+ */
+export const instanceSettingsSchema = z.object(
+  Object.fromEntries(
+    KEYS.map((key) => [
+      key,
+      (fields[key] as z.ZodType).default(INSTANCE_DEFAULTS[key]),
+    ]),
+  ) as { [Key in keyof Fields]: z.ZodDefault<Fields[Key]> },
+);
+
+/** A change to some settings: any of them, and nothing else. */
+export const instanceSettingsPatchSchema = z.object(fields).partial().strict();
 
 export type InstanceSettingsPatch = z.infer<typeof instanceSettingsPatchSchema>;
 
