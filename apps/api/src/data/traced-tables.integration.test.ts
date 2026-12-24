@@ -49,6 +49,7 @@ const UNTRACED: Record<string, string> = {
   instance_smtp: SIGN_IN,
   instance_oidc: SIGN_IN,
   instance_saml: SIGN_IN,
+  instance_github: SIGN_IN,
   instance_siem: SIGN_IN,
   instance_syslog: SIGN_IN,
   instance_logo: SIGN_IN,

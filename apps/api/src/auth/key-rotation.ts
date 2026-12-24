@@ -53,6 +53,13 @@ export const SEALED_COLUMNS: readonly SealedColumn[] = [
     nonce: "client_secret_nonce",
   },
   {
+    table: "instance_github",
+    id: "id",
+    use: "github",
+    ciphertext: "client_secret_ciphertext",
+    nonce: "client_secret_nonce",
+  },
+  {
     table: "instance_siem",
     id: "id",
     use: "siem",

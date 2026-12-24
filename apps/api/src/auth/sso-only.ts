@@ -8,6 +8,7 @@ import { AppError, type InstanceSettings } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { readSettings } from "../settings.js";
+import { SIGN_ON_PROVIDERS, type SignOnProvider } from "./sign-on-provider.js";
 
 /** The variables that hold a provider in the instance's environment. */
 export type ProviderEnvironment = {
@@ -55,6 +56,12 @@ function environmentHoldsProvider(env: ProviderEnvironment): boolean {
   );
 }
 
+const SAVED_IN = {
+  oidc: "instanceOidc",
+  saml: "instanceSaml",
+  github: "instanceGithub",
+} as const satisfies Record<SignOnProvider, string>;
+
 /**
  * In the transaction that removes a saved provider: refuses to leave an
  * SSO-only instance with none. Two removals take turns, so that each sees
@@ -63,15 +70,22 @@ function environmentHoldsProvider(env: ProviderEnvironment): boolean {
 export async function assertProviderRemains(
   tx: Database,
   env: ProviderEnvironment,
-  otherTable: "instanceOidc" | "instanceSaml",
+  removed: SignOnProvider,
 ): Promise<void> {
   await sql`select pg_advisory_xact_lock(hashtext('tableurdb:sso-providers'))`.execute(
     tx,
   );
   if (!(await readSettings(tx)).ssoOnly) return;
   if (environmentHoldsProvider(env)) return;
-  const other = await tx.selectFrom(otherTable).select("id").executeTakeFirst();
-  if (!other) throw new AppError("sso_last_provider");
+  for (const provider of SIGN_ON_PROVIDERS) {
+    if (provider === removed) continue;
+    const saved = await tx
+      .selectFrom(SAVED_IN[provider])
+      .select("id")
+      .executeTakeFirst();
+    if (saved) return;
+  }
+  throw new AppError("sso_last_provider");
 }
 
 /**

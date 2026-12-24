@@ -503,6 +503,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(page.getByRole("textbox", { name: "ACS URL" })).toHaveValue(
       /\/auth\/saml\/acs$/,
     );
+    await expect(
+      page.getByRole("textbox", { name: "Authorization callback URL" }),
+    ).toHaveValue(/^https:\/\/.+\/auth\/github\/callback$/);
     await page.getByLabel("Issuer URL").fill("https://idp.invalid/realms/x");
     await page.getByRole("button", { name: "Test issuer" }).click();
     await expect(

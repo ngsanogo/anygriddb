@@ -3199,6 +3199,7 @@ msgid "Address (Streamable HTTP)"
 msgstr "Dirección (Streamable HTTP)"
 
 #: components/admin/api-tokens-tab.tsx
+#: components/admin/github-section.tsx
 #: components/admin/integrations-tab.tsx
 #: components/admin/scim-tab.tsx
 #: components/table/automations-page.tsx
@@ -3911,6 +3912,10 @@ msgstr "Pide un motivo"
 msgid "Assigned to a row"
 msgstr "Asignación a una fila"
 
+#: components/admin/github-section.tsx
+msgid "At GitHub, in the settings of your account or your organization, register an OAuth app with this address."
+msgstr "En GitHub, en los ajustes de su cuenta o de su organización, registre una aplicación OAuth con esta dirección."
+
 #: components/auth/auth-page.tsx
 #: components/auth/confirm-signup-page.tsx
 #: components/auth/reset-page.tsx
@@ -3996,6 +4001,10 @@ msgstr "Código de la aplicación de autenticación o de recuperación"
 #: components/admin/trails.tsx
 msgid "Author"
 msgstr "Autor"
+
+#: components/admin/github-section.tsx
+msgid "Authorization callback URL"
+msgstr "URL de retorno de la autorización"
 
 #: components/fields/field-settings.tsx
 msgid "Auto"
@@ -4735,6 +4744,10 @@ msgstr "Caracteres de un script"
 msgid "Chart"
 msgstr "Gráfico"
 
+#: components/admin/github-section.tsx
+msgid "Check and save GitHub"
+msgstr "Comprobar y guardar GitHub"
+
 #: components/admin/health-tab.tsx
 msgid "Check now"
 msgstr "Comprobar ahora"
@@ -4894,6 +4907,7 @@ msgstr "Fórmula circular: depende de sí misma"
 msgid "Claude Desktop, and other clients that start a program"
 msgstr "Claude Desktop y otros clientes que inician un programa"
 
+#: components/admin/github-section.tsx
 #: components/admin/integrations-tab.tsx
 #: components/table/view-tools.tsx
 msgid "Clear"
@@ -4916,6 +4930,14 @@ msgstr "Borrar el correo configurado"
 #: components/admin/integrations-tab.tsx
 msgid "Clear saved email?"
 msgstr "¿Borrar el correo configurado?"
+
+#: components/admin/github-section.tsx
+msgid "Clear saved GitHub"
+msgstr "Borrar el GitHub configurado"
+
+#: components/admin/github-section.tsx
+msgid "Clear saved GitHub?"
+msgstr "¿Borrar el GitHub configurado?"
 
 #: components/admin/integrations-tab.tsx
 msgid "Clear saved OIDC"
@@ -4961,6 +4983,7 @@ msgstr "bases de datos de clientes, PostgreSQL, MySQL, SQL Server, MariaDB, Orac
 msgid "Client id"
 msgstr "ID de cliente"
 
+#: components/admin/github-section.tsx
 #: components/admin/integrations-tab.tsx
 msgid "Client ID"
 msgstr "ID de cliente"
@@ -4969,6 +4992,7 @@ msgstr "ID de cliente"
 msgid "Client id copied"
 msgstr "ID de cliente copiado"
 
+#: components/admin/github-section.tsx
 #: components/admin/integrations-tab.tsx
 #: components/admin/oauth-clients-tab.tsx
 msgid "Client secret"
@@ -5226,7 +5250,7 @@ msgstr "Configuración"
 msgid "Configure the mail relay under Connections before this channel can send."
 msgstr "Configure el servidor de correo en Conexiones para que este canal pueda enviar."
 
-#: components/admin/integrations-tab.tsx
+#: components/admin/provider-parts.tsx
 msgid "Configured in this page"
 msgstr "Configurado en esta página"
 
@@ -5420,6 +5444,10 @@ msgstr "Copiar la dirección de la API"
 #: components/admin/integrations-tab.tsx
 msgid "Copy the back-channel logout URL"
 msgstr "Copiar la URL de cierre de sesión back-channel"
+
+#: components/admin/github-section.tsx
+msgid "Copy the callback URL"
+msgstr "Copiar la URL de retorno"
 
 #: components/admin/oauth-clients-tab.tsx
 msgid "Copy the client id"
@@ -6623,8 +6651,8 @@ msgid "Email now"
 msgstr "Correo inmediato"
 
 #: components/admin/admin-sections.ts
-msgid "email, SMTP, single sign-on, OpenID Connect, SAML, syslog, SIEM, collector, TLS"
-msgstr "correo, SMTP, inicio de sesión único, OpenID Connect, SAML, syslog, SIEM, recolector, TLS"
+msgid "email, SMTP, single sign-on, OpenID Connect, SAML, GitHub, syslog, SIEM, collector, TLS"
+msgstr "correo, SMTP, inicio de sesión único, OpenID Connect, SAML, GitHub, syslog, SIEM, recolector, TLS"
 
 #: components/table/share-dialog.tsx
 msgid "Embed code copied"
@@ -7795,6 +7823,10 @@ msgstr "Dirección del remitente"
 msgid "from Airtable"
 msgstr "desde Airtable"
 
+#: components/admin/github-section.tsx
+msgid "From GitHub"
+msgstr "Datos que da GitHub"
+
 #: components/admin/health-tab.tsx
 msgid "from sources"
 msgstr "desde las fuentes"
@@ -7826,6 +7858,30 @@ msgstr "Galería"
 #: components/grid/grid-tips.tsx
 msgid "Getting around the grid"
 msgstr "Cómo moverse por la cuadrícula"
+
+#: lib/errors.ts
+msgid "GitHub did not answer as expected. Check that this instance may reach github.com and api.github.com, then try again."
+msgstr "GitHub no respondió como se esperaba. Compruebe que esta instancia puede acceder a github.com y api.github.com e inténtelo de nuevo."
+
+#: lib/errors.ts
+msgid "GitHub does not give a verified main address for your account. Verify it at GitHub, then sign in again and let this application read your addresses."
+msgstr "GitHub no da una dirección principal verificada para su cuenta. Verifíquela en GitHub, inicie sesión de nuevo y permita que esta aplicación lea sus direcciones."
+
+#: lib/errors.ts
+msgid "GitHub does not know an application by this client ID and this secret. Copy both from the application's page at GitHub."
+msgstr "GitHub no conoce ninguna aplicación con este ID de cliente y este secreto. Copie ambos desde la página de la aplicación en GitHub."
+
+#: components/admin/auth-labels.ts
+msgid "GitHub does not say the main address is verified"
+msgstr "GitHub no indica que la dirección principal esté verificada"
+
+#: lib/errors.ts
+msgid "GitHub does not show you as a member of the organization this instance asks for. Check that you accepted its invitation, and that it approved this application."
+msgstr "GitHub no le muestra como miembro de la organización que pide esta instancia. Compruebe que aceptó su invitación y que ella aprobó esta aplicación."
+
+#: lib/errors.ts
+msgid "GitHub knows no organization by this name. Type it as it is written in its address: github.com/name."
+msgstr "GitHub no conoce ninguna organización con este nombre. Escríbalo tal como figura en su dirección: github.com/nombre."
 
 #: components/admin/account-actions.tsx
 msgid "Give {name} the account manager role?"
@@ -9392,6 +9448,7 @@ msgstr "Dejar en blanco para conservar el certificado actual"
 msgid "Leave blank to keep the current password"
 msgstr "Dejar en blanco para conservar la contraseña actual"
 
+#: components/admin/github-section.tsx
 #: components/admin/integrations-tab.tsx
 msgid "Leave blank to keep the current secret"
 msgstr "Dejar en blanco para conservar el secreto actual"
@@ -11127,6 +11184,10 @@ msgstr "Nadie lo tiene. Se eliminan con él las invitaciones ya respondidas o ca
 msgid "Nobody is in it yet."
 msgstr "Todavía no hay nadie en él."
 
+#: components/admin/github-section.tsx
+msgid "Nobody signs in with GitHub any more. The accounts and their open sessions stay."
+msgstr "Nadie inicia ya sesión con GitHub. Las cuentas y sus sesiones abiertas se conservan."
+
 #: components/admin/health-tab.tsx
 msgid "Node.js, up for"
 msgstr "Node.js, en marcha desde hace"
@@ -11151,6 +11212,10 @@ msgid "Normal"
 msgstr "Normal"
 
 #: components/admin/auth-labels.ts
+msgid "Not a member of the GitHub organization asked for"
+msgstr "No es miembro de la organización de GitHub que se pide"
+
+#: components/admin/auth-labels.ts
 msgid "Not accepted"
 msgstr "No aceptado"
 
@@ -11166,7 +11231,7 @@ msgstr "No es una dirección de correo"
 msgid "Not checked yet"
 msgstr "Todavía sin comprobar"
 
-#: components/admin/integrations-tab.tsx
+#: components/admin/provider-parts.tsx
 #: lib/known-text.ts
 msgid "Not configured"
 msgstr "Sin configurar"
@@ -11610,6 +11675,10 @@ msgstr "Aquí solo se muestran los cambios hechos en TableurDB: los de otras apl
 msgid "Only formulas, lookups, rollups, and buttons can be added on this table."
 msgstr "En esta tabla solo se pueden añadir fórmulas, búsquedas, agregaciones y botones."
 
+#: components/admin/github-section.tsx
+msgid "Only its members sign in, asked at every sign-in; the organization must approve the application. Without one, anyone with a GitHub account may, within the sign-up rule of this instance."
+msgstr "Solo inician sesión sus miembros, lo que se comprueba cada vez; la organización debe aprobar la aplicación. Sin organización, puede hacerlo cualquiera con una cuenta de GitHub, dentro de la regla de registro de esta instancia."
+
 #: components/admin/sign-in-trail.tsx
 msgid "Only the events of {name}."
 msgstr "Solo los eventos de {name}."
@@ -11888,6 +11957,10 @@ msgstr "Orden"
 #: components/admin/attributes.ts
 msgid "Organization"
 msgstr "Organización"
+
+#: components/admin/github-section.tsx
+msgid "Organization (optional)"
+msgstr "Organización (opcional)"
 
 #: components/admin/account-page.tsx
 #: components/admin/accounts-tab.tsx
@@ -14606,7 +14679,7 @@ msgstr "Definido por el operador, en BACKUP_KEEP_DAYS."
 msgid "Set here, each within its bounds; the pages one connection follows, by TableurDB."
 msgstr "Se definen aquí, cada uno dentro de sus márgenes; las páginas que sigue una conexión las define TableurDB."
 
-#: components/admin/integrations-tab.tsx
+#: components/admin/provider-parts.tsx
 msgid "Set in the instance's environment"
 msgstr "Definido en el entorno de la instancia"
 
@@ -14835,6 +14908,10 @@ msgid "Sign in to continue"
 msgstr "Inicie sesión para continuar"
 
 #: components/auth/auth-page.tsx
+msgid "Sign in with GitHub"
+msgstr "Iniciar sesión con GitHub"
+
+#: components/auth/auth-page.tsx
 msgid "Sign in with OIDC"
 msgstr "Iniciar sesión con OIDC"
 
@@ -14910,6 +14987,10 @@ msgstr "Conservación del registro de inicios de sesión"
 #: components/admin/admin-sections.ts
 msgid "sign-in trail, failed sign-ins, audit, export"
 msgstr "registro de inicios de sesión, inicios de sesión fallidos, auditoría, exportar"
+
+#: components/admin/auth-labels.ts
+msgid "Sign-in with GitHub"
+msgstr "Inicio de sesión con GitHub"
 
 #: components/admin/admin-sections.ts
 #: components/admin/sign-in-trail.tsx
@@ -18358,6 +18439,10 @@ msgstr "Para eliminar su cuenta"
 msgid "To do"
 msgstr "Por hacer"
 
+#: components/admin/github-section.tsx
+msgid "To give GitHub"
+msgstr "Datos para dar a GitHub"
+
 #: components/admin/integrations-tab.tsx
 msgid "To give the provider"
 msgstr "Datos para dar al proveedor"
@@ -18669,8 +18754,8 @@ msgid "Turn on a second factor in your settings"
 msgstr "Active un segundo factor en sus ajustes"
 
 #: lib/errors.ts
-msgid "Turn on single sign-on (OIDC or SAML) before requiring it for everyone"
-msgstr "Active el inicio de sesión único (OIDC o SAML) antes de exigirlo a todos"
+msgid "Turn on single sign-on (OIDC, SAML or GitHub) before requiring it for everyone"
+msgstr "Active el inicio de sesión único (OIDC, SAML o GitHub) antes de exigirlo a todos"
 
 #: lib/errors.ts
 msgid "Turn on the release check in Health first"
@@ -19521,6 +19606,10 @@ msgstr "Quién cambió la fila por última vez"
 #: components/admin/security-tab.tsx
 msgid "Who may create what, whom owners may invite, and what happens to accounts nobody uses."
 msgstr "Quién puede crear qué, a quién pueden invitar los propietarios y qué ocurre con las cuentas que nadie usa."
+
+#: components/admin/github-section.tsx
+msgid "Who may sign in"
+msgstr "Quién puede iniciar sesión"
 
 #: components/admin/auth-labels.ts
 #: components/admin/security-tab.tsx

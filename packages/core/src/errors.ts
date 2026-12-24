@@ -27,6 +27,10 @@ export const ERRORS = {
   sso_address_unproved: [403, "Single sign-on without a verified address"],
   /** The account with this address is bound to another identity. */
   sso_account_linked: [403, "Account linked to another identity"],
+  /** Not an active member of the organization, as far as GitHub tells us. */
+  github_not_member: [403, "Not a member of the GitHub organization"],
+  /** GitHub does not say that the account's main address is verified. */
+  github_address_unverified: [403, "GitHub address not verified"],
   access_denied: [403, "Access denied"],
   view_linked: [
     403,
@@ -419,6 +423,10 @@ export const ERRORS = {
   /** The provider names itself otherwise: the detail is the name it gives. */
   oidc_other_issuer: [BAD, "The identity provider names another issuer"],
   invalid_saml: [BAD, "Invalid SAML settings"],
+  github_unreachable: [BAD, "GitHub does not answer"],
+  /** GitHub knows no application by this client ID and secret. */
+  github_client_unknown: [BAD, "GitHub refused the client ID or its secret"],
+  github_no_organization: [BAD, "No such organization at GitHub"],
   /** Password sign-in while the instance is SSO-only (non-admin). */
   password_sign_in_disabled: [403, "Password sign-in is disabled"],
   /** Turning on SSO-only without a ready identity provider. */
@@ -727,6 +735,8 @@ export function invalidInputFromZod(
 export const SIGN_ON_REFUSALS = [
   "account_disabled",
   "challenge_expired",
+  "github_address_unverified",
+  "github_not_member",
   "install_token_required",
   "instance_maintenance",
   "rate_limited",

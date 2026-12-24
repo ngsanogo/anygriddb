@@ -47,6 +47,10 @@ import {
   samlCertificates,
   type SamlConfig,
 } from "../integrations/saml.js";
+import { GITHUB, resolveGithub } from "../integrations/github.js";
+import { liveProviders } from "../integrations/sign-on.js";
+import { githubAuthorizeUrl, githubPerson } from "./github.js";
+import type { SignOnProvider } from "./sign-on-provider.js";
 import { assertSignInAddressAllowed } from "./sign-in-allowlist.js";
 import { readSettings } from "../settings.js";
 import { AppError, signOnRefusal, ceilingOf } from "@tableurdb/core";
@@ -60,6 +64,8 @@ type Deps = {
   closeSession?: (tokenHash: string) => void;
   /** Tests only: a fake identity provider, reached over plain HTTP. */
   oidcTesting?: { fetch: oidc.CustomFetch };
+  /** Tests only: what GitHub answers. */
+  githubTesting?: { fetch: typeof fetch };
 };
 
 /** How long a sign-in started at the provider may take to come back. */
@@ -70,13 +76,15 @@ const STATE_TTL_MS = ceilingOf("protocol.sign_on_state_ms");
  * and the state of the sign-in keeps its hash: the provider's answer is
  * taken only from a browser that shows it. Without it, an answer the
  * provider gave one browser would sign another in, to the account of the
- * first. One cookie per protocol: SAML returns by a cross-site POST, which
- * carries only a cookie marked `SameSite=None`; OIDC by a top-level GET.
+ * first. One cookie per provider: SAML returns by a cross-site POST, which
+ * carries only a cookie marked `SameSite=None`; the others by a top-level
+ * GET.
  */
 export const SSO_BROWSER_COOKIES = {
   oidc: "__Host-tableurdb_sso_oidc",
   saml: "__Host-tableurdb_sso_saml",
-} as const;
+  github: "__Host-tableurdb_sso_github",
+} as const satisfies Record<SignOnProvider, string>;
 const BROWSER_VALUE = /^[A-Za-z0-9_-]{43}$/;
 
 /**
@@ -105,7 +113,7 @@ function unaskedOptions(maxAge: number) {
 function browserValue(
   request: FastifyRequest,
   reply: FastifyReply,
-  kind: "oidc" | "saml",
+  kind: SignOnProvider,
 ): string {
   const name = SSO_BROWSER_COOKIES[kind];
   const held = request.cookies[name];
@@ -135,7 +143,7 @@ function sameBrowser(expected: unknown, shown: string | undefined): boolean {
 async function saveState(
   db: Database,
   key: KeyRing,
-  kind: "oidc" | "saml",
+  kind: SignOnProvider,
   payload: { verifier: string; nonce: string; browser: string },
 ): Promise<string> {
   const state = randomBytes(32).toString("base64url");
@@ -165,7 +173,7 @@ async function saveState(
 async function takeState(
   db: Database,
   key: KeyRing,
-  kind: "oidc" | "saml",
+  kind: SignOnProvider,
   state: string,
   request: FastifyRequest,
 ): Promise<{ verifier: string; nonce: string }> {
@@ -359,7 +367,7 @@ async function signedIn(
   db: Database,
   request: FastifyRequest,
   userId: string,
-  method: "oidc" | "saml",
+  method: SignOnProvider,
 ): Promise<void> {
   await recordAuthEvent(db, {
     action: "login_success",
@@ -450,7 +458,7 @@ function tellOfBinding(deps: Deps, request: FastifyRequest) {
 async function signInRefused(
   db: Database,
   request: FastifyRequest,
-  method: "oidc" | "saml",
+  method: SignOnProvider,
   error: unknown,
 ): Promise<string> {
   request.log.warn({ err: error }, "authentication failed");
@@ -568,8 +576,7 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
               claims.email_verified === true ||
               (claims.email_verified === undefined &&
                 oidcEnv.OIDC_TRUST_ADDRESSES),
-            otherProtocolLive:
-              (await resolveSaml(deps.db, deps.env)).config !== null,
+            live: await liveProviders(deps.db, deps.env),
             onBound: tellOfBinding(deps, request),
           },
         );
@@ -733,8 +740,7 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
           deps.env.ADMIN_EMAILS,
           {
             proved: samlEnv.SAML_TRUST_ADDRESSES,
-            otherProtocolLive:
-              (await resolveOidc(deps.db, deps.env)).config !== null,
+            live: await liveProviders(deps.db, deps.env),
             onBound: tellOfBinding(deps, request),
           },
         );
@@ -747,6 +753,98 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
         });
       } catch (error) {
         next = await signInRefused(deps.db, request, "saml", error);
+      }
+      // Signed in or told why, the browser goes back to the app.
+      return reply.redirect(next);
+    },
+  );
+
+  app.get(
+    "/auth/github/start",
+    declaredRoute({ exception: "provider" }),
+    async (request, reply) => {
+      const config = await resolveGithub(deps.db, deps.env);
+      if (!config) {
+        return reply.code(404).send({ error: "Not found" });
+      }
+      const verifier = oidc.randomPKCECodeVerifier();
+      const state = await saveState(
+        deps.db,
+        deps.env.AUTH_ENCRYPTION_KEY,
+        "github",
+        {
+          verifier,
+          nonce: oidc.randomNonce(),
+          browser: browserValue(request, reply, "github"),
+        },
+      );
+      return reply.redirect(
+        githubAuthorizeUrl(config, {
+          state,
+          challenge: await oidc.calculatePKCECodeChallenge(verifier),
+          again: Boolean(request.cookies[SSO_AGAIN_COOKIE]),
+        }),
+      );
+    },
+  );
+
+  app.get(
+    "/auth/github/callback",
+    declaredRoute({ exception: "provider" }),
+    async (request, reply) => {
+      const config = await resolveGithub(deps.db, deps.env);
+      if (!config) {
+        return reply.code(404).send({ error: "Not found" });
+      }
+      const query = request.query as {
+        code?: unknown;
+        state?: unknown;
+        error?: unknown;
+      };
+      let next: string;
+      try {
+        if (typeof query.error === "string") throw oidcAnswered(query.error);
+        if (typeof query.code !== "string" || typeof query.state !== "string") {
+          throw new AppError("challenge_expired");
+        }
+        const { verifier } = await takeState(
+          deps.db,
+          deps.env.AUTH_ENCRYPTION_KEY,
+          "github",
+          query.state,
+          request,
+        );
+        const person = await githubPerson(
+          config,
+          { code: query.code, verifier },
+          deps.githubTesting?.fetch,
+        );
+        const reached = await userForIdentity(
+          deps.db,
+          { provider: "github", issuer: GITHUB, subject: person.subject },
+          person.email,
+          person.name,
+          deps.env.ADMIN_EMAILS,
+          {
+            proved: person.email !== null,
+            live: await liveProviders(deps.db, deps.env),
+            onBound: tellOfBinding(deps, request),
+          },
+        ).catch((error: unknown) => {
+          // Here the person can put it right, at GitHub: said so.
+          throw error instanceof AppError &&
+            error.code === "sso_address_unproved"
+            ? new AppError("github_address_unverified")
+            : error;
+        });
+        next = await finishSignIn(deps, request, reply, reached.userId, {
+          provider: "github",
+          proofFirst: reached.proofFirst,
+          binding: reached.binding,
+          oneFactor: person.oneFactor,
+        });
+      } catch (error) {
+        next = await signInRefused(deps.db, request, "github", error);
       }
       // Signed in or told why, the browser goes back to the app.
       return reply.redirect(next);

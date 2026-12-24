@@ -151,8 +151,7 @@ import { readLogoVersion } from "../instance-logo.js";
 import { resolveSmtp } from "../integrations/smtp.js";
 import { smtpReady } from "../mail.js";
 import { resolveLocale } from "../mail-i18n.js";
-import { resolveOidc } from "../integrations/oidc.js";
-import { resolveSaml } from "../integrations/saml.js";
+import { liveProviders } from "../integrations/sign-on.js";
 import { readGateSettings, readSettings } from "../settings.js";
 import { eraseAccount, eraseAccountInputSchema } from "../data/erasure.js";
 import { useInstallToken } from "../auth/installation-token.js";
@@ -336,18 +335,9 @@ async function openSession(
 ): Promise<Awaited<ReturnType<typeof createSession>>> {
   const binding = signOn?.binding;
   if (!signOn || !binding) return createSession(ctx.db, userId, signOn);
-  const other =
-    signOn.provider === "oidc"
-      ? await resolveSaml(ctx.db, ctx.env)
-      : await resolveOidc(ctx.db, ctx.env);
+  const live = await liveProviders(ctx.db, ctx.env);
   const session = await ctx.db.transaction().execute(async (tx) => {
-    await bindAfterProof(
-      tx,
-      signOn.provider,
-      binding,
-      userId,
-      other.config !== null,
-    );
+    await bindAfterProof(tx, signOn.provider, binding, userId, live);
     return createSession(tx, userId, signOn);
   });
   await sendSecurityNotice(mailDeps(ctx), userId, { kind: "sso_linked" });
@@ -1435,13 +1425,11 @@ export const authRouter = t.router({
 
 export const sessionRouter = t.router({
   providers: asking({ exception: "signIn" }).query(async ({ ctx }) => {
-    const [oidc, saml] = await Promise.all([
-      resolveOidc(ctx.db, ctx.env),
-      resolveSaml(ctx.db, ctx.env),
-    ]);
+    const live = await liveProviders(ctx.db, ctx.env);
     return {
-      oidc: oidc.config !== null,
-      saml: saml.config !== null,
+      oidc: live.has("oidc"),
+      saml: live.has("saml"),
+      github: live.has("github"),
     };
   }),
   current: asking({ exception: "signIn" }).query(async ({ ctx }) => {

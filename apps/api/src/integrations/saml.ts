@@ -317,7 +317,7 @@ export async function clearSaml(
   ip?: string,
 ): Promise<void> {
   await db.transaction().execute(async (tx) => {
-    await assertProviderRemains(tx, env, "instanceOidc");
+    await assertProviderRemains(tx, env, "saml");
     await tx.deleteFrom("instanceSaml").where("id", "=", true).execute();
   });
   clearSamlCache(db);

@@ -674,6 +674,13 @@ describe("collectors and identity providers, in Administration", () => {
         () => auditor.call().admin.siem.clear(),
         () => auditor.call().admin.oidc.test({ issuer: ISSUER }),
         () => auditor.call().admin.saml.test({ idpCert: tls.authority }),
+        () =>
+          auditor.call().admin.github.update({
+            clientId: "Iv1.madeup",
+            clientSecret: "made-up",
+            organization: null,
+          }),
+        () => auditor.call().admin.github.clear(),
       ];
       for (const call of refused) {
         expect(await errorCode(call())).toBe("access_denied");
@@ -703,6 +710,14 @@ describe("collectors and identity providers, in Administration", () => {
         () => member.call().admin.trailShipping.status(),
         () => member.call().admin.oidc.test({ issuer: ISSUER }),
         () => member.call().admin.saml.test({ idpCert: tls.authority }),
+        () => member.call().admin.github.get(),
+        () =>
+          member.call().admin.github.update({
+            clientId: "Iv1.madeup",
+            clientSecret: "made-up",
+            organization: null,
+          }),
+        () => member.call().admin.github.clear(),
       ];
       for (const call of refused) {
         expect(await errorCode(call())).toBe("access_denied");
