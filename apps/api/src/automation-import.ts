@@ -21,6 +21,7 @@ import { announceRows } from "./data/announce.js";
 import { importIntoTable } from "./data/import-commit.js";
 import type { ImportCounts } from "./data/import-report.js";
 import { IMPORT_BATCH } from "./data/import-request.js";
+import { halves, writeKeepingRest } from "./data/import-writes.js";
 import { localFolder } from "./files/local-folder.js";
 import {
   detectImportFormat,
@@ -112,8 +113,9 @@ async function alone<Result>(
 }
 
 /**
- * Puts rows in the trash as a person would, `TRASH_BATCH` at a time. A batch
- * refused for one of its rows is taken row by row, and the row stays.
+ * Puts rows in the trash as a person would, `TRASH_BATCH` at a time. A row
+ * that cannot be deleted stays, and is met again at each run: it is found by
+ * halves, so that it does not cost its batch a transaction a row each time.
  */
 async function trash(
   deps: FollowDeps,
@@ -122,19 +124,21 @@ async function trash(
   meta: WriteMeta,
 ): Promise<{ trashed: number; kept: number }> {
   const done = { trashed: 0, kept: 0 };
-  const attempt = async (part: readonly string[]): Promise<void> => {
-    try {
-      done.trashed += (await deleteRows(deps, scope, part, meta)).length;
-    } catch (error) {
-      if (!(error instanceof AppError)) throw error;
-      if (part.length === 1) {
-        done.kept += 1;
-        return;
-      }
-      for (const id of part) await attempt([id]);
-    }
+  const remove = async (part: ReadonlyArray<{ id: string }>) => {
+    const ids = part.map((row) => row.id);
+    done.trashed += (await deleteRows(deps, scope, ids, meta)).length;
+    return ids;
   };
-  for (const part of chunks(rowIds, TRASH_BATCH)) await attempt(part);
+  const report = {
+    refuseWrite: () => {
+      done.kept += 1;
+    },
+  };
+  const rows = rowIds.map((id, line) => ({ id, line }));
+  for (const part of chunks(rows, TRASH_BATCH)) {
+    // Whatever refuses a row, it stays and is counted.
+    await writeKeepingRest(part, halves, remove, report, () => true);
+  }
   return done;
 }
 

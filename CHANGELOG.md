@@ -10,6 +10,12 @@ first.
 
 ### Changed
 
+- **An import or an export someone starts goes before the files automations
+  follow** that wait at the same moment: on the hour, it no longer waits for all
+  of them to be read.
+- **A followed file whose missing rows go to the trash** spends less on a row
+  that cannot be deleted, a sealed one for instance: found by halves, it no
+  longer has the rows beside it deleted one by one.
 - **The home lists each base with the tables it holds.** A base was a name
   and a count of tables; its tables are links now, in the folders they sit
   in, eight at most, then how many more the base holds. A workspace's page

@@ -1077,7 +1077,8 @@ and `docker compose up -d`.
   it signs the app in as table owner (warned in log/Health).
 - ~22 connections per process default (`DATABASE_POOL_MAX` 4–64, default 10).
   A base's export, copy or restore point holds one of them while it reads
-  the base at one instant: keep `JOB_CONCURRENCY` below it.
+  the base at one instant, and an automation while it imports the file it
+  follows: keep `JOB_CONCURRENCY` below it.
 - Backups: provider tools + copy `files_data` / `tls_data` yourself.
 
 ### A role of its own for the application

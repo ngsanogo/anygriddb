@@ -132,11 +132,16 @@ export const TASK_ATTEMPTS = {
 export type QueuedTask = keyof typeof TASK_ATTEMPTS;
 
 /**
- * Tasks that take a worker only when nothing else of their lane waits: a
+ * Tasks that take a worker only when nothing else of their lane waits. A
  * relay that answers nothing holds each mail ten seconds, and a thousand
  * of them would keep the instance's alerts and purges waiting for hours.
+ * The files automations follow are due together, on the hour, and would
+ * keep someone's import or export waiting until the last of them is read.
  */
-const AFTER_ITS_LANE: ReadonlySet<QueuedTask> = new Set([TASKS.personMail]);
+const AFTER_ITS_LANE: ReadonlySet<QueuedTask> = new Set([
+  TASKS.personMail,
+  TASKS.automationImport,
+]);
 
 /** The database, or an open transaction the job joins. */
 export type SqlExecutor = Executor;
