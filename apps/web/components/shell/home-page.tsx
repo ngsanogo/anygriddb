@@ -13,6 +13,7 @@ import { resolveShortcuts } from "../../lib/shortcut-list";
 import { useShortcuts } from "../../lib/shortcuts";
 import { useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { useRoleLabel } from "../settings/role-label";
+import { BaseLine } from "./base-line";
 import { LoadFailed } from "./load-failed";
 import { openNotifications } from "./notification-bell";
 import { EmptyState, NotebookPage, NotebookWait } from "./notebook-page";
@@ -44,9 +45,21 @@ type Recent = ReturnType<typeof resolveShortcuts>["recent"][number];
 type Activity = RouterOutputs["catalog"]["activity"][number];
 
 /** A section of the page, under its ruled heading. */
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  name,
+  children,
+}: {
+  title: ReactNode;
+  /** The section's name, when the heading is not plain text. */
+  name?: string;
+  children: ReactNode;
+}) {
   return (
-    <section aria-label={title} className="mt-10">
+    <section
+      aria-label={name ?? (typeof title === "string" ? title : undefined)}
+      className="mt-10"
+    >
       <h2 className={listHeading()}>{title}</h2>
       {children}
     </section>
@@ -81,34 +94,30 @@ function ForYou() {
   if (!list.data) return null;
   const items = list.data.notifications;
   const more = list.data.unread - items.length;
+  // Nothing waiting is not a section: the bases are what the page is for.
+  if (items.length === 0) return null;
   return (
     <Section title={t`For you`}>
-      {items.length === 0 ? (
-        <p className="border-b border-rule py-3 text-sm text-muted-foreground">
-          {t`Nothing is waiting for you.`}
-        </p>
-      ) : (
-        <ul>
-          {items.map((item) => {
-            const Icon = NOTIFICATION_ICONS[item.kind];
-            return (
-              <li key={item.id} className="border-b border-rule">
-                <button
-                  type="button"
-                  onClick={() => openNotification(item)}
-                  className="flex min-h-10 w-full items-center gap-3 py-2 text-left text-sm hover:bg-muted"
-                >
-                  <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-                  <span className="min-w-0 flex-1">{describe(item)}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {formatAgo(item.createdAt, locale)}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <ul>
+        {items.map((item) => {
+          const Icon = NOTIFICATION_ICONS[item.kind];
+          return (
+            <li key={item.id} className="border-b border-rule">
+              <button
+                type="button"
+                onClick={() => openNotification(item)}
+                className="flex min-h-10 w-full items-center gap-3 py-2 text-left text-sm hover:bg-muted"
+              >
+                <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                <span className="min-w-0 flex-1">{describe(item)}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {formatAgo(item.createdAt, locale)}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
       {more > 0 ? (
         <button
           type="button"
@@ -215,9 +224,9 @@ function PickUp({ recent }: { recent: readonly Recent[] }) {
 }
 
 /**
- * What the person finds on signing in: what is waiting for them, the
- * tables to pick up with what changed in them, then their bases, each on
- * its own ruled line. The rules are the structure, not a decoration.
+ * What the person finds on signing in: their bases, each with the tables
+ * it holds, then the tables to pick up, then what is waiting. The rules
+ * are the structure, not a decoration.
  */
 export function HomePage() {
   const { t } = useLingui();
@@ -264,7 +273,7 @@ export function HomePage() {
         tab={[]}
         description={
           bases.length > 0
-            ? t`What is waiting for you, and what changed in your tables.`
+            ? t`Your bases, and the tables they hold.`
             : t`A base holds tables on a ruled sheet: start with one, or wait for an invitation.`
         }
         action={
@@ -297,16 +306,6 @@ export function HomePage() {
             <ShieldAlert className="h-4 w-4 text-warning" aria-hidden />
             {t`Enable a second factor to create and manage bases.`}
           </Link>
-        ) : null}
-        {bases.length > 0 ? <ForYou /> : null}
-        {shortcuts.error && !shortcuts.data && bases.length > 0 ? (
-          <Section title={t`Pick up where you left off`}>
-            <div className="py-3">
-              <LoadFailed error={shortcuts.error} part />
-            </div>
-          </Section>
-        ) : recent.length > 0 ? (
-          <PickUp recent={recent} />
         ) : null}
         {bases.length === 0 ? (
           // One empty invitation: MFA first when required, else create,
@@ -350,59 +349,53 @@ export function HomePage() {
         {workspaceList.isError && !workspaceList.data ? (
           <LoadFailed error={workspaceList.error} part />
         ) : null}
-        {workspaceGroups(bases, workspaces).map((group) => (
-          <Section key={group.id} title={group.name ?? t`Workspace`}>
-            {group.role ? (
-              <Link
-                to="/w/$workspaceId"
-                params={{ workspaceId: group.id }}
-                className={textLink(
-                  "mt-2 inline-flex min-h-6 items-center text-sm",
-                )}
-              >
-                {t`Open the workspace`}
-              </Link>
-            ) : null}
-            {group.bases.length === 0 ? (
-              <p className="border-b border-rule py-3 text-sm text-muted-foreground">
-                {t`No bases yet.`}
-              </p>
-            ) : null}
-            <ul>
-              {group.bases.map((base) => (
-                <li key={base.id} className="border-b border-rule">
+        {workspaceGroups(bases, workspaces).map((group) => {
+          const workspace = group.name ?? t`Workspace`;
+          return (
+            <Section
+              key={group.id}
+              name={workspace}
+              title={
+                group.role ? (
                   <Link
-                    to="/b/$baseId"
-                    params={{ baseId: base.id }}
-                    className="flex min-h-12 flex-col justify-center py-2.5 hover:bg-muted"
+                    to="/w/$workspaceId"
+                    params={{ workspaceId: group.id }}
+                    className="hover:underline"
                   >
-                    <span className="flex items-baseline gap-3">
-                      <span className="min-w-0 truncate text-base font-semibold">
-                        {base.name}
-                      </span>
-                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                        {roleLabel(base.role)}
-                      </span>
-                      <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                        {base.tables.length === 0
-                          ? t`No tables yet`
-                          : plural(base.tables.length, {
-                              one: `# table`,
-                              other: `# tables`,
-                            })}
-                      </span>
-                    </span>
-                    {base.description ? (
-                      <span className="mt-0.5 max-w-prose truncate text-sm text-muted-foreground">
-                        {base.description}
-                      </span>
-                    ) : null}
+                    {workspace}
                   </Link>
-                </li>
-              ))}
-            </ul>
+                ) : (
+                  workspace
+                )
+              }
+            >
+              {group.bases.length === 0 ? (
+                <p className="border-b border-rule py-3 text-sm text-muted-foreground">
+                  {t`No bases yet.`}
+                </p>
+              ) : null}
+              <ul>
+                {group.bases.map((base) => (
+                  <BaseLine
+                    key={base.id}
+                    base={base}
+                    role={roleLabel(base.role)}
+                  />
+                ))}
+              </ul>
+            </Section>
+          );
+        })}
+        {shortcuts.error && !shortcuts.data && bases.length > 0 ? (
+          <Section title={t`Pick up where you left off`}>
+            <div className="py-3">
+              <LoadFailed error={shortcuts.error} part />
+            </div>
           </Section>
-        ))}
+        ) : recent.length > 0 ? (
+          <PickUp recent={recent} />
+        ) : null}
+        {bases.length > 0 ? <ForYou /> : null}
         <TrashedBases />
       </NotebookPage>
     </div>

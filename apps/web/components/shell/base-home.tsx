@@ -2,6 +2,7 @@ import { Button, listHeading } from "@tableurdb/ui";
 import {
   Code2,
   FileUp,
+  Folder,
   History,
   LayoutDashboard,
   Plus,
@@ -9,52 +10,79 @@ import {
   Table2,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { formatDate } from "../../lib/format";
+import { groupedTables } from "../../lib/base-tables";
 import { useLocale } from "../../lib/i18n";
 import { useCatalog, useSession } from "../../lib/session";
-import { resolveShortcuts } from "../../lib/shortcut-list";
-import { useShortcuts } from "../../lib/shortcuts";
-import { trpc } from "../../lib/trpc";
+import { tableAddress } from "../../lib/table-address";
+import { trpc, useTRPC } from "../../lib/trpc";
 import { grants } from "../../lib/types";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { BlockedSourcesBanner } from "../table/source-reach";
+import { LoadFailed } from "./load-failed";
 import { NewTableDialog } from "./new-table-dialog";
 import { EmptyState, NotebookPage } from "./notebook-page";
 import { useInvalidateCatalog } from "./sidebar";
 
+const DESTINATIONS = [
+  {
+    to: "/b/$baseId/dashboards" as const,
+    icon: LayoutDashboard,
+    label: "dashboards" as const,
+  },
+  {
+    to: "/b/$baseId/activity" as const,
+    icon: History,
+    label: "activity" as const,
+  },
+  { to: "/b/$baseId/api" as const, icon: Code2, label: "api" as const },
+  {
+    to: "/b/$baseId/settings" as const,
+    icon: Settings,
+    label: "settings" as const,
+  },
+];
+
 /**
- * Hub for one base: its tables, recent activity in that base, and the
- * destinations that used to live only in the sidebar menu.
+ * Hub for one base: its tables, in the folders they sit in, the dashboards
+ * it holds, and the destinations that used to live only in the sidebar.
+ * What was opened last is on the home, not repeated here.
  */
 export function BaseHome({ baseId }: { baseId: string }) {
   const { t } = useLingui();
   const navigate = useNavigate();
   const catalog = useCatalog();
   const session = useSession();
+  const api = useTRPC();
   const invalidate = useInvalidateCatalog();
   const { locale } = useLocale();
-  const shortcuts = useShortcuts();
   const [creating, setCreating] = useState(false);
   const base = catalog.data?.find((item) => item.id === baseId);
   const manage = grants(base?.role, "schema.manage");
   const mayImport = manage && grants(base?.role, "data.import");
   const importFile = () =>
     void navigate({ to: "/b/$baseId/import", params: { baseId } });
-  const { recent } = resolveShortcuts(catalog.data ?? [], shortcuts.data);
-  const recentHere = recent
-    .filter((item) => item.base.id === baseId)
-    .slice(0, 6);
+  const boards = useQuery(api.dashboards.list.queryOptions({ baseId }));
 
   // Drawn inside `InBase`: the catalog is read, and holds the base.
   if (!base) return null;
 
+  const destination = {
+    dashboards: t`Dashboards`,
+    activity: t`Activity`,
+    api: t`API and documentation`,
+    settings: t`Settings and sharing`,
+  };
+  const groups = groupedTables(base.folders, base.tables);
+  const dashboards = boards.data?.dashboards ?? [];
+
   return (
     <NotebookPage
       title={base.name}
-      // What was opened here comes after the catalog: drawn apart, it
-      // pushed the tables down when it came.
+      // The dashboards come after the catalog: drawn apart, they pushed
+      // the tables down when they came.
       together
       description={
         base.description ||
@@ -79,65 +107,45 @@ export function BaseHome({ baseId }: { baseId: string }) {
       />
       <nav
         aria-label={t`Base`}
-        className="mt-4 grid grid-cols-2 gap-2 border-b border-strong-border pb-5 sm:grid-cols-4"
+        className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-b border-strong-border pb-4"
       >
-        <Link
-          to="/b/$baseId/dashboards"
-          params={{ baseId }}
-          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 py-1.5 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
-        >
-          <LayoutDashboard
-            className="h-3.5 w-3.5 shrink-0 text-primary"
-            aria-hidden
-          />
-          {t`Dashboards`}
-        </Link>
-        <Link
-          to="/b/$baseId/activity"
-          params={{ baseId }}
-          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 py-1.5 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
-        >
-          <History className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-          {t`Activity`}
-        </Link>
-        <Link
-          to="/b/$baseId/api"
-          params={{ baseId }}
-          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 py-1.5 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
-        >
-          <Code2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-          {t`API and documentation`}
-        </Link>
-        <Link
-          to="/b/$baseId/settings"
-          params={{ baseId }}
-          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 py-1.5 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
-        >
-          <Settings className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-          {t`Settings and sharing`}
-        </Link>
+        {DESTINATIONS.map(({ to, icon: Icon, label }) => (
+          <Link
+            key={to}
+            to={to}
+            params={{ baseId }}
+            className="inline-flex min-h-8 items-center gap-2 text-sm font-medium text-foreground hover:underline"
+          >
+            <Icon className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+            {destination[label]}
+          </Link>
+        ))}
       </nav>
 
-      {recentHere.length > 0 ? (
-        <section aria-label={t`Recently opened`} className="mt-2">
-          <h2 className={listHeading()}>{t`Recently opened`}</h2>
+      {boards.isError && !boards.data ? (
+        <section aria-label={t`Dashboards`} className="mt-8">
+          <h2 className={listHeading()}>{t`Dashboards`}</h2>
+          <div className="py-3">
+            <LoadFailed error={boards.error} part />
+          </div>
+        </section>
+      ) : dashboards.length > 0 ? (
+        <section aria-label={t`Dashboards`} className="mt-8">
+          <h2 className={listHeading()}>{t`Dashboards`}</h2>
           <ul>
-            {recentHere.map(({ table, openedAt }) => (
-              <li key={table.id} className="border-b border-rule">
+            {dashboards.map((dashboard) => (
+              <li key={dashboard.id} className="border-b border-rule">
                 <Link
-                  to="/b/$baseId/t/$tableId/{-$viewId}"
-                  params={{ baseId, tableId: table.id }}
-                  className="flex min-h-10 items-center gap-4 text-sm hover:bg-muted"
+                  to="/b/$baseId/dashboards/$dashboardId"
+                  params={{ baseId, dashboardId: dashboard.id }}
+                  className="flex min-h-12 items-center gap-4 text-sm hover:bg-muted"
                 >
-                  <Table2
+                  <LayoutDashboard
                     className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
                     aria-hidden
                   />
                   <span className="min-w-0 flex-1 truncate font-medium">
-                    {table.name}
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {formatDate(openedAt, locale, { format: "relative" }, true)}
+                    {dashboard.name}
                   </span>
                 </Link>
               </li>
@@ -182,36 +190,49 @@ export function BaseHome({ baseId }: { baseId: string }) {
             }
           />
         ) : (
-          <ul>
-            {base.tables.map((table) => (
-              <li key={table.id} className="border-b border-rule">
-                <Link
-                  to="/b/$baseId/t/$tableId/{-$viewId}"
-                  params={{ baseId, tableId: table.id }}
-                  className="flex min-h-12 items-center gap-4 text-sm hover:bg-muted"
-                >
-                  <Table2
+          groups.map((group) => (
+            <div key={group.folder?.id ?? "loose"} className="mt-4">
+              {group.folder ? (
+                <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+                  <Folder
                     className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
                     aria-hidden
                   />
-                  <span className="min-w-0 flex-1 truncate font-medium">
-                    {table.name}
-                  </span>
-                  {table.external ? (
-                    <span className="hidden shrink-0 font-mono text-xs text-muted-foreground sm:block">
-                      {table.external.schema}.{table.external.name}
-                    </span>
-                  ) : null}
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {plural(table.columns.length, {
-                      one: `# field`,
-                      other: `# fields`,
-                    })}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                  {group.folder.name}
+                </h3>
+              ) : null}
+              <ul className={group.folder ? "pl-5" : undefined}>
+                {group.tables.map((table) => (
+                  <li key={table.id} className="border-b border-rule">
+                    <Link
+                      to="/b/$baseId/t/$tableId/{-$viewId}"
+                      params={tableAddress(baseId, table.id)}
+                      className="flex min-h-12 items-center gap-4 text-sm hover:bg-muted"
+                    >
+                      <Table2
+                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
+                      <span className="min-w-0 flex-1 truncate font-medium">
+                        {table.name}
+                      </span>
+                      {table.external ? (
+                        <span className="hidden shrink-0 font-mono text-xs text-muted-foreground sm:block">
+                          {table.external.schema}.{table.external.name}
+                        </span>
+                      ) : null}
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {plural(table.columns.length, {
+                          one: `# field`,
+                          other: `# fields`,
+                        })}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
         )}
       </section>
 

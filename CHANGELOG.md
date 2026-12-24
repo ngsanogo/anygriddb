@@ -16,6 +16,13 @@ first.
 - **A followed file whose missing rows go to the trash** spends less on a row
   that cannot be deleted, a sealed one for instance: found by halves, it no
   longer has the rows beside it deleted one by one.
+- **The home lists each base with the tables it holds.** A base was a name
+  and a count of tables; its tables are links now, in the folders they sit
+  in, eight at most, then how many more the base holds. A workspace's page
+  lists them the same way. A base's own page groups its tables by folder,
+  lists its dashboards, and keeps its other pages as a row of links rather
+  than four boxed tiles. The tables opened last stay on the home. Nothing
+  waiting is no longer a section of its own.
 
 ## 0.34.0 - 2026-12-24
 
