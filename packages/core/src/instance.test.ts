@@ -107,19 +107,14 @@ describe("the security policy (ADR 0043)", () => {
     expect(patch({ requireMfa: true })).toBe(false);
   });
 
-  it("reads each key on its own, and carries requireMfa over", () => {
+  it("reads each key on its own, and nothing it does not know", () => {
     expect(
       parseInstanceSettings({ signup: "invite", lockoutThreshold: 99 }),
     ).toMatchObject({ signup: "invite", lockoutThreshold: 10 });
-    expect(parseInstanceSettings({ requireMfa: true }).mfaScope).toBe(
-      "everyone",
+    expect(parseInstanceSettings({ mfaScope: "admins" }).mfaScope).toBe(
+      "admins",
     );
-    expect(
-      parseInstanceSettings({ requireMfa: true, mfaScope: "admins" }).mfaScope,
-    ).toBe("admins");
-    expect(parseInstanceSettings({ requireMfa: false }).mfaScope).toBe(
-      "owners",
-    );
+    expect(parseInstanceSettings({ nowhere: true })).toEqual(INSTANCE_DEFAULTS);
   });
 
   it("normalizes sign-up domains", () => {

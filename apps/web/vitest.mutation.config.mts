@@ -15,7 +15,6 @@ export default mergeConfig(
         "lib/react-compiler-part-*.test.ts",
         "lib/boot-notice.test.ts",
         "lib/empty-group-name.test.ts",
-        "lib/focus-ring.test.ts",
         "lib/journey-coverage.test.ts",
         "lib/loading-shapes.test.ts",
         "lib/native-titles.test.ts",
