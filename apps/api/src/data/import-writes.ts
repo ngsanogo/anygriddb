@@ -23,7 +23,7 @@ const CLIENT_BATCH = 100;
 
 /** What is said of one row of a batch, and stops no import. */
 const ROW_REFUSALS =
-  /^(source_value_|source_write_refused|source_conflict|source_row_missing|invalid_cell|no_row|row_locked|row_outside_rule|value_duplicate|unique_value_too_long)/;
+  /^(source_value_|source_write_refused|source_conflict|source_row_missing|invalid_cell|no_row|row_locked|row_outside_rule|row_check_failed|value_duplicate|unique_value_too_long)/;
 
 /** One row of a thousand is found in some ten writes, not a thousand. */
 export function halves<Item>(part: readonly Item[]): Array<readonly Item[]> {
@@ -56,11 +56,11 @@ async function attempt<Item>(
 
 /**
  * Writes a batch, `write` keeping all of a part or none of it. A part
- * refused for one of its rows (a value another row holds, a row rule, a row
- * deleted or locked since its key was found) is written again in the parts
- * `split` makes of it, in order, so the lines refused are named and the
- * others kept; any other refusal stops it, and `ofRow` says which are a
- * row's. Once a part's rows were all refused, the next part refused is
+ * refused for one of its rows (a value another row holds, a row rule, a rule
+ * of the table, a row deleted or locked since its key was found) is written
+ * again in the parts `split` makes of it, in order, so the lines refused are
+ * named and the others kept; any other refusal stops it, and `ofRow` says
+ * which are a row's. Once a part's rows were all refused, the next part refused is
  * written row by row: halving a run of refusals again would write each of
  * its rows once a level. Returns each row's id, or undefined where it was
  * refused.

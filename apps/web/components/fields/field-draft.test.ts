@@ -506,6 +506,24 @@ describe("formulaConfigOf", () => {
       formulaConfigOf(formula, { date: { format: "iso" }, appearance: "qr" }),
     ).toEqual({ date: { format: "iso" }, appearance: "barcode" });
   });
+
+  it("sends that a formula is a rule of its rows, or is one no more", () => {
+    const rule = fresh({ fieldType: "formula", check: true });
+    expect(formulaConfigOf(rule, {})).toEqual({ check: true });
+    expect(formulaConfigOf(rule, { check: true, appearance: "qr" })).toEqual({
+      check: true,
+    });
+    // Let go: the settings are sent without it, and the server keeps the rest.
+    expect(
+      formulaConfigOf(fresh({ fieldType: "formula" }), { check: true }),
+    ).toEqual({});
+    // The dialog opens on what the field holds.
+    const held = column({ fieldType: "formula", config: { check: true } });
+    expect(draftOf(held, table, tables).check).toBe(true);
+    expect(
+      draftOf(column({ config: { check: true } }), table, tables).check,
+    ).toBe(false);
+  });
 });
 
 describe("convertsValues", () => {

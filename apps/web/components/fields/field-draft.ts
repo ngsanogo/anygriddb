@@ -89,6 +89,8 @@ export type FieldDraft = {
   multiple: boolean;
   notify: boolean;
   formula: string;
+  /** A formula that is a rule of its rows: false refuses the row (ADR 0233). */
+  check: boolean;
   buttonLabel: string;
   buttonAction: "open_url" | "run_automation";
   buttonUrl: string;
@@ -191,6 +193,7 @@ export function draftOf(
     multiple: (config.multiple as boolean | undefined) ?? false,
     notify: (config.notify as boolean | undefined) ?? true,
     formula: editing?.formulaSource ?? "",
+    check: editing?.fieldType === "formula" && config.check === true,
     buttonLabel: button.label ?? "",
     buttonAction:
       button.action === "run_automation" ? "run_automation" : "open_url",
@@ -505,9 +508,9 @@ function editedConfigOf(
 
 /**
  * What a formula's settings send. They are the server's to keep (its
- * expression, its formats): only how its text is drawn is sent, with the
- * formats it had, and nothing at all when no code is asked for or taken
- * away.
+ * expression, its formats): only how its text is drawn and whether it is a
+ * rule of its rows are sent, with the formats it had, and nothing at all
+ * when neither is asked for or taken away.
  */
 export function formulaConfigOf(
   draft: FieldDraft,
@@ -516,6 +519,8 @@ export function formulaConfigOf(
   const drawnAs = codeAppearance(draft);
   if (
     !drawnAs &&
+    !draft.check &&
+    stored.check !== true &&
     !TEXT_APPEARANCES.some((value) => value === stored.appearance)
   )
     return undefined;
@@ -523,6 +528,7 @@ export function formulaConfigOf(
     ...(stored.number ? { number: stored.number } : {}),
     ...(stored.date ? { date: stored.date } : {}),
     ...(drawnAs ? { appearance: drawnAs } : {}),
+    ...(draft.check ? { check: true } : {}),
   };
 }
 

@@ -311,6 +311,15 @@ export const ERRORS = {
   value_out_of_range: [BAD, "Value out of the field's range"],
   /** A text that does not fit its field's mask (ADR 0141): the detail is the mask. */
   value_mismatch: [BAD, "Value does not fit the field's pattern"],
+  /** A row a rule of its table refuses (ADR 0233): the detail names the rule. */
+  row_check_failed: [BAD, "A rule of this table refuses the row"],
+  /** A formula that cannot be a rule of its rows (ADR 0233). */
+  /** A field's change that would leave a rule unable to be one: the detail names the rules. */
+  row_check_in_use: [BAD, "A rule of this table's rows reads this field"],
+  row_check_invalid: [
+    BAD,
+    "A rule of rows reads true or false, from the fields its row stores",
+  ],
   invalid_link: [BAD, "Invalid link"],
   invalid_link_count: [BAD, "Invalid link count"],
   invalid_attachment: [BAD, "Invalid attachment"],

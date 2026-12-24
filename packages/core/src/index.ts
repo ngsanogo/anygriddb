@@ -691,6 +691,8 @@ export {
   updateRowTemplateInputSchema,
 } from "./row-template";
 
+export { type CheckedField, checkReads, rowChecks } from "./row-check";
+
 export {
   BASE_TEMPLATES,
   findTemplate,

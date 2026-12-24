@@ -22,11 +22,13 @@ import {
   buildRenameOptions,
   buildSetDefault,
   buildUniqueIndex,
+  checkReads,
   type ColumnConfig,
   type ColumnDefinition,
   conversionZone,
   deriveColumnName,
   describeColumns,
+  type EngineCatalog,
   type FieldType,
   type FormulaRef,
   formulaReferences,
@@ -218,6 +220,78 @@ function assertCompiles(
   }
   if (described?.error) {
     throw new Error(described.error);
+  }
+  assertCheckAllowed(engine, name, described?.kind);
+}
+
+/**
+ * Refuses a formula marked as a rule of its rows (ADR 0233) that cannot be
+ * one: a rule reads true or false, in a table of the instance's own, from
+ * what its row stores.
+ */
+function assertCheckAllowed(
+  engine: EngineCatalog,
+  name: string,
+  kind: string | undefined,
+): void {
+  const { columns, external } = engine.table;
+  if (!columns.find((column) => column.name === name)?.config.check) return;
+  if (external || kind !== "boolean" || checkReads(columns, name).outside) {
+    throw new AppError("row_check_invalid");
+  }
+}
+
+/** The rules of a table's rows that stand: each reads true or false, from its row. */
+function standingChecks(rows: CatalogRows, tableId: string): Set<string> {
+  const engine = assembleEngine(tableId, rows, () => true);
+  const { columns, external } = engine.table;
+  if (external || !columns.some((column) => column.config.check)) {
+    return new Set();
+  }
+  const described = new Map(
+    describeColumns(engine).map((column) => [column.name, column]),
+  );
+  return new Set(
+    columns
+      .filter(
+        (column) =>
+          column.fieldType === "formula" &&
+          column.config.check &&
+          described.get(column.name)?.kind === "boolean" &&
+          !described.get(column.name)?.cause &&
+          !described.get(column.name)?.error &&
+          !checkReads(columns, column.name).outside,
+      )
+      .map((column) => column.name),
+  );
+}
+
+/**
+ * Refuses a field's change that would leave a rule of the table's rows
+ * unable to be one (ADR 0233): a formula it reads through made to read a
+ * link or the day's date, a date it compares made a text. The rule would
+ * go on being shown, and hold nothing.
+ */
+function assertChecksStand(
+  before: CatalogRows,
+  after: CatalogRows,
+  tableId: string,
+  changed: string,
+): void {
+  const stood = standingChecks(before, tableId);
+  if (stood.size === 0) return;
+  const stand = standingChecks(after, tableId);
+  const broken = ownColumns(before, tableId).filter(
+    (column) =>
+      column.name !== changed &&
+      stood.has(column.name) &&
+      !stand.has(column.name),
+  );
+  if (broken.length > 0) {
+    throw new AppError(
+      "row_check_in_use",
+      broken.map((column) => column.label).join(", "),
+    );
   }
 }
 
@@ -1591,19 +1665,20 @@ export async function planColumnUpdate(
       throw new AppError("invalid_formula");
     }
   }
+  const trial: CatalogRows = {
+    ...rows,
+    columns: rows.columns.map((item) =>
+      item.id === column.id ? { ...item, fieldType, config: config } : item,
+    ),
+  };
   if (
     fieldType === "formula" ||
     fieldType === "lookup" ||
     fieldType === "rollup"
   ) {
-    const trial: CatalogRows = {
-      ...rows,
-      columns: rows.columns.map((item) =>
-        item.id === column.id ? { ...item, fieldType, config: config } : item,
-      ),
-    };
     assertCompiles(trial, table.id, column.name);
   }
+  assertChecksStand(rows, trial, table.id, column.name);
   if (
     converting &&
     hasPhysicalColumn(column.fieldType) &&

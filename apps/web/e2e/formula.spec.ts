@@ -114,5 +114,48 @@ test("a formula field written with completion computes in the grid", async ({
   await expect(
     page.locator('[role="gridcell"][aria-label^="Longueur:"]').first(),
   ).toHaveAttribute("aria-label", "Longueur: 4");
+
+  // A formula made a rule of its rows (ADR 0233): a change that leaves it
+  // false is refused, and the refusal reads the name its maker gave it.
+  await page.getByRole("button", { name: "Add a field" }).click();
+  await dialog.getByLabel("Field name").fill("Name of five letters at most");
+  await pickFieldType(page, dialog, "Formula");
+  await expect(editor).toBeVisible();
+  await editor.click();
+  await page.keyboard.type("LEN({N");
+  await dialog.getByRole("option", { name: "{Name}" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" <= 5");
+  await expect(editor).toHaveText("LEN({Name}) <= 5");
+  const rule = dialog.getByLabel("Refuse a row where this reads false");
+  await rule.check();
+  await expect(
+    dialog.getByText("Rows already there stay until one of those fields"),
+  ).toBeVisible();
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await create.click();
+  await expect(dialog).toBeHidden();
+
+  const name = page.locator('[role="gridcell"][data-column="name"]').first();
+  await name.click();
+  await page.keyboard.type("abcdefgh");
+  await page.keyboard.press("Enter");
+  // The notice keeps what was typed, as for any write refused.
+  await expect(
+    page.locator("[data-sonner-toast]").filter({
+      hasText:
+        "A rule of this table refuses the row: Name of five letters at most",
+    }),
+  ).toContainText("What you typed: abcdefgh");
+  await expect(name).toHaveText("abcd");
+  // What the rule takes is written as before.
+  const kept = page.waitForResponse(
+    (response) => response.url().includes("rows.updateMany") && response.ok(),
+  );
+  await name.click();
+  await page.keyboard.type("abc");
+  await page.keyboard.press("Enter");
+  await kept;
+  await expect(name).toHaveText("abc");
   expect(blocked).toEqual([]);
 });

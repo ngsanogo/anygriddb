@@ -377,7 +377,14 @@ const said = (...parts: Array<string | undefined>) =>
 /** A field's value as a read gives it. */
 function readField(column: Column, external: boolean): Schema {
   return {
-    description: column.description ?? column.label,
+    description: said(
+      column.description ?? column.label,
+      // A rule of the table's rows (ADR 0233): a program learns here what
+      // `row_check_failed` will name.
+      column.fieldType === "formula" && column.config.check
+        ? "A rule of the records: a write that leaves it false is refused"
+        : undefined,
+    ),
     ...apiReadSchema(apiField(column, external)),
   };
 }

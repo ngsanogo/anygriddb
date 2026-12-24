@@ -47,6 +47,7 @@ import {
   withExactNumbers,
   type FilterGroup,
   ownValue,
+  rowChecks,
   rowHidden,
 } from "@tableurdb/core";
 import { type RawBuilder, sql } from "kysely";
@@ -1093,6 +1094,52 @@ export async function assertRowsStayInRule(
   }
 }
 
+/**
+ * Refuses a write that leaves a row where a rule of its table reads false
+ * (ADR 0233), before it commits. The rows are read as the table holds them,
+ * whoever writes: a rule may read a field its writer does not see. A rule
+ * that reads nothing, for an empty field or a formula that no longer
+ * compiles, refuses nothing. `written` names the fields an update set, and
+ * only the rules that read one of them are asked; absent, the rows are new
+ * and every rule is. A copy's rows are written before its formulas are made
+ * again: they come as they were, those a rule would refuse today too.
+ */
+async function assertChecksHold(
+  tx: AuditTx,
+  engine: EngineCatalog,
+  rowIds: readonly string[],
+  written?: readonly string[],
+): Promise<void> {
+  if (rowIds.length === 0) return;
+  const asked = rowChecks(engine.table.columns).filter(
+    ({ reads }) =>
+      written === undefined || written.some((name) => reads.has(name)),
+  );
+  if (asked.length === 0) return;
+  const { access, ...whole } = engine;
+  const unique = [...new Set(rowIds)];
+  for (let start = 0; start < unique.length; start += MAX_READ_LIMIT) {
+    const chunk = unique.slice(start, start + MAX_READ_LIMIT);
+    const rows = await runRows(
+      tx,
+      buildReadRows(whole, {
+        rowIds: chunk,
+        limit: chunk.length,
+        timeZone: "UTC",
+        fields: asked.map(({ field }) => field.name),
+      }),
+    );
+    for (const { field } of asked) {
+      if (rows.some((row) => ownValue(row, field.name) === false)) {
+        // Named to whoever may see it; to the others, a rule refuses.
+        throw access?.hidden(engine.table.id, field.name)
+          ? new AppError("row_check_failed")
+          : new AppError("row_check_failed", field.label);
+      }
+    }
+  }
+}
+
 /** The same in a write to TableurDB's own table, read as a read is, in UTC. */
 export async function assertOwnRowsStayInRule(
   tx: AuditTx,
@@ -1470,6 +1517,7 @@ export async function insertRows(
       seqs: kept?.seqs,
       stamps: kept?.stamps,
     });
+    await assertChecksHold(tx, engine, ids);
     if (!context.deferRule) {
       await assertOwnRowsStayInRule(
         tx,
@@ -1562,6 +1610,12 @@ export async function updateRows(
     for (const item of statements) {
       readId(await runRows(tx, item.statement));
     }
+    await assertChecksHold(
+      tx,
+      engine,
+      statements.map((item) => item.rowId),
+      updates.flatMap((update) => Object.keys(update.values)),
+    );
     await assertOwnRowsStayInRule(
       tx,
       engine,
@@ -1675,6 +1729,13 @@ export async function saveRows(
       rows: inserts,
     });
     await then(tx, ids);
+    await assertChecksHold(
+      tx,
+      engine,
+      updates.map((update) => update.rowId),
+      fields.updates,
+    );
+    await assertChecksHold(tx, engine, ids);
     await assertOwnRowsStayInRule(
       tx,
       engine,

@@ -2252,6 +2252,10 @@ msgstr "Eine Rolle, die innerhalb einer Woche endet"
 msgid "A row added from it starts with these values. Everyone who adds rows to this table can use it. Files and links are not kept."
 msgstr "Eine daraus hinzugefügte Zeile beginnt mit diesen Werten. Alle, die dieser Tabelle Zeilen hinzufügen, können sie verwenden. Dateien und Verknüpfungen werden nicht übernommen."
 
+#: components/fields/field-editor.tsx
+msgid "A row added or changed is refused when this formula reads false, and not when it reads nothing. It reads fields the row stores, not a link nor today’s date. Rows already there stay until one of those fields is changed."
+msgstr "Eine hinzugefügte oder geänderte Zeile wird abgelehnt, wenn diese Formel falsch ergibt, und nicht, wenn sie nichts ergibt. Sie liest Felder, die die Zeile speichert, weder eine Verknüpfung noch das heutige Datum. Bereits vorhandene Zeilen bleiben, bis eines dieser Felder geändert wird."
+
 #: lib/errors.ts
 msgid "A row cannot be placed next to itself"
 msgstr "Eine Zeile kann nicht neben sich selbst platziert werden"
@@ -2307,6 +2311,14 @@ msgstr "Eine Regel schränkt nur eine Rolle ein, die in dieser Tabelle gegeben w
 #: lib/errors.ts
 msgid "A rule of the client's database refuses this value"
 msgstr "Eine Regel der Kundendatenbank lehnt diesen Wert ab"
+
+#: lib/errors.ts
+msgid "A rule of this table refuses the row"
+msgstr "Eine Regel dieser Tabelle lehnt die Zeile ab"
+
+#: lib/errors.ts
+msgid "A rule reads true or false, from fields its row stores: not a link, what is read through one, nor today’s date"
+msgstr "Eine Regel ergibt wahr oder falsch, aus Feldern, die ihre Zeile speichert: weder eine Verknüpfung noch was über eine gelesen wird, noch das heutige Datum"
 
 #: lib/errors.ts
 msgid "A rule that applies to you reads this field: someone it does not limit changes how it is worked out"
@@ -12896,6 +12908,10 @@ msgstr "aktualisiert alle"
 msgid "refreshes"
 msgstr "Aktualisierungen"
 
+#: components/fields/field-editor.tsx
+msgid "Refuse a row where this reads false"
+msgstr "Eine Zeile ablehnen, in der dies falsch ergibt"
+
 #: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
 msgid "Refused file extensions"
@@ -17667,6 +17683,10 @@ msgstr "Das kann nicht rückgängig gemacht werden. Ihre E-Mail-Adresse und Ihre
 #: lib/errors.ts
 msgid "This change would put the row outside what you can reach"
 msgstr "Diese Änderung würde die Zeile aus dem Bereich bringen, den Sie erreichen"
+
+#: lib/errors.ts
+msgid "This change would undo a rule of the table’s rows, which reads this field"
+msgstr "Diese Änderung würde eine Regel der Zeilen der Tabelle aufheben, die dieses Feld liest"
 
 #: lib/errors.ts
 msgid "This changed since you opened it. The history has been read again."
