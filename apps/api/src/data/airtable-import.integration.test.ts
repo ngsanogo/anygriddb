@@ -7,7 +7,11 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type AirtableRecord, airtableToSnapshot } from "@tableurdb/core";
+import {
+  type AirtableRecord,
+  airtableToSnapshot,
+  readLongList,
+} from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
@@ -370,6 +374,8 @@ describe("an Airtable base imported", () => {
       .where("action", "=", "update")
       .where("recordId", "=", String(rows[0]?.id))
       .execute();
-    expect((link?.newValue as { visits: string[] }).visits).toHaveLength(501);
+    const visits = readLongList((link?.newValue as { visits: unknown }).visits);
+    expect(visits?.count).toBe(501);
+    expect(new Set(visits?.added).size).toBe(501);
   });
 });
