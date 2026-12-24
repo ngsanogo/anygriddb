@@ -48,6 +48,7 @@ cat <<HEAD
 HEAD
 # shellcheck disable=SC2016 # Compose expands them, where the demo starts
 chosen='${TABLEURDB_DEMO_PORT:-3000}'
+# shellcheck disable=SC2016 # Compose expands them, where the demo starts
 caught='${TABLEURDB_DEMO_MAIL_PORT:-8025}'
 file="${file//$port/$chosen}"
 printf '%s\n' "${file//$mail/$caught}"

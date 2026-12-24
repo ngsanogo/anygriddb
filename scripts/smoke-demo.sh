@@ -84,8 +84,9 @@ for person in demo reader editor commenter contributor approver validator; do
 done
 
 # Mail is set: a reset asked for the owner is caught, not refused.
-curl --fail --silent --show-error --insecure \
-  "$address/trpc/auth.instance" | grep -Fq '"mailReady":true' ||
+instance="$(curl --fail --silent --show-error --insecure \
+  "$address/trpc/auth.instance")"
+grep -Fq '"mailReady":true' <<<"$instance" ||
   fail "The demo does not send mail."
 curl --fail --silent --show-error --insecure \
   --header "content-type: application/json" \
