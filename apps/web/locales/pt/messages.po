@@ -11323,24 +11323,8 @@ msgid "Note in invitations"
 msgstr "Nota nos convites"
 
 #: components/admin/auth-labels.ts
-msgid "Note in invitations, in English"
-msgstr "Nota nos convites, em inglês"
-
-#: components/admin/auth-labels.ts
-msgid "Note in invitations, in French"
-msgstr "Nota nos convites, em francês"
-
-#: components/admin/auth-labels.ts
-msgid "Note in invitations, in German"
-msgstr "Nota nos convites, em alemão"
-
-#: components/admin/auth-labels.ts
-msgid "Note in invitations, in Portuguese"
-msgstr "Nota nos convites, em português"
-
-#: components/admin/auth-labels.ts
-msgid "Note in invitations, in Spanish"
-msgstr "Nota nos convites, em espanhol"
+msgid "Note in invitations, in {language}"
+msgstr "Nota nos convites, em {language}"
 
 #: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
@@ -15079,24 +15063,8 @@ msgid "Signature"
 msgstr "Assinatura"
 
 #: components/admin/auth-labels.ts
-msgid "Signature, in English"
-msgstr "Assinatura, em inglês"
-
-#: components/admin/auth-labels.ts
-msgid "Signature, in French"
-msgstr "Assinatura, em francês"
-
-#: components/admin/auth-labels.ts
-msgid "Signature, in German"
-msgstr "Assinatura, em alemão"
-
-#: components/admin/auth-labels.ts
-msgid "Signature, in Portuguese"
-msgstr "Assinatura, em português"
-
-#: components/admin/auth-labels.ts
-msgid "Signature, in Spanish"
-msgstr "Assinatura, em espanhol"
+msgid "Signature, in {language}"
+msgstr "Assinatura, em {language}"
 
 #: components/record/record-panel.tsx
 msgid "signed"
