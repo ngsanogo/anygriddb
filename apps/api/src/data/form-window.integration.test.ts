@@ -21,7 +21,7 @@ import { createTestDatabase } from "../test-database.js";
 import { browserFactory, errorCode } from "../trpc/caller.test-helpers.js";
 import { uploadSlots } from "../upload-slots.js";
 import { loadEngine } from "./engine.js";
-import { insertBase, insertTable } from "./schema-ops.js";
+import { addColumn, insertBase, insertTable } from "./schema-ops.js";
 import { createShare } from "./sharing.js";
 import { createView } from "./views.js";
 
@@ -101,6 +101,11 @@ describe("the time a form's public link takes answers", () => {
         ],
       })
     ).id;
+    await addColumn(db, owner.id, tableId, {
+      label: "Shout",
+      fieldType: "formula",
+      formulaSource: "UPPER({Title})",
+    });
     const { engine } = await loadEngine(db, tableId, () => true);
     const windows: Record<string, ViewConfig["form"]> = {
       always: {},
@@ -192,6 +197,16 @@ describe("the time a form's public link takes answers", () => {
       select title, lead from ${sql.table(physical.physicalName)}
     `.execute(db);
     expect(rows.rows).toEqual([{ title: "Ready to help", lead: null }]);
+  });
+
+  it("asks what an answer can give, and nothing TableurDB works out", async () => {
+    // A form nobody chose the fields of: every field an answer fills, and
+    // not the formula, which would be a label with nothing to type under.
+    const opened = await open("always");
+    expect(opened.columns.map((column) => column.name)).toEqual([
+      "title",
+      "files",
+    ]);
   });
 
   it("says where each link stands, by the server's clock", async () => {

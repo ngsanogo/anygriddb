@@ -46,6 +46,10 @@ first.
 
 ### Fixed
 
+- **A form's public link asks only what an answer can give.** A form whose
+  fields nobody had chosen listed every field of its table: a formula, a
+  lookup or a link showed as a label with nothing to type under it. A field
+  the form's creator only reads is left out too: its answer was never written.
 - **The REST API and the administration API say that the database could not
   be reached.** While TableurDB's own database gave no connection, they answered
   `500 internal_error` where the app, the agents' tools and the operations guide
