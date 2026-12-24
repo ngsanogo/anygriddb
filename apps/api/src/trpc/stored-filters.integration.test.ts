@@ -219,26 +219,168 @@ describe("a stored filter whose field changed or went", () => {
       expect(read.viewFilterBroken).toBe("changed");
     });
 
-    it("renaming an option a link keeps out shows no more rows", async () => {
-      const options = (...names: string[]) =>
-        names.map((name) => ({ name, color: "gray" }));
-      const { id, viewId, token } = await shared({
+    const options = (...names: string[]) =>
+      names.map((name) => ({ name, color: "gray" as const }));
+    const cases = (filter: Condition) =>
+      shared({
         secret: {
           fieldType: "single_select",
           config: { options: options("Open", "Restricted") },
         },
         values: ["Open", "Open", "Restricted"],
-        filter: { column: "secret", op: "is_not", value: "Restricted" },
+        filter,
       });
-      expect(await shown(token)).toBe(2);
-      await keeper.call().catalog.updateColumn({
+    const rename = (
+      who: TestBrowser,
+      tableId: string,
+      names: string[],
+      ...pairs: Array<[string, string]>
+    ) =>
+      errorCode(
+        who.call().catalog.updateColumn({
+          tableId,
+          name: "secret",
+          config: { options: options(...names) },
+          optionRenames: pairs.map(([from, to]) => ({ from, to })),
+        }),
+      );
+
+    it("an option renamed is followed: a link shows the rows it showed", async () => {
+      for (const filter of [
+        { column: "secret", op: "is_not", value: "Restricted" },
+        { column: "secret", op: "is", value: "Open" },
+      ] as const) {
+        const { id, viewId, token } = await cases(filter);
+        expect(await shown(token)).toBe(2);
+        const swap = await rename(
+          keeper,
+          id,
+          ["Open", "Restricted"],
+          ["Open", "Restricted"],
+          ["Restricted", "Open"],
+        );
+        expect(swap).toBe("ok");
+        expect(await shown(token)).toBe(2);
+        expect(
+          await rename(
+            keeper,
+            id,
+            ["Public", "Closed"],
+            ["Restricted", "Public"],
+            ["Open", "Closed"],
+          ),
+        ).toBe("ok");
+        const read = await page(id, viewId);
+        expect(read.viewFilterBroken).toBeUndefined();
+        expect(read.rows.map((row) => row.secret)).toEqual([
+          "Public",
+          "Public",
+        ]);
+        expect(await shown(token)).toBe(2);
+      }
+    });
+
+    it("an option merged into another shows no more rows by a link", async () => {
+      for (const [filter, names] of [
+        [{ column: "secret", op: "is", value: "Open" }, ["Open"]],
+        [
+          { column: "secret", op: "is_not", value: "Restricted" },
+          ["Open", "Restricted"],
+        ],
+      ] as const) {
+        const { id, token } = await cases(filter);
+        expect(
+          await rename(keeper, id, [...names], ["Restricted", "Open"]),
+        ).toBe("ok");
+        expect(await refusal(token)).toBe("invalid_filter");
+      }
+    });
+
+    it("an option merged by who may write every row joins those a link shows", async () => {
+      const { id, token } = await cases({
+        column: "secret",
+        op: "is",
+        value: "Open",
+      });
+      expect(await rename(owner, id, ["Open"], ["Restricted", "Open"])).toBe(
+        "ok",
+      );
+      expect(await shown(token)).toBe(3);
+    });
+
+    it("every setting that names an option follows it, through a link too", async () => {
+      const { id } = await cases({ column: "secret", op: "is", value: "Open" });
+      const call = owner.call();
+      const { id: notes } = await call.catalog.createTable({
+        baseId,
+        name: `Notes ${String(serial)}`,
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      });
+      const link = await call.catalog.addRelation({
+        tableId: notes,
+        targetTableId: id,
+        kind: "one_to_many",
+        label: "Case",
+      });
+      const lookup = await call.catalog.addLookup({
+        tableId: notes,
+        relation: link.name,
+        target: "secret",
+      });
+      const far = await call.catalog.createView({
+        tableId: notes,
+        name: "Held back",
+        viewType: "grid",
+      });
+      const named = (option: string) =>
+        where({ column: "secret", op: "is_not", value: option });
+      const through = (option: string) => ({
+        conjunction: "and" as const,
+        conditions: [
+          { column: lookup.name, op: "has_none_of" as const, value: [option] },
+        ],
+      });
+      await call.catalog.updateView({
+        viewId: far.id,
+        config: { filter: through("Restricted") },
+      });
+      await call.catalog.createWebhook({
         tableId: id,
-        name: "secret",
-        config: { options: options("Open", "Internal") },
-        optionRenames: [{ from: "Restricted", to: "Internal" }],
+        kind: "smtp",
+        target: "desk@example.org",
+        events: ["insert"],
+        filter: named("Restricted"),
       });
-      expect(await refusal(token)).toBe("invalid_filter");
-      expect((await page(id, viewId)).viewFilterBroken).toBe("changed");
+      await call.automations.create({
+        tableId: id,
+        name: "Hold",
+        trigger: { type: "enters_filter", filter: named("Restricted") },
+        actions: [{ type: "update_record", values: { secret: "Restricted" } }],
+      });
+      expect(
+        await rename(keeper, id, ["Open", "Sealed"], ["Restricted", "Sealed"]),
+      ).toBe("ok");
+      const hook = await db
+        .selectFrom("webhooks")
+        .select("filter")
+        .where("tableId", "=", id)
+        .executeTakeFirstOrThrow();
+      expect(hook.filter).toEqual(named("Sealed"));
+      const automation = await db
+        .selectFrom("automations")
+        .select(["trigger", "actions"])
+        .where("tableId", "=", id)
+        .executeTakeFirstOrThrow();
+      expect(automation.trigger).toMatchObject({ filter: named("Sealed") });
+      expect(automation.actions).toMatchObject([
+        { values: { secret: "Sealed" } },
+      ]);
+      const view = await db
+        .selectFrom("views")
+        .select("config")
+        .where("id", "=", far.id)
+        .executeTakeFirstOrThrow();
+      expect(view.config).toMatchObject({ filter: through("Sealed") });
     });
 
     it("relabelling a field changes nothing a link shows or hides", async () => {

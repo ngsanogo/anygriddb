@@ -98,6 +98,7 @@ record, whose number and file never change.
 | [0141](0141-a-fields-rules-on-its-values.md)        | Field validation rules: bounds, length, input mask          | Accepted; amended by 0210 |
 | [0210](0210-a-date-keeps-to-a-span.md)              | A date or an instant keeps to an earliest and a latest      | Accepted (amends 0141)    |
 | [0228](0228-a-new-row-starts-from-a-template.md)    | A new row may start from a template of its table            | Accepted                  |
+| [0229](0229-settings-follow-a-renamed-option.md)    | What names an option follows it when it is renamed          | Accepted                  |
 
 ## Client databases (sources)
 

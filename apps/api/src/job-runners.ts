@@ -28,6 +28,7 @@ import {
   roleGrants,
   trashPurgeJobInputSchema,
   takingOut,
+  writesWhole,
 } from "@tableurdb/core";
 import {
   type Declaration,
@@ -1026,17 +1027,14 @@ const runConvertColumn =
       "schema.manage",
     );
     // A rule given since it was asked holds as it would have then.
-    await assertRulesHold(
-      deps.db,
-      await loadBindings(deps.db, userId),
-      table,
-      input,
-    );
+    const bindings = await loadBindings(deps.db, userId);
+    await assertRulesHold(deps.db, bindings, table, input);
     const { converted, lost } = await runConversion(deps.db, {
       userId,
       table,
       job,
       progress,
+      writesWhole: writesWhole(bindings, table, input.name),
     });
     await catalogChanged(deps, table.baseId);
     return { result: { tableId: table.id, converted, lost } };

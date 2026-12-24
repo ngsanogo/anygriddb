@@ -24,6 +24,7 @@ import {
   takingOut,
   tokenGiven,
   tokenMay,
+  writesWhole,
   type Binding,
   type Role,
 } from "./rbac";
@@ -611,6 +612,23 @@ describe("tableRules", () => {
     expect(readsWhole(under({ role: role as MadeRole }), table, "amount")).toBe(
       false,
     );
+  });
+
+  it("writes a field whole when nothing keeps it from a row", () => {
+    const table = { id: "t", baseId: "b" };
+    const own = {
+      conjunction: "and" as const,
+      conditions: [{ column: "owner", op: "is" as const, value: "me" }],
+    };
+    const under = (rule: Partial<Binding>, role: Binding["role"] = "editor") =>
+      [{ role, scope: "table", scopeId: "t", ...rule }] as Binding[];
+    expect(writesWhole(under({}), table, "state")).toBe(true);
+    const fields = { state: "write", note: "read" } as const;
+    expect(writesWhole(under({ fields }), table, "state")).toBe(true);
+    expect(writesWhole(under({ fields }), table, "note")).toBe(false);
+    expect(writesWhole(under({ rows: own }), table, "state")).toBe(false);
+    expect(writesWhole(under({}, "viewer"), table, "state")).toBe(false);
+    expect(writesWhole([], table, "state")).toBe(false);
   });
 
   it("narrows only the attribution a rule comes with", () => {

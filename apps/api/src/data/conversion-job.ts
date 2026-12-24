@@ -254,10 +254,15 @@ export async function runConversion(
     table: TableRow;
     job: Pick<JobRow, "id" | "input">;
     progress: (done: number, total?: number | null) => Promise<void>;
+    /** Whether they may write the field on every row, when it runs. */
+    writesWhole: boolean;
   },
 ): Promise<{ converted: number; lost: number }> {
-  const { userId, table, job, progress } = input;
-  const asked = convertColumnJobInputSchema.parse(job.input);
+  const { userId, table, job, progress, writesWhole } = input;
+  const asked = {
+    ...convertColumnJobInputSchema.parse(job.input),
+    writesWhole,
+  };
   const current = await db
     .selectFrom("dataColumns")
     .select("fieldType")

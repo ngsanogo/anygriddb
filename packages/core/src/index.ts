@@ -513,6 +513,7 @@ export {
   rolePermissions,
   roleRank,
   readsWhole,
+  writesWhole,
   tableRules,
   takingOut,
   type Binding,
@@ -658,6 +659,14 @@ export {
   type ImportFormat,
   wholeOrderSchema,
 } from "./schemas";
+
+export {
+  automationOptionsRenamed,
+  filterOptionsRenamed,
+  renamedOptions,
+  type RenamedOptions,
+  viewOptionsRenamed,
+} from "./option-renames";
 
 export {
   assertTemplateValues,
