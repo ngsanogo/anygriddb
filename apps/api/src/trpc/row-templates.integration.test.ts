@@ -14,7 +14,7 @@ import { setTableAcl } from "../data/acl.js";
 import { withAudit } from "../data/audit-context.js";
 import { importBaseSnapshot } from "../data/base-snapshot.js";
 import { duplicateTable } from "../data/data-ops.js";
-import { grantMember, splitBaseRole } from "../data/members.js";
+import { grantMember, revokeMember, splitBaseRole } from "../data/members.js";
 import { addColumn, insertBase, insertTable } from "../data/schema-ops.js";
 import { snapshotOf } from "../data/snapshot.test-helpers.js";
 import { purgeItem, trashColumn } from "../data/trash.js";
@@ -238,6 +238,46 @@ describe("row templates", () => {
       fieldType: "number",
     });
     expect((await list("owner"))[0]?.values).toEqual({ kind: "Bug" });
+  });
+
+  it("follows an option renamed, and forgets one taken away", async () => {
+    await make("Bug", { kind: "Bug", title: "Bug" }, "owner");
+    const options = (...names: string[]) => ({
+      options: names.map((name) => ({ name, color: "gray" })),
+    });
+    const change = (
+      names: string[],
+      optionRenames?: Array<{ from: string; to: string }>,
+    ) =>
+      as("owner").catalog.updateColumn({
+        tableId,
+        name: "kind",
+        config: options(...names),
+        optionRenames,
+      });
+    await change(["Defect", "Idea"], [{ from: "Bug", to: "Defect" }]);
+    expect((await list("owner"))[0]?.values).toEqual({
+      kind: "Defect",
+      title: "Bug",
+    });
+    await change(["Idea"]);
+    expect((await list("owner"))[0]?.values).toEqual({ title: "Bug" });
+    await change(["Bug", "Idea"]);
+  });
+
+  it("leaves out a person who no longer reaches the base", async () => {
+    const email = `guest-${suffix}@example.org`;
+    const { id: guest } = await db
+      .insertInto("users")
+      .values({ email, displayName: "guest" })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await grantMember(db, people.owner, { baseId, email, role: "viewer" });
+    const values = { who: [guest], title: "Visit" };
+    await make("Visit", values, "owner");
+    expect((await list("owner"))[0]?.values).toEqual(values);
+    await revokeMember(db, people.owner, { baseId, userId: guest });
+    expect((await list("owner"))[0]?.values).toEqual({ title: "Visit" });
   });
 
   it("follows its table in a copy and in a base's file, people left out", async () => {

@@ -2,12 +2,15 @@ import { isTemplateField, ownValue } from "@tableurdb/core";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { newRowFields } from "./new-row-fields";
 
-/** The fields a template may fill, in grid order. */
+/**
+ * The fields a template may fill, in grid order. What a field of unique
+ * values holds would serve once: the second row would be refused.
+ */
 export function templateFields(
   columns: readonly CatalogColumn[],
 ): CatalogColumn[] {
-  return newRowFields(columns, false).filter((column) =>
-    isTemplateField(column),
+  return newRowFields(columns, false).filter(
+    (column) => !column.isUnique && isTemplateField(column),
   );
 }
 

@@ -21,14 +21,16 @@ what belonged to that row alone.
 - **It is written with `views.manage`**, from nothing or from a row: it is a
   way of working on the table, as a shared view is, and not its structure.
 - **It holds what a person types or picks.** No file, which belongs to the cell
-  that holds it; no link, which is set on a row that exists; nothing computed.
+  that holds it; no link, which is set on a row that exists; nothing computed;
+  nothing of a field of unique values, which would serve once.
 - **A field hidden from its reader is left out of what they are told**, and what
   the template puts there is kept when they change the rest. Whoever is limited
   to some views (ADR 0211) is told of no template and writes none: it would name
   fields outside those views.
 - **A value its field no longer takes is left out when the template is read**,
   rather than refused when the row is added: an option goes, a field changes
-  its type. A field deleted for good takes its values out of the templates, so
+  its type, a person leaves the base. An option renamed is followed, as the rows
+  follow it. A field deleted for good takes its values out of the templates, so
   that another made under its name fills nothing.
 - **The change trail names the fields** a template fills, never their values:
   it is read by people from whom a field may be hidden.

@@ -672,7 +672,7 @@ async function describeBase(
     const held = new Set(stored.map((column) => column.name));
     const rowTemplates = await rowTemplatesToCopy(
       db,
-      table.id,
+      table,
       engine.table.columns.filter((column) => held.has(column.name)),
     );
     tables.push({

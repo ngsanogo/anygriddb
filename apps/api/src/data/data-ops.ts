@@ -869,7 +869,7 @@ export async function duplicateTable(
   await copyRowTemplates(
     db,
     { userId, tableId: created.id, source: "web" },
-    await rowTemplatesToCopy(db, source.id, engine.table.columns),
+    await rowTemplatesToCopy(db, source, engine.table.columns),
     engine.table.columns.filter((column) => kept.has(column.name)),
   );
 

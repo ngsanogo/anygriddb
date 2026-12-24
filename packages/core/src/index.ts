@@ -666,6 +666,7 @@ export {
   MAX_ROW_TEMPLATES,
   rowTemplateValuesSchema,
   type RowTemplateValues,
+  templateOptionRenamed,
   templateValuesTaken,
   updateRowTemplateInputSchema,
 } from "./row-template";

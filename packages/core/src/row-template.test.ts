@@ -4,6 +4,7 @@ import {
   assertTemplateValues,
   createRowTemplateInputSchema,
   isTemplateField,
+  templateOptionRenamed,
   templateValuesTaken,
 } from "./row-template";
 
@@ -51,6 +52,30 @@ describe("templateValuesTaken", () => {
 
   it("reads no field the values do not name", () => {
     expect(templateValuesTaken(COLUMNS, {})).toEqual({});
+  });
+});
+
+describe("templateOptionRenamed", () => {
+  const renames = [
+    { from: "To do", to: "Open" },
+    { from: "Open", to: "New" },
+  ];
+
+  it("renames one after the other, as the rows are", () => {
+    expect(templateOptionRenamed("To do", renames)).toBe("New");
+    expect(templateOptionRenamed("Done", renames)).toBe("Done");
+  });
+
+  it("keeps two that become one once, where the first was", () => {
+    expect(templateOptionRenamed(["To do", "Done", "Open"], renames)).toEqual([
+      "New",
+      "Done",
+    ]);
+  });
+
+  it("touches nothing that names no option", () => {
+    expect(templateOptionRenamed(3, renames)).toBe(3);
+    expect(templateOptionRenamed(null, renames)).toBe(null);
   });
 });
 

@@ -85,6 +85,21 @@ export function templateValuesTaken(
 }
 
 /**
+ * What a template puts in a field of options once they are renamed, one
+ * after the other as the rows' own values are; two that become one stay once.
+ */
+export function templateOptionRenamed(
+  value: CellValue,
+  renames: ReadonlyArray<{ from: string; to: string }>,
+): CellValue {
+  const renamed = (option: string) =>
+    renames.reduce((name, { from, to }) => (name === from ? to : name), option);
+  if (typeof value === "string") return renamed(value);
+  if (Array.isArray(value)) return [...new Set(value.map(renamed))];
+  return value;
+}
+
+/**
  * The values someone writes in a template, each checked as a cell's would
  * be. Blank ones are left out: a new row's field is empty by itself.
  */

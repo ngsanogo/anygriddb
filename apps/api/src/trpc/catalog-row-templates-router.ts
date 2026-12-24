@@ -86,9 +86,7 @@ export const catalogRowTemplateProcedures = {
           await guardTable(ctx, input.tableId, "rows.read"),
         );
         return {
-          templates: bound
-            ? []
-            : await listRowTemplates(ctx.db, table.id, fields),
+          templates: bound ? [] : await listRowTemplates(ctx.db, table, fields),
           /** Not for who is limited to some views, whatever their role. */
           editable: !bound,
         };

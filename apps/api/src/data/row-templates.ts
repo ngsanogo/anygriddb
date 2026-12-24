@@ -15,6 +15,7 @@ import {
 import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { type AuditTx, withAudit } from "./audit-context.js";
+import { baseCollaboratorIds } from "./rows.js";
 import { isUniqueViolation } from "./schema-ops.js";
 
 export type RowTemplate = {
@@ -33,24 +34,56 @@ type Fields = {
 const seenBy = ({ columns, hidden }: Fields) =>
   columns.filter((column) => !hidden.has(column.name));
 
-/** A table's templates by name, as someone who sees these fields finds them. */
+/**
+ * A table's templates by name, as someone who sees these fields finds them.
+ * A person who no longer reaches the base is left out, as an option that is
+ * gone: the row would be refused for naming them.
+ */
 export async function listRowTemplates(
   db: Database,
-  tableId: string,
+  table: { id: string; baseId: string },
   fields: Fields,
 ): Promise<RowTemplate[]> {
   const rows = await db
     .selectFrom("rowTemplates")
     .select(["id", "name", "fieldValues"])
-    .where("tableId", "=", tableId)
+    .where("tableId", "=", table.id)
     .orderBy("name")
     .execute();
   const seen = seenBy(fields);
-  return rows.map(({ id, name, fieldValues }) => ({
+  const templates = rows.map(({ id, name, fieldValues }) => ({
     id,
     name,
     values: templateValuesTaken(seen, stored(fieldValues)),
   }));
+  const named = seen
+    .filter(({ fieldType }) => fieldType === "user")
+    .map(({ name }) => name)
+    .filter((name) =>
+      templates.some(({ values }) => Object.hasOwn(values, name)),
+    );
+  if (named.length === 0) return templates;
+  const members = await baseCollaboratorIds(db, table.baseId);
+  return templates.map((template) => ({
+    ...template,
+    values: withoutStrangers(template.values, named, members),
+  }));
+}
+
+/** The values, less the people of these fields who are not of the base. */
+function withoutStrangers(
+  values: RowTemplateValues,
+  fields: readonly string[],
+  members: ReadonlySet<string>,
+): RowTemplateValues {
+  const people = new Set(fields);
+  return Object.fromEntries(
+    Object.entries(values).flatMap(([name, value]) => {
+      if (!people.has(name) || !Array.isArray(value)) return [[name, value]];
+      const kept = value.filter((id) => members.has(id.toLowerCase()));
+      return kept.length > 0 ? [[name, kept]] : [];
+    }),
+  );
 }
 
 /** The values kept, as an object: what cannot be read fills nothing. */
@@ -188,10 +221,10 @@ export async function deleteRowTemplate(
  */
 export async function rowTemplatesToCopy(
   db: Database,
-  tableId: string,
+  table: { id: string; baseId: string },
   columns: readonly EngineColumn[],
 ): Promise<Array<{ name: string; values: RowTemplateValues }>> {
-  const templates = await listRowTemplates(db, tableId, {
+  const templates = await listRowTemplates(db, table, {
     columns: columns.filter((column) => column.fieldType !== "user"),
     hidden: new Set(),
   });
