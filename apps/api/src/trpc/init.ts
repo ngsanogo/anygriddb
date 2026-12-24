@@ -24,7 +24,7 @@ import { type Acting, runActing } from "../data/acting-context.js";
 import { type Declaration, runDeclared } from "../access/declaration.js";
 import type { SessionUser } from "../auth/session.js";
 import type { Context } from "./context.js";
-import { databaseFailure } from "../data/pg-error.js";
+import { publicFailure } from "../data/pg-error.js";
 import { describeTRPCError, toTRPCError } from "./map-error.js";
 import { measureProcedure } from "../observability.js";
 import { madeNamesFor } from "../settings.js";
@@ -57,14 +57,6 @@ export const t = initTRPC
 
 /** What a page read and sends back to compare, as a client's database holds it. */
 const READ_BACK: ReadonlySet<string> = new Set(["expected", "seen"]);
-
-/**
- * A failure the client is told of by its code: a public error, or what
- * TableurDB's database did (`databaseFailure`). Anything else is internal.
- */
-function publicFailure(error: unknown): AppError | null {
-  return error instanceof AppError ? error : databaseFailure(error);
-}
 
 /**
  * The base of every procedure: a public error thrown anywhere in a body

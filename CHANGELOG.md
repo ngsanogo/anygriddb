@@ -42,6 +42,15 @@ first.
   (ADR 0231). A change of such links alone no longer offers **Put the row
   back**, which was always refused.
 
+### Fixed
+
+- **The REST API and the administration API say that the database could not
+  be reached.** While TableurDB's own database gave no connection, they answered
+  `500 internal_error` where the app, the agents' tools and the operations guide
+  say `503 database_unreachable`, with the moment to ask again; a database whose
+  disk is full was a `500` too, and is `507 database_full`. A program that calls
+  them can now tell "try again shortly" from a fault to report.
+
 ## 0.34.0 - 2026-12-24
 
 **Nothing to do by hand before upgrading from 0.33.0.** If options of a list
