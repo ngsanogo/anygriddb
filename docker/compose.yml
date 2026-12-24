@@ -11,7 +11,7 @@
 #
 # To run TableurDB on the host against this PostgreSQL (development):
 #
-#   docker compose -f compose.yml -f compose.dev.yml up -d db
+#   docker compose -f compose.yml -f compose.dev.yml up -d db mail
 #
 # On a PostgreSQL of your own (managed): compose.managed.yml instead.
 # Backups: scripts/backup.sh and scripts/restore.sh. See docs/operations.md.
