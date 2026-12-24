@@ -218,7 +218,7 @@ function measuredTest(dir: string): typeof base {
       },
       { auto: true },
     ],
-  }) as unknown as typeof base;
+  });
 }
 
 const coverageDir = process.env.E2E_COVERAGE_DIR;

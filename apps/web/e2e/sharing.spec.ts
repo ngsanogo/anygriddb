@@ -799,6 +799,8 @@ const selected = (shown: Locator) =>
   shown.evaluate((node) => {
     for (let at: Element | null = node; at; at = at.parentElement) {
       const style = getComputedStyle(at);
+      // WebKit answers under its own name alone.
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
       if ((style.userSelect || style.webkitUserSelect) === "none") {
         return false;
       }

@@ -1,0 +1,9 @@
+{
+  "extends": "@tableurdb/tsconfig/web.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "lib": ["DOM", "DOM.Iterable", "ES2024", "ES2023.Intl"],
+    "types": ["node"]
+  },
+  "include": [".", "../playwright.config.ts"]
+}

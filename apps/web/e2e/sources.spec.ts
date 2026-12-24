@@ -268,7 +268,7 @@ test("an administrator shows a client's tables in a base, read where they live",
     // Exact numbers, as the client holds them (ADR 0023).
     await expect(
       grid.getByRole("gridcell", {
-        name: /99[\s ,.]?999[\s ,.]?999[\s ,.]?999[,.]99/,
+        name: /99[\s,.]?999[\s,.]?999[\s,.]?999[,.]99/,
       }),
     ).toBeVisible();
     // The foreign key is a link to the customer, by name.

@@ -55,6 +55,8 @@ async function browserCoverage(): Promise<Record<string, CoverageFile>> {
     const data = (await astV8ToIstanbul({
       code,
       sourceMap: sourceMap as never,
+      // The parser Vitest's own coverage reads with; it exports no other.
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
       ast: await parseAstAsync(code),
       coverage: { functions: script.functions, url: `file://${file}` },
       wrapperLength: 0,

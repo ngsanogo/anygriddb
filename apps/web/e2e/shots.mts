@@ -978,11 +978,11 @@ type Screen = {
   open: (page: Page, locale: Locale) => Promise<void>;
 };
 
-function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
+function screens(seeded: Seeded, adminPages: string[]): Screen[] {
   const base = `/b/${seeded.projectsBase}`;
   const table = (key: string) => {
     const view = seeded.views[key];
-    return view ? `${base}/t/${view.tableId}/${view.viewId}` : `${base}`;
+    return view ? `${base}/t/${view.tableId}/${view.viewId}` : base;
   };
   const tasks = `${base}/t/${seeded.tasksTable}`;
   const go = (path: string) => async (page: Page) => {
@@ -1571,7 +1571,6 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
       ),
     },
   ];
-  void made;
   return list;
 }
 
@@ -1729,7 +1728,7 @@ async function main(): Promise<void> {
     const adminPages = ADMIN_PAGES;
     // A screen keeps its number in the whole list, so that a run of a few
     // screens files them beside the same screens of a whole run.
-    const all = screens(made, seeded, adminPages)
+    const all = screens(seeded, adminPages)
       .map((screen, index) => ({
         ...screen,
         name: `${String(index + 1).padStart(3, "0")}-${screen.id}`,

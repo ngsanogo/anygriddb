@@ -356,7 +356,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await page.getByRole("button", { name: "Export who has access" }).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/^tableurdb-access-.*\.csv$/);
-    const csv = await readFile((await file.path()) ?? "", "utf8");
+    const csv = await readFile(await file.path(), "utf8");
     expect(csv).toContain(movedEmail);
     expect(csv).toContain(email);
 
@@ -475,7 +475,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       .getByRole("button", { name: "Download the support bundle" })
       .click();
     const bundle = JSON.parse(
-      await readFile((await (await bundleDownload).path()) ?? "", "utf8"),
+      await readFile(await (await bundleDownload).path(), "utf8"),
     ) as { health: { build: { version: string; commit: string | null } } };
     expect(bundle.health.build).toMatchObject({ version, commit: null });
     // The journeys' relay is named in the server's environment: the page
@@ -2417,7 +2417,7 @@ test("an administrator starts an access review, and a base's owner removes a rol
   await page.getByRole("link", { name: `Q4 ${stamp}` }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export the review" }).click();
-  const csv = await readFile((await (await download).path()) ?? "", "utf8");
+  const csv = await readFile(await (await download).path(), "utf8");
   expect(csv).toContain(`${memberEmail},${memberName},,editor,,gone,remove`);
   expect(csv).toContain("Left the ward");
   await page.getByRole("button", { name: "Close the review" }).click();
