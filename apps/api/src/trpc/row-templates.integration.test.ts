@@ -187,7 +187,16 @@ describe("row templates", () => {
       .execute();
     expect(trail.length).toBeGreaterThan(1);
     expect(JSON.stringify(trail)).toContain('"cost"');
-    expect(JSON.stringify(trail)).not.toContain("900");
+    // Looked for as a value, wherever it would be kept: the text of the
+    // trail holds identifiers and instants, which may spell any digits.
+    const holds = (kept: unknown): boolean =>
+      kept === 900 ||
+      kept === "900" ||
+      (typeof kept === "object" &&
+        kept !== null &&
+        Object.values(kept).some(holds));
+    expect(holds(trail)).toBe(false);
+    expect(JSON.stringify(trail)).not.toContain("field_values");
   });
 
   it("says nothing to who is limited to some views", async () => {
