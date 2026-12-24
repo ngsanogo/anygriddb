@@ -21,9 +21,11 @@ first.
 
 - **An option renamed is followed wherever it is named** (ADR 0229): the
   filters of the views, their colours and formats, the rules on rows, webhooks,
-  link fields, lookups and rollups, and what automations check and write. They
-  kept the former name: a view filtered on it was empty, and a public link that
-  left it out was closed. A formula and a script keep the name as written.
+  link fields, lookups and rollups, what automations check and write, and the
+  formulas that compare the field to it by `=`, `!=` or `SWITCH`. They kept the
+  former name: a view filtered on it was empty, a public link that left it out
+  was closed, and `IF({Status} = "Done", …)` no longer held. Another text of a
+  formula, and a script, stay as written.
 - **Two options merged into one** close a condition that kept one of them out,
   until it is saved again. One that kept the other in takes the merged rows when
   whoever merged them may write the field on every row, and is closed otherwise.

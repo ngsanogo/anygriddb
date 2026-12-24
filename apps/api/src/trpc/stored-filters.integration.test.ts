@@ -332,6 +332,13 @@ describe("a stored filter whose field changed or went", () => {
         name: "Held back",
         viewType: "grid",
       });
+      const flag = await call.catalog.addColumn({
+        tableId: id,
+        name: "flag",
+        label: "Flag",
+        fieldType: "formula",
+        formulaSource: 'IF({secret} = "Restricted", "no", "yes")',
+      });
       const named = (option: string) =>
         where({ column: "secret", op: "is_not", value: option });
       const through = (option: string) => ({
@@ -360,6 +367,12 @@ describe("a stored filter whose field changed or went", () => {
       expect(
         await rename(keeper, id, ["Open", "Sealed"], ["Restricted", "Sealed"]),
       ).toBe("ok");
+      const rows = await call.rows.read({ tableId: id, limit: 10 });
+      expect(rows.rows.map((row) => row[flag.name]).sort()).toEqual([
+        "no",
+        "yes",
+        "yes",
+      ]);
       const hook = await db
         .selectFrom("webhooks")
         .select("filter")

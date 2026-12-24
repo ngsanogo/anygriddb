@@ -53,6 +53,7 @@ import {
   type FilterGroup,
   type OptionRename,
   forgetColumnInConfig,
+  formulaOptionsRenamed,
   madeNames,
   normalizeViewConfig,
   OPTION_COLORS,
@@ -902,12 +903,38 @@ async function followRenamedOptions(
       );
       if (!seen) fields.push(shown);
     }
+    await renameFormulaOptions(tx, field, renamed);
     await rewriteSettings(tx, field.tableId, field.name, {
       view: (config) => viewOptionsRenamed(config, field.name, renamed),
       filter: (filter) => filterOptionsRenamed(filter, field.name, renamed),
       automation: (parts) =>
         automationOptionsRenamed(parts, field.tableId, field.name, renamed),
     });
+  }
+}
+
+/** The formulas of the table that compare the field to one of its options. */
+async function renameFormulaOptions(
+  tx: AuditTx,
+  field: { tableId: string; name: string },
+  renamed: RenamedOptions,
+): Promise<void> {
+  const formulas = await tx
+    .selectFrom("dataColumns")
+    .select(["id", "fieldType", "config"])
+    .where("tableId", "=", field.tableId)
+    .where("fieldType", "=", "formula")
+    .execute();
+  for (const formula of formulas) {
+    const config = columnConfig(formula);
+    if (!config.expr) continue;
+    const expr = formulaOptionsRenamed(config.expr, field.name, renamed);
+    if (isDeepStrictEqual(expr, config.expr)) continue;
+    await tx
+      .updateTable("dataColumns")
+      .set({ config: { ...config, expr } as Record<string, unknown> })
+      .where("id", "=", formula.id)
+      .execute();
   }
 }
 

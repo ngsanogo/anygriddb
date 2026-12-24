@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { FilterGroup, FilterOperator, FilterValue } from "./filter";
+import { formatFormula, parseFormula } from "./formula";
 import {
   automationOptionsRenamed,
   filterOptionsRenamed,
+  formulaOptionsRenamed,
   type RenamedOptions,
   renamedOptions,
   viewOptionsRenamed,
@@ -139,6 +141,40 @@ describe("filterOptionsRenamed", () => {
         filterOptionsRenamed(filter, "state", reused).conditions,
       ).toMatchObject([{ column: REMOVED_FIELD }]);
     }
+  });
+});
+
+describe("formulaOptionsRenamed", () => {
+  const refs = ["state", "kind", "title"].map((name) => ({
+    name,
+    label: name,
+  }));
+  const followed = (source: string) =>
+    formatFormula(
+      formulaOptionsRenamed(parseFormula(source, refs), "state", plain),
+      refs,
+    );
+
+  it.each([
+    [
+      'IF({state} = "To do", "To do", "no")',
+      'IF({state} = "Open", "To do", "no")',
+    ],
+    ['"To do" != {state}', '"Open" != {state}'],
+    [
+      'SWITCH({state}, "To do", "To do", "Done", 1, "To do")',
+      'SWITCH({state}, "Open", "To do", "Done", 1, "To do")',
+    ],
+    [
+      'IF(AND({kind} = "To do", -LEN({title}) < 2), 1, {state} = "To do")',
+      'IF(AND({kind} = "To do", -LEN({title}) < 2), 1, {state} = "Open")',
+    ],
+    ['SEARCH("To do", {state})', 'SEARCH("To do", {state})'],
+    ['SWITCH({kind}, "To do", {state})', 'SWITCH({kind}, "To do", {state})'],
+  ])("%s", (source, expected) => {
+    expect(followed(source)).toBe(
+      formatFormula(parseFormula(expected, refs), refs),
+    );
   });
 });
 

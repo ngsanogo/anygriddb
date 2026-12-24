@@ -13,6 +13,7 @@ import {
   type FilterOperator,
   isFilterGroup,
 } from "./filter";
+import type { FormulaExpr } from "./formula";
 import { REMOVED_FIELD, type ViewConfig } from "./view-config";
 
 export type RenamedOptions = {
@@ -229,6 +230,64 @@ export function viewOptionsRenamed(
   };
 }
 
+/**
+ * A formula whose texts compared to the field `column` follow its options:
+ * `{state} = "Done"`, either way round, and what SWITCH compares it to. Any
+ * other text of it may mean something else, and stays.
+ */
+export function formulaOptionsRenamed(
+  expr: FormulaExpr,
+  column: string,
+  { values }: Pick<RenamedOptions, "values">,
+): FormulaExpr {
+  const inside = (node: FormulaExpr) =>
+    formulaOptionsRenamed(node, column, { values });
+  const isField = (node: FormulaExpr | undefined) =>
+    node?.op === "col" && node.name === column;
+  const option = (node: FormulaExpr): FormulaExpr =>
+    node.op === "str"
+      ? { ...node, value: values.get(node.value) ?? node.value }
+      : inside(node);
+  switch (expr.op) {
+    case "num":
+    case "str":
+    case "bool":
+    case "col":
+      return expr;
+    case "neg":
+      return { ...expr, arg: inside(expr.arg) };
+    case "if":
+      return {
+        ...expr,
+        cond: inside(expr.cond),
+        then: inside(expr.then), // NOSONAR: a formula node's key, never a function
+        else: inside(expr.else),
+      };
+    case "call": {
+      const matches = expr.fn === "switch" && isField(expr.args[0]);
+      return {
+        ...expr,
+        // The subject, then each text and its result; a last one alone is
+        // what is given when none matches.
+        args: expr.args.map((arg, index) =>
+          matches && index % 2 === 1 && index < expr.args.length - 1
+            ? option(arg)
+            : inside(arg),
+        ),
+      };
+    }
+    case "eq":
+    case "neq":
+      return {
+        ...expr,
+        left: isField(expr.right) ? option(expr.left) : inside(expr.left),
+        right: isField(expr.left) ? option(expr.right) : inside(expr.right),
+      };
+    default:
+      return { ...expr, left: inside(expr.left), right: inside(expr.right) };
+  }
+}
+
 /** A text an automation writes in the field: an option, or a list of them. */
 function textRenamed(
   text: string,
@@ -245,7 +304,7 @@ function textRenamed(
 /**
  * An automation that follows the options of the field `name` of `tableId`,
  * or null when it names none: its filters, and the values it writes. A
- * script's code and a formula are texts of their own, left as written.
+ * script's code is a text of its own, left as written.
  */
 export function automationOptionsRenamed(
   parts: AutomationParts,

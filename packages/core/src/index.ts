@@ -663,6 +663,7 @@ export {
 export {
   automationOptionsRenamed,
   filterOptionsRenamed,
+  formulaOptionsRenamed,
   renamedOptions,
   type RenamedOptions,
   viewOptionsRenamed,

@@ -26,8 +26,9 @@ again. Renaming an option is something one does without a second thought.
   change it saves it. One that kept the other in takes the merged rows only when
   whoever merged them may write that field on every row: they could have done it
   row by row.
-- **A formula and a script are left as written.** The name is a text of theirs,
-  which may mean something else.
+- **A formula follows where it compares the field to a text**, by `=`, `!=` or
+  `SWITCH`. Any other text of it, and a script, are left as written: the name
+  may mean something else there.
 
 ## Rejected
 
