@@ -1,7 +1,8 @@
 /**
  * The fields of a copied base or table, against a real database: each one
  * that reads others comes back as it was, with what it says, what it keeps
- * and its place, and what no longer reads refuses no copy.
+ * and its place, what no longer reads refuses no copy, and a field of each
+ * kind keeps its settings whichever way its table was copied.
  */
 import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
@@ -10,6 +11,7 @@ import { join } from "node:path";
 import {
   type BaseSnapshot,
   baseSnapshotSchema,
+  CREATABLE_TYPES,
   describeColumns,
   type FilterGroup,
   type FormulaExpr,
@@ -25,8 +27,10 @@ import { importBaseSnapshot } from "./base-snapshot.js";
 import { insertComputed } from "./computed.js";
 import { duplicateTable } from "./data-ops.js";
 import { columnConfig, loadEngine, sortColumns } from "./engine.js";
+import { createFolder, moveTableToFolder } from "./folders.js";
 import { addRelation, setLinks } from "./relations.js";
 import { makeRestorePoint, restoreFromPoint } from "./restore-points.js";
+import { createRowTemplate, rowTemplatesToCopy } from "./row-templates.js";
 import { insertRows, readPage } from "./rows.js";
 import {
   addColumn,
@@ -193,6 +197,9 @@ describe("the fields of a copy", () => {
         type: column.fieldType,
         description: column.description,
         primary: column.isPrimary,
+        required: column.required,
+        unique: column.isUnique,
+        reason: column.requireReason,
         config,
         inverse: inverseOf !== undefined,
         offers:
@@ -584,6 +591,223 @@ describe("the fields of a copy", () => {
         maxRows: 10,
       }),
     ).rejects.toMatchObject({ code: "column_already_exists" });
+  });
+
+  /** What a table keeps beside its fields and its rows. */
+  async function tableOf(tableId: string) {
+    const row = await tableRow(tableId);
+    const { engine } = await loadEngine(db, tableId, () => true);
+    const folder = row.folderId
+      ? await db
+          .selectFrom("tableFolders")
+          .select("name")
+          .where("id", "=", row.folderId)
+          .executeTakeFirstOrThrow()
+      : undefined;
+    return {
+      description: row.description,
+      trailReads: row.trailReads,
+      folder: folder?.name,
+      templates: await rowTemplatesToCopy(db, row, engine.table.columns),
+      view: (await viewsOf(tableId))[0],
+    };
+  }
+
+  it("keep each kind's settings alike in a table's copy and in a snapshot's file", async () => {
+    const { id: baseId } = await insertBase(db, owner, { name: "Kinds" });
+    const options = [
+      { name: "Low", color: "gray" },
+      { name: "High", color: "red" },
+    ];
+    const { id: things } = await insertTable(db, owner, {
+      baseId,
+      name: "Things",
+      description: "One field of each kind",
+      trailReads: true,
+      columns: [
+        {
+          name: "code",
+          label: "Code",
+          fieldType: "text",
+          description: "As printed on it",
+          required: true,
+          unique: true,
+          config: { maxLength: 12, mask: "AA-###", defaultValue: "AB-001" },
+        },
+        {
+          name: "body",
+          label: "Body",
+          fieldType: "long_text",
+          requireReason: true,
+          config: { richText: true, defaultValue: "To write" },
+        },
+        {
+          name: "price",
+          label: "Price",
+          fieldType: "number",
+          config: {
+            number: { style: "currency", currency: "EUR", precision: 2 },
+            min: "0",
+            max: "999.99",
+            defaultValue: 10,
+          },
+        },
+        {
+          name: "open",
+          label: "Open",
+          fieldType: "boolean",
+          config: { defaultValue: true, appearance: "switch" },
+        },
+        {
+          name: "due",
+          label: "Due",
+          fieldType: "date",
+          config: {
+            date: { format: "long" },
+            min: "2026-01-01",
+            max: "2030-12-31",
+          },
+        },
+        {
+          name: "seen",
+          label: "Seen",
+          fieldType: "datetime",
+          config: {
+            date: { format: "eu", hour12: true, timeZone: "Europe/Paris" },
+            min: "2026-01-01T00:00:00Z",
+          },
+        },
+        {
+          name: "level",
+          label: "Level",
+          fieldType: "single_select",
+          config: {
+            options,
+            preventNewOptions: true,
+            defaultValue: "Low",
+            appearance: "radio",
+          },
+        },
+        {
+          name: "tags",
+          label: "Tags",
+          fieldType: "multi_select",
+          config: { options, preventNewOptions: true },
+        },
+        { name: "mail", label: "Mail", fieldType: "email", unique: true },
+        {
+          name: "site",
+          label: "Site",
+          fieldType: "url",
+          config: { appearance: "qr" },
+        },
+        { name: "phone", label: "Phone", fieldType: "phone" },
+        { name: "tint", label: "Tint", fieldType: "color" },
+        { name: "spot", label: "Spot", fieldType: "place" },
+        { name: "raw", label: "Raw", fieldType: "json" },
+        {
+          name: "stars",
+          label: "Stars",
+          fieldType: "rating",
+          config: { ratingMax: 7, ratingIcon: "heart", ratingColor: "red" },
+        },
+        {
+          name: "spent",
+          label: "Spent",
+          fieldType: "duration",
+          config: { durationFormat: "h:mm:ss" },
+        },
+        {
+          name: "keeper",
+          label: "Keeper",
+          fieldType: "user",
+          config: { multiple: true, notify: true },
+        },
+        { name: "papers", label: "Papers", fieldType: "attachment" },
+        {
+          name: "made",
+          label: "Made",
+          fieldType: "created_time",
+          config: { date: { format: "relative" } },
+        },
+        { name: "moved", label: "Moved", fieldType: "last_modified_time" },
+        { name: "maker", label: "Maker", fieldType: "created_by" },
+        { name: "mover", label: "Mover", fieldType: "last_modified_by" },
+        { name: "rank", label: "Rank", fieldType: "autonumber" },
+        {
+          name: "key",
+          label: "Key",
+          fieldType: "row_id",
+          config: { appearance: "barcode" },
+        },
+        { name: "step", label: "Step", fieldType: "row_state" },
+        {
+          name: "look",
+          label: "Look",
+          fieldType: "button",
+          config: {
+            button: {
+              label: "Look it up",
+              color: "teal",
+              action: "open_url",
+              url: "https://example.org/{code}",
+            },
+          },
+        },
+      ],
+    });
+    const folder = await createFolder(db, owner, { baseId, name: "Stock" });
+    await moveTableToFolder(db, owner, {
+      tableId: things,
+      folderId: folder.id,
+    });
+    const { engine } = await loadEngine(db, things, () => true);
+    await createRowTemplate(
+      db,
+      owner,
+      {
+        tableId: things,
+        name: "A dear one",
+        values: { price: "500", level: "High", tags: ["Low", "High"] },
+      },
+      { columns: engine.table.columns, hidden: new Set() },
+    );
+    const first = await db
+      .selectFrom("views")
+      .select("id")
+      .where("tableId", "=", things)
+      .executeTakeFirstOrThrow();
+    await setView(things, first.id, {
+      config: { filter: on("price", "gt", 1) },
+    });
+
+    const source = {
+      fields: await fieldsOf(things),
+      ...(await tableOf(things)),
+    };
+    expect(source.fields.map((field) => field.type)).toEqual(
+      expect.arrayContaining(
+        CREATABLE_TYPES.filter((type) => type !== "formula"),
+      ),
+    );
+    expect(source.templates).toHaveLength(1);
+    const copy = await duplicateTable(db, owner, await tableRow(things), {
+      name: "Things copy",
+      withData: false,
+    });
+    const imported = await tableNamed(
+      await ways["a snapshot's file"](baseId),
+      "Things",
+    );
+    for (const [way, id] of [
+      ["a copy", copy.id],
+      ["a snapshot's file", imported],
+    ] as const) {
+      expect(
+        { fields: await fieldsOf(id), ...(await tableOf(id)) },
+        way,
+      ).toEqual(source);
+    }
   });
 
   it("come with a table copied into its base", async () => {
