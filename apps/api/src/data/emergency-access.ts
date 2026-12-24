@@ -93,10 +93,7 @@ export function withOpenBases(
  * has any: an opening stops counting the moment its author is no longer
  * one, as it does when it expires or is ended.
  */
-export async function openBaseIds(
-  db: Database,
-  userId: string,
-): Promise<string[]> {
+async function openBaseIds(db: Database, userId: string): Promise<string[]> {
   return (await openBasesOf(db, [userId])).get(userId) ?? [];
 }
 

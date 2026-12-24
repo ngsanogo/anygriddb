@@ -51,4 +51,4 @@ function deliveryRefusal(delivery) {
   return "mismatch";
 }
 
-module.exports = { deliveryRefusal, TOLERANCE_SECONDS };
+module.exports = { deliveryRefusal };

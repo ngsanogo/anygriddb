@@ -13,7 +13,7 @@ export const HOOK_EVENTS = [
   "status",
   "import",
 ] as const;
-export type HookEvent = (typeof HOOK_EVENTS)[number];
+type HookEvent = (typeof HOOK_EVENTS)[number];
 
 export type Hook = RouterOutputs["catalog"]["webhooks"]["webhooks"][number];
 
@@ -32,7 +32,7 @@ export type WebhookDraft = {
   headerValue: string;
 };
 
-export const NO_CONDITION: FilterGroup = {
+const NO_CONDITION: FilterGroup = {
   conjunction: "and",
   conditions: [],
 };

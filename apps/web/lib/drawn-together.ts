@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /** How long a page holds its parts back for its slowest first read, in ms. */
-export const DRAWN_TOGETHER_MS = 1000;
+const DRAWN_TOGETHER_MS = 1000;
 
 /**
  * Whether a page draws its parts now: once none of its first reads is still

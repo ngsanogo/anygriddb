@@ -1,8 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMayRead } from "./session";
-import { useTRPC, type RouterOutputs } from "./trpc";
-
-export type Workspace = RouterOutputs["catalog"]["workspaces"][number];
+import { useTRPC } from "./trpc";
 
 /** The workspaces the person is in, the oldest first. */
 export function useWorkspaces() {

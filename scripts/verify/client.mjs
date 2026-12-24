@@ -74,7 +74,7 @@ async function parsed(response) {
 }
 
 /** One person's cookies, and the procedures they call with them. */
-export class Session {
+class Session {
   constructor(base) {
     this.base = base;
     this.jar = new Map();

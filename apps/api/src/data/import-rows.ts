@@ -27,9 +27,9 @@ import { readByIds, rowsNotWritable, visibleFields } from "./rows.js";
 /** A line of the file, read as its columns hold it. */
 type ReadLine = { line: number; values: Record<string, CellValue> };
 /** A line that adds a row; `key`: what later lines find it by. */
-export type NewRow = ReadLine & { key?: string };
+type NewRow = ReadLine & { key?: string };
 /** A line that changes a row. */
-export type ChangedRow = ReadLine & { rowId: string };
+type ChangedRow = ReadLine & { rowId: string };
 
 /** What a batch of lines writes. */
 export type ImportRows = {
