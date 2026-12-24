@@ -9,7 +9,6 @@ import type { Database } from "@tableurdb/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
-import { keyRing } from "../auth/key-ring.js";
 import { errorCode } from "../trpc/caller.test-helpers.js";
 import type { setTableAcl } from "../data/acl.js";
 import { withAudit } from "../data/audit-context.js";
@@ -31,6 +30,7 @@ import {
   listRecords,
   updateRecords,
 } from "./operations.js";
+import { accountActor, quietDeps } from "./callers.test-helpers.js";
 import type { Actor, PublicApiDeps } from "./types.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -45,26 +45,7 @@ describe("what changed in a table since a place", () => {
   let owner: Actor;
   let baseId = "";
 
-  async function person(name: string): Promise<Actor> {
-    const email = `${name.toLowerCase()}-${suffix}@example.org`;
-    const { id } = await db
-      .insertInto("users")
-      .values({ email, displayName: name })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    return {
-      user: {
-        id,
-        email,
-        displayName: name,
-        isAdmin: false,
-        isSupport: false,
-        isAuditor: false,
-        instanceRoles: [],
-      },
-      bindings: [],
-    };
-  }
+  const person = (name: string) => accountActor(db, name, suffix);
 
   /** A table of things, each a name, a count and a cost. */
   async function things(name: string) {
@@ -169,13 +150,7 @@ describe("what changed in a table since a place", () => {
     db = created.db;
     url = created.url;
     close = created.close;
-    deps = {
-      db,
-      bus: { publish: () => Promise.resolve() } as never,
-      publicUrl: "https://grid.example.org",
-      keys: keyRing(randomBytes(32)),
-      log: () => undefined,
-    };
+    deps = quietDeps(db);
     owner = await person("Olive");
     baseId = (await insertBase(db, owner.user.id, { name: "Stock" })).id;
     owner = { ...owner, bindings: await loadBindings(db, owner.user.id) };

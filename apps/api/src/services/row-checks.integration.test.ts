@@ -11,7 +11,6 @@ import { AppError, type FormulaExpr } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
-import { keyRing } from "../auth/key-ring.js";
 import { withAudit } from "../data/audit-context.js";
 import { importBaseSnapshot } from "../data/base-snapshot.js";
 import { duplicateTable } from "../data/data-ops.js";
@@ -31,6 +30,7 @@ import {
   saveRecords,
   updateRecords,
 } from "../public-api/operations.js";
+import { accountActor, quietDeps } from "../public-api/callers.test-helpers.js";
 import type { Actor, PublicApiDeps } from "../public-api/types.js";
 import { createTestDatabase } from "../test-database.js";
 import { findLiveTable } from "./rows.js";
@@ -65,26 +65,7 @@ describe("a formula that is a rule of its rows", () => {
   let owner: Actor;
   let baseId = "";
 
-  async function person(name: string): Promise<Actor> {
-    const email = `${name.toLowerCase()}-${suffix}@example.org`;
-    const { id } = await db
-      .insertInto("users")
-      .values({ email, displayName: name })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    return {
-      user: {
-        id,
-        email,
-        displayName: name,
-        isAdmin: false,
-        isSupport: false,
-        isAuditor: false,
-        instanceRoles: [],
-      },
-      bindings: [],
-    };
-  }
+  const person = (name: string) => accountActor(db, name, suffix);
 
   /** A table of stays, each from a day to a day, for a number of guests. */
   async function stays(name: string, inBase = baseId) {
@@ -148,13 +129,7 @@ describe("a formula that is a rule of its rows", () => {
     db = created.db;
     close = created.close;
     files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-checks-")));
-    deps = {
-      db,
-      bus: { publish: () => Promise.resolve() } as never,
-      publicUrl: "https://grid.example.org",
-      keys: keyRing(randomBytes(32)),
-      log: () => undefined,
-    };
+    deps = quietDeps(db);
     owner = await person("Olive");
     baseId = (await insertBase(db, owner.user.id, { name: "Inn" })).id;
     owner = { ...owner, bindings: await loadBindings(db, owner.user.id) };
