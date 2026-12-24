@@ -12,6 +12,7 @@ import {
   roleGrants,
   type Binding,
   type Permission,
+  reasonSchema,
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { z } from "zod";
@@ -32,7 +33,7 @@ export const handOverInputSchema = z
     /** Revoke the leaving person's API tokens too: they are never moved. */
     revokeTokens: z.boolean().default(false),
     /** Why, when the administrator takes the bases themselves (ADR 0074). */
-    reason: z.string().trim().min(1).max(500).optional(),
+    reason: reasonSchema.optional(),
   })
   .strict();
 

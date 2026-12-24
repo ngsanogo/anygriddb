@@ -541,6 +541,8 @@ export const LIMITS = {
   // A name of a base, a table, a view, a folder, a dashboard, a widget, a
   // group, or a person (`labelSchema`), which the screens keep to as typed.
   "name.chars": fixed("characters", 80, "request"),
+  // Why a change is made (`reasonSchema`), as typed on a screen or sent.
+  "reason.chars": fixed("characters", 500, "request"),
   "request.link_calls": fixed("items", 10, "request"),
   "automation.script_time_ms": fixed("milliseconds", 10_000, "automation"),
   "automation.script_run_ms": fixed("milliseconds", 60_000, "automation"),

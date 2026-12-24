@@ -43,7 +43,10 @@ const MAX_FORMULA_TEXT = ceilingOf("formula.text_chars");
 
 export const descriptionSchema = z.string().trim().max(2_000);
 
-export const reasonSchema = z.string().trim().min(1).max(500);
+/** The characters a reason holds, which a field typing one keeps to. */
+export const REASON_CHARS = ceilingOf("reason.chars");
+
+export const reasonSchema = z.string().trim().min(1).max(REASON_CHARS);
 
 /**
  * The zone a browser says it is in: a hint, never refused. A read falls
@@ -538,7 +541,7 @@ export const transitionRowInputSchema = z.object({
     .string()
     .trim()
     .regex(/^[a-z][a-z0-9_]{0,63}$/),
-  reason: z.string().trim().min(1).max(500).optional(),
+  reason: reasonSchema.optional(),
   meaning: z.string().trim().min(1).max(500).optional(),
   password: z.string().min(12).max(128).optional(),
   /** For a step signed `step_up`: the authenticator's code, or a backup one. */

@@ -108,7 +108,10 @@ type PromptProps = {
   optional?: boolean;
   /** Several lines of text. */
   multiline?: boolean;
-  /** What the line holds at most: a name's length, as the server keeps it. */
+  /**
+   * What the text holds at most, as the server keeps it: a name's length, a
+   * reason's. Several lines without one hold a view's description.
+   */
   maxLength?: number;
 };
 
@@ -153,7 +156,7 @@ function PromptForm(props: PromptProps) {
           id="prompt-value"
           autoFocus // NOSONAR: a prompt opens with the caret in its field
           rows={4}
-          maxLength={1_000}
+          maxLength={props.maxLength ?? 1_000}
           aria-invalid={needs.invalid("prompt-value")}
           className="w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
           value={value}

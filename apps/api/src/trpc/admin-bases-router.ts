@@ -8,6 +8,7 @@ import {
   baseRoleEndInputSchema,
   givenRoleSchema,
   trimEndRun,
+  reasonSchema,
 } from "@tableurdb/core";
 import { z } from "zod";
 import {
@@ -66,7 +67,7 @@ export const adminBaseProcedures = {
         baseId: z.uuid(),
         role: givenRoleSchema,
         /** Why, when the role is the administrator's own (ADR 0074). */
-        reason: z.string().trim().min(1).max(500).optional(),
+        reason: reasonSchema.optional(),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -402,7 +403,7 @@ export const adminBaseProcedures = {
       .input(
         z.object({
           baseId: z.uuid(),
-          reason: z.string().trim().min(1).max(500),
+          reason: reasonSchema,
         }),
       )
       .mutation(({ ctx, input }) =>

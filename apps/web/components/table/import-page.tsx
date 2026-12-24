@@ -1,8 +1,10 @@
+import { nameFromFile } from "../../lib/name-from-file";
 import {
   carriesGuard,
   CELL_TEXT_LIMITS,
   type DayOrder,
   WRITABLE_TYPES,
+  NAME_CHARS,
 } from "@tableurdb/core";
 import {
   Button,
@@ -316,7 +318,7 @@ export function ImportPage(props: {
     props.onStep("fields");
     // English is written both ways; the other languages put the day first.
     setDayOrder(reading.dayOrder ?? "");
-    setTableName(parsed.filename.replace(/\.[^.]+$/, "").slice(0, 100));
+    setTableName(nameFromFile(parsed.filename));
   }
 
   /** Reads the same file as the person says it is: a sheet, a header or none. */
@@ -728,7 +730,7 @@ export function ImportPage(props: {
               <Input
                 id="import-table-name"
                 value={tableName}
-                maxLength={100}
+                maxLength={NAME_CHARS}
                 onChange={(event) => setTableName(event.target.value)}
               />
             </div>

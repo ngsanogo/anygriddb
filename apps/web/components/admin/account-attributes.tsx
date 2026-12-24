@@ -1,4 +1,4 @@
-import { ownValue } from "@tableurdb/core";
+import { ownValue, REASON_CHARS } from "@tableurdb/core";
 import { Button, Label, partHeading, Textarea } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -164,6 +164,7 @@ export function AccountAttributes(props: {
         label={t`Reason`}
         submitLabel={t`Save my attributes`}
         multiline
+        maxLength={REASON_CHARS}
         onSubmit={(reason) => {
           asking?.answer(reason);
           setAsking(null);

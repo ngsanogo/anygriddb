@@ -7,6 +7,7 @@ import {
   ERROR_CODES,
   maskPattern,
   takesApiWrites,
+  REASON_CHARS,
 } from "@tableurdb/core";
 import { publicColumns } from "../trpc/catalog-shared.js";
 import { z } from "zod";
@@ -582,7 +583,7 @@ function tableSchemas(
         type: "string",
         enum: table.circuit?.steps ?? ["submit", "lock", "sign", "unlock"],
       },
-      reason: { type: "string", minLength: 1, maxLength: 500 },
+      reason: { type: "string", minLength: 1, maxLength: REASON_CHARS },
     }),
   };
 }

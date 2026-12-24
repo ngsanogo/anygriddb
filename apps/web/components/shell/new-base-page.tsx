@@ -1,3 +1,4 @@
+import { nameFromFile } from "../../lib/name-from-file";
 import {
   Button,
   cn,
@@ -315,7 +316,7 @@ function NewBaseForm(props: {
         ),
       );
       setTemplate("");
-      setName(parsed.filename.replace(/\.xlsx$/i, "").slice(0, 100));
+      setName(nameFromFile(parsed.filename));
       go("name", "spreadsheet");
     } catch (cause) {
       refusal.say(cause);

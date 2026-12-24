@@ -17,6 +17,7 @@ import {
   type ScimEnterprise,
   type ScimEnterpriseField,
   ownValue,
+  reasonSchema,
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
@@ -51,7 +52,7 @@ export const accountAttributesInputSchema = z
     /** Each attribute's values; an empty list takes them away. */
     values: z.record(attributeKeySchema, valuesSchema),
     /** Why, when the values are the administrator's own (ADR 0143). */
-    reason: z.string().trim().min(1).max(500).optional(),
+    reason: reasonSchema.optional(),
   })
   .strict();
 

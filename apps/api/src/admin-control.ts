@@ -7,7 +7,7 @@
  */
 import { dropAccountTokens, revokeAccesses } from "./auth/tokens.js";
 import type { AuditAction, AuthAction, Database } from "@tableurdb/db";
-import { type AdminListSort, AppError } from "@tableurdb/core";
+import { type AdminListSort, AppError, reasonSchema } from "@tableurdb/core";
 import { type ExpressionBuilder, sql as sqlTag } from "kysely";
 import { z } from "zod";
 import {
@@ -447,7 +447,7 @@ export const adminEraseInputSchema = z
     /** Who takes the bases this account alone owns, when it has any. */
     successorEmail: z.email().max(254).optional(),
     /** Why, when the administrator takes them themselves (ADR 0074). */
-    reason: z.string().trim().min(1).max(500).optional(),
+    reason: reasonSchema.optional(),
   })
   .strict();
 

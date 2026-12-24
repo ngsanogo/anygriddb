@@ -1,3 +1,4 @@
+import { REASON_CHARS } from "@tableurdb/core";
 import { Button, partHeading } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
@@ -129,6 +130,7 @@ export function OpenBase({
         label={t`Reason`}
         submitLabel={t`Open for an hour`}
         multiline
+        maxLength={REASON_CHARS}
         onSubmit={async (reason) => {
           await trpc.admin.baseOverview.open.mutate({ baseId, reason });
           await refresh();

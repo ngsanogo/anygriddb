@@ -7,6 +7,7 @@ import {
   publicError,
   type PublicError,
   rowIdSchema,
+  REASON_CHARS,
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import type { KeyRing } from "./auth/key-ring.js";
@@ -137,7 +138,7 @@ function reasonOf(request: FastifyRequest): string | undefined {
   } catch (error) {
     if (!(error instanceof URIError)) throw error;
   }
-  return reason.slice(0, 500);
+  return reason.slice(0, REASON_CHARS);
 }
 
 export function registerRestApi(app: FastifyInstance, deps: Deps): void {

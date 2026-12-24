@@ -10,7 +10,7 @@ import { convertCell, restoredCell } from "./cell-conversion";
 import type { CellColumn, CellValue } from "./cell-values";
 import { numberToDecimal, toDecimalString } from "./decimal";
 import { columnNameSchema } from "./names";
-import { rowIdSchema } from "./schemas";
+import { REASON_CHARS, rowIdSchema } from "./schemas";
 
 export const REVERT_KINDS = [
   "base",
@@ -331,6 +331,6 @@ export const revertRowInputSchema = z
     eventId: z.uuid(),
     field: columnNameSchema.optional(),
     seen: seenSchema,
-    reason: z.string().trim().max(500).optional(),
+    reason: z.string().trim().max(REASON_CHARS).optional(),
   })
   .strict();
