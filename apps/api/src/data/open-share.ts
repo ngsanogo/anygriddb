@@ -99,7 +99,19 @@ export async function openShare(
     bindings: kind === "form" ? bindings : takingOut(bindings),
   });
   const engine = loaded.engine;
-  const names = givenFields(engine);
+  const given = givenFields(engine);
+  // A form asks what an answer can give, and what its creator may write:
+  // a formula, a link or a field they only read is no question, and was
+  // drawn as a label with nothing under it.
+  const taken = new Set(
+    writeColumns(engine)
+      .filter(
+        (column) => !engine.access?.readOnly(engine.table.id, column.name),
+      )
+      .map((column) => column.name),
+  );
+  const names =
+    kind === "form" ? given.filter((name) => taken.has(name)) : given;
   const normalized = normalizeViewConfig(
     resolved.view.config,
     resolved.view.viewType,

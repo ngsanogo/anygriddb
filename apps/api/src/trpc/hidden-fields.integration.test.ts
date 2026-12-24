@@ -68,6 +68,24 @@ describe("a field hidden from its reader", () => {
         .executeTakeFirstOrThrow()
     ).config as Record<string, unknown>;
 
+  /** What the member does with each field, set from the owner's session. */
+  const fieldRules = (
+    person: ReturnType<ReturnType<typeof browser>["call"]>,
+    team: "read" | "write",
+  ) =>
+    person.catalog.setTableAcl({
+      tableId,
+      userId: member,
+      rowFilter: null,
+      columns: [
+        { column: "title", access: "write" },
+        { column: "team", access: team },
+        { column: "band", access: "read" },
+        { column: "shout", access: "read" },
+        { column: FIELD, access: "hide" },
+      ],
+    });
+
   const filter = {
     conjunction: "and" as const,
     conditions: [
@@ -181,18 +199,7 @@ describe("a field hidden from its reader", () => {
     // (ADR 0151).
     const person = (await signedInBrowser(browser, db, owner)).call();
     await person.catalog.splitBaseRole({ baseId, userId: member });
-    await person.catalog.setTableAcl({
-      tableId,
-      userId: member,
-      rowFilter: null,
-      columns: [
-        { column: "title", access: "write" },
-        { column: "team", access: "write" },
-        { column: "band", access: "read" },
-        { column: "shout", access: "read" },
-        { column: FIELD, access: "hide" },
-      ],
-    });
+    await fieldRules(person, "write");
     dashboardId = (await manager.dashboards.create({ baseId, name: "Numbers" }))
       .id;
     await manager.dashboards.upsertWidget({
@@ -409,6 +416,35 @@ describe("a field hidden from its reader", () => {
       expect(column.formula).toBeNull();
       expect(column.formulaSource).toBeNull();
       expect(column.computed).toBeNull();
+    }
+  });
+
+  it("asks on a form only what its creator may write", async () => {
+    // The member writes the title and the team, reads the two formulas,
+    // and is hidden the salary: their form asks the first two. A field
+    // they come to read only leaves the form, whose answer never wrote it.
+    const form = await as(ownerToken).catalog.createView({
+      tableId,
+      name: "Join",
+      viewType: "form",
+      config: { form: {} },
+    });
+    const { token } = await createShare(db, {
+      viewId: form.id,
+      createdBy: member,
+      allowCopy: false,
+    });
+    const asked = async () =>
+      (await page.call().share.open({ token })).columns.map(
+        (column) => column.name,
+      );
+    expect(await asked()).toEqual(["title", "team"]);
+    const person = (await signedInBrowser(browser, db, owner)).call();
+    await fieldRules(person, "read");
+    try {
+      expect(await asked()).toEqual(["title"]);
+    } finally {
+      await fieldRules(person, "write");
     }
   });
 
