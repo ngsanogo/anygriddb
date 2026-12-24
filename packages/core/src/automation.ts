@@ -577,17 +577,49 @@ export function trashesGoneRows(actions: readonly AutomationAction[]): boolean {
   );
 }
 
+/**
+ * The steps these actions run: an action that is one, those on either side
+ * of a branch, those of a loop. A file's import runs none. Whatever reads
+ * every step of an automation reads them here: a kind of action that holds
+ * steps, added later, does not compile until it gives them.
+ */
+export function stepsOf(
+  actions: readonly AutomationAction[],
+): AutomationStep[] {
+  return actions.flatMap((action): readonly AutomationStep[] => {
+    switch (action.type) {
+      case "branch":
+        return [...action.then, ...(action.otherwise ?? [])];
+      case "for_each":
+        return action.actions;
+      case "import_file":
+        return [];
+      default:
+        return [action];
+    }
+  });
+}
+
+/**
+ * The tables its actions name besides its own, in the order they come: a
+ * loop's, and where a step makes a row.
+ */
+export function tablesNamed(actions: readonly AutomationAction[]): string[] {
+  return [
+    ...new Set(
+      actions.flatMap((action) => [
+        ...(action.type === "for_each" ? [action.tableId] : []),
+        ...stepsOf([action]).flatMap((step) =>
+          step.type === "create_record" ? [step.tableId] : [],
+        ),
+      ]),
+    ),
+  ];
+}
+
 /** Whether an automation runs a script, at the top or inside a branch or a loop. */
 export function hasScript(actions: readonly AutomationAction[]): boolean {
-  const among = (list: readonly AutomationStep[]) =>
-    list.some((step) => step.type === "run_script");
-  return actions.some((action) => {
-    if (action.type === "branch") {
-      return among(action.then) || among(action.otherwise ?? []);
-    }
-    if (action.type === "import_file") return false;
-    return action.type === "for_each" ? among(action.actions) : among([action]);
-  });
+  return stepsOf(actions).some((step) => step.type === "run_script");
 }
 
 /**
@@ -617,28 +649,21 @@ export function tablesTakenOut(
   actions: readonly AutomationAction[],
   tableId: string,
 ): string[] {
-  const loops = new Set<string>();
-  let out = false;
-  const visit = (list: readonly AutomationStep[]) => {
-    for (const step of list) {
-      if (SENDS_OUT[step.type]) out = true;
-      if (step.type === "create_record" && step.tableId !== tableId) {
-        out = true;
-      }
-    }
-  };
-  for (const action of actions) {
-    if (action.type === "branch") {
-      visit([...action.then, ...(action.otherwise ?? [])]);
-    } else if (action.type === "for_each") {
-      if (action.tableId !== tableId) {
-        loops.add(action.tableId);
-        out = true;
-      }
-      visit(action.actions);
-    } else if (action.type !== "import_file") visit([action]);
-  }
-  return out ? [tableId, ...[...loops].filter((id) => id !== tableId)] : [];
+  const loops = new Set(
+    actions.flatMap((action) =>
+      action.type === "for_each" && action.tableId !== tableId
+        ? [action.tableId]
+        : [],
+    ),
+  );
+  const out =
+    loops.size > 0 ||
+    stepsOf(actions).some(
+      (step) =>
+        SENDS_OUT[step.type] ||
+        (step.type === "create_record" && step.tableId !== tableId),
+    );
+  return out ? [tableId, ...loops] : [];
 }
 
 /**
@@ -716,21 +741,11 @@ export function fillSecrets(
   };
 }
 
-type Step = AutomationAction | AutomationStep;
-
 /** The calls among these actions, those of a branch and a loop included. */
 function callsIn(
-  actions: readonly Step[],
-): Array<Extract<Step, { type: "call_webhook" }>> {
-  return actions.flatMap((action) =>
-    action.type === "call_webhook"
-      ? [action]
-      : action.type === "branch"
-        ? callsIn([...action.then, ...(action.otherwise ?? [])])
-        : action.type === "for_each"
-          ? callsIn(action.actions)
-          : [],
-  );
+  actions: readonly AutomationAction[],
+): Array<Extract<AutomationStep, { type: "call_webhook" }>> {
+  return stepsOf(actions).filter((step) => step.type === "call_webhook");
 }
 
 /**
@@ -740,8 +755,8 @@ function callsIn(
  * call would go out without its key.
  */
 export function restoreCallHeaders(
-  earlier: readonly Step[],
-  current: readonly Step[],
+  earlier: readonly AutomationAction[],
+  current: readonly AutomationAction[],
 ): boolean {
   const known = new Map<string, Set<string>>();
   const place = (url: string, name: string) =>
