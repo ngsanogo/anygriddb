@@ -21,6 +21,7 @@ import {
   type TestBrowser,
 } from "../trpc/caller.test-helpers.js";
 import { CORRECTED, SAMPLE_COUNT, sampleStep } from "./content.js";
+import { GATE_TTL_MS } from "../settings.js";
 import { DEMO_PEOPLE, fillDemo } from "./fill.js";
 import {
   CONDITION_COUNT,
@@ -40,6 +41,8 @@ describe("a demo", () => {
   let people = "";
   let conditions = "";
   const signedIn = new Map<string, TestBrowser>();
+  /** Each pause the fill asked for, and how long after its start. */
+  const waited: Array<{ ms: number; after: number }> = [];
   const browser = plainBrowsers(() => db);
 
   const catalog = () => owner.call().catalog.list();
@@ -100,7 +103,13 @@ describe("a demo", () => {
 
   beforeAll(async () => {
     ({ db, close } = await createTestDatabase("demo"));
-    expect(await fillDemo(db, PASSWORD)).toBe("filled");
+    const started = Date.now();
+    expect(
+      await fillDemo(db, PASSWORD, (ms) => {
+        waited.push({ ms, after: Date.now() - started });
+        return Promise.resolve();
+      }),
+    ).toBe("filled");
     for (const [who, { email }] of Object.entries(DEMO_PEOPLE)) {
       const person = browser();
       expect(
@@ -398,9 +407,23 @@ describe("a demo", () => {
     expect(JSON.stringify(rows[0])).toContain("W-0048 bis");
   });
 
+  it("answers once the application no longer serves the policy of before", () => {
+    // Another process keeps a setting it read for GATE_TTL_MS: from the
+    // moment the demo set its own, that long has passed or is waited for.
+    expect(waited).toHaveLength(1);
+    const [{ ms, after } = { ms: -1, after: 0 }] = waited;
+    expect(ms).toBeGreaterThanOrEqual(0);
+    expect(ms).toBeLessThanOrEqual(GATE_TTL_MS);
+    expect(after + ms).toBeGreaterThanOrEqual(GATE_TTL_MS);
+  });
+
   it("starts again as it was left, its passwords too", async () => {
     const before = await owner.call().catalog.list();
-    expect(await fillDemo(db, "another password, as long")).toBe("kept");
+    expect(
+      await fillDemo(db, "another password, as long", () => {
+        throw new Error("a demo kept as it was waits for nothing");
+      }),
+    ).toBe("kept");
     expect(await owner.call().catalog.list()).toEqual(before);
     const again = browser();
     expect(

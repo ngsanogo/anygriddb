@@ -76,7 +76,7 @@ export async function readAccountVoice(
  * sessions, tokens), cached a few seconds. A write here clears the cache
  * at once; another process sees it within the TTL.
  */
-const GATE_TTL_MS = 5_000;
+export const GATE_TTL_MS = 5_000;
 const gateCache = new WeakMap<
   Database,
   { at: number; value: Promise<InstanceSettings> }
