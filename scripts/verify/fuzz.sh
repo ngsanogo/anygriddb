@@ -12,9 +12,10 @@
 #   VERIFY_FUZZ_SECONDS=10800 scripts/verify/fuzz.sh
 #   VERIFY_SEED=42 scripts/verify/fuzz.sh     # another seed (20261204)
 #
-# Prints counts, the seed and the version, and on a failure each failed
-# case and what the server logged of its errors; the same run, on a local
-# stack, shows every case (`schemathesis.log` beside its reports).
+# Prints counts, the seed and the version, and on a failure what kept it
+# from testing, each failed case and what the server logged of its errors;
+# the same run, on a local stack, shows every case (`schemathesis.log`
+# beside its reports).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -72,10 +73,11 @@ fuzz admin "$VERIFY_URL/api/v1/admin" "$VERIFY_ADMIN_TOKEN" "$((seconds / 3))"
 
 # What a failure needs to be played again where it was found: each failed
 # case as Schemathesis tells it (the request, the answer, and the command
-# that sends it again, the token filtered out), at most `lines` of them.
-# The stack holds made-up data only.
+# that sends it again, the token filtered out), and before them what kept
+# it from testing an operation (an address that did not answer in time),
+# at most `lines` of them. The stack holds made-up data only.
 cases() { # name, lines
-  awk -v most="$2" '/^=+ FAILURES =+$/ { on = 1 }
+  awk -v most="$2" '/^=+ (ERRORS|FAILURES) =+$/ { on = 1 }
     on && shown < most { print; shown++ }
     /^=+ SUMMARY =+$/ { on = 0 }' "$out/$1/schemathesis.log"
 }

@@ -229,6 +229,16 @@ describe("fuzzVerdict", () => {
     );
     assert.equal(fuzzVerdict([run([], { errors: [{}] })]).pass, false);
   });
+
+  it("names what kept it from testing, by its kind", () => {
+    const verdict = fuzzVerdict([
+      run([], { errors: [{ title: "Network Error", count: 2 }] }),
+      run([], { errors: [{ title: "Network Error", count: 1 }, {}] }),
+    ]);
+    assert.equal(verdict.pass, false);
+    assert.deepEqual(verdict.errors, { "Network Error": 3, unnamed: 1 });
+    assert.deepEqual(fuzzVerdict([run([])]).errors, {});
+  });
 });
 
 describe("loadVerdict", () => {
