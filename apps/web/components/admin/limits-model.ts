@@ -198,6 +198,7 @@ export const FAMILY_OF = {
   "write.rows_per_call": "content",
   "restore.points_per_base": "kept",
   "write.links_per_cell": "content",
+  "trail.links_listed": "kept",
   "display.table_activity": "reads",
   "display.history_events": "reads",
   "snapshot.rows": "files",

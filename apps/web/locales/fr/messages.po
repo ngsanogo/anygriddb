@@ -478,6 +478,11 @@ msgstr "{0, plural, one {# tâche, envoi ou exécution d’automatisation a éch
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# ligne} other {# lignes}}"
 
+#. placeholder {0}: long.count
+#: components/record/record-panel.tsx
+msgid "{0, plural, one {# linked row} other {# linked rows}}"
+msgstr "{0, plural, one {# ligne liée} other {# lignes liées}}"
+
 #. placeholder {0}: impact.liveTables
 #: components/admin/sources-tab.tsx
 msgid "{0, plural, one {# live table} other {# live tables}}"
@@ -3181,6 +3186,10 @@ msgstr "Ajouter le webhook"
 #: components/admin/identity-tab.tsx
 msgid "Added to an invitation to a base, between the name of who invites and the link. The link and the day it expires are always there."
 msgstr "Ajoutée à l’invitation à une base, entre le nom de la personne qui invite et le lien. Le lien et le jour où il expire y figurent toujours."
+
+#: components/record/record-panel.tsx
+msgid "added: {rows}"
+msgstr "ajoutées : {rows}"
 
 #: lib/errors.ts
 msgid "Adding rows is not allowed on this table: an administrator can enable it in its source"
@@ -9602,6 +9611,10 @@ msgstr "Lien vers une autre table"
 msgid "Link to rows"
 msgstr "Lien vers des lignes"
 
+#: components/admin/limits-tab.tsx
+msgid "Linked rows a history keeps one by one"
+msgstr "Lignes liées qu’un historique garde une à une"
+
 #: components/fields/field-link-settings.tsx
 msgid "Linked table"
 msgstr "Table liée"
@@ -13159,6 +13172,10 @@ msgstr "Retiré par {by} le {day}"
 #: components/admin/accounts-tab.tsx
 msgid "Removed by the identity provider"
 msgstr "Retiré par le fournisseur d’identité"
+
+#: components/record/record-panel.tsx
+msgid "removed: {rows}"
+msgstr "retirées : {rows}"
 
 #: components/settings/account-settings.tsx
 msgid "Removes your sign-in and attributes your audit history and comments to a deleted account. Values you entered in bases stay until a manager deletes those rows. A base you alone own needs another owner first, and the only administrator cannot leave."

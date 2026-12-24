@@ -34,6 +34,13 @@ first.
   lists its dashboards, and keeps its other pages as a row of links rather
   than four boxed tiles. The tables opened last stay on the home. Nothing
   waiting is no longer a section of its own.
+- **The history of a row that more than 100 rows link to** keeps, at each
+  change, how many it lists and which joined or left, no longer the whole list
+  twice: a row added under one that lists 20,000 wrote 0.9 MB of history. A
+  collector that receives the trail's copy reads `count` with `removed` or
+  `added` there; shorter lists, and what is already written, are unchanged
+  (ADR 0231). A change of such links alone no longer offers **Put the row
+  back**, which was always refused.
 
 ## 0.34.0 - 2026-12-24
 

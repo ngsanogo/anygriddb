@@ -478,6 +478,11 @@ msgstr "{0, plural, one {# Auftrag, Zustellung oder Automatisierungslauf ist in 
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# Zeile} other {# Zeilen}}"
 
+#. placeholder {0}: long.count
+#: components/record/record-panel.tsx
+msgid "{0, plural, one {# linked row} other {# linked rows}}"
+msgstr "{0, plural, one {# verknüpfte Zeile} other {# verknüpfte Zeilen}}"
+
 #. placeholder {0}: impact.liveTables
 #: components/admin/sources-tab.tsx
 msgid "{0, plural, one {# live table} other {# live tables}}"
@@ -3181,6 +3186,10 @@ msgstr "Webhook hinzufügen"
 #: components/admin/identity-tab.tsx
 msgid "Added to an invitation to a base, between the name of who invites and the link. The link and the day it expires are always there."
 msgstr "Wird einer Einladung zu einer Basis hinzugefügt, zwischen dem Namen der einladenden Person und dem Link. Der Link und sein Ablaufdatum stehen immer darin."
+
+#: components/record/record-panel.tsx
+msgid "added: {rows}"
+msgstr "hinzugefügt: {rows}"
 
 #: lib/errors.ts
 msgid "Adding rows is not allowed on this table: an administrator can enable it in its source"
@@ -9602,6 +9611,10 @@ msgstr "Verknüpfung mit einer anderen Tabelle"
 msgid "Link to rows"
 msgstr "Verknüpfung mit Zeilen"
 
+#: components/admin/limits-tab.tsx
+msgid "Linked rows a history keeps one by one"
+msgstr "Verknüpfte Zeilen, die ein Verlauf einzeln behält"
+
 #: components/fields/field-link-settings.tsx
 msgid "Linked table"
 msgstr "Verknüpfte Tabelle"
@@ -13159,6 +13172,10 @@ msgstr "Entzogen von {by} am {day}"
 #: components/admin/accounts-tab.tsx
 msgid "Removed by the identity provider"
 msgstr "Vom Identitätsanbieter entfernt"
+
+#: components/record/record-panel.tsx
+msgid "removed: {rows}"
+msgstr "entfernt: {rows}"
 
 #: components/settings/account-settings.tsx
 msgid "Removes your sign-in and attributes your audit history and comments to a deleted account. Values you entered in bases stay until a manager deletes those rows. A base you alone own needs another owner first, and the only administrator cannot leave."

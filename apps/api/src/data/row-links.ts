@@ -18,6 +18,7 @@ import {
   buildReadStatuses,
   buildSetForeignKeys,
   type EngineRelation,
+  linkChange,
   ownValue,
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
@@ -333,7 +334,8 @@ type ListChange = Shown & {
  * history once, when the transaction's writes are done (`write`): from what
  * the row listed before the first change to what it lists after the last.
  * A row that a thousand new rows name took a thousand events, each carrying
- * its whole list again. Every list a transaction records goes through here,
+ * its whole list again; a long list is kept by what changed in it
+ * (`linkChange`). Every list a transaction records goes through here,
  * the edited row's own included, so that a field's events stay one chain.
  */
 export class LinkLists {
@@ -384,16 +386,19 @@ export class LinkLists {
       await tx
         .insertInto("auditEvents")
         .values(
-          due.slice(start, start + EVENTS_TOGETHER).map((change) => ({
-            userId: change.who.userId,
-            action: "update" as const,
-            tableId: change.tableId,
-            recordId: change.rowId,
-            oldValue: { [change.field]: [...change.before] },
-            newValue: { [change.field]: [...change.after] },
-            reason: change.who.reason,
-            source: change.who.source,
-          })),
+          due.slice(start, start + EVENTS_TOGETHER).map((change) => {
+            const kept = linkChange(change.before, change.after);
+            return {
+              userId: change.who.userId,
+              action: "update" as const,
+              tableId: change.tableId,
+              recordId: change.rowId,
+              oldValue: { [change.field]: kept.before },
+              newValue: { [change.field]: kept.after },
+              reason: change.who.reason,
+              source: change.who.source,
+            };
+          }),
         )
         .execute();
     }

@@ -322,6 +322,7 @@ export const LIMITS = {
   "comments.mentions": fixed("items", 20, "request"),
   "write.rows_per_call": fixed("rows", 500, "request"),
   "write.links_per_cell": fixed("items", 500, "cell"),
+  "trail.links_listed": fixed("items", 100, "cell"),
   "view.sorts": fixed("items", 10, "view"),
   "view.frozen_fields": fixed("items", 10, "view"),
   "view.format_rules": fixed("items", 20, "view"),

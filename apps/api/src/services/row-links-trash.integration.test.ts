@@ -1135,11 +1135,13 @@ describe("a row's links through the trash", () => {
         meta,
       );
       const [event] = await events(target, hubRow);
-      const before = (event?.oldValue as Record<string, string[]>)[inverse];
-      const after = (event?.newValue as Record<string, string[]>)[inverse];
-      expect(before).toHaveLength(501);
-      expect(after).toHaveLength(501);
-      expect(after).toContain(extra);
+      // A list of 501 is told by what changed in it (ADR 0231).
+      expect(event?.oldValue).toEqual({
+        [inverse]: { count: 501, removed: [spokes[1]] },
+      });
+      expect(event?.newValue).toEqual({
+        [inverse]: { count: 501, added: [extra] },
+      });
     });
 
     it("refuses a change on a locked row", async () => {

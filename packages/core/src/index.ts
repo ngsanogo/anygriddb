@@ -35,6 +35,7 @@ export {
   type SignInDetail,
   type SignInMethod,
 } from "./trail-actions";
+export { linkChange, readLongList } from "./link-trail";
 
 export { COMPARING_OPERATORS, type FilterCheck } from "./query/filter-sql";
 export { buildKeptRows } from "./query/kept-fields";
