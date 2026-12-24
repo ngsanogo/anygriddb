@@ -35,6 +35,7 @@ import { sayLinksLeft, sayValuesCleared } from "./restored-links";
 import type { CellValue } from "./table-context";
 import type { Reason } from "./use-reason";
 import { prefillFromFilter } from "./view-read";
+import { sayAndReport } from "../../lib/act";
 
 /** A promise settled from outside: a save's outcome, known later. */
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
@@ -206,20 +207,22 @@ export function useRowWrites(input: {
           : text === undefined
             ? undefined
             : { label: t`Copy`, onClick: () => copy(text) };
-      toast.error(errorText(cause), {
-        // Something to act on stays until the person does, or closes it.
-        duration: action ? Number.POSITIVE_INFINITY : undefined,
-        description:
-          written > 0
-            ? plural(written, {
-                one: "The first row was saved, the others were not.",
-                other: "The first # rows were saved, the others were not.",
-              })
-            : text === undefined
-              ? undefined
-              : t`What you typed: ${text}`,
-        action,
-      });
+      sayAndReport(cause, errorText, (said) =>
+        toast.error(said, {
+          // Something to act on stays until the person does, or closes it.
+          duration: action ? Number.POSITIVE_INFINITY : undefined,
+          description:
+            written > 0
+              ? plural(written, {
+                  one: "The first row was saved, the others were not.",
+                  other: "The first # rows were saved, the others were not.",
+                })
+              : text === undefined
+                ? undefined
+                : t`What you typed: ${text}`,
+          action,
+        }),
+      );
       return written;
     },
     [
@@ -370,7 +373,7 @@ export function useRowWrites(input: {
         await rows.refetchIds([rowId]);
         return true;
       } catch (cause) {
-        toast.error(errorText(cause));
+        sayAndReport(cause, errorText);
         return false;
       }
     },
@@ -433,15 +436,17 @@ export function useRowWrites(input: {
   const sayRefused = useCallback(
     ({ written, cause }: { written: number; cause: unknown }) => {
       setSaveStatus("error");
-      toast.error(errorText(cause), {
-        description:
-          written > 0
-            ? plural(written, {
-                one: "Done for the first row, not for the others.",
-                other: "Done for the first # rows, not for the others.",
-              })
-            : undefined,
-      });
+      sayAndReport(cause, errorText, (said) =>
+        toast.error(said, {
+          description:
+            written > 0
+              ? plural(written, {
+                  one: "Done for the first row, not for the others.",
+                  other: "Done for the first # rows, not for the others.",
+                })
+              : undefined,
+        }),
+      );
     },
     [errorText],
   );
@@ -584,7 +589,7 @@ export function useRowWrites(input: {
                   if (back === false) return;
                   const restored = await restoreRows(deleted, back);
                   if (restored.refused) sayRefused(restored);
-                })().catch((cause: unknown) => toast.error(errorText(cause)));
+                })().catch((cause: unknown) => sayAndReport(cause, errorText));
               },
             },
           },
@@ -678,7 +683,7 @@ export function useRowWrites(input: {
         }
       } catch (cause) {
         setSaveStatus("error");
-        toast.error(errorText(cause));
+        sayAndReport(cause, errorText);
       }
     },
     [tableId, rows, push, t, errorText],
@@ -686,10 +691,10 @@ export function useRowWrites(input: {
 
   // A step that cannot be undone or redone says why.
   const undoLast = useCallback(() => {
-    void undo().catch((cause: unknown) => toast.error(errorText(cause)));
+    void undo().catch((cause: unknown) => sayAndReport(cause, errorText));
   }, [undo, errorText]);
   const redoLast = useCallback(() => {
-    void redo().catch((cause: unknown) => toast.error(errorText(cause)));
+    void redo().catch((cause: unknown) => sayAndReport(cause, errorText));
   }, [redo, errorText]);
 
   return {

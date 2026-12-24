@@ -7,6 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { trpc } from "../../lib/trpc";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * Reads a client's table again and brings its fields in line (ADR 0006):
@@ -55,7 +56,7 @@ export function RefreshFields(props: {
       await queryClient.invalidateQueries();
       props.onDone?.();
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     } finally {
       setBusy(false);
     }

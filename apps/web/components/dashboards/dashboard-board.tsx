@@ -36,7 +36,6 @@ import {
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useCatalog } from "../../lib/session";
 import { LoadFailed } from "../shell/load-failed";
 import { BlockedSourcesBanner } from "../table/source-reach";
@@ -72,6 +71,7 @@ import { formatAggregate, formatInstant } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useCatalogChanges, useTableChanges } from "../../lib/realtime";
 import { usePageTab } from "../../lib/page-tab";
+import { sayAndReport } from "../../lib/act";
 // ECharts loads with the dashboards only (ADR 0035).
 const ChartView = lazy(() =>
   import("./chart-view").then((module) => ({ default: module.ChartView })),
@@ -263,7 +263,7 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
       event.preventDefault();
       const run = action === "undo" ? undoLast : redoLast;
       void run().catch((cause: unknown) => {
-        toast.error(errorText(cause));
+        sayAndReport(cause, errorText);
       });
     };
     document.addEventListener("keydown", onKey, true);
@@ -315,7 +315,7 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
   const boardLocale = isLocale(i18n.locale) ? i18n.locale : "en";
 
   function fail(cause: unknown) {
-    toast.error(errorText(cause));
+    sayAndReport(cause, errorText);
   }
 
   async function run(action: () => Promise<void>) {

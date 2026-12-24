@@ -3,7 +3,6 @@ import { Button, Loading, SkeletonText, TableScroll } from "@tableurdb/ui";
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { LoadFailed } from "../shell/load-failed";
@@ -11,6 +10,7 @@ import { useLocale } from "../../lib/i18n";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { formatInstant } from "../../lib/format";
 import { changeShown } from "./change-shown";
+import { sayAndReport } from "../../lib/act";
 
 type Change = Pick<
   EarlierChange,
@@ -255,7 +255,7 @@ export function Earlier(props: {
       });
       await props.onReverted?.();
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
       await earlier.refetch();
     }
   }

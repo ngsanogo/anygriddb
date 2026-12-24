@@ -1,13 +1,13 @@
 import { applyViewConfigPatch, ownValue } from "@tableurdb/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { Grant, ViewConfig, ViewItem } from "../../lib/types";
 import { canEditView } from "./table-rights";
 import { saveQueue, withoutSaved } from "./view-patch";
 import type { ViewPatch } from "./view-toolbar";
+import { sayAndReport } from "../../lib/act";
 
 /** A view whose settings are as stored. */
 const NOTHING: ViewPatch = {};
@@ -70,7 +70,7 @@ export function useViewSettings(input: {
           });
           settle((current) => withoutSaved(current, change));
         } catch (cause) {
-          toast.error(errorText(cause));
+          sayAndReport(cause, errorText);
         }
       });
     },

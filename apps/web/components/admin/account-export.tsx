@@ -12,6 +12,7 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { useWhen } from "../../lib/i18n";
 import { useAuthLabels } from "./auth-labels";
 import { useChangeActionLabel } from "./change-labels";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * An account's data on its page (ROADMAP #32): what it wrote lately and
@@ -57,9 +58,9 @@ export function AccountExport({ userId }: { userId: string }) {
             toast.error(jobError(job));
           }
         })
-        .catch((cause: unknown) => toast.error(errorText(cause)));
+        .catch((cause: unknown) => sayAndReport(cause, errorText));
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     } finally {
       setExporting(false);
     }

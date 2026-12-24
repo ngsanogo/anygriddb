@@ -17,7 +17,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cable, Mail, Shield } from "lucide-react";
 import { Fragment, useState, type ReactNode, type SubmitEvent } from "react";
 import { toast } from "sonner";
-import { useAct } from "../../lib/act";
+import { sayAndReport, useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -172,7 +172,7 @@ function SmtpSection() {
             const sent = await trpc.admin.sendTestMail.mutate();
             toast.success(t`Test email sent to ${{ to: sent.to }}`);
           } catch (cause) {
-            toast.error(errorText(cause));
+            sayAndReport(cause, errorText);
           } finally {
             setBusy(false);
           }
@@ -575,7 +575,7 @@ function OidcSection() {
                     });
                     toast.success(t`OpenID discovery answered`);
                   } catch (cause) {
-                    toast.error(errorText(cause));
+                    sayAndReport(cause, errorText);
                   } finally {
                     setBusy(false);
                   }
@@ -814,7 +814,7 @@ function SamlSection() {
                     });
                     toast.success(t`Certificate is valid`);
                   } catch (cause) {
-                    toast.error(errorText(cause));
+                    sayAndReport(cause, errorText);
                   } finally {
                     setBusy(false);
                   }
@@ -1134,7 +1134,7 @@ function SiemSection() {
                       await trpc.admin.siem.test.mutate();
                       toast.success(t`Test event sent`);
                     } catch (cause) {
-                      toast.error(errorText(cause));
+                      sayAndReport(cause, errorText);
                     } finally {
                       setBusy(false);
                     }

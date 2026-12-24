@@ -2,7 +2,6 @@ import { Button, partHeading, Select } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { trpc } from "../../lib/trpc";
 import type { Given } from "../../lib/types";
@@ -14,6 +13,7 @@ import { useGiveBaseRole } from "./give-base-role";
 import { GiveRoleOnBase } from "./give-role";
 import { EffectiveRights } from "./effective-rights";
 import { useRefreshAccount } from "./refresh-account";
+import { sayAndReport } from "../../lib/act";
 
 type Membership = {
   id: string;
@@ -61,7 +61,7 @@ export function AccountBases({
       await refresh();
       return true;
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
       return false;
     } finally {
       setBusy(false);

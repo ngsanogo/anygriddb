@@ -12,7 +12,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useCatalog } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { grants } from "../../lib/types";
@@ -23,6 +22,7 @@ import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { EmptyState, NotebookPage } from "../shell/notebook-page";
 import { useWhen } from "../../lib/i18n";
+import { sayAndReport } from "../../lib/act";
 
 export function DashboardList({ baseId }: { baseId: string }) {
   const { t } = useLingui();
@@ -69,7 +69,7 @@ export function DashboardList({ baseId }: { baseId: string }) {
         params: { baseId: baseId, dashboardId: created.id },
       });
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     } finally {
       setBusy(false);
     }
@@ -94,7 +94,7 @@ export function DashboardList({ baseId }: { baseId: string }) {
         queryKey: api.dashboards.list.queryKey({ baseId }),
       });
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     } finally {
       setBusy(false);
     }

@@ -11,7 +11,6 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2, Lock } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
@@ -20,6 +19,7 @@ import { RuledSection } from "../shell/notebook-page";
 import { LoadFailed } from "../shell/load-failed";
 import { LinkLives } from "../table/link-lives";
 import { RevokeLink } from "../table/revoke-link";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * Links that show the whole base read-only (ROADMAP row 93), each table as
@@ -71,7 +71,7 @@ export function BaseLinks({ baseId }: { baseId: string }) {
               setPassword("");
               await refresh();
             } catch (cause) {
-              toast.error(errorText(cause));
+              sayAndReport(cause, errorText);
             }
           }}
         >

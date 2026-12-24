@@ -12,7 +12,6 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
@@ -24,6 +23,7 @@ import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { usePermissionFamilies } from "./permission-labels";
 import { type RoleDraft, roleTyped } from "./role-draft";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * The roles a base gives (ROADMAP #111, ADR 0128): the four as the packs
@@ -110,7 +110,7 @@ export function RolesTab() {
       await refresh();
     } catch (cause) {
       setBusy(false);
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
 

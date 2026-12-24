@@ -12,7 +12,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Plus, UsersRound } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
@@ -20,6 +19,7 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * Groups of the instance (ROADMAP #27): local ones Administration keeps,
@@ -71,7 +71,7 @@ export function GroupsTab() {
       });
       return created.id;
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
       return null;
     } finally {
       setBusy(false);

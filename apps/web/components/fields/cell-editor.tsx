@@ -85,6 +85,7 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { LIST_PANEL_ATTRIBUTE } from "../../lib/keyboard-undo";
+import { sayAndReport } from "../../lib/act";
 
 type Move = "down" | "right" | "left";
 
@@ -1043,7 +1044,7 @@ function LinkEditor({ column, row, initialText, onDone }: EditorProps) {
       });
       await toggle({ id, label: query.trim() });
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     } finally {
       setCreating(false);
     }
@@ -1161,7 +1162,7 @@ function AttachmentEditor({ column, row, onDone }: EditorProps) {
         ]);
       }
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     } finally {
       setBusy(false);
     }

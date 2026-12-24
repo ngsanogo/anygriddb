@@ -9,9 +9,9 @@ import {
 } from "@tableurdb/ui";
 import { useState, type SubmitEvent, type ReactNode } from "react";
 import { useLingui } from "@lingui/react/macro";
-import { TRPCClientError } from "@trpc/client";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
+import { NoFault } from "../../lib/no-fault";
 import { reportFailure } from "../../lib/report-failure";
 
 /**
@@ -19,7 +19,7 @@ import { reportFailure } from "../../lib/report-failure";
  * server: said in the dialog like what the server refuses, and told to
  * nobody else.
  */
-export class Refused extends Error {}
+export class Refused extends NoFault {}
 
 /**
  * What the server refused, kept to be said inside the dialog that asked,
@@ -39,7 +39,7 @@ export function useRefusal() {
         return;
       }
       setText(errorText(cause));
-      if (!(cause instanceof TRPCClientError)) reportFailure("error", cause);
+      reportFailure("error", cause);
     },
     /** A refusal written by the dialog itself. */
     show: (message: string) => setText(message),

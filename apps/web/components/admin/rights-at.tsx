@@ -10,6 +10,7 @@ import { useRoleLabel } from "../settings/role-label";
 import { LoadFailed } from "../shell/load-failed";
 import { useWhen } from "../../lib/i18n";
 import { usePermissionFamilies } from "./permission-labels";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * The end of a calendar day in this browser's zone, as UTC. A day that
@@ -77,7 +78,7 @@ export function RightsAt({ userId }: { userId: string }) {
       }
       downloadCsv(`rights-at-${at}.csv`, file.csv);
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     } finally {
       setExporting(false);
     }

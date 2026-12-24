@@ -3,11 +3,11 @@ import { PERSON_CHANNELS } from "@tableurdb/core";
 import { Checkbox, Loading, SkeletonRows, TableScroll } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { inTurn, withChoice } from "../../lib/in-turn";
 import { LoadFailed } from "../shell/load-failed";
 import { usePersonEventLabels } from "./person-event-labels";
+import { sayAndReport } from "../../lib/act";
 
 type ChannelEvent = {
   id: PersonEvent;
@@ -43,7 +43,7 @@ export function ChannelChoices(props: {
           await props.save(id, withChoice(event.channels, channel, on));
       });
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
 

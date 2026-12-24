@@ -11,7 +11,6 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, RefreshCw, XCircle } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
@@ -24,6 +23,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { known } from "../../lib/known-text";
 import { intlLocale } from "../../lib/format";
+import { sayAndReport } from "../../lib/act";
 
 type StoreTroubleKind = NonNullable<
   RouterOutputs["admin"]["health"]["checks"]["storage"]["trouble"]
@@ -100,7 +100,7 @@ export function HealthTab() {
         queryKey: api.admin.releaseStatus.queryKey(),
       });
     } catch (error) {
-      toast.error(errorText(error));
+      sayAndReport(error, errorText);
     }
   };
   const runReleaseCheck = async () => {
@@ -111,7 +111,7 @@ export function HealthTab() {
         queryKey: api.admin.releaseStatus.queryKey(),
       });
     } catch (error) {
-      toast.error(errorText(error));
+      sayAndReport(error, errorText);
     } finally {
       setCheckingRelease(false);
     }

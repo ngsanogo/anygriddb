@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { Download } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { datedName, downloadCsv } from "../../lib/download";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -29,6 +28,7 @@ import {
 } from "./trail-search";
 import { pageTurns } from "../../lib/page-turns";
 import { LoadFailed } from "../shell/load-failed";
+import { sayAndReport } from "../../lib/act";
 
 /** The trail's own purge, as it tells it (ADR 0154). */
 function purgedText(events: number): string {
@@ -91,7 +91,7 @@ export function SignInTrail({
       });
       downloadCsv(datedName("tableurdb-sign-ins", "csv"), file.csv);
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
   return (

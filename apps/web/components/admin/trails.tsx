@@ -11,7 +11,6 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { datedName, downloadCsv } from "../../lib/download";
 import { useLingui } from "@lingui/react/macro";
@@ -35,6 +34,7 @@ import {
   type ChangesSearch,
 } from "./trail-search";
 import { LoadFailed } from "../shell/load-failed";
+import { sayAndReport } from "../../lib/act";
 
 /** A retention purge, as the trail tells it. */
 function purgedText(events: number, before: string): string {
@@ -162,7 +162,7 @@ export function ChangesTrail({
       });
       downloadCsv(datedName("tableurdb-audit", "csv"), file.csv);
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
   return (

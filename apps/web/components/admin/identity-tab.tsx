@@ -37,6 +37,7 @@ import { Refused } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { SavedHere, useSaving, type Saving } from "../shell/save-state";
+import { sayAndReport } from "../../lib/act";
 
 /** A file's bytes as base64, the form the logo travels in. */
 function readBase64(file: File): Promise<string> {
@@ -454,7 +455,7 @@ function MailForm(props: {
                 const sent = await trpc.admin.sendTestMail.mutate();
                 toast.success(t`Test email sent to ${{ to: sent.to }}`);
               } catch (cause) {
-                toast.error(errorText(cause));
+                sayAndReport(cause, errorText);
               } finally {
                 setTesting(false);
               }

@@ -3,7 +3,6 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { useWhen } from "../../lib/i18n";
@@ -20,6 +19,7 @@ import {
   ShowChoice,
   useLinePages,
 } from "./review-lines";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * A review as whoever manages a base's members answers it (ADR 0150, 3):
@@ -95,7 +95,7 @@ export function ManagedReviewPage({ reviewId }: { reviewId: string }) {
                 () =>
                   trpc.reviews.answer.mutate(answerInput(line, answer, note)),
                 answer,
-                (cause) => toast.error(errorText(cause)),
+                (cause) => sayAndReport(cause, errorText),
               );
               await Promise.all([
                 queryClient.invalidateQueries({

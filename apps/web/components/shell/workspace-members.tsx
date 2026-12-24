@@ -1,7 +1,6 @@
 import { Avatar, Button, Select, Tooltip } from "@tableurdb/ui";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { useSession } from "../../lib/session";
@@ -9,6 +8,7 @@ import { trpc, type RouterOutputs } from "../../lib/trpc";
 import { HolderRow } from "../settings/holder-row";
 import { ConfirmDialog } from "./dialogs";
 import { RuledSection } from "./notebook-page";
+import { sayAndReport } from "../../lib/act";
 
 export type WorkspaceRead = RouterOutputs["catalog"]["workspace"];
 /** Does something to the workspace, then reads it and the catalog again. */
@@ -64,7 +64,7 @@ export function WorkspaceMembers(props: {
                   return;
                 }
                 void setRole(member.id, role).catch((cause: unknown) =>
-                  toast.error(errorText(cause)),
+                  sayAndReport(cause, errorText),
                 );
               }}
             >

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { trpc, useTRPC } from "./trpc";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../lib/errors";
+import { sayAndReport } from "./act";
 
 type TrashKind = "base" | "table" | "column" | "view";
 
@@ -55,7 +56,7 @@ export function useTrashActions() {
         toast.success(t`Restored from the trash`);
         return restored;
       } catch (cause) {
-        toast.error(errorText(cause));
+        sayAndReport(cause, errorText);
         return null;
       }
     },

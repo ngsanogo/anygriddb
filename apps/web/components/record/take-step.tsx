@@ -10,7 +10,6 @@ import {
 } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useState, type ReactNode, type SubmitEvent } from "react";
-import { toast } from "sonner";
 import { reasonOf, useErrorText } from "../../lib/errors";
 import { useSession } from "../../lib/session";
 import { trpc } from "../../lib/trpc";
@@ -19,6 +18,7 @@ import { PromptDialog, Refusal, useRefusal } from "../shell/dialogs";
 import { useTable } from "../table/table-context";
 import { circuitWord } from "./circuit-labels";
 import { signatureAsks, type SignatureAsks } from "./signature-asks";
+import { sayAndReport } from "../../lib/act";
 
 /** A step to take: of which row, along which circuit, which one. */
 type Step = {
@@ -80,7 +80,7 @@ export function useTakeStep(): {
       await trpc.rows.transition.mutate(sent);
       setPendingReason(undefined);
     } catch (error: unknown) {
-      toast.error(errorText(error));
+      sayAndReport(error, errorText);
       setBusy(false);
       throw error;
     }
@@ -283,7 +283,7 @@ function SignForm(props: {
       if (reasonOf(error).code === "invalid_credentials") {
         refusal.show(t`Wrong password or code`);
       } else {
-        toast.error(errorText(error));
+        sayAndReport(error, errorText);
         props.onOpenChange(false);
       }
     }

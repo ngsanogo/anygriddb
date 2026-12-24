@@ -20,6 +20,7 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog, Refused } from "../shell/dialogs";
 import { AccountHandoff } from "./account-handoff";
 import { useRefreshAccount } from "./refresh-account";
+import { sayAndReport } from "../../lib/act";
 
 /** What an account action needs to know of the account it acts on. */
 export type AccountTarget = {
@@ -282,7 +283,7 @@ export function useAccountActions({
           reason: "",
         });
       } catch (cause) {
-        toast.error(errorText(cause));
+        sayAndReport(cause, errorText);
         return;
       }
     }

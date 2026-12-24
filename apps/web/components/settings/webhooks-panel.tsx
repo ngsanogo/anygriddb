@@ -28,7 +28,7 @@ import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { useAct } from "../../lib/act";
+import { sayAndReport, useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
 import { useWhen } from "../../lib/i18n";
@@ -567,7 +567,7 @@ export function WebhooksPanel(props: {
                           t`Test failed: ${{ error: result.error ? errorText(result.error) : "—" }}`,
                         );
                     } catch (cause) {
-                      toast.error(errorText(cause));
+                      sayAndReport(cause, errorText);
                     }
                   }}
                 >

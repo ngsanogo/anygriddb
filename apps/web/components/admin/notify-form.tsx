@@ -33,6 +33,7 @@ import {
   type Provider,
   type ScheduledAutomation,
 } from "./notify-model";
+import { sayAndReport } from "../../lib/act";
 
 export function IntegrationForm(props: {
   providers: readonly Provider[];
@@ -77,7 +78,7 @@ export function IntegrationForm(props: {
           queryKey: api.admin.notify.list.queryKey(),
         });
       })
-      .catch((error: unknown) => toast.error(errorText(error)))
+      .catch((error: unknown) => sayAndReport(error, errorText))
       .finally(() => setBusy(false));
   }
 

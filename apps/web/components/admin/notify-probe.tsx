@@ -13,7 +13,6 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type SubmitEvent } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { RuledSection } from "../shell/notebook-page";
@@ -26,6 +25,7 @@ import {
   useTestText,
 } from "./notify-common";
 import { fieldTexts, type Integration, type Provider } from "./notify-model";
+import { sayAndReport } from "../../lib/act";
 
 export function ProbeCard({
   provider,
@@ -73,7 +73,7 @@ export function ProbeCard({
           queryKey: api.admin.notify.list.queryKey(),
         });
       })
-      .catch((error: unknown) => toast.error(errorText(error)))
+      .catch((error: unknown) => sayAndReport(error, errorText))
       .finally(() => setBusy(false));
   }
 

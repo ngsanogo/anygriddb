@@ -19,7 +19,9 @@ first.
 - **A button that fails on the page's own fault tells the instance,** which
   logs it for its operator, wherever the page says the failure in a toast: the
   lists of Administration, the account's page, a base's settings, a view's tabs,
-  a row's panel. Only dialogs and settings pages told it so far.
+  a row's panel. Only dialogs and settings pages told it so far. It is now so
+  for every action of the app that says its failure there: a cell's write, an
+  undo, a job followed, an export.
 - **A name longer than 80 characters is no longer offered and then refused.**
   A table imported from a file and a base made from a workbook took their
   name from the file's, up to 100 characters, and a widget's title could be

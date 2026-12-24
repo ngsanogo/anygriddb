@@ -50,6 +50,7 @@ import {
   importReport,
   keptSentence,
 } from "../table/import-report";
+import { sayAndReport } from "../../lib/act";
 
 const ICONS = {
   import: FileUp,
@@ -275,7 +276,7 @@ export function JobsMenu() {
     try {
       await trpc.jobs.cancel.mutate({ jobId: job.id });
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
 
@@ -284,7 +285,7 @@ export function JobsMenu() {
       await trpc.jobs.retry.mutate({ jobId: job.id });
       await list.refetch();
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
 

@@ -10,7 +10,6 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
@@ -21,6 +20,7 @@ import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { CopyField } from "./copy-field";
 import { TokenList } from "./token-list";
+import { sayAndReport } from "../../lib/act";
 
 const SCOPES = ["accounts", "invitations", "settings"] as const;
 type Scope = (typeof SCOPES)[number];
@@ -157,7 +157,7 @@ export function ApiTokensTab() {
                 setScopes(new Set());
                 await refresh();
               } catch (cause) {
-                toast.error(errorText(cause));
+                sayAndReport(cause, errorText);
               }
             });
           }}

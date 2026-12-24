@@ -17,7 +17,6 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
-import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { failedRead } from "../../lib/failed-read";
@@ -27,6 +26,7 @@ import { SavedHere, useSaving } from "../shell/save-state";
 import { BackupsSection } from "./backups-section";
 import { NotificationDefaultsSection } from "./notification-defaults-section";
 import { intlLocale } from "../../lib/format";
+import { sayAndReport } from "../../lib/act";
 
 type Alert = RouterOutputs["admin"]["alerts"]["alerts"][number];
 
@@ -126,7 +126,7 @@ export function AlertsSection() {
     try {
       await trpc.admin.alertChoices.set.mutate({ kind, receive });
     } catch (error) {
-      toast.error(errorText(error));
+      sayAndReport(error, errorText);
     } finally {
       await queryClient.invalidateQueries({ queryKey: key });
     }

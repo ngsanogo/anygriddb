@@ -2,7 +2,6 @@ import { Button, Label, Loading, Select, SkeletonRows } from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, UsersRound } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
@@ -13,6 +12,7 @@ import { HolderRow } from "./holder-row";
 import { givenValue } from "./role-label";
 import { RoleOptions } from "./role-options";
 import { endWhereGiven, RoleEnd } from "./role-end";
+import { sayAndReport } from "../../lib/act";
 
 /**
  * The roles a base gives to groups (local or from an identity provider):
@@ -55,7 +55,7 @@ export function GroupRoles(props: { baseId: string }) {
     try {
       await change(target, next);
     } catch (cause) {
-      toast.error(errorText(cause));
+      sayAndReport(cause, errorText);
     }
   }
 
