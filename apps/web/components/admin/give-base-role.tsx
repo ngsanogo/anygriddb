@@ -1,3 +1,4 @@
+import { REASON_CHARS } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 import { useState, type ReactNode } from "react";
 import { useSession } from "../../lib/session";
@@ -51,6 +52,7 @@ export function useGiveBaseRole(): {
       label={t`Reason`}
       submitLabel={t`Give myself the role`}
       multiline
+      maxLength={REASON_CHARS}
       onSubmit={(reason) => {
         asking?.answer(reason);
         setAsking(null);

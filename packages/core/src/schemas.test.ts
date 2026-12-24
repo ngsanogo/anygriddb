@@ -18,6 +18,8 @@ import {
   TABLE_ACTIVITY_MAX,
   tableActivityInputSchema,
   updateWebhookInputSchema,
+  REASON_CHARS,
+  reasonSchema,
 } from "./schemas";
 
 const TABLE = "11111111-1111-4111-8111-111111111111";
@@ -511,5 +513,21 @@ describe("a field added, described nested or flat", () => {
       columnDefinitionSchema.safeParse({ label: "Amount", fieldType: "text" })
         .success,
     ).toBe(true);
+  });
+});
+
+describe("the reason given with a change", () => {
+  it("is kept up to its limit, trimmed", () => {
+    expect(reasonSchema.parse(`  ${"a".repeat(REASON_CHARS)}  `)).toHaveLength(
+      REASON_CHARS,
+    );
+    expect(REASON_CHARS).toBe(500);
+  });
+
+  it("is refused past it, and when it says nothing", () => {
+    expect(reasonSchema.safeParse("a".repeat(REASON_CHARS + 1)).success).toBe(
+      false,
+    );
+    expect(reasonSchema.safeParse("   ").success).toBe(false);
   });
 });

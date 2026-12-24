@@ -16942,6 +16942,10 @@ msgstr "The reader's {attribute}"
 msgid "The reason for acting as someone"
 msgstr "The reason for acting as someone"
 
+#: components/admin/limits-tab.tsx
+msgid "The reason given with a change"
+msgstr "The reason given with a change"
+
 #: components/admin/integrations-tab.tsx
 msgid "The relay's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted. Verification stays on."
 msgstr "The relay's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted. Verification stays on."

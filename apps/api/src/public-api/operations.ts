@@ -25,6 +25,7 @@ import {
   takingOut,
   ownValue,
   rowAfter,
+  reasonSchema,
 } from "@tableurdb/core";
 import { type Declaration } from "../access/declaration.js";
 import { z } from "zod";
@@ -944,7 +945,7 @@ export const transitionBodySchema = z
       .string()
       .trim()
       .regex(/^[a-z][a-z0-9_]{0,63}$/),
-    reason: z.string().trim().min(1).max(500).optional(),
+    reason: reasonSchema.optional(),
   })
   .strict();
 

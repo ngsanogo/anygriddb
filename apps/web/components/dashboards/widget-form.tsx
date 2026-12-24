@@ -8,6 +8,7 @@ import {
   MAX_CHART_CATEGORIES,
   MAX_HISTOGRAM_BINS,
   sameDocument,
+  NAME_CHARS,
 } from "@tableurdb/core";
 import {
   Button,
@@ -50,9 +51,6 @@ const OFFERED_MEASURES = new Set([
   "last",
 ]);
 
-/** How long a widget's title may be. */
-const TITLE_CHARS = 100;
-
 type Choose = (change: Partial<WidgetChoice>) => void;
 
 export function WidgetForm(props: {
@@ -86,7 +84,7 @@ export function WidgetForm(props: {
     views,
     measure: t(AGGREGATE_LABELS[shown.measure] ?? raw(shown.measure)),
     by: (table, field) => t`${table} by ${field}`,
-  }).slice(0, TITLE_CHARS);
+  }).slice(0, NAME_CHARS);
 
   function submit() {
     if (!tableId) return;
@@ -122,7 +120,7 @@ export function WidgetForm(props: {
           value={choice.title}
           // Left blank, the title is the one shown here.
           placeholder={suggested}
-          maxLength={TITLE_CHARS}
+          maxLength={NAME_CHARS}
           onChange={(event) => choose({ title: event.target.value })}
         />
       </div>

@@ -1,4 +1,9 @@
-import { AppError, publicError, rowIdSchema } from "@tableurdb/core";
+import {
+  AppError,
+  publicError,
+  rowIdSchema,
+  REASON_CHARS,
+} from "@tableurdb/core";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { runDeclared } from "../access/declaration.js";
@@ -79,7 +84,7 @@ function writeRecordsSchema<Body extends z.ZodRawShape>(body: Body) {
     .object({
       tableId: z.uuid(),
       ...body,
-      reason: z.string().max(500).optional(),
+      reason: z.string().max(REASON_CHARS).optional(),
     })
     .strict();
 }
@@ -288,7 +293,7 @@ export function registerPublicApiTools(
       inputSchema: z.strictObject({
         tableId: z.uuid(),
         recordIds: z.array(rowIdSchema).min(1).max(100),
-        reason: z.string().max(500).optional(),
+        reason: z.string().max(REASON_CHARS).optional(),
       }),
       annotations: {
         readOnlyHint: false,
