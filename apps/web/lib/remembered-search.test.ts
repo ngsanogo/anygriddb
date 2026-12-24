@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  forgetSearches,
   rememberSearch,
   visitSearch,
   type SearchMemory,
@@ -25,6 +26,31 @@ const parse = (value: unknown) => {
     ? { level: row.level }
     : {};
 };
+
+describe("the addresses a tab remembers", () => {
+  it("go with whoever signs out, and nothing else of the tab does", () => {
+    const held = {
+      "tableurdb.admin.logs": '{"q":"Ada"}',
+      "tableurdb.admin.changes": '{"user":"1"}',
+      tableurdb_share_abc: "proof",
+    };
+    const store = Object.defineProperty({ ...held }, "removeItem", {
+      value(this: Record<string, string>, key: string) {
+        Reflect.deleteProperty(this, key);
+      },
+    }) as unknown as Storage;
+    forgetSearches(() => store);
+    expect(Object.keys(store)).toEqual(["tableurdb_share_abc"]);
+  });
+
+  it("ask nothing of a store the browser refuses", () => {
+    expect(() => {
+      forgetSearches(() => {
+        throw new Error("SecurityError");
+      });
+    }).not.toThrow();
+  });
+});
 
 describe("a page's remembered address", () => {
   it("keeps a choice and drops a value it does not know", () => {

@@ -68,6 +68,49 @@ async function successorOf(
 }
 
 /**
+ * What the notices of an account's life hold of the person they are about:
+ * a lock, a role given or about to end, an owner named, an administrator
+ * acting as them.
+ */
+const NAMING_KINDS = [
+  "account_locked",
+  "role_given",
+  "owner_named",
+  "role_ending",
+  "acting_as_bases",
+] as const;
+
+/**
+ * Takes a person's name out of the notices other people were sent about
+ * them, in the app and waiting for a digest. The notice stays: it tells
+ * what was done. A notice holds a name rather than an account, so one
+ * about someone of the same name loses it too.
+ */
+async function unnameNotices(
+  tx: Tx,
+  person: { id: string; displayName: string },
+): Promise<void> {
+  const about = (held: "data" | "payload") => sql<boolean>`
+    (${sql.ref(held)} ->> 'userId' = ${person.id}
+      or ${sql.ref(held)} ->> 'name' = ${person.displayName}
+      or ${sql.ref(held)} ->> 'person' = ${person.displayName})`;
+  await tx
+    .updateTable("notifications")
+    .set({ data: sql`data - '{userId,name,person}'::text[]` })
+    .where("kind", "in", NAMING_KINDS)
+    .where(about("data"))
+    .execute();
+  // Its subject was written for the mail, with the name in it: the digest
+  // has words of its own for a notice without one.
+  await tx
+    .updateTable("notificationDigestItems")
+    .set({ payload: sql`payload - '{userId,name,person,subject}'::text[]` })
+    .where("event", "in", NAMING_KINDS)
+    .where(about("payload"))
+    .execute();
+}
+
+/**
  * Removes the account and the addresses that name it. Row history and
  * comments stay, attributed to the tombstone account, so the record of
  * what changed outlives the person. Free-text notes on access-review
@@ -97,6 +140,7 @@ export async function eraseAccount(
         .selectFrom("users")
         .select([
           "email",
+          "displayName",
           isAdminOf("users.id").as("isAdmin"),
           "disabledAt",
           "scimUserName",
@@ -202,6 +246,7 @@ export async function eraseAccount(
         .deleteFrom("invitations")
         .where("email", "=", account.email)
         .execute();
+      await unnameNotices(tx, { id: userId, ...account });
       // A file in a cell is the table's content, as the cell's value is: it
       // stays, without the name of who added it.
       await tx

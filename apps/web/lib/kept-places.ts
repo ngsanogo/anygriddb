@@ -79,6 +79,16 @@ export class KeptPlaces {
     }
   }
 
+  /** Forgets them all, the tab's store included. */
+  forget(): void {
+    this.places.clear();
+    try {
+      this.memory.removeItem(STORED_AS);
+    } catch {
+      // Refused: nothing was kept there.
+    }
+  }
+
   /** Writes them to the tab's store, for the page drawn after this one. */
   readonly store = (): void => {
     try {
@@ -109,6 +119,12 @@ export class KeptMonths {
 }
 
 const places = new KeptPlaces(browserSession());
+
+/** Forgets where one was in every view: a place names the row it is on. */
+export function forgetPlaces(): void {
+  places.forget();
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", places.store);
 }
