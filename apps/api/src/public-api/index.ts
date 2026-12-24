@@ -3,6 +3,7 @@ export {
   deleteRecords,
   getRecord,
   listBases,
+  listChanges,
   listRecords,
   listTables,
   OPERATION_ASKS,
@@ -21,6 +22,7 @@ export {
 } from "./operations.js";
 export {
   type Actor,
+  changesQuerySchema,
   listQuerySchema,
   type PublicApiDeps,
   readQuery,

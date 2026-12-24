@@ -184,7 +184,18 @@ A base has a REST API, and an OpenAPI document of its own, tried from the
 base's **API and documentation** page. The same page gives the address of
 the MCP server, for an assistant you run: [`mcp.md`](mcp.md).
 
-A webhook tells another program when rows change:
+A program that keeps a copy of a table asks what changed since it last
+asked: `GET /api/v1/tables/{tableId}/changes`. Called once without `since`, it
+answers `next`, the place of now. The program then reads the table whole, and
+from there sends each answer's `next` back as `since`: it is given the rows
+added or changed, as they are now, and the ids of those gone, and asks again
+at once while `more` is true. Whatever passed while it was down is told when
+it comes back, for a year. `410 changes_lost` means the copy starts again: a
+field was added or changed, or the database was restored from a backup. A
+caller who reads some rows of the table only is refused, and so is a client's
+table, which changes in the client's database.
+
+A webhook tells another program when rows change, as they do:
 [`integrations/webhooks.md`](integrations/webhooks.md). The other ways out
 of an instance (mail, metrics, health, applications) are listed in
 [`integrations/`](integrations/).

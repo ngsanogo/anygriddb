@@ -1,5 +1,6 @@
 import { AppError } from "@tableurdb/core";
-import { sign, verify, type KeyRing } from "../auth/key-ring.js";
+import type { KeyRing } from "../auth/key-ring.js";
+import { openSealedText, sealText } from "./sealed-text.js";
 
 /**
  * Where a list of records goes on from (ADR 0208): how many were given
@@ -57,23 +58,12 @@ const CURSOR = "list-cursor" as const;
  * is not a page's (ADR 0208).
  */
 export function sealNextPage(keys: KeyRing, page: NextPage): string {
-  const payload = writeNextPage(page);
-  return `${payload}.${sign(keys, CURSOR, payload).toString("base64url")}`;
+  return sealText(keys, CURSOR, writeNextPage(page));
 }
 
 /** The place a page's own text names, refused for any other text. */
 export function openNextPage(keys: KeyRing, text: string): NextPage {
-  const split = text.lastIndexOf(".");
-  const payload = split > 0 ? text.slice(0, split) : "";
-  const macText = split > 0 ? text.slice(split + 1) : "";
-  const mac = Buffer.from(macText, "base64url");
-  if (
-    payload === "" ||
-    macText === "" ||
-    mac.toString("base64url") !== macText ||
-    !verify(keys, CURSOR, payload, mac)
-  ) {
-    throw new AppError("invalid_query", "after");
-  }
+  const payload = openSealedText(keys, CURSOR, text);
+  if (payload === undefined) throw new AppError("invalid_query", "after");
   return readNextPage(payload);
 }

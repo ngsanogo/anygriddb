@@ -400,6 +400,8 @@ describe("every way into a table's rows", () => {
       ),
     "records (REST)": async (caller, { tableId }) =>
       told(await get(`/api/v1/tables/${tableId}/records`, caller)),
+    "changes (REST)": async (caller, { tableId }) =>
+      told(await get(`/api/v1/tables/${tableId}/changes`, caller)),
     "list_records (MCP)": (caller, { tableId }) => tool(caller, tableId),
     "a cell's file": async (caller, { fileKey }) =>
       told(await get(`/api/attachments/${fileKey}`, caller), "contract"),

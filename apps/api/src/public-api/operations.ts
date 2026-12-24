@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { rulesOwner } from "../data/acting-context.js";
 import {
+  type Binding,
   type Permission,
   andFilters,
   AppError,
@@ -24,6 +25,7 @@ import {
   takesTransition,
   takingOut,
   ownValue,
+  viewAllowance,
   rowAfter,
   reasonSchema,
 } from "@tableurdb/core";
@@ -70,7 +72,16 @@ import {
   takesWrites,
 } from "./openapi.js";
 import {
+  openPlace,
+  placeFor,
+  PLACE_STANDS_SECONDS,
+  readChanges,
+  rowsTold,
+  sealPlace,
+} from "./changes.js";
+import {
   type Actor,
+  changesQuerySchema,
   listQuerySchema,
   readQuery,
   MAX_RECORDS,
@@ -175,6 +186,7 @@ export const OPERATION_ASKS = {
   openApiDocument: { filters: ["rows.read"] },
   listRecords: { asks: ["rows.read"], also: ["data.export"] },
   getRecord: { asks: ["rows.read"], also: ["data.export"] },
+  listChanges: { asks: ["rows.read"], also: ["data.export"] },
   createRecords: { asks: ["rows.read", "rows.write"] },
   updateRecords: { asks: ["rows.read", "rows.write"] },
   saveRecords: { asks: ["rows.read", "rows.write"] },
@@ -213,8 +225,13 @@ async function engineFor(
 ): Promise<{ engine: EngineCatalog; rows: CatalogRows }> {
   return readerEngine(deps.db, table, {
     userId: actor.user.id,
-    bindings: leaves(actor) ? takingOut(actor.bindings) : actor.bindings,
+    bindings: readingAs(actor),
   });
+}
+
+/** The roles the caller's rows are read through. */
+function readingAs(actor: Actor): readonly Binding[] {
+  return leaves(actor) ? takingOut(actor.bindings) : actor.bindings;
 }
 
 /** The engines of a base's tables, from one read of its catalog. */
@@ -832,6 +849,106 @@ export async function getRecord(
   await attachExternalStatuses(deps.db, engine, [row]);
   await enrichAttachments(deps.db, ownFiles(engine), [row]);
   return presentRecord(row, engine, fieldKey);
+}
+
+/**
+ * Whether the caller reads every row of the table, and each field it sees
+ * on every row. Under a rule of rows a row enters or leaves what they read
+ * without a change of its own (a date that passes, a rule's other field, a
+ * shared view's filter), and a change to a row they do not read would be
+ * told by its id.
+ */
+function readsEveryRow(
+  engine: EngineCatalog,
+  bindings: readonly Binding[],
+  table: TableRow,
+): boolean {
+  // Limited to shared views, they read what those show, whatever it is now.
+  if (viewAllowance(bindings, table.id, table.baseId) !== null) return false;
+  const { access } = engine;
+  if (!access) return true;
+  return (
+    access.rowFilter(table.id) === undefined &&
+    // A field hidden on every row is on none: the caller reads the rest.
+    engine.table.columns.every(
+      (column) =>
+        access.hidden(table.id, column.name) ||
+        access.shownOn?.(table.id, column.name) === undefined,
+    )
+  );
+}
+
+/**
+ * The records of a table changed since a place, as they are now, and the
+ * ids of those that are gone: what a program applies to the copy it keeps
+ * (ADR 0232). Without a place, nothing but the place of now.
+ */
+export async function listChanges(
+  deps: PublicApiDeps,
+  actor: Actor,
+  tableId: string,
+  queryInput: unknown,
+) {
+  const query = readQuery(changesQuerySchema, queryInput);
+  const since =
+    query.since === undefined ? undefined : openPlace(deps.keys, query.since);
+  const table = await tableFor(deps, actor, tableId, "rows.read");
+  // A client's table changes in the client's database, where no trail of
+  // TableurDB's follows it.
+  if (table.storage === "external") {
+    throw new AppError("external_action_unavailable");
+  }
+  const { engine } = await engineFor(deps, actor, table);
+  if (!readsEveryRow(engine, readingAs(actor), table)) {
+    throw new AppError("changes_under_rules");
+  }
+  // An update's event keeps each field under its own name: the feed is of
+  // the instance's own tables, where a link held in the row is named so too.
+  const hidden = new Set(
+    engine.table.columns
+      .map((column) => column.name)
+      .filter((name) => engine.access?.hidden(table.id, name)),
+  );
+  const read = await readChanges(deps.db, {
+    tableId: table.id,
+    since,
+    limit: query.limit,
+    changed: hidden.size > 0,
+  });
+  const of = placeFor(table.id, read.store, engine);
+  if (
+    since &&
+    (since.of !== of || read.now - since.at > PLACE_STANDS_SECONDS)
+  ) {
+    throw new AppError("changes_lost");
+  }
+  const ids = rowsTold(read.changes, hidden);
+  const rows =
+    ids.length === 0
+      ? []
+      : await readByIds(
+          deps.db,
+          engine,
+          ids,
+          "UTC",
+          visibleFields(engine),
+          actor.readBudget,
+        );
+  await enrichAttachments(deps.db, ownFiles(engine), rows);
+  const found = new Set(rows.map((row) => row.id));
+  return {
+    records: rows.map((row) => presentRecord(row, engine, query.fieldKey)),
+    gone: ids.filter((id) => !found.has(id)),
+    next: sealPlace(deps.keys, {
+      xact: read.xact,
+      id: read.id,
+      // Until every change before it is told, a place keeps the age of
+      // the one the reading began from.
+      at: read.more && since ? since.at : read.now,
+      of,
+    }),
+    more: read.more,
+  };
 }
 
 async function scopeFor(

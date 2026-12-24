@@ -3901,6 +3901,10 @@ msgstr "Demandez à un administrateur de réinitialiser votre mot de passe"
 msgid "Ask for TableurDB's own second factor too"
 msgstr "Demander aussi le second facteur de TableurDB"
 
+#: components/settings/api-docs.tsx
+msgid "Ask once without since for the place of now, read every row, then send back the next of each answer as since: you are given the rows added or changed, as they are now, and the ids of those gone. Ask again at once while more is true. What changed while your program was down is told when it asks again. Not told to a token that reads some rows only; 410 changes_lost means the copy starts again from every row."
+msgstr "Demandez une fois sans since le repère de maintenant, lisez toutes les lignes, puis renvoyez le next de chaque réponse dans since : vous recevez les lignes ajoutées ou modifiées, telles qu’elles sont maintenant, et les identifiants de celles qui ont disparu. Redemandez aussitôt tant que more est true. Ce qui a changé pendant que votre programme était arrêté est dit quand il redemande. Rien n’est dit à un jeton qui ne lit que certaines lignes ; 410 changes_lost signifie que la copie repart de toutes les lignes."
+
 #: components/admin/auth-labels.ts
 msgid "Asked by the person"
 msgstr "Demandé par la personne"
@@ -9226,6 +9230,10 @@ msgstr "Kanban"
 msgid "Keep"
 msgstr "Garder"
 
+#: components/settings/api-docs.tsx
+msgid "Keep a copy in step"
+msgstr "Tenir une copie à jour"
+
 #: components/shell/new-base-page.tsx
 msgid "Keep at least one sheet."
 msgstr "Gardez au moins une feuille."
@@ -13765,6 +13773,10 @@ msgstr "Ligne verrouillée"
 #: lib/errors.ts
 msgid "Row not found"
 msgstr "Ligne introuvable"
+
+#: lib/errors.ts
+msgid "Row rules apply to you on this table: its changes are not told, read it whole"
+msgstr "Des règles de lignes s’appliquent à vous sur cette table : ses changements ne sont pas dits, lisez-la en entier"
 
 #: components/record/record-panel.tsx
 msgid "Row side notes"
@@ -19333,6 +19345,10 @@ msgstr "Ce dont les administrateurs sont prévenus : ici, sur la première page
 #: components/admin/security-tab.tsx
 msgid "What an automation may run on this instance besides its own actions."
 msgstr "Ce qu’une automatisation peut exécuter sur cette instance en plus de ses propres actions."
+
+#: lib/errors.ts
+msgid "What changed since can no longer be told: start again from the whole table"
+msgstr "Ce qui a changé depuis ne peut plus être dit : reprenez depuis la table entière"
 
 #: components/fields/formula-docs.ts
 msgid "What comes after the first delimiter; blank when it is not there."

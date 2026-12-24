@@ -12,7 +12,12 @@ import {
 import { publicColumns } from "../trpc/catalog-shared.js";
 import { z } from "zod";
 import { tableIdentifiers } from "./openapi-names.js";
-import { listQuerySchema, MAX_RECORDS, recordQuerySchema } from "./types.js";
+import {
+  changesQuerySchema,
+  listQuerySchema,
+  MAX_RECORDS,
+  recordQuerySchema,
+} from "./types.js";
 
 /**
  * The parameters of a query, as the schema it is read with describes them:
@@ -194,6 +199,11 @@ const RESPONSES: Record<string, Schema> = {
         schema: { type: "integer" },
       },
     },
+    ...json(ref("ApiError")),
+  },
+  ChangesLost: {
+    description:
+      "The place no longer tells what changed (`changes_lost`): the fields the caller reads changed, the database was restored, or the place is a year old. Take a new place and read the table whole",
     ...json(ref("ApiError")),
   },
   TooLong: TOO_LONG["431"],
@@ -578,6 +588,26 @@ function tableSchemas(
           "What to send as `after` for the next page; null once there is none. Without a sort, the list goes on after the last record given, and misses none of those the table keeps meanwhile. With one, it goes on at a count of records, as `offset` does",
       },
     }),
+    [`${name}Changes`]: answer({
+      records: list(ref(`${name}Record`), {
+        description:
+          "The records added or changed since the place, each once, as they are now: put each in the place of the one that has its id",
+      }),
+      gone: list(naming.id, {
+        description:
+          "The ids of records that are no longer there: deleted, or put in the trash",
+      }),
+      next: {
+        type: "string",
+        description:
+          "The place after these changes: send it as `since` the next time. It stands for a year",
+      },
+      more: {
+        type: "boolean",
+        description:
+          "Whether changes remain to be told now: ask again at once from `next`",
+      },
+    }),
     [`${name}Transition`]: request(["transition"], {
       transition: {
         type: "string",
@@ -697,6 +727,24 @@ function tablePaths(
           },
         }
       : {}),
+    ...(table.external
+      ? {}
+      : {
+          [`/tables/${table.id}/changes`]: {
+            get: {
+              operationId: `list${name}Changes`,
+              summary: `What changed in ${table.name} since a place`,
+              description:
+                "For a program that keeps a copy of the table. Ask once without `since` to take the place of now, read the table whole, then ask from that place: each answer tells the records added or changed, as they are now, the ids of those gone, and the place to ask from next. A change is told once every write begun before it has ended, and may be told again. A value a record takes from other records (a linked record's title, a lookup, a rollup) changes without its record being told. Refused (403 `changes_under_rules`) to a caller who reads some rows of the table only.",
+              tags,
+              parameters: Object.values(queryParameters(changesQuerySchema)),
+              responses: {
+                ...answers("Changes", `${name}Changes`),
+                "410": response("ChangesLost"),
+              },
+            },
+          },
+        }),
     [`${records}/{recordId}`]: {
       get: {
         operationId: `get${name}Record`,
