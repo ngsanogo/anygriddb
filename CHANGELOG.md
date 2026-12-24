@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+## 0.35.0 - 2026-12-24
+
+**Nothing to do by hand before upgrading from 0.34.0.** A program that receives
+the copy of the change trail meets a new form for the lists of links longer
+than 100 rows: see **The history of a row that more than 100 rows link to**
+below.
+
 ### Added
 
 - **People can sign in with their GitHub account.** Register an OAuth app at
@@ -41,6 +48,36 @@ first.
   `added` there; shorter lists, and what is already written, are unchanged
   (ADR 0231). A change of such links alone no longer offers **Put the row
   back**, which was always refused.
+
+### Fixed
+
+- **What an automation's scripts wrote** is shown, in the history of its runs,
+  to whoever reads every row and field of the base, or started that run
+  themselves. Others who manage the automation read which step held and which
+  failed.
+- **A field that an automation sending values out filters on** is redefined by
+  whoever may manage that automation, as one a public link, a calendar feed or a
+  webhook filters on: a made role with **Tables and fields** alone is refused
+  (`field_in_shared_filter`). The roles that come with the product are not
+  concerned.
+- **An automation that follows a file, tried or run by hand,** reads it one at a
+  time for each person and two at a time for the instance: a slow address no
+  longer keeps database connections from everyone else. The next is told to try
+  again in a moment (`imports_busy`). A trial no longer holds back the run of
+  the same automation.
+- **An invitation accepted or past its time is deleted** within the hour, with
+  the address it holds: it was kept as long as its base.
+- **An erased account's name leaves the notices** other people were sent about
+  it (a lock, a role, an administrator acting as them), in the app and waiting
+  for a digest.
+- **Signing out also clears from the browser's tab** the place kept in each view
+  and the filters remembered in Administration.
+- **The bundled database, at its first start,** reads its password from its
+  environment, no longer from a command's arguments.
+- **The list of what a client's database holds,** in Administration, is read
+  by those who may browse the sources (`sources.browse`). An auditor, who reads
+  every other page there, is kept from it, as from the rest of what goes out to
+  a client's database (ADR 0071).
 
 ## 0.34.0 - 2026-12-24
 
