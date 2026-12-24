@@ -540,12 +540,14 @@ describe("an automation that follows a file at an address", () => {
   });
 
   it("gives those who run one by hand a few places, and each of them one", async () => {
-    const mine = await Promise.all([follow(), follow(), follow()]);
-    const [first, second, third] = mine;
-    if (!first || !second || !third) throw new Error("no automation");
+    const [first, second, third] = await Promise.all([
+      follow(),
+      follow(),
+      follow(),
+    ]);
     served.file = "Ref,Name,Left\nA,Apple,3\n";
     const { rows: before } = await locksHeld();
-    let answer = () => undefined as void;
+    let answer: () => void = () => undefined;
     served.slow = new Promise((resolve) => (answer = resolve));
     served.asked.length = 0;
     const busy = "Too many files read at once";
