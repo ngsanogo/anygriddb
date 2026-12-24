@@ -37,6 +37,8 @@ const served = vi.hoisted(() => ({
   file: "",
   name: "stock.csv",
   asked: [] as string[],
+  /** What each answer waits for, when a test makes the address slow. */
+  slow: undefined as Promise<void> | undefined,
 }));
 
 vi.mock("./outbound/index.js", async (original) => {
@@ -54,6 +56,7 @@ vi.mock("./outbound/index.js", async (original) => {
       }),
     downloadOutbound: async (call: { url: string; path: string }) => {
       served.asked.push(call.url);
+      await served.slow;
       await writeFile(call.path, served.file);
       return {
         url: call.url,
@@ -193,6 +196,15 @@ describe("an automation that follows a file at an address", () => {
       .map((row) => [row.ref, row.name, row.left_over])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   }
+
+  /** The locks this database's sessions hold until they let them go. */
+  const locksHeld = () =>
+    sql<{ held: string }>`
+      select count(*) as held from pg_locks
+       where locktype = 'advisory'
+         and database = (select oid from pg_database
+                          where datname = current_database())
+    `.execute(db);
 
   const trail = () =>
     db
@@ -525,6 +537,47 @@ describe("an automation that follows a file at an address", () => {
       status: "failed",
       error: "The import before this one is not finished",
     });
+  });
+
+  it("gives those who run one by hand a few places, and each of them one", async () => {
+    const mine = await Promise.all([follow(), follow(), follow()]);
+    const [first, second, third] = mine;
+    if (!first || !second || !third) throw new Error("no automation");
+    served.file = "Ref,Name,Left\nA,Apple,3\n";
+    const { rows: before } = await locksHeld();
+    let answer = () => undefined as void;
+    served.slow = new Promise((resolve) => (answer = resolve));
+    served.asked.length = 0;
+    const busy = "Too many files read at once";
+    try {
+      const byHand = { depth: 0, trigger: "manual" } as const;
+      const trying = tryAutomation(deps, first, { depth: 0 });
+      await vi.waitFor(() => expect(served.asked).toHaveLength(1));
+      // A trial writes nothing: no other run has to wait for it.
+      expect((await locksHeld()).rows).toEqual(before);
+      expect(await runAutomation(deps, second, byHand)).toEqual({
+        status: "failed",
+        error: busy,
+      });
+      expect(await tryAutomation(deps, third, { depth: 0 })).toMatchObject({
+        status: "failed",
+        error: busy,
+      });
+      expect(served.asked).toHaveLength(1);
+      // What the queue starts keeps its own places.
+      const queued = run(second);
+      await vi.waitFor(() => expect(served.asked).toHaveLength(2));
+      answer();
+      expect(await trying).toMatchObject({ status: "success" });
+      expect(await queued).toEqual({ status: "success" });
+      // Its place is given back.
+      expect(await runAutomation(deps, third, byHand)).toEqual({
+        status: "success",
+      });
+    } finally {
+      answer();
+      served.slow = undefined;
+    }
   });
 
   it("is refused a private address and a field its table lacks", async () => {
