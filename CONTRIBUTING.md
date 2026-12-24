@@ -75,12 +75,16 @@ cp docker/.env.example docker/.env   # fill POSTGRES_USER, POSTGRES_PASSWORD, PO
                                      # AUTH_ENCRYPTION_KEY from `openssl rand -base64 32`
 cp .env.example .env                 # DATABASE_URL to that database on 127.0.0.1:5432,
                                      # and the same AUTH_ENCRYPTION_KEY
-cd docker && docker compose -f compose.yml -f compose.dev.yml up -d db && cd ..
+cd docker && docker compose -p tableurdb-dev -f compose.yml -f compose.dev.yml up -d db mail && cd ..
 pnpm install && pnpm dev             # http://localhost:3000
 ```
 
 The first account you create administers the instance, and takes a
-token: `pnpm --filter @tableurdb/api cli install-token` prints it. To run
+token: `pnpm --filter @tableurdb/api cli install-token` prints it. To send
+mail in development, set `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025` and
+`SMTP_FROM=grid@example.org` in `.env`; the catcher's pages are at
+`http://127.0.0.1:8025`. To try OpenID Connect and a webhook against
+companions on this machine, add `compose.try.yml` (see that file). To run
 the whole stack in its image, as an instance runs it:
 `cd docker && docker compose up -d --build`, then https://localhost:3000.
 Installing a release for other people is

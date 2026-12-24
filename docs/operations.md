@@ -45,15 +45,18 @@ curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/table
   docker compose -f - run --rm -T demo
 ```
 
-It starts the release's image and a PostgreSQL of its own, fills them with
-made-up bases that show its features in use, and says how to sign in: as
-the bases' owner, as someone who writes, comments, or adds rows, as someone
-who approves them, or as someone a rule hides fields and rows from. Run
-again, it says the same.
+It starts the release's image, a PostgreSQL of its own and a mail catcher,
+fills them with made-up bases that show its features in use, and says how
+to sign in: as the bases' owner, as someone who writes, comments, or adds
+rows, as someone who approves them, or as someone a rule hides fields and
+rows from. Run again, it says the same.
 
 - It answers on this machine alone, at `https://localhost:3000`.
   `TABLEURDB_DEMO_PORT=3443`, given to `docker compose`, chooses another
   port. The browser warns of the certificate, which the demo made itself.
+- Mail the instance sends is caught on this machine alone, at
+  `http://127.0.0.1:8025`. `TABLEURDB_DEMO_MAIL_PORT=8027` chooses another
+  port. A sign-up, a reset and an invitation can be tried from there.
 - Its secrets are made at random on its first start, on a volume of its own.
 - To see Administration, which asks for a second factor:
   `docker compose -p tableurdb-demo exec app tableurdb admin recover --email demo@example.org`

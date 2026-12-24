@@ -1,14 +1,48 @@
-# Development only: publishes PostgreSQL on this machine's loopback, so
-# TableurDB running on the host (`pnpm dev`) reaches it. The stack itself
-# never publishes it.
+# Development only: publishes PostgreSQL and a mail catcher on this
+# machine's loopback, so TableurDB running on the host (`pnpm dev`) reaches
+# them. The stack itself never publishes either.
 #
-#   docker compose -f compose.yml -f compose.dev.yml up -d db
+#   docker compose -p tableurdb-dev -f compose.yml -f compose.dev.yml up -d db mail
 #
 # On the loopback, PostgreSQL runs as the image starts it: the connection
-# never leaves this machine.
+# never leaves this machine. A relay on the loopback may skip TLS, as
+# TableurDB allows (ADR 0030). The catcher's pages: http://127.0.0.1:8025
+# SMTP is set in .env (SMTP_HOST, SMTP_PORT, SMTP_FROM) once mail is up.
 services:
   db:
     command: !reset []
     depends_on: !reset {}
     ports:
       - "127.0.0.1:5432:5432"
+    # PostgreSQL as the image starts it: no application role, which the
+    # stack's own check waits for once `certs` has written its password.
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"',
+        ]
+
+  mail:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ulimits:
+      core: 0
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s

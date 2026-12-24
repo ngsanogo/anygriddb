@@ -22,7 +22,7 @@ curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/table
   docker compose -f - run --rm -T demo
 ```
 
-It starts an instance on your own machine, fills it with made-up bases that show its features in use, the samples above among them, and says how to sign in at `https://localhost:3000` (the browser warns of its certificate, which it made itself). To remove all of it: `docker compose -p tableurdb-demo down --volumes`. More in [`docs/operations.md`](docs/operations.md#try-it-first).
+It starts an instance on your own machine, fills it with made-up bases that show its features in use, the samples above among them, and says how to sign in at `https://localhost:3000` (the browser warns of its certificate, which it made itself). Mail it sends is caught at `http://127.0.0.1:8025`. To remove all of it: `docker compose -p tableurdb-demo down --volumes`. More in [`docs/operations.md`](docs/operations.md#try-it-first).
 
 ## Install
 

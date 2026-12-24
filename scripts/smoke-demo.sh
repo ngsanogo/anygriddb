@@ -6,10 +6,12 @@
 #   scripts/smoke-demo.sh                           # the image tableurdb:local
 #   SMOKE_IMAGE=tableurdb:x scripts/smoke-demo.sh   # another image
 #   SMOKE_PORT=3444 scripts/smoke-demo.sh           # another port
+#   SMOKE_MAIL_PORT=8027 scripts/smoke-demo.sh      # another port for the catcher
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export TABLEURDB_DEMO_PORT="${SMOKE_PORT:-3444}"
+export TABLEURDB_DEMO_MAIL_PORT="${SMOKE_MAIL_PORT:-8027}"
 address="https://localhost:$TABLEURDB_DEMO_PORT"
 project="${SMOKE_PROJECT:-tableurdb-demo-smoke-$$}"
 work="$(mktemp -d)"
@@ -44,11 +46,19 @@ grep -Fq "TableurDB is ready: $address" <<<"$said" ||
   fail "The demo did not say where it answers."
 password="$(sed -n 's/^ *password: //p' <<<"$said")"
 [[ "$password" =~ ^[0-9a-f]{20}$ ]] || fail "The demo gave no password."
+mail_port="${TABLEURDB_DEMO_MAIL_PORT:-8025}"
+grep -Fq "Mail the instance sends is caught at http://127.0.0.1:$mail_port" <<<"$said" ||
+  fail "The demo did not say where its mail is caught."
 
-# This machine alone reaches it.
+# This machine alone reaches it, and the mail catcher.
 bound="$(docker compose -p "$project" ps --format '{{.Ports}}' app)"
 [[ "$bound" == "127.0.0.1:$TABLEURDB_DEMO_PORT->4000/tcp" ]] ||
   fail "The demo answers elsewhere than on the loopback: $bound"
+mail_bound="$(docker compose -p "$project" ps --format '{{.Ports}}' mail)"
+[[ "$mail_bound" == *"127.0.0.1:$mail_port->8025/tcp"* ]] ||
+  fail "The mail catcher answers elsewhere than on the loopback: $mail_bound"
+curl --fail --silent --show-error "http://127.0.0.1:$mail_port/readyz" >/dev/null ||
+  fail "The mail catcher did not answer."
 
 # Each of its people signs in, with no second factor to set up, and
 # finds the sample bases.
@@ -72,6 +82,24 @@ for person in demo reader editor commenter contributor approver validator; do
   [[ "$answer" == *'"name":"Every field"'* ]] ||
     fail "$person@example.org does not find the every-field base."
 done
+
+# Mail is set: a reset asked for the owner is caught, not refused.
+curl --fail --silent --show-error --insecure \
+  "$address/trpc/auth.instance" | grep -Fq '"mailReady":true' ||
+  fail "The demo does not send mail."
+curl --fail --silent --show-error --insecure \
+  --header "content-type: application/json" \
+  --data '{"email":"demo@example.org"}' \
+  "$address/trpc/auth.requestPasswordReset" >/dev/null ||
+  fail "The demo refused a password reset."
+caught=""
+for _ in $(seq 1 20); do
+  caught="$(curl --fail --silent --show-error "http://127.0.0.1:$mail_port/api/v1/messages")"
+  [[ "$caught" == *"demo@example.org"* ]] && break
+  sleep 0.5
+done
+[[ "$caught" == *"demo@example.org"* ]] ||
+  fail "The mail catcher did not receive the reset."
 
 # Started again, it is the same demo.
 [[ "$(start 2>/dev/null)" == "$said" ]] ||

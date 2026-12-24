@@ -834,7 +834,11 @@ Your browser warns once: the certificate is this instance's own.
   ${DEMO_PEOPLE.validator.email}    locks and approves rows
   ${DEMO_PEOPLE.reader.email}       reads them, less some fields and rows
   password: ${password}
-
+${
+  process.env.DEMO_MAIL_URL
+    ? `\nMail the instance sends is caught at ${process.env.DEMO_MAIL_URL}\n`
+    : ""
+}
 To remove all of it: docker compose -p tableurdb-demo down --volumes
 `,
     );

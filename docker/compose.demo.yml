@@ -1,7 +1,9 @@
 # TableurDB to try, in one command: compose.yml with nothing to write first.
 # Its secrets are made at random on a volume of its own, it answers on this
-# machine alone, and it opens on made-up bases. scripts/demo-file.sh puts
-# the two files in one, which each release carries as tableurdb-demo.yml:
+# machine alone, and it opens on made-up bases. A mail catcher takes what
+# the instance sends, so a sign-up, a reset and an invitation can be tried.
+# scripts/demo-file.sh puts the two files in one, which each release carries
+# as tableurdb-demo.yml:
 #
 #   docker compose -f tableurdb-demo.yml run --rm -T demo
 #
@@ -52,6 +54,22 @@ services:
   certs:
     <<: *demo-image
     build: !reset null
+    # Compose replaces a service's whole command list: keep postgres and
+    # the application from compose.yml, and add the mail catcher.
+    command:
+      [
+        "tableurdb",
+        "tls",
+        "services",
+        "--out",
+        "/certs",
+        "--postgres",
+        "db:999:999",
+        "--application",
+        "app:1000:1000",
+        "--service",
+        "mail:1000:1000",
+      ]
     environment:
       AUTH_ENCRYPTION_KEY: ""
       AUTH_ENCRYPTION_KEY_FILE: /secrets/auth_encryption_key
@@ -77,6 +95,47 @@ services:
     volumes:
       - demo_secrets:/secrets:ro
 
+  # The catcher speaks STARTTLS with a certificate from the instance's
+  # internal authority: the app is not on the loopback of this container,
+  # so TableurDB asks for TLS (ADR 0030). The pages stay on this machine.
+  mail:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    user: "1000:1000"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ulimits:
+      core: 0
+    cap_drop:
+      - ALL
+    read_only: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      MP_DATABASE: /tmp/mailpit.db
+      MP_SMTP_TLS_CERT: /certs/mail/mail_cert.pem
+      MP_SMTP_TLS_KEY: /certs/mail/mail_key.pem
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    volumes:
+      - service_certs:/certs:ro
+    ports:
+      - "127.0.0.1:${TABLEURDB_DEMO_MAIL_PORT:-8025}:8025"
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - internal
+
   app:
     <<: *demo-image
     build: !reset null
@@ -84,10 +143,17 @@ services:
       AUTH_ENCRYPTION_KEY: ""
       AUTH_ENCRYPTION_KEY_FILE: /secrets/auth_encryption_key
       PUBLIC_URL: https://localhost:${TABLEURDB_DEMO_PORT:-3000}
+      SMTP_HOST: mail
+      SMTP_PORT: "1025"
+      SMTP_FROM: demo@example.org
+      SMTP_CA_FILE: /certs/internal-authority.crt
     volumes:
       - demo_secrets:/secrets:ro
     ports: !override
       - "127.0.0.1:${TABLEURDB_DEMO_PORT:-3000}:4000"
+    depends_on:
+      mail:
+        condition: service_healthy
 
   # One-shot, once TableurDB answers: fills it the first time, and says
   # each time how to sign in.
@@ -109,6 +175,7 @@ services:
       DATABASE_PASSWORD_FILE: /certs/app/db_password
       DEMO_PASSWORD_FILE: /secrets/demo_password
       PUBLIC_URL: https://localhost:${TABLEURDB_DEMO_PORT:-3000}
+      DEMO_MAIL_URL: http://127.0.0.1:${TABLEURDB_DEMO_MAIL_PORT:-8025}
     volumes:
       - service_certs:/certs:ro
       - demo_secrets:/secrets:ro
