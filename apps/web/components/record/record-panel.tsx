@@ -84,6 +84,7 @@ import { CommentBody, MentionTextarea } from "./mention-input";
 import { linkedTitles } from "./history-links";
 import { usePanelFocus } from "./panel-focus";
 import { panelDrawing } from "./panel-value";
+import { offersWholeRow } from "./put-back";
 import { printAlone } from "../../lib/print-alone";
 import { RowStatus, useSubmitRow, useSubmitRowLabel } from "./row-status";
 import { canSubmitRow } from "./row-status-model";
@@ -751,15 +752,15 @@ function History({ row }: { row: RowItem }) {
             JSON.stringify(after.tableurdb_position ?? null);
         const eventId =
           "id" in event && typeof event.id === "string" ? event.id : null;
-        // A change of one field that can be put back alone offers that,
-        // and not the whole row besides: the two would do the same. One of
-        // which nothing can be put back, as the rows that link to this one,
-        // offers neither.
         const rowPuttable =
           eventId !== null &&
           event.action === "update" &&
-          (changed.length === 0 || changed.some(puttable)) &&
-          !(changed.length === 1 && puttable(changed[0] ?? ""));
+          grants(table.role, "rows.write") &&
+          offersWholeRow({
+            changed,
+            typeOf: (key) => byName.get(key)?.fieldType,
+            puttable,
+          });
         return (
           <li key={index} className="flex gap-2 text-sm">
             <Avatar name={event.displayName ?? "TableurDB"} />

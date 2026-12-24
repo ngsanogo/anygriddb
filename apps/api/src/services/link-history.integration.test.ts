@@ -21,6 +21,7 @@ import {
   restoreRows,
   updateRows,
 } from "./rows.js";
+import { revertRow } from "./revert-row.js";
 
 const suffix = randomBytes(6).toString("hex");
 const META = { source: "test" };
@@ -340,6 +341,35 @@ describe("a row that many rows name", () => {
     // Put back, they are in the list again: nothing is read from the trail.
     await restoreRows(deps(), await scopeOf(people), gone, META);
     expect(await listed(teams, crowd, field)).toEqual([...many, ...one].sort());
+  });
+
+  it("puts back no change of the links a row does not hold", async () => {
+    const [crowd = ""] = await createRows(
+      deps(),
+      await scopeOf(teams),
+      [{ values: { title: "Kept elsewhere" } }],
+      META,
+    );
+    await createRows(
+      deps(),
+      await scopeOf(people),
+      [person([{ column: "team", targetIds: [crowd] }])],
+      META,
+    );
+    const { id: eventId } = await db
+      .selectFrom("auditEvents")
+      .select("id")
+      .where("tableId", "=", teams)
+      .where("recordId", "=", crowd)
+      .where("action", "=", "update")
+      .executeTakeFirstOrThrow();
+    await expect(
+      revertRow(deps(), await scopeOf(teams), {
+        recordId: crowd,
+        eventId,
+        seen: { tableurdb_updated_at: null },
+      }),
+    ).rejects.toMatchObject({ code: "revert_unavailable" });
   });
 
   it("leaves the named row's history as it was when the write is refused", async () => {
