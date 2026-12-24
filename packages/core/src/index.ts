@@ -724,6 +724,7 @@ export {
   viewConfigWithin,
   viewFilter,
   type ViewType,
+  VIEW_TYPES,
   withPageSettings,
   withRequiredFormFields,
 } from "./view-config";

@@ -4445,7 +4445,7 @@ msgstr "bytes"
 msgid "Calculated: not imported"
 msgstr "Calculated: not imported"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Calendar"
 msgstr "Calendar"
 
@@ -7715,7 +7715,7 @@ msgid "Forgot your password?"
 msgstr "Forgot your password?"
 
 #: components/table/automations-page.tsx
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Form"
 msgstr "Form"
 
@@ -7860,7 +7860,7 @@ msgstr "full reconcile every"
 msgid "Full reconcile every N refreshes"
 msgstr "Full reconcile every N refreshes"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Gallery"
 msgstr "Gallery"
 
@@ -8146,7 +8146,7 @@ msgstr "Green"
 msgid "Grey"
 msgstr "Grey"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Grid"
 msgstr "Grid"
 
@@ -9218,7 +9218,7 @@ msgstr "Jump anywhere"
 msgid "Jump to the edge of the grid"
 msgstr "Jump to the edge of the grid"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Kanban"
 msgstr "Kanban"
 
@@ -9648,7 +9648,7 @@ msgstr "Links written to one cell"
 msgid "Links: not imported"
 msgstr "Links: not imported"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "List"
 msgstr "List"
 
@@ -9937,7 +9937,7 @@ msgstr "Managed by your identity provider: remove it there first"
 msgid "Many accounts locked within an hour: see the sign-in trail"
 msgstr "Many accounts locked within an hour: see the sign-in trail"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Map"
 msgstr "Map"
 
@@ -18384,7 +18384,7 @@ msgstr "Time over"
 msgid "Time zone"
 msgstr "Time zone"
 
-#: components/table/view-tabs.tsx
+#: components/table/view-kinds.ts
 msgid "Timeline"
 msgstr "Timeline"
 

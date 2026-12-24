@@ -8,13 +8,13 @@ import {
   Spinner,
 } from "@tableurdb/ui";
 import { useQuery } from "@tanstack/react-query";
-import { RotateCcw, Sheet, Table2, Trash2 } from "lucide-react";
+import { RotateCcw, Table2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTrackJob } from "../../lib/jobs";
 import { useTrashActions, useTrashDays } from "../../lib/trash";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { FieldIcon } from "../fields/field-meta";
-import { VIEW_ICONS } from "../table/view-tabs";
+import { VIEW_ICONS, viewKind } from "../table/view-kinds";
 import { ConfirmDialog } from "./dialogs";
 import { useLingui } from "@lingui/react/macro";
 import { useWhen } from "../../lib/i18n";
@@ -34,7 +34,7 @@ function EntryIcon({ entry }: { entry: Entry }) {
       />
     );
   }
-  const Icon = VIEW_ICONS[entry.type ?? "grid"] ?? Sheet;
+  const Icon = VIEW_ICONS[viewKind(entry.type)];
   return <Icon className="h-4 w-4 shrink-0 opacity-70" aria-hidden />;
 }
 
