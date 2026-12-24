@@ -29,6 +29,11 @@ first.
 - **Two options merged into one** close a condition that kept one of them out,
   until it is saved again. One that kept the other in takes the merged rows when
   whoever merged them may write the field on every row, and is closed otherwise.
+- **A formula, a lookup, a rollup or a type that a public link, a calendar feed
+  or a webhook filters on** is changed by whoever may change that filter: the
+  permissions **Publish** and **Shared views**, or **Webhooks**. A made role
+  with **Tables and fields** alone is refused (`field_in_shared_filter`). The roles
+  that come with the product are not concerned.
 
 ### Fixed
 

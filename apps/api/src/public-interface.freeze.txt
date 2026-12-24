@@ -758,6 +758,7 @@ refusal row_locked 409
 refusal state_holds_rows 409
 refusal row_outside_rule 403
 refusal field_in_rule 403
+refusal field_in_shared_filter 403
 refusal four_eyes 409
 refusal circuit_changed 409
 refusal four_eyes_copied 409

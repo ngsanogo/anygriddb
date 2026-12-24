@@ -30,6 +30,13 @@ again. Renaming an option is something one does without a second thought.
   `SWITCH`. Any other text of it, and a script, are left as written: the name
   may mean something else there.
 
+- **How a field is worked out is changed by whoever may change the filter that
+  reads it.** A formula, a lookup, a rollup or a type that the filter of a public
+  link, a calendar feed or a webhook reads, straight or through other fields, is
+  refused (`field_in_shared_filter`) to someone without the permissions to
+  publish and manage views, or to manage webhooks. A member's own rules already
+  held so.
+
 ## Rejected
 
 - **An identifier for each option**, stored in the rows in its place. A row would

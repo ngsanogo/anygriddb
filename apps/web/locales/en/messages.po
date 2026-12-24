@@ -2180,6 +2180,10 @@ msgid "A public HTTPS address that downloads the file. A share link from Google 
 msgstr "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read now; once its rows are in, the table can follow it."
 
 #: lib/errors.ts
+msgid "A public link, a calendar feed or a webhook filters on this field: someone who may change that filter changes how the field is worked out"
+msgstr "A public link, a calendar feed or a webhook filters on this field: someone who may change that filter changes how the field is worked out"
+
+#: lib/errors.ts
 msgid "A quotation mark is opened in this file and never closed"
 msgstr "A quotation mark is opened in this file and never closed"
 

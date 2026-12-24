@@ -3,9 +3,9 @@ import { keyRing } from "../auth/key-ring.js";
 /**
  * What a view, a link, a feed, a link field or a webhook lets out never
  * grows because something its filter depends on changed or went: a field
- * converted, an option renamed, a field in the trash or deleted for good, a
- * setting stored that no longer reads. It shows no row, and says why to
- * whoever may change it.
+ * converted, a formula written anew, two options merged, a field in the trash
+ * or deleted for good, a setting stored that no longer reads. It shows no
+ * row, and says why to whoever may change it. An option renamed is followed.
  */
 import { tmpdir } from "node:os";
 import type { Database } from "@tableurdb/db";
@@ -208,11 +208,17 @@ describe("a stored filter whose field changed or went", () => {
         fieldType: "boolean",
       });
       expect(preview.views.map((view) => view.name)).toEqual(["Public"]);
-      await keeper.call().catalog.updateColumn({
+      const conversion = {
         tableId: id,
         name: "secret",
         fieldType: "boolean",
-      });
+      } as const;
+      // Refused to whoever may not change the filter; it holds after others.
+      expect(
+        await errorCode(keeper.call().catalog.updateColumn(conversion)),
+      ).toBe("field_in_shared_filter");
+      expect(await shown(token)).toBe(2);
+      await owner.call().catalog.updateColumn(conversion);
       expect(await refusal(token)).toBe("invalid_filter");
       const read = await page(id, viewId);
       expect(read.rows).toEqual([]);
@@ -306,6 +312,155 @@ describe("a stored filter whose field changed or went", () => {
         "ok",
       );
       expect(await shown(token)).toBe(3);
+    });
+
+    /** A formula of `secret`, and a link that shows the rows it says yes on. */
+    async function byFormula() {
+      const made = await cases({ column: "secret", op: "is", value: "Open" });
+      for (const [name, formulaSource] of [
+        ["open", 'IF({secret} = "Open", "yes", "no")'],
+        ["said", "{open}"],
+        ["other", "UPPER({title})"],
+      ] as const) {
+        await owner.call().catalog.addColumn({
+          tableId: made.id,
+          name,
+          label: name,
+          fieldType: "formula",
+          formulaSource,
+        });
+      }
+      await owner.call().catalog.updateView({
+        viewId: made.viewId,
+        config: { filter: where({ column: "said", op: "is", value: "yes" }) },
+      });
+      return made;
+    }
+    const define = (who: TestBrowser, tableId: string, name: string) =>
+      errorCode(
+        who.call().catalog.updateColumn({
+          tableId,
+          name,
+          formulaSource: '"yes"',
+        }),
+      );
+
+    it("changes no formula a link's filter reads, straight or through another", async () => {
+      const { id, token } = await byFormula();
+      expect(await shown(token)).toBe(2);
+      for (const name of ["said", "open"]) {
+        expect(await define(keeper, id, name)).toBe("field_in_shared_filter");
+      }
+      expect(
+        await errorCode(
+          keeper.call().catalog.updateColumn({
+            tableId: id,
+            name: "secret",
+            fieldType: "text",
+          }),
+        ),
+      ).toBe("field_in_shared_filter");
+      expect(await shown(token)).toBe(2);
+      // What no filter reads, how a field is named, and the options stay theirs.
+      expect(await define(keeper, id, "other")).toBe("ok");
+      expect(
+        await errorCode(
+          keeper.call().catalog.updateColumn({
+            tableId: id,
+            name: "said",
+            label: "Said aloud",
+          }),
+        ),
+      ).toBe("ok");
+      // Whoever may change the filter changes the formula it reads.
+      expect(await define(owner, id, "said")).toBe("ok");
+      expect(await shown(token)).toBe(3);
+    });
+
+    it("merges no options a link's filter reads through a formula", async () => {
+      const { id, token } = await byFormula();
+      expect(await rename(keeper, id, ["Open"], ["Restricted", "Open"])).toBe(
+        "field_in_shared_filter",
+      );
+      expect(await shown(token)).toBe(2);
+      expect(await rename(owner, id, ["Open"], ["Restricted", "Open"])).toBe(
+        "ok",
+      );
+      expect(await shown(token)).toBe(3);
+    });
+
+    it("changes no formula that says which rows a rollup counts for a link", async () => {
+      const { id } = await byFormula();
+      const call = owner.call();
+      const { id: holders } = await call.catalog.createTable({
+        baseId,
+        name: `Counted ${String(serial)}`,
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      });
+      await call.catalog.addRelation({
+        tableId: holders,
+        name: "link",
+        kind: "many_to_many",
+        targetTableId: id,
+      });
+      const { rows } = await call.rows.read({ tableId: id, limit: 10 });
+      for (const linked of rows) {
+        const row = await call.rows.insert({
+          tableId: holders,
+          values: { title: "Holder" },
+        });
+        await call.rows.setLinks({
+          tableId: holders,
+          rowId: row.id,
+          column: "link",
+          targetIds: [linked.id],
+        });
+      }
+      await call.catalog.addRollup({
+        tableId: holders,
+        name: "open_cases",
+        label: "Open cases",
+        relation: "link",
+        target: "title",
+        fn: "count",
+        filter: where({ column: "other", op: "is_not", value: "CASE 3" }),
+      });
+      const view = await call.catalog.createView({
+        tableId: holders,
+        name: "With one",
+        viewType: "grid",
+      });
+      await call.catalog.updateView({
+        viewId: view.id,
+        config: {
+          filter: where({ column: "open_cases", op: "is", value: "1" }),
+        },
+      });
+      const { token } = await call.catalog.createShare({ viewId: view.id });
+      expect(await shown(token)).toBe(2);
+      expect({
+        answer: await define(keeper, id, "other"),
+        shown: await shown(token),
+      }).toEqual({ answer: "field_in_shared_filter", shown: 2 });
+    });
+
+    it("changes it once the link is gone, unless a webhook's filter reads it", async () => {
+      const { id, viewId } = await byFormula();
+      const share = await db
+        .selectFrom("delegatedAccesses")
+        .select("id")
+        .where("viewId", "=", viewId)
+        .executeTakeFirstOrThrow();
+      await owner.call().catalog.revokeShare({ shareId: share.id });
+      expect(await define(keeper, id, "said")).toBe("ok");
+      await owner.call().catalog.createWebhook({
+        tableId: id,
+        kind: "smtp",
+        target: "desk@example.org",
+        events: ["insert"],
+        filter: where({ column: "open", op: "is", value: "yes" }),
+      });
+      expect(await define(keeper, id, "open")).toBe("field_in_shared_filter");
     });
 
     it("every setting that names an option follows it, through a link too", async () => {
@@ -504,11 +659,16 @@ describe("a stored filter whose field changed or went", () => {
         fieldType: "text",
       });
       expect(preview.fields.map((field) => field.label)).toEqual(["Total"]);
-      await keeper.call().catalog.updateColumn({
+      const conversion = {
         tableId: target.id,
         name: "secret",
         fieldType: "text",
-      });
+      } as const;
+      // A link of the other table reads it, through the rollup.
+      expect(
+        await errorCode(keeper.call().catalog.updateColumn(conversion)),
+      ).toBe("field_in_shared_filter");
+      await owner.call().catalog.updateColumn(conversion);
       // The rollup reads as empty: its condition is not read against that.
       expect(await refusal(token)).toBe("invalid_filter");
       expect((await page(id, view.id)).viewFilterBroken).toBe("changed");
@@ -626,7 +786,7 @@ describe("a stored filter whose field changed or went", () => {
       value: "kept",
     });
     const plain = await hook("plain");
-    await keeper.call().catalog.updateColumn({
+    await owner.call().catalog.updateColumn({
       tableId: id,
       name: "secret",
       fieldType: "boolean",
