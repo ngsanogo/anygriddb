@@ -661,7 +661,7 @@ msgstr "{0, plural, one {# tabela não consegue chegar à base de dados do clien
 #. placeholder {0}: base.tables.length
 #. placeholder {0}: staged.tables
 #: components/shell/base-home.tsx
-#: components/shell/home-page.tsx
+#: components/shell/base-line.tsx
 #: components/shell/new-base-page.tsx
 msgid "{0, plural, one {# table} other {# tables}}"
 msgstr "{0, plural, one {# tabela} other {# tabelas}}"
@@ -1110,6 +1110,10 @@ msgstr "{minutes, plural, one {# minuto} other {# minutos}}"
 #: components/shell/home-page.tsx
 msgid "{more, plural, one {# more in your notifications} other {# more in your notifications}}"
 msgstr "{more, plural, one {Mais # nas suas notificações} other {Mais # nas suas notificações}}"
+
+#: components/shell/base-line.tsx
+msgid "{more, plural, one {# more table} other {# more tables}}"
+msgstr "{more, plural, one {mais # tabela} other {mais # tabelas}}"
 
 #: components/grid/replace-dialog.tsx
 msgid "{more, plural, one {and # more cell} other {and # more cells}}"
@@ -11060,7 +11064,7 @@ msgstr "Nenhuma tabela corresponde a esta pesquisa."
 msgid "No table."
 msgstr "Nenhuma tabela."
 
-#: components/shell/home-page.tsx
+#: components/shell/base-line.tsx
 msgid "No tables yet"
 msgstr "Ainda não há tabelas"
 
@@ -11292,10 +11296,6 @@ msgstr "Depois disso, já não se responde a nada. Um papel a que ninguém respo
 #: components/admin/relaxations-tab.tsx
 msgid "Nothing is relaxed: every requirement is strict."
 msgstr "Nada está atenuado: todos os requisitos são estritos."
-
-#: components/shell/home-page.tsx
-msgid "Nothing is waiting for you."
-msgstr "Nada está à sua espera."
 
 #: components/admin/review-page.tsx
 #: components/reviews/managed-review-page.tsx
@@ -11747,10 +11747,6 @@ msgstr "Abrir a linha, com os seus comentários e histórico. Um clique com o bo
 #: components/table/import-page.tsx
 msgid "Open the table"
 msgstr "Abrir a tabela"
-
-#: components/shell/home-page.tsx
-msgid "Open the workspace"
-msgstr "Abrir o espaço"
 
 #: components/admin/open-base.tsx
 msgid "Open this base to read it?"
@@ -12729,10 +12725,6 @@ msgstr "Linhas recentes"
 #: components/admin/account-export.tsx
 msgid "Recent writes"
 msgstr "Escritas recentes"
-
-#: components/shell/base-home.tsx
-msgid "Recently opened"
-msgstr "Abertas recentemente"
 
 #: components/admin/notify-common.tsx
 #: components/admin/support-tab.tsx
@@ -19292,10 +19284,6 @@ msgstr "O que é eliminado, no lixo"
 msgid "What is used is counted over this minute and the one before."
 msgstr "O que é utilizado é contado neste minuto e no anterior."
 
-#: components/shell/home-page.tsx
-msgid "What is waiting for you, and what changed in your tables."
-msgstr "O que está à sua espera e o que mudou nas suas tabelas."
-
 #: components/admin/rights-at.tsx
 msgid "What it gave then is no longer on the trail."
 msgstr "O que dava então já não está no registo."
@@ -19867,6 +19855,10 @@ msgstr "As suas bases"
 #: components/shell/product-tour.tsx
 msgid "Your bases and tables live here. Pin the ones you open often."
 msgstr "As suas bases e tabelas estão aqui. Afixe as que abre com frequência."
+
+#: components/shell/home-page.tsx
+msgid "Your bases, and the tables they hold."
+msgstr "As suas bases, e as tabelas que contêm."
 
 #: lib/errors.ts
 msgid "Your field or row rules on this table hide part of it: copy it without its rows"

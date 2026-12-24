@@ -253,7 +253,10 @@ test("an administrator shows a client's tables in a base, read where they live",
       .getByRole("navigation", { name: "Bases" })
       .getByRole("link", { name: "Lab", exact: true })
       .click();
-    await page.getByRole("link", { name: "invoices", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "invoices", exact: true })
+      .click();
     const grid = page.getByRole("grid");
     await expect(grid.getByRole("gridcell", { name: /^amount: / })).toHaveCount(
       3,
@@ -319,7 +322,10 @@ test("an administrator shows a client's tables in a base, read where they live",
       .getByRole("navigation", { name: "Bases" })
       .getByRole("link", { name: "Lab", exact: true })
       .click();
-    await page.getByRole("link", { name: "invoices", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "invoices", exact: true })
+      .click();
     const amount = grid.getByRole("gridcell", { name: /^amount: 7[,.]25$/ });
     await amount.click();
     const saved = page.waitForResponse(
@@ -410,7 +416,10 @@ test("an administrator shows a client's tables in a base, read where they live",
 
     // The customers have no list of their own: a kanban says what it
     // needs, and no longer asks for a field that would be kept as well.
-    await page.getByRole("link", { name: "customers", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "customers", exact: true })
+      .click();
     await expect(
       grid.getByRole("gridcell", { name: "name: Ada" }),
     ).toBeVisible();

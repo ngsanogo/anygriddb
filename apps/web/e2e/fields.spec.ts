@@ -361,7 +361,10 @@ test.describe("the field dialog", () => {
     await expect(cells(page, "notes")).toHaveText(["", "12"]);
 
     // The other table has the field that leads back here.
-    await page.getByRole("link", { name: "Projects", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "Projects", exact: true })
+      .click();
     await expect(header("Samples")).toBeVisible();
 
     expect(blocked).toEqual([]);

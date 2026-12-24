@@ -1,13 +1,14 @@
 import { NAME_CHARS } from "@tableurdb/core";
-import { Button, Loading } from "@tableurdb/ui";
+import { Button, listHeading, Loading } from "@tableurdb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { useSession } from "../../lib/session";
+import { useCatalog, useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { BaseLine } from "./base-line";
 import { ConfirmDialog, PromptDialog } from "./dialogs";
 import { useScreenActions } from "./screen-actions";
 import { LoadFailed } from "./load-failed";
@@ -28,6 +29,7 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
   const invalidateCatalog = useInvalidateCatalog();
   const navigate = useNavigate();
   const session = useSession();
+  const catalog = useCatalog();
   const mayCreate = session.data?.canCreateBases === true;
   const [dialog, setDialog] = useState<"rename" | "describe" | "delete" | null>(
     null,
@@ -110,27 +112,35 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
           ) : null
         }
       >
-        <RuledSection title={t`Bases`}>
+        <section aria-label={t`Bases`} className="mt-8">
+          <h2 className={listHeading()}>{t`Bases`}</h2>
           {workspace.bases.length > 0 ? (
-            <ul className="divide-y divide-border">
-              {workspace.bases.map((base) => (
-                <li key={base.id}>
-                  <Link
-                    to="/b/$baseId"
-                    params={{ baseId: base.id }}
-                    className="flex min-h-10 items-center text-sm hover:bg-muted"
-                  >
-                    {base.name}
-                  </Link>
-                </li>
-              ))}
+            <ul>
+              {workspace.bases.map((held) => {
+                const base = catalog.data?.find((item) => item.id === held.id);
+                return base ? (
+                  <BaseLine key={held.id} base={base} />
+                ) : (
+                  <li key={held.id} className="border-b border-rule">
+                    <Link
+                      to="/b/$baseId"
+                      params={{ baseId: held.id }}
+                      className="flex min-h-10 items-center text-sm hover:bg-muted"
+                    >
+                      {held.name}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           ) : null}
           {holds ? null : (
-            <p className="text-sm text-muted-foreground">{t`No bases yet.`}</p>
+            <p className="border-b border-rule py-3 text-sm text-muted-foreground">
+              {t`No bases yet.`}
+            </p>
           )}
           {workspace.otherBases > 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="mt-3 text-sm text-muted-foreground">
               {plural(workspace.otherBases, {
                 one: "# other base here is not open to you.",
                 other: "# other bases here are not open to you.",
@@ -138,11 +148,11 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
             </p>
           ) : null}
           {owner ? (
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-3 text-xs text-muted-foreground">
               {t`To bring a base you own here, open its settings and choose this workspace.`}
             </p>
           ) : null}
-        </RuledSection>
+        </section>
         {owner ? (
           <WorkspaceMembers workspace={workspace} change={change} />
         ) : null}
