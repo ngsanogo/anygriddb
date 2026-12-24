@@ -38,7 +38,10 @@ where the formula reads nothing, because a field it needs is empty, is not
 refused. Rows already in the table stay until someone changes one of the
 fields the rule reads; filter a view on the formula to find them. A rule
 reads the fields of its own row, not a link nor today's date, and is for
-TableurDB's own tables.
+TableurDB's own tables. A rule can hold a text to a regular expression:
+`OR(IS_BLANK({Code}), REGEX_MATCH({Code}, "^[A-Z]{2}-[0-9]{4}$"))` takes
+`AB-1234` or nothing. Without `IS_BLANK`, an empty text is refused too: it
+does not match.
 
 ## See who changed a value
 

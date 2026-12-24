@@ -83,6 +83,9 @@ field, "Refuse a row where this reads false" in the field's dialog.
 
 ## Consequences
 
+- A text is held to a free regular expression, which 0141 left for later
+  beside the mask: `REGEX_MATCH({Code}, "…")` as a rule. An empty text does not
+  match, so such a rule says itself whether nothing passes (`IS_BLANK`).
 - One more read in a write's transaction, only in a table that holds a rule the
   write concerns: the rows written, the rules' fields alone.
 - A rule that reads the day or the hour of an instant reads it in UTC, as

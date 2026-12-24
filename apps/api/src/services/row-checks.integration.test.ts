@@ -173,6 +173,27 @@ describe("a formula that is a rule of its rows", () => {
     ).toBe("ok");
   });
 
+  it("holds a text to a regular expression, which a field's mask cannot say", async () => {
+    const tableId = await stays("Coded");
+    const coded = (source: string) =>
+      addColumn(db, owner.user.id, tableId, {
+        label: "Two letters, a dash, four digits",
+        fieldType: "formula",
+        formulaSource: source,
+        config: { check: true },
+      });
+    await coded(
+      'OR(IS_BLANK({Title}), REGEX_MATCH({Title}, "^[A-Z]{2}-[0-9]{4}$"))',
+    );
+    expect(await refusal(add(tableId, [{ title: "AB-1234" }]))).toBe("ok");
+    expect(await refusal(add(tableId, [{ title: "ab-12" }]))).toBe(
+      "row_check_failed: Two letters, a dash, four digits",
+    );
+    // A text that matches nothing is false, not nothing: the rule says
+    // itself that an empty one passes.
+    expect(await refusal(add(tableId, [{ guests: 2 }]))).toBe("ok");
+  });
+
   it("leaves a row it would refuse until a field it reads is written", async () => {
     const tableId = await stays("Older");
     const made = await add(tableId, [

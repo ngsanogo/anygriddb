@@ -22,6 +22,7 @@ first.
   not a link, a lookup, a rollup nor the day's date (`row_check_invalid`), and
   a field's change that would undo a rule is refused (`row_check_in_use`).
   TableurDB's own tables only: a client's database holds its own constraints.
+  A rule written with `REGEX_MATCH` holds a text to a regular expression.
 - **A program is told what changed in a table since it last asked**
   (ADR 0232): `GET /api/v1/tables/{tableId}/changes`, and the tool
   `list_changes`. Asked once without `since`, it gives the place of now; after
