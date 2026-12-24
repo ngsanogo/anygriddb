@@ -1,6 +1,6 @@
 /**
- * Operator SMTP, OIDC, SAML and GitHub (ADRs 0050, 0230). Secrets are written, never
- * shown. What the instance's environment sets is read here and changed
+ * Operator SMTP, OIDC, SAML and GitHub (ADRs 0050, 0230). Secrets are written,
+ * never shown. What the instance's environment sets is read here and changed
  * there (ADR 0083).
  */
 import {
