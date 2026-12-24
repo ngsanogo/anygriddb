@@ -184,6 +184,7 @@ export {
   hasPhysicalColumn,
   isComputedType,
   type HeldKeys,
+  isListType,
   isPrimaryType,
   isRelationType,
   isSystemType,
@@ -194,6 +195,7 @@ export {
   type FieldType,
   type FieldTypeDefinition,
   type ValueKind,
+  type ListType,
   type WritableType,
 } from "./field-types";
 export { keysIn } from "./held-keys";

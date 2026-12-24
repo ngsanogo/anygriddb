@@ -11,6 +11,7 @@ import {
   buildDropConversionGuard,
   buildRenameOptions,
   convertColumnJobInputSchema,
+  isListType,
 } from "@tableurdb/core";
 import {
   runStatement,
@@ -280,9 +281,7 @@ export async function runConversion(
     await prepare(db, userId, table, asked, first, job.id);
     // The table no longer moves: options taken from its values are final.
     const plan =
-      (first.fieldType === "single_select" ||
-        first.fieldType === "multi_select") &&
-      first.asked.options === undefined
+      isListType(first.fieldType) && first.asked.options === undefined
         ? await planColumnUpdate(
             db,
             table,

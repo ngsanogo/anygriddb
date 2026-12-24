@@ -9,6 +9,7 @@ import { z } from "zod";
 import { convertCell, restoredCell } from "./cell-conversion";
 import type { CellColumn, CellValue } from "./cell-values";
 import { numberToDecimal, toDecimalString } from "./decimal";
+import { isListType } from "./field-types";
 import { columnNameSchema } from "./names";
 import { rowIdSchema } from "./schemas";
 
@@ -279,9 +280,7 @@ export function cellFromAudit(
     // A text names options as the conversion reads them; one that names none
     // is left to the write, which says so.
     const options =
-      typeof value === "string" &&
-      (column.fieldType === "single_select" ||
-        column.fieldType === "multi_select")
+      typeof value === "string" && isListType(column.fieldType)
         ? convertCell("text", column, value)
         : undefined;
     return options ?? restoredCell(column, value);
