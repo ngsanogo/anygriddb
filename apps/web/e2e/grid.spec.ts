@@ -444,7 +444,6 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
 
   // A base made from a template: its tables, their rows and links, a
   // calendar and a form; the tips, hidden once, stay hidden on its grids.
-  const dialog = page.getByRole("dialog");
   const main = page.getByRole("main");
   await page.getByRole("button", { name: "New base" }).first().click();
   await main.getByRole("radio", { name: /^Events/ }).click();
@@ -911,7 +910,7 @@ test.describe("a file of more rows than one batch", () => {
     await main.getByRole("button", { name: "Open the table" }).click();
     await expect(page).toHaveURL(/\/t\//);
     await page.goto(
-      page.url().replace(/(\/t\/[0-9a-f-]+).*$/, "$1/automations"),
+      page.url().replace(/(\/t\/[0-9a-f-]{36}).*$/, "$1/automations"),
     );
     await page.getByRole("link", { name: /Follow 203\.0\.113\.10/ }).click();
     await expect(page.getByLabel("Address of the file")).toHaveValue(
@@ -1141,7 +1140,7 @@ test.describe("a file of more rows than one batch", () => {
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Data", exact: true }).click();
     await page.getByRole("menuitem", { name: "Export view as CSV" }).click();
-    const own = await readFile((await (await download).path()) ?? "");
+    const own = await readFile(await (await download).path());
     await page.getByRole("button", { name: "Data", exact: true }).click();
     await page.getByRole("menuitem", { name: "Import a file" }).click();
     const main = page.getByRole("main");
@@ -1502,10 +1501,7 @@ test.describe("a gallery, a timeline, a kanban, and a map past their first page"
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Data", exact: true }).click();
     await page.getByRole("menuitem", { name: "Export view as CSV" }).click();
-    const exported = await readFile(
-      (await (await download).path()) ?? "",
-      "utf8",
-    );
+    const exported = await readFile(await (await download).path(), "utf8");
     const lines = exported.split("\n");
     expect(lines).toHaveLength(1_101);
     expect(lines.at(-1)).toContain("c1100");

@@ -690,6 +690,8 @@ test.describe("what the keyboard reaches in a dialog", () => {
           new Promise((done) => {
             setTimeout(() => {
               try {
+                // What the policy must refuse is asked for by its name.
+                // eslint-disable-next-line @typescript-eslint/no-implied-eval, @typescript-eslint/no-unsafe-call
                 new Function("return 1")();
                 done("ran");
               } catch {

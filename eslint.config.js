@@ -148,6 +148,17 @@ export default tseslint.config(
     ...reactHooks.configs.flat.recommended,
   },
   {
+    // A journey's fixture is written as Playwright reads it: its `use` is no
+    // hook of React, an empty pattern says it takes no other fixture, and
+    // one that gives nothing is typed `void`.
+    files: ["**/e2e/**"],
+    rules: {
+      "react-hooks/rules-of-hooks": "off",
+      "no-empty-pattern": "off",
+      "@typescript-eslint/no-invalid-void-type": "off",
+    },
+  },
+  {
     // Mocks return promises without awaiting, and assertions read loose JSON.
     files: ["**/*.test.ts", "**/*.test.tsx", "**/*.integration.test.ts"],
     rules: {
