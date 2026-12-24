@@ -386,7 +386,9 @@ function fieldsOf(value) {
       parsed = JSON.parse(value);
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
-      throw new Error("Fields is a JSON object of field names and values.");
+      throw new Error("Fields is a JSON object of field names and values.", {
+        cause: error,
+      });
     }
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {

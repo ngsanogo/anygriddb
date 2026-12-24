@@ -34,7 +34,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { apiOk, Session, signIn, signUpFirst } from "./client.mjs";
+import { apiOk, signIn, signUpFirst } from "./client.mjs";
 
 const STAGES = ["Draft", "Review", "Final"];
 const TAGS = ["red", "green", "blue"];

@@ -25,6 +25,7 @@ function instanceOrigin(typed) {
     if (!(error instanceof TypeError)) throw error;
     throw new Error(
       "The instance URL is the address people open, such as https://grid.example.org.",
+      { cause: error },
     );
   }
   const loopback = url.protocol === "http:" && LOOPBACK.has(url.hostname);

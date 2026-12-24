@@ -145,7 +145,7 @@ async function analysed({ fetcher, token }, { sha, pull }) {
 async function statusOf(subject, tools) {
   const { pause, now } = tools;
   const until = now() + WAIT_MS;
-  let last = `SonarCloud has not analysed ${subject.sha}.`;
+  let last;
   for (;;) {
     try {
       const status = await analysed(tools, subject);
