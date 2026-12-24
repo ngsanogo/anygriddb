@@ -143,12 +143,3 @@ export type Actor = {
   /** What this request may hold of the rows it reads (ADR 0110). */
   readBudget?: ReadBudget;
 };
-
-export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}

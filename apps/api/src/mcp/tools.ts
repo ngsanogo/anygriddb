@@ -2,7 +2,7 @@ import { AppError, publicError, rowIdSchema } from "@tableurdb/core";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { runDeclared } from "../access/declaration.js";
-import { databaseFailure } from "../data/pg-error.js";
+import { publicFailure } from "../data/pg-error.js";
 import {
   type Actor,
   createRecords,
@@ -30,11 +30,7 @@ function toolError(error: unknown): {
   content: Array<{ type: "text"; text: string }>;
   isError: true;
 } {
-  const body = publicError(
-    error instanceof AppError
-      ? error
-      : (databaseFailure(error) ?? new AppError("internal_error")),
-  );
+  const body = publicError(publicFailure(error));
   return {
     isError: true,
     content: [
