@@ -26,15 +26,22 @@ const MAIN = { sha: SHA, pull: undefined };
 /** SonarCloud, its answers given in turn per endpoint, the last repeated. */
 function sonar(answers) {
   const asked = [];
+  const compared = [];
   const given = new Map();
   let clock = 0;
   return {
     asked,
+    compared,
     tools: {
       fetcher: async (url) => {
-        const { pathname, searchParams } = new URL(url);
-        const path = pathname.replace("/api/", "");
+        const { hostname, pathname, searchParams } = new URL(url);
+        // GitHub is asked one thing, whether a commit holds another.
+        const path =
+          hostname === "api.github.com"
+            ? "compare"
+            : pathname.replace("/api/", "");
         asked.push(`${path}?${searchParams}`);
+        if (path === "compare") compared.push(pathname.split("/").at(-1));
         const turns = answers[path];
         assert.ok(turns, `nothing answers ${path}`);
         const turn = given.get(path) ?? 0;
@@ -166,6 +173,58 @@ describe("no issue open on SonarCloud", () => {
     });
     assert.equal((await judge(MAIN, followed.tools)).passed, true);
     assert.equal(followed.waited(), 15_000);
+  });
+
+  it("judges a commit of main passed over by the analysis of one that holds it", async () => {
+    const overtaken = sonar({
+      "project_branches/list": [branches(OLDER, { ...CLEAN, bugs: 1 })],
+      "project_analyses/search": [{ analyses: [{ revision: OLDER }] }],
+      compare: [{ status: "ahead", behind_by: 0, ahead_by: 2 }],
+      "issues/search": [{ issues: [issue] }],
+    });
+    // The later analysis read this commit too: its issue is this one's.
+    assert.equal((await judge(MAIN, overtaken.tools)).passed, false);
+    assert.deepEqual(overtaken.compared, [`${SHA}...${OLDER}`]);
+    const clean = sonar({
+      "project_branches/list": [branches(OLDER)],
+      "project_analyses/search": [{ analyses: [{ revision: OLDER }] }],
+      compare: [{ status: "ahead", behind_by: 0, ahead_by: 1 }],
+    });
+    assert.equal((await judge(MAIN, clean.tools)).passed, true);
+    assert.equal(clean.waited(), 0);
+  });
+
+  it("does not take the analysis of a commit that came before", async () => {
+    // The last analysis is of an earlier commit: this one's is still to come.
+    for (const answer of [
+      { status: "behind", behind_by: 1, ahead_by: 0 },
+      { status: "diverged", behind_by: 1, ahead_by: 3 },
+      { status: "identical", behind_by: 0, ahead_by: 0 },
+    ]) {
+      const earlier = sonar({
+        "project_branches/list": [branches(OLDER)],
+        "project_analyses/search": [{ analyses: [{ revision: OLDER }] }],
+        compare: [answer],
+      });
+      await assert.rejects(
+        judge(MAIN, earlier.tools),
+        /has not analysed a+\./,
+        answer.status,
+      );
+      assert.equal(earlier.waited(), 600_000);
+    }
+    const silent = sonar({
+      "project_branches/list": [branches(OLDER)],
+      "project_analyses/search": [{ analyses: [{ revision: OLDER }] }],
+      compare: [403],
+    });
+    await assert.rejects(judge(MAIN, silent.tools), /GitHub answered 403/);
+  });
+
+  it("asks GitHub nothing for a pull request", async () => {
+    const never = sonar({ "project_pull_requests/list": [pulls(OLDER)] });
+    await assert.rejects(judge(PULL, never.tools), /has not analysed/);
+    assert.deepEqual(never.compared, []);
   });
 
   it("takes a count that is missing for no zero", () => {
