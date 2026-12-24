@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A button that fails on the page's own fault tells the instance,** which
+  logs it for its operator, wherever the page says the failure in a toast: the
+  lists of Administration, the account's page, a base's settings, a view's tabs,
+  a row's panel. Only dialogs and settings pages told it so far.
+
 ## 0.35.0 - 2026-12-24
 
 **Nothing to do by hand before upgrading from 0.34.0.** A program that receives
