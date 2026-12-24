@@ -311,16 +311,12 @@ export const sourcesRouter = t.router({
         return { ok: true as const };
       }),
     ),
-  tables: asking({ asks: ["sources.browse"] })
-    .input(z.object({ id: z.uuid() }))
-    .query(({ ctx, input }) =>
-      handle(ctx, async () => {
-        await requireInstance(ctx);
-        return (await presentedTables(ctx, input.id)).tables;
-      }),
-    ),
-  /** The same list, whether it was cut, and a search to reach the rest. */
-  tableListing: asking({ asks: ["sources.manage"] })
+  /**
+   * What the source's account may read, whether the list was cut, and a
+   * search to reach the rest. It goes out to the client's database: the
+   * one read an auditor does not have (ADR 0071).
+   */
+  tableListing: asking({ asks: ["sources.browse"] })
     .input(
       z.object({
         id: z.uuid(),

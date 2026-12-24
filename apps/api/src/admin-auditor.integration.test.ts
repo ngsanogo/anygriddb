@@ -182,7 +182,7 @@ describe("the auditor", () => {
     ]);
     expect(
       changes.filter(({ type }) => type === "query").map(({ path }) => path),
-    ).toEqual(["admin.sources.tables"]);
+    ).toEqual(["admin.sources.tableListing"]);
     expect(changes.length).toBeGreaterThan(60);
 
     const before = await db
