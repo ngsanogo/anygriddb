@@ -24,5 +24,9 @@ describe("a text sealed for a later call", () => {
     expect(openSealedText(keys, "list-cursor", "page")).toBeUndefined();
     expect(openSealedText(keys, "list-cursor", `.${mac}`)).toBeUndefined();
     expect(openSealedText(keys, "list-cursor", "page.")).toBeUndefined();
+    // Nothing, signed: it holds nothing to give back.
+    expect(
+      openSealedText(keys, "list-cursor", sealText(keys, "list-cursor", "")),
+    ).toBeUndefined();
   });
 });

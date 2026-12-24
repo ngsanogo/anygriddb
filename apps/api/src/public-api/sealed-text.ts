@@ -16,13 +16,12 @@ export function openSealedText(
   text: string,
 ): string | undefined {
   const split = text.lastIndexOf(".");
-  const payload = split > 0 ? text.slice(0, split) : "";
-  const macText = split > 0 ? text.slice(split + 1) : "";
+  const payload = text.slice(0, Math.max(split, 0));
+  const macText = text.slice(split + 1);
   const mac = Buffer.from(macText, "base64url");
-  return payload === "" ||
-    macText === "" ||
-    mac.toString("base64url") !== macText ||
-    !verify(keys, use, payload, mac)
-    ? undefined
-    : payload;
+  // Asked of every text, whatever it looks like: no key signed an empty one.
+  const signed = verify(keys, use, payload, mac);
+  // A signature is written one way: the way it was given.
+  const asGiven = mac.toString("base64url") === macText;
+  return signed && asGiven && payload !== "" ? payload : undefined;
 }
