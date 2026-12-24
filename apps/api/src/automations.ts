@@ -38,7 +38,9 @@ import {
   type RowEvent,
   scriptTemplateValues,
   slackEscaped,
+  stepsOf,
   teamsEscaped,
+  tablesNamed,
   tablesTakenOut,
   touchesWatched,
   webhookTemplateValues,
@@ -662,21 +664,7 @@ async function keepInboundHook(
  * author needs write access to each.
  */
 export function writtenTables(actions: readonly AutomationAction[]): string[] {
-  const ids = new Set<string>();
-  const visit = (list: readonly AutomationStep[]) => {
-    for (const step of list) {
-      if (step.type === "create_record") ids.add(step.tableId);
-    }
-  };
-  for (const action of actions) {
-    if (action.type === "branch")
-      visit([...action.then, ...(action.otherwise ?? [])]);
-    else if (action.type === "for_each") {
-      ids.add(action.tableId);
-      visit(action.actions);
-    } else if (action.type !== "import_file") visit([action]);
-  }
-  return [...ids];
+  return tablesNamed(actions);
 }
 
 /**
@@ -777,28 +765,21 @@ async function assertFollowable(action: ImportFileAction): Promise<void> {
 }
 
 async function assertPublicWebhookActions(
-  actions: readonly (AutomationAction | AutomationStep)[],
+  actions: readonly AutomationAction[],
 ): Promise<void> {
   for (const action of actions) {
-    if (
-      action.type === "call_webhook" ||
-      action.type === "send_slack" ||
-      action.type === "send_teams"
-    ) {
-      await assertPublicHttps(action.url);
-      continue;
-    }
     if (action.type === "import_file") {
       await assertFollowable(action);
       continue;
     }
-    if (action.type === "branch") {
-      await assertPublicWebhookActions(action.then);
-      if (action.otherwise) await assertPublicWebhookActions(action.otherwise);
-      continue;
-    }
-    if (action.type === "for_each") {
-      await assertPublicWebhookActions(action.actions);
+    for (const step of stepsOf([action])) {
+      if (
+        step.type === "call_webhook" ||
+        step.type === "send_slack" ||
+        step.type === "send_teams"
+      ) {
+        await assertPublicHttps(step.url);
+      }
     }
   }
 }
@@ -818,31 +799,21 @@ function callHost(address: string): string | undefined {
  * the call goes to (ADR 0101, 0223).
  */
 function assertHeaderSecrets(
-  actions: readonly (AutomationAction | AutomationStep)[],
+  actions: readonly AutomationAction[],
   hosts: ReadonlyMap<string, string>,
 ): void {
-  for (const action of actions) {
-    if (action.type === "call_webhook") {
-      const host = callHost(action.url);
-      if (!host) throw new AppError("invalid_automation");
-      for (const value of Object.values(action.headers ?? {})) {
-        for (const name of secretNames(value)) {
-          const kept = hosts.get(name);
-          if (!kept) throw new AppError("unknown_secret", name);
-          if (kept !== host) {
-            throw new AppError("secret_for_another_host", name);
-          }
+  for (const step of stepsOf(actions)) {
+    if (step.type !== "call_webhook") continue;
+    const host = callHost(step.url);
+    if (!host) throw new AppError("invalid_automation");
+    for (const value of Object.values(step.headers ?? {})) {
+      for (const name of secretNames(value)) {
+        const kept = hosts.get(name);
+        if (!kept) throw new AppError("unknown_secret", name);
+        if (kept !== host) {
+          throw new AppError("secret_for_another_host", name);
         }
       }
-      continue;
-    }
-    if (action.type === "branch") {
-      assertHeaderSecrets(action.then, hosts);
-      if (action.otherwise) assertHeaderSecrets(action.otherwise, hosts);
-      continue;
-    }
-    if (action.type === "for_each") {
-      assertHeaderSecrets(action.actions, hosts);
     }
   }
 }

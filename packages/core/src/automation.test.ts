@@ -13,8 +13,10 @@ import {
   restoreCallHeaders,
   secretNames,
   slackEscaped,
+  stepsOf,
   teamsEscaped,
   automationFilters,
+  tablesNamed,
   tablesTakenOut,
   templateKeys,
   webhookTemplateValues,
@@ -784,6 +786,54 @@ describe("the tables an automation takes values out of", () => {
         TABLE,
       ),
     ).toEqual([TABLE, OTHER, THIRD]);
+  });
+});
+
+describe("the steps of an automation, wherever they stand", () => {
+  const SECOND = "22222222-2222-4222-8222-222222222222";
+  const THIRD = "33333333-3333-4333-8333-333333333333";
+  const remove: AutomationAction = { type: "delete_record" };
+  const update: AutomationAction = { type: "update_record", values: {} };
+  const make = (tableId: string): AutomationAction => ({
+    type: "create_record",
+    tableId,
+    values: {},
+  });
+  const when = { conjunction: "and" as const, conditions: [] };
+  const file = {
+    type: "import_file",
+    url: "https://files.example.org/stock.csv",
+    fields: [{ header: "Ref", column: "ref" }],
+    key: "ref",
+  } as unknown as AutomationAction;
+  const actions = [
+    update,
+    { type: "branch", when, then: [make(SECOND)], otherwise: [remove] },
+    { type: "branch", when, then: [update] },
+    { type: "for_each", tableId: THIRD, limit: 1, actions: [make(TABLE)] },
+    file,
+    make(SECOND),
+  ] as AutomationAction[];
+
+  it("are read in the order they run, a branch's both sides and a loop's", () => {
+    expect(stepsOf(actions)).toEqual([
+      update,
+      make(SECOND),
+      remove,
+      update,
+      make(TABLE),
+      make(SECOND),
+    ]);
+  });
+
+  it("are none for a file's import, and none for no action", () => {
+    expect(stepsOf([file])).toEqual([]);
+    expect(stepsOf([])).toEqual([]);
+  });
+
+  it("name each other table once: a loop's, and where a row is made", () => {
+    expect(tablesNamed(actions)).toEqual([SECOND, THIRD, TABLE]);
+    expect(tablesNamed([update, remove, file])).toEqual([]);
   });
 });
 
