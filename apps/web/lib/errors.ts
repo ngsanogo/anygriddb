@@ -184,7 +184,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   state_holds_rows: msg`Rows of this client table would be shown sealed with no seal: a state that holds them cannot start to seal, nor can they be moved into one, and the first state cannot seal. Move them through a step that seals them`,
   row_outside_rule: msg`This change would put the row outside what you can reach`,
   field_in_rule: msg`A rule that applies to you reads this field: someone it does not limit changes how it is worked out`,
-  field_in_shared_filter: msg`A public link, a calendar feed or a webhook filters on this field: someone who may change that filter changes how the field is worked out`,
+  field_in_shared_filter: msg`A public link, a calendar feed, a webhook or an automation that sends values out filters on this field: someone who may change that filter changes how the field is worked out`,
   four_eyes: msg`Someone other than whoever took the last step must take this one`,
   circuit_changed: msg`The table's status circuit changed while it was being copied. Try again`,
   four_eyes_copied: msg`This row was copied, and the copy does not say who took its last step. Take it back, then through its steps again`,

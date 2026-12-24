@@ -357,6 +357,7 @@ export {
   renderTemplate,
   scriptTemplateValues,
   secretNames,
+  automationFilters,
   tablesTakenOut,
   updateAutomationInputSchema,
   webhookTemplateValues,

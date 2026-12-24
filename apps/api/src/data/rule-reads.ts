@@ -1,5 +1,8 @@
 import {
   AppError,
+  automationActionSchema,
+  automationFilters,
+  automationTriggerSchema,
   type Binding,
   can,
   filterColumnNames,
@@ -8,10 +11,12 @@ import {
   type Permission,
   PERMISSIONS,
   tableRules,
+  tablesTakenOut,
   writesWhole,
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
+import { z } from "zod";
 import { type CatalogRows, columnConfig, type ColumnRow } from "./engine.js";
 import { dependents, loadBaseRows, ownColumns } from "./schema-ops.js";
 
@@ -123,7 +128,8 @@ function redefines(column: ColumnRow, change: FieldChange): boolean {
 /**
  * Refuses the same to someone who may not say what leaves the base, when a
  * filter that says it reads one of the fields: a view's, behind a link or a
- * calendar feed, or a webhook's. It would let out rows it keeps back.
+ * calendar feed, a webhook's, or that of an automation that sends values
+ * out. It would let out rows it keeps back.
  */
 async function assertSharedHold(
   db: Database,
@@ -175,15 +181,39 @@ async function assertSharedHold(
     }
   }
   const sent = held(["webhooks.manage"]);
-  if (sent.length === 0) return;
-  const hooks = await db
-    .selectFrom("webhooks")
-    .select(["tableId", "filter"])
-    .where("tableId", "in", sent)
-    .where("filter", "is not", null)
+  if (sent.length > 0) {
+    const hooks = await db
+      .selectFrom("webhooks")
+      .select(["tableId", "filter"])
+      .where("tableId", "in", sent)
+      .where("filter", "is not", null)
+      .execute();
+    if (hooks.some((hook) => reads(hook.tableId, hook.filter))) {
+      throw new AppError("field_in_shared_filter");
+    }
+  }
+  // An automation is its own table's, whichever table a loop of it reads.
+  const automations = await db
+    .selectFrom("automations as a")
+    .innerJoin("dataTables as t", "t.id", "a.tableId")
+    .select(["a.tableId", "a.trigger", "a.actions"])
+    .where("t.baseId", "=", baseId)
     .execute();
-  if (hooks.some((hook) => reads(hook.tableId, hook.filter))) {
-    throw new AppError("field_in_shared_filter");
+  for (const { tableId, ...stored } of automations) {
+    if (can(bindings, "automations.manage", "table", tableId, baseId)) continue;
+    const trigger = automationTriggerSchema.safeParse(stored.trigger);
+    const actions = z.array(automationActionSchema).safeParse(stored.actions);
+    // One this version cannot read does not run.
+    if (!trigger.success || !actions.success) continue;
+    if (tablesTakenOut(actions.data, tableId).length === 0) continue;
+    const filters = automationFilters({
+      tableId,
+      trigger: trigger.data,
+      actions: actions.data,
+    });
+    if (filters.some((item) => reads(item.tableId, item.filter))) {
+      throw new AppError("field_in_shared_filter");
+    }
   }
 }
 
