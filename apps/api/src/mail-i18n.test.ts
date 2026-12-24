@@ -34,6 +34,7 @@ import {
   adminAccessMailSubject,
   emailOtpMailBody,
   emailOtpMailSubject,
+  hasSubject,
   mailVoice,
   invitationMailBody,
   invitationMailSubject,
@@ -71,6 +72,19 @@ describe("notificationSubject", () => {
     expect(notificationSubject(FR, "webhook_disabled", TABLE)).toContain(
       "«\u00a0Sales\u00a0»",
     );
+  });
+
+  it("gives a notice that writes its own mail the table's name", () => {
+    expect(hasSubject("role_ending")).toBe(false);
+    expect(hasSubject("access_review")).toBe(false);
+    expect(notificationSubject(EN, "role_ending", TABLE)).toBe(TABLE);
+  });
+
+  it("knows the notices it writes, and no name every object answers to", () => {
+    expect(hasSubject("mention")).toBe(true);
+    expect(hasSubject("acting_as_bases")).toBe(true);
+    expect(hasSubject("inactive_soon")).toBe(false);
+    expect(hasSubject("constructor")).toBe(false);
   });
 });
 

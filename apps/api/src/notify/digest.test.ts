@@ -27,6 +27,20 @@ describe("a digest's lines", () => {
     ).toContain("Your password was changed");
   });
 
+  it("say every notice written for a table as its mail does", () => {
+    for (const event of ["acting_as", "admin_access", "owner_named"]) {
+      const line = digestLine(EN, {
+        event,
+        payload: { table: "Orders" },
+        createdAt: AT,
+      });
+      expect(line).not.toContain(event);
+    }
+    expect(
+      digestLine(EN, { event: "constructor", payload: null, createdAt: AT }),
+    ).toContain("constructor");
+  });
+
   it("do not invent words for an event they have none for", () => {
     expect(
       digestLine(EN, { event: "inactive_soon", payload: null, createdAt: AT }),

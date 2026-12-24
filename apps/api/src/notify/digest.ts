@@ -14,6 +14,7 @@ import type { KeyRing } from "../auth/key-ring.js";
 import { liveBase, liveTable } from "../data/live.js";
 import { resolveSmtp } from "../integrations/smtp.js";
 import {
+  hasSubject,
   moment,
   notificationSubject,
   phrase,
@@ -21,7 +22,6 @@ import {
   type MailVoice,
 } from "../mail-i18n.js";
 import { sendMail, smtpReady, type SmtpConfig } from "../mail.js";
-import type { NotificationKind } from "../notifications.js";
 import { readAccountVoices } from "../settings.js";
 import { unsubscribeUrl } from "./unsubscribe.js";
 
@@ -43,22 +43,6 @@ type DigestItem = {
   createdAt: Date;
 };
 
-const BELL_SUBJECTS: ReadonlySet<string> = new Set<NotificationKind>([
-  "mention",
-  "reply",
-  "assigned",
-  "automation",
-  "automation_failed",
-  "webhook_disabled",
-  "row_changed",
-  "role_given",
-  "owner_named",
-  "account_locked",
-  "admin_access",
-  "acting_as",
-  "acting_as_bases",
-]);
-
 function text(payload: unknown, key: string): string | undefined {
   if (typeof payload !== "object" || payload === null) return undefined;
   const value = (payload as Record<string, unknown>)[key];
@@ -69,10 +53,10 @@ function text(payload: unknown, key: string): string | undefined {
 export function digestLine(voice: MailVoice, item: DigestItem): string {
   const what =
     text(item.payload, "subject") ??
-    (BELL_SUBJECTS.has(item.event)
+    (hasSubject(item.event)
       ? notificationSubject(
           voice,
-          item.event as NotificationKind,
+          item.event,
           text(item.payload, "table") ?? text(item.payload, "base") ?? "—",
         )
       : item.event);

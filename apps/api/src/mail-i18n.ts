@@ -95,9 +95,15 @@ function tableQuoted(locale: MailLocale, tableName: string): string {
   });
 }
 
+/** The notices that write their own mail, subject and text (`notice.mail`). */
+type OwnMailKind = "role_ending" | "access_review";
+
+/** The notices whose subject is written here: every other one. */
+export type SubjectKind = Exclude<NotificationKind, OwnMailKind>;
+
 const NOTIFICATION_SUBJECTS: Record<
   MailLocale,
-  Partial<Record<NotificationKind, (tableName: string, name: string) => string>>
+  Record<SubjectKind, (tableName: string, name: string) => string>
 > = {
   en: {
     mention: (table) => `You were mentioned in ${tableQuoted("en", table)}`,
@@ -218,13 +224,20 @@ const NOTIFICATION_FOOTER: Record<MailLocale, string> = {
   pt: "Recebe este e-mail devido às suas preferências de notificação.",
 };
 
+/** Whether a notice of this name has its subject written here. */
+export function hasSubject(kind: string): kind is SubjectKind {
+  return Object.hasOwn(NOTIFICATION_SUBJECTS.en, kind);
+}
+
+/** A notice's subject; of one that writes its own mail, the table's name. */
 export function notificationSubject(
   voice: MailVoice,
   kind: NotificationKind,
   tableName: string,
 ): string {
-  const write = NOTIFICATION_SUBJECTS[voice.locale][kind];
-  return write ? write(tableName, voice.name) : tableName;
+  return hasSubject(kind)
+    ? NOTIFICATION_SUBJECTS[voice.locale][kind](tableName, voice.name)
+    : tableName;
 }
 
 export function notificationMailSubject(
