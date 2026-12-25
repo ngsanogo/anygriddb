@@ -1824,6 +1824,10 @@ msgstr "A channel that failed often enough is paused, so that nothing piles up b
 msgid "A channel's window"
 msgstr "A channel's window"
 
+#: components/admin/attributes-tab.tsx
+msgid "A claim at sign-in"
+msgstr "A claim at sign-in"
+
 #: components/admin/limits-tab.tsx
 msgid "A client's row held while its status changes"
 msgstr "A client's row held while its status changes"
@@ -4927,6 +4931,14 @@ msgstr "Chosen: {label}"
 #: lib/errors.ts
 msgid "Circular formula: it depends on itself"
 msgstr "Circular formula: it depends on itself"
+
+#: components/admin/attributes-tab.tsx
+msgid "Claim sent at sign-in for {name}"
+msgstr "Claim sent at sign-in for {name}"
+
+#: components/admin/attributes-tab.tsx
+msgid "Claim's name"
+msgstr "Claim's name"
 
 #: components/settings/api-docs.tsx
 msgid "Claude Desktop, and other clients that start a program"
@@ -9274,6 +9286,10 @@ msgstr "Keep events for"
 msgid "Keep restore points for"
 msgstr "Keep restore points for"
 
+#: components/admin/attributes-tab.tsx
+msgid "Keep the claim"
+msgstr "Keep the claim"
+
 #: components/settings/webhooks-panel.tsx
 msgid "Keep the HTTP header it has"
 msgstr "Keep the HTTP header it has"
@@ -10433,6 +10449,10 @@ msgstr "Name or email"
 #: components/shell/new-base-page.tsx
 msgid "Name the base."
 msgstr "Name the base."
+
+#: components/admin/attributes-tab.tsx
+msgid "Name the claim your identity provider sends: no space, 200 characters at most."
+msgstr "Name the claim your identity provider sends: no space, 200 characters at most."
 
 #: components/fields/field-editor.tsx
 msgid "Name the field."
@@ -14607,6 +14627,10 @@ msgstr "Sent by"
 #: components/admin/attributes-tab.tsx
 msgid "Sent by the identity provider as"
 msgstr "Sent by the identity provider as"
+
+#: components/admin/account-attributes.tsx
+msgid "Sent by your identity provider at each sign-in, as {claim}"
+msgstr "Sent by your identity provider at each sign-in, as {claim}"
 
 #: components/admin/account-attributes.tsx
 msgid "Sent by your identity provider, as {field}"
@@ -19343,8 +19367,8 @@ msgid "What a role gives someone on a base or a table. The roles below come with
 msgstr "What a role gives someone on a base or a table. The roles below come with every instance and never change. Make others from the same permissions, or duplicate one, then give them as these are, from a base's settings or from here."
 
 #: components/admin/attributes-tab.tsx
-msgid "What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider (SCIM) for an attribute bound to one of its fields."
-msgstr "What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider (SCIM) for an attribute bound to one of its fields."
+msgid "What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider: as it provisions accounts (SCIM), for an attribute bound to one of its fields, or each time it signs a person in (OpenID Connect, SAML), for one bound to a claim."
+msgstr "What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider: as it provisions accounts (SCIM), for an attribute bound to one of its fields, or each time it signs a person in (OpenID Connect, SAML), for one bound to a claim."
 
 #: components/admin/account-attributes.tsx
 msgid "What a row rule may name as this person's own. Without a value, such a rule gives them no row."

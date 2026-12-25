@@ -21,17 +21,23 @@ import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import {
   attributeKeyOf,
+  claimOf,
   SCIM_FIELDS,
   scimFieldOf,
+  SIGN_ON_CLAIM,
+  sourceOf,
   useScimFieldLabel,
 } from "./attributes";
+import { ownValue } from "@tableurdb/core";
 import { sayAndReport } from "../../lib/act";
 
 /**
  * The attributes an instance knows of a person (ADR 0142): what a row
  * rule may name as the reader's own, a ward or a department. Each
- * account's values are set on its page, or sent by the identity provider
- * for an attribute bound to a field of SCIM's enterprise extension.
+ * account's values are set on its page, or sent by the identity provider:
+ * as it provisions the account, for an attribute bound to a field of
+ * SCIM's enterprise extension, or as it signs the person in, for one bound
+ * to a claim (ADR 0234).
  */
 export function AttributesTab() {
   const { t } = useLingui();
@@ -42,6 +48,9 @@ export function AttributesTab() {
   const listed = useQuery(api.admin.attributes.list.queryOptions());
   const [label, setLabel] = useState("");
   const [scimField, setScimField] = useState("");
+  const [claim, setClaim] = useState("");
+  /** The claim being typed for an attribute of the list, by its key. */
+  const [claims, setClaims] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<{
     key: string;
@@ -49,7 +58,16 @@ export function AttributesTab() {
     holders: number;
   } | null>(null);
   const needs = useNeeds();
-  const leave = useLeaveGuard(label.trim() !== "" || scimField !== "");
+  // A claim's name typed and not kept is something to lose, as a new name is.
+  const typing = Object.entries(claims).some(
+    ([key, text]) =>
+      text.trim() !==
+      (listed.data?.attributes.find((attribute) => attribute.key === key)
+        ?.claim ?? ""),
+  );
+  const leave = useLeaveGuard(
+    label.trim() !== "" || scimField !== "" || typing,
+  );
 
   if (unreadable(listed)) {
     return <LoadFailed error={listed.error} />;
@@ -80,18 +98,25 @@ export function AttributesTab() {
         say: t`Start the name with a letter from A to Z.`,
         field: "attribute-label",
       },
+      {
+        missing: scimField === SIGN_ON_CLAIM && claimOf(claim) === null,
+        say: claimNeeded,
+        field: "attribute-claim",
+      },
     ]);
     if (!ready || key === null) return;
-    const sent = scimFieldOf(scimField);
+    const made = {
+      key,
+      label: name,
+      scimField: scimFieldOf(scimField),
+      claim: scimField === SIGN_ON_CLAIM ? claimOf(claim) : null,
+    };
     setBusy(true);
     try {
-      await trpc.admin.attributes.create.mutate({
-        key,
-        label: name,
-        scimField: sent,
-      });
+      await trpc.admin.attributes.create.mutate(made);
       setLabel("");
       setScimField("");
+      setClaim("");
       await refresh();
     } catch (cause) {
       sayAndReport(cause, errorText);
@@ -99,28 +124,61 @@ export function AttributesTab() {
     setBusy(false);
   }
 
+  const forget = (key: string) =>
+    setClaims((typed) =>
+      Object.fromEntries(Object.entries(typed).filter(([at]) => at !== key)),
+    );
+
+  /** Binds an attribute to a field of SCIM, to a claim, or to neither. */
   async function bind(
     attribute: { key: string; label: string },
-    field: string,
+    source: { field: string } | { claim: string },
   ) {
-    const sent = scimFieldOf(field);
+    const bound = {
+      key: attribute.key,
+      label: attribute.label,
+      scimField: "field" in source ? scimFieldOf(source.field) : null,
+      claim: "claim" in source ? source.claim : null,
+    };
     try {
-      await trpc.admin.attributes.update.mutate({
-        key: attribute.key,
-        label: attribute.label,
-        scimField: sent,
-      });
+      await trpc.admin.attributes.update.mutate(bound);
+      forget(attribute.key);
       await refresh();
     } catch (cause) {
       sayAndReport(cause, errorText);
     }
   }
 
+  /** A choice in an attribute's list: a claim is typed before it is kept. */
+  function choose(
+    attribute: { key: string; label: string; claim: string | null },
+    value: string,
+  ) {
+    if (value === SIGN_ON_CLAIM) {
+      setClaims({ ...claims, [attribute.key]: attribute.claim ?? "" });
+      return;
+    }
+    void bind(attribute, { field: value });
+  }
+
+  const claimNeeded = t`Name the claim your identity provider sends: no space, 200 characters at most.`;
+  const sources = (
+    <>
+      <option value="">{t`Not sent (set here)`}</option>
+      {SCIM_FIELDS.map((field) => (
+        <option key={field} value={field}>
+          {scimLabel(field)}
+        </option>
+      ))}
+      <option value={SIGN_ON_CLAIM}>{t`A claim at sign-in`}</option>
+    </>
+  );
+
   return (
     <div className="flex max-w-3xl flex-col gap-4 text-sm">
       <RuledSection
         title={t`Attributes of a person`}
-        description={t`What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider (SCIM) for an attribute bound to one of its fields.`}
+        description={t`What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider: as it provisions accounts (SCIM), for an attribute bound to one of its fields, or each time it signs a person in (OpenID Connect, SAML), for one bound to a claim.`}
       >
         {listed.data.attributes.length === 0 ? (
           <p className="text-muted-foreground">{t`No attribute yet.`}</p>
@@ -146,15 +204,14 @@ export function AttributesTab() {
                 <Select
                   aria-label={t`Sent by the identity provider as`}
                   className="h-8 w-48 max-md:min-w-0 max-md:flex-1"
-                  value={attribute.scimField ?? ""}
-                  onChange={(event) => void bind(attribute, event.target.value)}
+                  value={
+                    ownValue(claims, attribute.key) === undefined
+                      ? sourceOf(attribute)
+                      : SIGN_ON_CLAIM
+                  }
+                  onChange={(event) => choose(attribute, event.target.value)}
                 >
-                  <option value="">{t`Not sent (set here)`}</option>
-                  {SCIM_FIELDS.map((field) => (
-                    <option key={field} value={field}>
-                      {scimLabel(field)}
-                    </option>
-                  ))}
+                  {sources}
                 </Select>
                 <Button
                   size="icon"
@@ -164,6 +221,18 @@ export function AttributesTab() {
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </Button>
+                {attribute.claim !== null ||
+                ownValue(claims, attribute.key) !== undefined ? (
+                  <ClaimOfAttribute
+                    name={attribute.label}
+                    kept={attribute.claim}
+                    typed={ownValue(claims, attribute.key)}
+                    onType={(text) =>
+                      setClaims({ ...claims, [attribute.key]: text })
+                    }
+                    onKeep={(name) => bind(attribute, { claim: name })}
+                  />
+                ) : null}
               </li>
             ))}
           </ul>
@@ -193,13 +262,23 @@ export function AttributesTab() {
             value={scimField}
             onChange={(event) => setScimField(event.target.value)}
           >
-            <option value="">{t`Not sent (set here)`}</option>
-            {SCIM_FIELDS.map((field) => (
-              <option key={field} value={field}>
-                {scimLabel(field)}
-              </option>
-            ))}
+            {sources}
           </Select>
+          {scimField === SIGN_ON_CLAIM ? (
+            <div className="flex min-w-48 flex-1 flex-col gap-1">
+              <Label htmlFor="attribute-claim">{t`Claim's name`}</Label>
+              <Input
+                id="attribute-claim"
+                placeholder="department"
+                maxLength={200}
+                spellCheck={false}
+                autoCapitalize="none"
+                aria-invalid={needs.invalid("attribute-claim")}
+                value={claim}
+                onChange={(event) => setClaim(event.target.value)}
+              />
+            </div>
+          ) : null}
           <Button type="submit" disabled={busy}>
             <Plus className="h-4 w-4" aria-hidden />
             {t`Add the attribute`}
@@ -227,5 +306,54 @@ export function AttributesTab() {
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The claim an attribute of the list takes its values from: its name as
+ * kept, changed in place, and kept again once it is one a provider sends.
+ */
+function ClaimOfAttribute(props: {
+  /** The attribute's name, for whoever hears the field. */
+  name: string;
+  kept: string | null;
+  /** What is being typed, when it differs from what is kept. */
+  typed: string | undefined;
+  onType: (text: string) => void;
+  onKeep: (claim: string) => Promise<void>;
+}) {
+  const { t } = useLingui();
+  const [busy, setBusy] = useState(false);
+  const text = props.typed ?? props.kept ?? "";
+  const name = claimOf(text);
+  return (
+    <form
+      className="flex basis-full flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (name === null) return;
+        setBusy(true);
+        void props.onKeep(name).finally(() => setBusy(false));
+      }}
+    >
+      <Input
+        aria-label={t`Claim sent at sign-in for ${{ name: props.name }}`}
+        className="h-8 min-w-48 flex-1 font-mono text-xs"
+        placeholder="department"
+        maxLength={200}
+        spellCheck={false}
+        autoCapitalize="none"
+        value={text}
+        onChange={(event) => props.onType(event.target.value)}
+      />
+      <Button
+        type="submit"
+        size="sm"
+        variant="outline"
+        disabled={busy || name === null || name === props.kept}
+      >
+        {t`Keep the claim`}
+      </Button>
+    </form>
   );
 }

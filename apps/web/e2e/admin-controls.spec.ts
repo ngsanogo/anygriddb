@@ -1095,6 +1095,37 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
         .getByText("0 accounts hold a value"),
     ).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
+    // Another, which the identity provider says at each sign-in (ADR 0234):
+    // the claim's name is asked with it, kept beside it, and changed there.
+    const site = `Site ${stamp}`;
+    const siteForm = page.locator("form", {
+      has: page.getByLabel("New attribute"),
+    });
+    await page.getByLabel("New attribute").fill(site);
+    await siteForm
+      .getByLabel("Sent by the identity provider as")
+      .selectOption({ label: "A claim at sign-in" });
+    await page.getByRole("button", { name: "Add the attribute" }).click();
+    await expect(
+      page.getByText("Name the claim your identity provider sends"),
+    ).toBeVisible();
+    await page.getByLabel("Claim's name").fill("site");
+    const siteMade = answered(page, "admin.attributes.create");
+    await page.getByRole("button", { name: "Add the attribute" }).click();
+    await siteMade;
+    const siteClaim = page.getByLabel(`Claim sent at sign-in for ${site}`);
+    await expect(siteClaim).toHaveValue("site");
+    const keepClaim = page
+      .getByRole("listitem")
+      .filter({ hasText: site })
+      .getByRole("button", { name: "Keep the claim" });
+    await expect(keepClaim).toBeDisabled();
+    await siteClaim.fill("https://example.org/claims/site");
+    const claimKept = answered(page, "admin.attributes.update");
+    await keepClaim.click();
+    await claimKept;
+    await expect(keepClaim).toBeDisabled();
+    expect(await accessibilityViolations(page)).toEqual([]);
     await page.goto(memberPage);
     await page.getByLabel(ward, { exact: true }).fill("north");
     await page.getByRole("button", { name: "Save the attributes" }).click();

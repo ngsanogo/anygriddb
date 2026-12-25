@@ -24,6 +24,7 @@ import {
   samlAnnouncesOneFactor,
   samlDisplayName,
   samlRecipientHolds,
+  samlSaid,
   samlSessionEnd,
 } from "./saml-assertion.js";
 import {
@@ -53,7 +54,8 @@ import { githubAuthorizeUrl, githubPerson } from "./github.js";
 import type { SignOnProvider } from "./sign-on-provider.js";
 import { assertSignInAddressAllowed } from "./sign-in-allowlist.js";
 import { readSettings } from "../settings.js";
-import { AppError, signOnRefusal, ceilingOf } from "@tableurdb/core";
+import { AppError, ceilingOf, ownValue, signOnRefusal } from "@tableurdb/core";
+import { signOnAttributes } from "../data/person-attributes.js";
 import { logFault } from "../http.js";
 import { ssoUnavailableCounted } from "../observability.js";
 
@@ -383,6 +385,11 @@ type Vouched = SignOn & {
   oneFactor: boolean;
   /** Reached by its address: the account's own factor comes first. */
   proofFirst: boolean;
+  /**
+   * What the provider sent under a name, a claim or an assertion's
+   * attribute; null for a provider that says nothing of a person (GitHub).
+   */
+  said: ((claim: string) => unknown) | null;
 };
 
 /**
@@ -399,7 +406,7 @@ async function finishSignIn(
   userId: string,
   vouched: Vouched,
 ): Promise<string> {
-  const { oneFactor, proofFirst, ...signOn } = vouched;
+  const { oneFactor, proofFirst, said, ...signOn } = vouched;
   const policy = await readSettings(deps.db);
   assertSignInAddressAllowed(policy.signInAllowlist, request.ip);
   const account = await deps.db
@@ -416,6 +423,18 @@ async function finishSignIn(
     throw new AppError("instance_maintenance");
   }
   reply.setCookie(SSO_AGAIN_COOKIE, "", ssoAgainOptions(0));
+  // What the provider says of the person, for the attributes bound to a
+  // claim (ADR 0234): once it is known to speak of this account, so not
+  // while its address alone reached it.
+  if (said && !proofFirst) {
+    const changed = await signOnAttributes(deps.db, userId, said);
+    if (changed > 0) {
+      request.log.info(
+        { target: userId, attributes: changed },
+        "person attributes set by sign-in",
+      );
+    }
+  }
   if (
     proofFirst ||
     ((policy.ssoMfa === "local" || account.administration || oneFactor) &&
@@ -589,6 +608,7 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
               ? hashProviderSession(claims.iss, claims.sid)
               : null,
           oneFactor: oidcAnnouncesOneFactor(claims),
+          said: (name) => ownValue(claims, name),
         });
       } catch (error) {
         next = await signInRefused(deps.db, request, "oidc", error);
@@ -750,6 +770,7 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
           binding: reached.binding,
           mustEndAt,
           oneFactor: samlAnnouncesOneFactor(assertion),
+          said: (name) => samlSaid(profile, name),
         });
       } catch (error) {
         next = await signInRefused(deps.db, request, "saml", error);
@@ -842,6 +863,7 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
           proofFirst: reached.proofFirst,
           binding: reached.binding,
           oneFactor: person.oneFactor,
+          said: null,
         });
       } catch (error) {
         next = await signInRefused(deps.db, request, "github", error);

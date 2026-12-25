@@ -1,6 +1,7 @@
 import {
   SCIM_ENTERPRISE_FIELDS,
   type ScimEnterpriseField,
+  signOnClaimSchema,
   trimEndRun,
 } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
@@ -27,6 +28,26 @@ export function attributeKeyOf(name: string): string | null {
 /** The field a list's value names, or none for "Not sent". */
 export function scimFieldOf(value: string): ScimEnterpriseField | null {
   return SCIM_FIELDS.find((field) => field === value) ?? null;
+}
+
+/** The choice, in the list of sources, of a claim sent at sign-in. */
+export const SIGN_ON_CLAIM = "claim";
+
+/**
+ * What a list of sources shows for an attribute: the field of SCIM it is
+ * bound to, the claim's choice, or "" for one set by hand.
+ */
+export function sourceOf(attribute: {
+  scimField: ScimEnterpriseField | null;
+  claim: string | null;
+}): string {
+  return attribute.scimField ?? (attribute.claim === null ? "" : SIGN_ON_CLAIM);
+}
+
+/** The claim's name as typed, or none when a provider could not send it. */
+export function claimOf(typed: string): string | null {
+  const name = signOnClaimSchema.safeParse(typed.trim());
+  return name.success ? name.data : null;
 }
 
 /** A field of the enterprise extension, as an administrator reads it. */

@@ -240,8 +240,8 @@ export type AssertionInput = {
   nameId: string;
   nameIdFormat?: string;
   email?: string;
-  /** Other attributes, by the name the provider gives them. */
-  attributes?: Record<string, string>;
+  /** Other attributes, by the name the provider gives them: a value, or several. */
+  attributes?: Record<string, string | readonly string[]>;
   /** `null` leaves the attribute out; a value replaces the ACS. */
   recipient?: string | null;
   sessionNotOnOrAfter?: Date;
@@ -269,7 +269,10 @@ export function samlResponse(input: AssertionInput): string {
     ...input.attributes,
   }).map(
     ([name, value]) =>
-      `<saml:Attribute Name="${name}"><saml:AttributeValue>${value}</saml:AttributeValue></saml:Attribute>`,
+      `<saml:Attribute Name="${name}">${[value]
+        .flat()
+        .map((one) => `<saml:AttributeValue>${one}</saml:AttributeValue>`)
+        .join("")}</saml:Attribute>`,
   );
   const attribute =
     attributes.length > 0

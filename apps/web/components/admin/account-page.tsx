@@ -227,6 +227,9 @@ export function AccountAdminPage({ userId }: { userId: string }) {
         <AccountAttributes
           userId={account.id}
           managed={account.provisioned && !account.deprovisioned}
+          signedOn={account.identities.some(
+            (identity) => identity.provider !== "github",
+          )}
           canChange={session.data.isAdmin}
         />
       ) : null}

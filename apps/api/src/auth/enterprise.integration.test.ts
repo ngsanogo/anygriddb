@@ -12,6 +12,11 @@ import { createTestDatabase } from "../test-database.js";
 import { writeSettings } from "../settings.js";
 import { registerEnterpriseAuth, SSO_BROWSER_COOKIES } from "./enterprise.js";
 import { saveTotpSecret } from "./totp.js";
+import {
+  accountAttributes,
+  createAttribute,
+  setAccountAttributes,
+} from "../data/person-attributes.js";
 import { generateTotpSecret } from "./totp-code.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -517,6 +522,147 @@ describe("OIDC sign-in through openid-client", () => {
       } finally {
         await writeSettings(database, admin.id, { ssoMfa: "local" });
       }
+    });
+  });
+
+  describe("what the provider says of a person, as their attributes", () => {
+    const SITE = "https://example.org/claims/site";
+    const email = `carol-${suffix}@example.com`;
+    let operator = "";
+
+    async function signIn(claims: Claims) {
+      const { state, nonce, browser } = await start();
+      provider.state.nonce = nonce;
+      provider.state.claims = { email_verified: true, ...claims };
+      return callback({ state, browser });
+    }
+    const idOf = async (address: string) =>
+      (
+        await database
+          .selectFrom("users")
+          .select("id")
+          .where("email", "=", address)
+          .executeTakeFirstOrThrow()
+      ).id;
+    const held = async (address: string) =>
+      accountAttributes(database, await idOf(address));
+
+    beforeAll(async () => {
+      operator = await idOf("operator@example.org");
+      const attribute = (key: string, claim: string | null) =>
+        createAttribute(database, operator, {
+          key,
+          label: key,
+          scimField: null,
+          claim,
+        });
+      await attribute("ward", "wards");
+      await attribute("site", SITE);
+      await attribute("team", null);
+    });
+
+    it("gives the account the values sent at its sign-in", async () => {
+      const response = await signIn({
+        email,
+        name: "Carol",
+        wards: ["South", " North ", "South"],
+        [SITE]: "Lyon",
+        team: "Night",
+      });
+      expect(response.headers.location).toBe("/");
+      // Each once, in one order; a claim no attribute is bound to is not read.
+      expect(await held(email)).toEqual({
+        ward: ["North", "South"],
+        site: ["Lyon"],
+      });
+      const written = await database
+        .selectFrom("accountAttributes")
+        .select(["key", "updatedBy"])
+        .where("userId", "=", await idOf(email))
+        .execute();
+      // The account's own sign-in wrote them: nobody else is named.
+      expect(new Set(written.map((row) => row.updatedBy))).toEqual(
+        new Set([await idOf(email)]),
+      );
+    });
+
+    it("writes nothing when the provider says the same again", async () => {
+      const before = await database
+        .selectFrom("accountAttributes")
+        .select(["key", "updatedAt"])
+        .where("userId", "=", await idOf(email))
+        .orderBy("key")
+        .execute();
+      await signIn({ email, wards: ["North", "South"], [SITE]: "Lyon" });
+      // In another order too.
+      await signIn({ email, wards: ["South", "North"], [SITE]: ["Lyon"] });
+      expect(
+        await database
+          .selectFrom("accountAttributes")
+          .select(["key", "updatedAt"])
+          .where("userId", "=", await idOf(email))
+          .orderBy("key")
+          .execute(),
+      ).toEqual(before);
+    });
+
+    it("takes away a value the provider no longer sends, and keeps what is set by hand", async () => {
+      await setAccountAttributes(database, operator, {
+        userId: await idOf(email),
+        values: { team: ["Night"] },
+      });
+      await signIn({ email, wards: "East", [SITE]: { city: "Lyon" } });
+      // A claim that is no text says nothing, as one that is not sent.
+      expect(await held(email)).toEqual({ ward: ["East"], team: ["Night"] });
+      await signIn({ email });
+      expect(await held(email)).toEqual({ team: ["Night"] });
+    });
+
+    it("leaves to the provider what it says of an account it signs in", async () => {
+      await signIn({ email, wards: "East" });
+      const set = (address: string, values: Record<string, string[]>) =>
+        idOf(address).then((userId) =>
+          setAccountAttributes(database, operator, { userId, values }),
+        );
+      await expect(set(email, { ward: ["West"] })).rejects.toMatchObject({
+        code: "attribute_provisioned",
+      });
+      expect(await held(email)).toEqual({ ward: ["East"], team: ["Night"] });
+      // An account no provider signs in takes it from whoever gives access.
+      const local = `local-${suffix}@example.com`;
+      await database
+        .insertInto("users")
+        .values({ email: local, displayName: "Local" })
+        .execute();
+      await set(local, { ward: ["West"] });
+      expect(await held(local)).toEqual({ ward: ["West"] });
+      // GitHub's sign-in says nothing of a ward: the value stays a person's to set.
+      await database
+        .insertInto("ssoIdentities")
+        .values({
+          provider: "github",
+          issuer: "https://github.com",
+          subject: `local-${suffix}`,
+          userId: await idOf(local),
+        })
+        .execute();
+      await set(local, { ward: ["North"] });
+      expect(await held(local)).toEqual({ ward: ["North"] });
+    });
+
+    it("reads nothing while the address alone reached the account", async () => {
+      // An account with a factor of its own, that no provider has signed
+      // in yet: the provider's word is not its own until that factor says so.
+      const address = `pat-${suffix}@example.com`;
+      const pat = await database
+        .insertInto("users")
+        .values({ email: address, displayName: "Pat" })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await saveTotpSecret(database, pat.id, generateTotpSecret(), key, 0);
+      const response = await signIn({ email: address, wards: "North" });
+      expect(response.headers.location).toBe("/login?mfa=1");
+      expect(await held(address)).toEqual({});
     });
   });
 });
