@@ -3,7 +3,7 @@ import { z } from "zod";
 import { browserSession, type SearchMemory } from "./remembered-search";
 
 /** Where the tab keeps the places of its views. */
-const STORED_AS = "ag:places";
+const STORED_AS = "tableurdb_places";
 /** Places kept: the ones left longest ago are forgotten. */
 const MOST = 50;
 

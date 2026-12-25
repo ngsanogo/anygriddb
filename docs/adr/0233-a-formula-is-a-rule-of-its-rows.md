@@ -61,6 +61,8 @@ field, "Refuse a row where this reads false" in the field's dialog.
 - **A copy brings its rows as they were.** A table's copy, a snapshot's import
   and a restore point write the rows the source held, those a rule would refuse
   today among them, and the rule with its field: it holds what is written next.
+  A row brought back from the trash is the same: a rule made while it lay
+  there does not keep it out, and holds its next write.
 
 ## Rejected
 

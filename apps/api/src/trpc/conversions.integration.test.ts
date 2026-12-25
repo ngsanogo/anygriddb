@@ -671,6 +671,40 @@ describe("a field converted", () => {
       }
     });
 
+    it("comes back as it was under a rule of rows made since, which holds its next write", async () => {
+      const { id, physical, ids } = await tableWith(
+        [field("v", "number")],
+        [{ v: 3 }],
+      );
+      const [rowId = ""] = ids;
+      await owner.call().rows.deleteMany({ tableId: id, rowIds: [rowId] });
+      await owner.call().catalog.addColumn({
+        tableId: id,
+        name: "enough",
+        label: "Enough",
+        fieldType: "formula",
+        formulaSource: "{v} >= 10",
+        config: { check: true },
+      });
+      // As a copy brings its rows (ADR 0233): the trash gives back what was
+      // deleted, and does not lose a row to a rule it never met.
+      await owner.call().rows.restore({ tableId: id, rowIds: [rowId] });
+      expect(await stored(physical, "v")).toEqual(["3"]);
+      expect(
+        await errorCode(
+          owner.call().rows.updateMany({
+            tableId: id,
+            updates: [{ rowId, values: { v: 4 } }],
+          }),
+        ),
+      ).toBe("row_check_failed");
+      await owner.call().rows.updateMany({
+        tableId: id,
+        updates: [{ rowId, values: { v: 12 } }],
+      });
+      expect(await stored(physical, "v")).toEqual(["12"]);
+    });
+
     it("reads a value by the field's own settings", async () => {
       const { id, physical, ids } = await tableWith(
         [field("v", "rating", { ratingMax: 10 })],
