@@ -98,6 +98,11 @@ first.
 - A base moved to another workspace left behind whoever holds a role on some
   of its tables only, who could then not be put in a team there. They join it
   as the base's other members do.
+- On a client's table whose added fields are kept in TableurDB, the values
+  of a deleted row stayed, and the next row added under the same key showed
+  them as its own. A deleted row takes them with it (its history keeps them,
+  and a row put back from the trash finds them again), and a new row starts
+  with none.
 - An automation that starts when a row meets a condition started for rows
   that met it all along: one already inside when the automation was made, or
   changed, started it at its next change of anything, and any save of the

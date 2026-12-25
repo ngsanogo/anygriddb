@@ -32,6 +32,7 @@ import {
   buildWatchMarks,
   type CellValue,
   type EngineCatalog,
+  type EngineColumn,
   type EngineTable,
   type ExternalValue,
   MAX_READ_LIMIT,
@@ -59,6 +60,7 @@ import { rowsWithin, type ReadBudget } from "../read-budget.js";
 import { HISTORY_PAGE } from "../trail-cursor.js";
 import {
   enrichmentRow,
+  forgetEnrichmentValues,
   loadEnrichmentValues,
   lockEnrichmentValues,
   upsertEnrichmentValues,
@@ -592,23 +594,48 @@ async function written<T>(
 }
 
 /**
- * A kept value this write changes, which another write changed since it
- * was read, refuses the write: the person did not see it, and the trail
- * would say it changed from what it no longer held.
+ * Runs a write to a client's rows that also changes what TableurDB keeps
+ * for them. None of TableurDB's connections waits on the client's database
+ * (ADR 0182): `held.tx` is opened by the write once the client's part is
+ * done, just before it commits, to lock the kept values, and is committed
+ * after what `body` then does with it.
+ */
+async function withHeld<T>(
+  db: Database,
+  body: (held: { tx?: ControlledTransaction<DB> }) => Promise<T>,
+): Promise<T> {
+  const held: { tx?: ControlledTransaction<DB> } = {};
+  try {
+    const result = await body(held);
+    await held.tx?.commit().execute();
+    delete held.tx;
+    return result;
+  } finally {
+    await held.tx
+      ?.rollback()
+      .execute()
+      .catch(() => undefined);
+  }
+}
+
+/**
+ * A kept value this write changes or takes away, which another write
+ * changed since it was read, refuses the write: the person did not see it,
+ * and the trail would say it held what it no longer did.
  */
 function assertKeptAsSeen(
   context: ExternalWriteContext,
-  patches: ReadonlyArray<{
-    update: ExternalUpdate;
-    controlPlane: ReadonlyArray<{ column: { id: string; name: string } }>;
+  rows: ReadonlyArray<{
+    rowId: string;
+    columns: ReadonlyArray<{ id: string; name: string }>;
   }>,
   seen: ReadonlyMap<string, Record<string, unknown>>,
   locked: ReadonlyMap<string, Record<string, unknown>>,
 ): void {
-  for (const { update, controlPlane } of patches) {
-    for (const { column } of controlPlane) {
-      const before = seen.get(update.rowId)?.[column.id] ?? null;
-      const now = locked.get(update.rowId)?.[column.id] ?? null;
+  for (const { rowId, columns } of rows) {
+    for (const column of columns) {
+      const before = seen.get(rowId)?.[column.id] ?? null;
+      const now = locked.get(rowId)?.[column.id] ?? null;
       if (!isDeepStrictEqual(before, now)) {
         throw new AppError("source_conflict", labelOf(context, column.name));
       }
@@ -774,13 +801,11 @@ export async function updateExternalRows(
       return new Map();
     });
   } else {
-    // None of TableurDB's connections waits on the client's database: the
-    // kept values are read once the client's rows are locked, and locked
-    // only when the client's part is done, just before it commits. One
-    // that another write changed in between refuses this one.
-    const held: { tx?: ControlledTransaction<DB> } = {};
-    try {
-      stored = await written(
+    // The kept values are read once the client's rows are locked, and
+    // locked only when the client's part is done. One that another write
+    // changed in between refuses this one.
+    stored = await withHeld(db, async (held) => {
+      const after = await written(
         db,
         context,
         sourceId,
@@ -813,35 +838,30 @@ export async function updateExternalRows(
           }
           await assertRowsStayInRule(run, context.engine, ids, fields);
           if (!sideOnly) marks = await readMarks(run, table, watched, ids);
-          const after = await readRows(context, run, ids, fields);
+          const read = await readRows(context, run, ids, fields);
           assertTextKept(
             context,
             statements.map(({ update }) => update),
-            after,
+            read,
           );
           if (keptIds.length > 0) {
             held.tx = await db.startTransaction().execute();
             assertKeptAsSeen(
               context,
-              patches,
+              patches.map(({ update, controlPlane }) => ({
+                rowId: update.rowId,
+                columns: controlPlane.map((item) => item.column),
+              })),
               seen,
               await lockEnrichmentValues(held.tx, context.table.id, keptIds),
             );
           }
-          return after;
+          return read;
         },
       );
-      if (held.tx) {
-        await writeKept(held.tx);
-        await held.tx.commit().execute();
-        delete held.tx;
-      }
-    } finally {
-      await held.tx
-        ?.rollback()
-        .execute()
-        .catch(() => undefined);
-    }
+      if (held.tx) await writeKept(held.tx);
+      return after;
+    });
   }
   const keptAfter = await loadEnrichmentValues(db, context.table.id, keptIds);
   await recordApplied(
@@ -867,24 +887,25 @@ export async function updateExternalRows(
   return ids;
 }
 
+/** The fields TableurDB keeps for a client's table (ADR 0046). */
+function keptColumns(context: ExternalWriteContext): readonly EngineColumn[] {
+  return context.engine.table.columns.filter(
+    (column) => column.physical?.controlPlane,
+  );
+}
+
 /**
  * Rows as a client's query gave them, with what TableurDB keeps of `fields`
  * beside them (ADR 0046), which that query reads as empty.
  */
-async function withKept(
-  db: Database,
+function withKept(
   context: ExternalWriteContext,
   rows: ReadonlyMap<string, Record<string, unknown>>,
+  bags: ReadonlyMap<string, Record<string, unknown>>,
   fields: readonly string[],
-): Promise<Map<string, Record<string, unknown>>> {
+): Map<string, Record<string, unknown>> {
+  const kept = keptColumns(context);
   const names = new Set(fields);
-  const kept = context.engine.table.columns.filter(
-    (column) => column.physical?.controlPlane && names.has(column.name),
-  );
-  if (kept.length === 0) return new Map(rows);
-  const bags = await loadEnrichmentValues(db, context.table.id, [
-    ...rows.keys(),
-  ]);
   return new Map(
     [...rows].map(([id, row]) => [
       id,
@@ -979,6 +1000,11 @@ export async function insertExternalRows(
       return { ids, read, marks };
     },
   );
+  // What a row of the same key held before is not this one's. A row put
+  // back keeps it: a delete made by an older version left it there.
+  if (!restores) {
+    await forgetEnrichmentValues(db, context.table.id, result.ids);
+  }
   for (let index = 0; index < statements.length; index += 1) {
     const statement = statements[index];
     const rowId = result.ids[index];
@@ -992,7 +1018,12 @@ export async function insertExternalRows(
       patch: bag,
     });
   }
-  const read = await withKept(db, context, result.read, fields);
+  const read = withKept(
+    context,
+    result.read,
+    await loadEnrichmentValues(db, context.table.id, result.ids),
+    fields,
+  );
   await recordApplied(
     db,
     context,
@@ -1009,7 +1040,10 @@ export async function insertExternalRows(
   return result.ids;
 }
 
-/** Deletes rows; the trail keeps what they held. */
+/**
+ * Deletes rows; the trail keeps what they held of `fields`, and of every
+ * field TableurDB keeps: taken away with the row, it is nowhere else.
+ */
 export async function deleteExternalRows(
   db: Database,
   context: ExternalWriteContext,
@@ -1022,35 +1056,54 @@ export async function deleteExternalRows(
   const { table } = await writeTarget(db, context);
   await assertWritable(db, context.table.id, ids, { delete: true });
   const statements = ids.map((id) => buildExternalDelete(table, id));
+  const kept = keptColumns(context);
+  const recorded = [
+    ...new Set([...fields, ...kept.map((column) => column.name)]),
+  ];
   const intents: Intent[] = [];
-  await written(db, context, sourceId, intents, async (run, change) => {
-    for (const chunk of chunks(ids, CHUNK)) {
-      await run(buildExternalLock(table, chunk));
-    }
-    const current = await withKept(
-      db,
-      context,
-      await readRows(context, run, ids, fields),
-      fields,
-    );
-    const planned = ids.map((id): Intent => {
-      if (!current.has(id)) throw new AppError("source_row_missing");
-      return {
-        id: randomUUID(),
-        rowId: id,
-        action: "delete",
-        oldValue: pick(current.get(id), fields),
-        newValue: null,
-      };
+  await withHeld(db, async (held) => {
+    await written(db, context, sourceId, intents, async (run, change) => {
+      for (const chunk of chunks(ids, CHUNK)) {
+        await run(buildExternalLock(table, chunk));
+      }
+      const seen = await loadEnrichmentValues(db, context.table.id, ids);
+      const current = withKept(
+        context,
+        await readRows(context, run, ids, fields),
+        seen,
+        recorded,
+      );
+      const planned = ids.map((id): Intent => {
+        if (!current.has(id)) throw new AppError("source_row_missing");
+        return {
+          id: randomUUID(),
+          rowId: id,
+          action: "delete",
+          oldValue: pick(current.get(id), recorded),
+          newValue: null,
+        };
+      });
+      await recordIntents(db, context, sourceId, planned);
+      intents.push(...planned);
+      await assertWritable(db, context.table.id, ids, { delete: true });
+      for (const statement of statements) await changeRow(change, statement);
+      // The side values of a deleted row go with it, if it had any.
+      if (table.external?.side) {
+        for (const id of ids) await change(buildSideDelete(table, id));
+      }
+      if (seen.size > 0) {
+        held.tx = await db.startTransaction().execute();
+        assertKeptAsSeen(
+          context,
+          ids.map((rowId) => ({ rowId, columns: kept })),
+          seen,
+          await lockEnrichmentValues(held.tx, context.table.id, [
+            ...seen.keys(),
+          ]),
+        );
+      }
     });
-    await recordIntents(db, context, sourceId, planned);
-    intents.push(...planned);
-    await assertWritable(db, context.table.id, ids, { delete: true });
-    for (const statement of statements) await changeRow(change, statement);
-    // The side values of a deleted row go with it, if it had any.
-    if (table.external?.side) {
-      for (const id of ids) await change(buildSideDelete(table, id));
-    }
+    if (held.tx) await forgetEnrichmentValues(held.tx, context.table.id, ids);
   });
   await recordApplied(
     db,
