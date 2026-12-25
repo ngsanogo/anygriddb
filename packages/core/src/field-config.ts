@@ -72,9 +72,12 @@ const timeZoneSchema = z
   .max(64)
   .refine(isTimeZone, { error: "Invalid time zone" });
 
+/** The longest name of a list's option. */
+export const OPTION_NAME_CHARS = 80;
+
 const selectOptionSchema = z
   .object({
-    name: z.string().trim().min(1).max(80),
+    name: z.string().trim().min(1).max(OPTION_NAME_CHARS),
     color: optionColorSchema,
   })
   .strict();

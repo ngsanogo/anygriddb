@@ -1,4 +1,8 @@
-import { type FieldType, OPTION_COLORS } from "@tableurdb/core";
+import {
+  FIELD_LABEL_CHARS,
+  type FieldType,
+  OPTION_COLORS,
+} from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn, CatalogTable } from "../../lib/types";
 import {
@@ -1257,6 +1261,20 @@ describe("draftProblems", () => {
         true,
       ),
     ).toEqual([]);
+  });
+
+  it("refuses a name the server would: a brace, which a formula names a field between", () => {
+    const named = (label: string, fieldType = "text") =>
+      draftProblems(
+        fresh({ fieldType, label, relation: "client", targetColumn: "x" }),
+        true,
+      );
+    expect(named("{Total}")).toEqual(["label"]);
+    expect(named("Total }", "lookup")).toEqual(["label"]);
+    expect(named("Total (€), 2026 [net]")).toEqual([]);
+    // The longest the dialog lets be typed is the longest the server takes.
+    expect(named("x".repeat(FIELD_LABEL_CHARS))).toEqual([]);
+    expect(named("x".repeat(FIELD_LABEL_CHARS + 1))).toEqual(["label"]);
   });
 
   it("asks a formula to be written", () => {

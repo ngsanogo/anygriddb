@@ -2,6 +2,8 @@ import {
   canBeRequired,
   canBeUnique,
   checkFormulaTyped,
+  DESCRIPTION_CHARS,
+  FIELD_LABEL_CHARS,
   type FieldType,
   isPrimaryType,
   isWritableType,
@@ -352,6 +354,7 @@ export function FieldEditor({
                 <Input
                   id={DRAFT_SPOT_CONTROLS.label}
                   autoFocus
+                  maxLength={FIELD_LABEL_CHARS}
                   value={draft.label}
                   onChange={(event) => set({ label: event.target.value })}
                   {...missingProps(
@@ -362,7 +365,11 @@ export function FieldEditor({
                 {problems.has("label") ? (
                   <Missing
                     control={DRAFT_SPOT_CONTROLS.label}
-                    text={t`Name the field.`}
+                    text={
+                      draft.label.trim()
+                        ? t`A field's name holds no brace: formulas name a field between them.`
+                        : t`Name the field.`
+                    }
                   />
                 ) : null}
               </div>
@@ -503,6 +510,7 @@ export function FieldEditor({
                 <Textarea
                   id="field-description"
                   className="min-h-14"
+                  maxLength={DESCRIPTION_CHARS}
                   value={draft.description}
                   onChange={(event) => set({ description: event.target.value })}
                 />

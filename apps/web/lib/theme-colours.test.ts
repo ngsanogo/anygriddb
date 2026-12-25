@@ -63,6 +63,19 @@ it("no class names a colour the theme does not have", () => {
   expect(found).toEqual([]);
 });
 
+// A row's tint is the name of an option's colour ("red"). Given to a style
+// it is the browser's own red, the same under a dark theme and gone under a
+// contrast one: the list drew it so, beside seven views that take the
+// theme's through the class `row-tint-…`.
+it("no style takes a row's tint as a colour", () => {
+  const found = FOLDERS.flatMap((folder) =>
+    sources(join(ROOT, folder))
+      .filter((file) => /[cC]olor:\s*tint\b/.test(readFileSync(file, "utf8")))
+      .map((file) => relative(ROOT, file)),
+  );
+  expect(found).toEqual([]);
+});
+
 // A `var(--name)` the theme does not define draws nothing either: the
 // header of every administration list drew its rule with `--border`, a
 // name no stylesheet sets, and showed none.

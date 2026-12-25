@@ -2,7 +2,7 @@ import { ownValue } from "./own-value";
 import { ceilingOf, MAX_TABLE_FIELDS } from "./limits";
 import { z } from "zod";
 import { cellValueSchema } from "./cell-values";
-import { rollupFnSchema } from "./field-config";
+import { OPTION_NAME_CHARS, rollupFnSchema } from "./field-config";
 import { formulaExprSchema } from "./formula";
 import {
   headerValueSchema,
@@ -41,7 +41,9 @@ const fieldTypeSchema = z.enum(FIELD_TYPES);
 /** A formula's text as sent: its own size is the parser's to count. */
 const MAX_FORMULA_TEXT = ceilingOf("formula.text_chars");
 
-export const descriptionSchema = z.string().trim().max(2_000);
+/** The longest description, of a field, a base or a group. */
+export const DESCRIPTION_CHARS = 2_000;
+export const descriptionSchema = z.string().trim().max(DESCRIPTION_CHARS);
 
 /** The characters a reason holds, which a field typing one keeps to. */
 export const REASON_CHARS = ceilingOf("reason.chars");
@@ -77,6 +79,13 @@ export const CREATABLE_TYPES = FIELD_TYPES.filter(
     type !== "rollup",
 );
 
+/** A list's options named alone, as the first shapes of a field gave them. */
+const optionNamesSchema = z
+  .array(z.string().trim().min(1).max(OPTION_NAME_CHARS))
+  .min(1)
+  .max(200)
+  .optional();
+
 export const columnDefinitionSchema = z
   .object({
     name: userColumnName.optional(),
@@ -91,11 +100,7 @@ export const columnDefinitionSchema = z
     formulaSource: z.string().trim().min(1).max(MAX_FORMULA_TEXT).optional(),
     /** Pre-v2 shapes, folded into `config`. */
     formula: formulaExprSchema.optional(),
-    options: z
-      .array(z.string().trim().min(1).max(80))
-      .min(1)
-      .max(200)
-      .optional(),
+    options: optionNamesSchema,
   })
   .strict()
   .superRefine((column, context) => {
@@ -244,7 +249,7 @@ export const addColumnInputSchema = z.object({
   config: z.record(z.string(), z.unknown()).optional(),
   formulaSource: z.string().trim().min(1).max(MAX_FORMULA_TEXT).optional(),
   formula: formulaExprSchema.optional(),
-  options: z.array(z.string().trim().min(1).max(80)).min(1).max(200).optional(),
+  options: optionNamesSchema,
 });
 
 /** The column an `addColumn` call describes, nested or flat. */

@@ -52,12 +52,15 @@ export function tidyLabel(text: string): string {
   return onOneLine(text).slice(0, NAME_CHARS).trim();
 }
 
+/** The longest label of a field, as typed on a screen or sent. */
+export const FIELD_LABEL_CHARS = 100;
+
 /** Column labels: any printable text except braces, which delimit formula references. */
 export const columnLabelSchema = z
   .string()
   .trim()
   .min(1)
-  .max(100)
+  .max(FIELD_LABEL_CHARS)
   .regex(/^[^\p{Cc}{}]+$/u);
 
 export function isReservedColumnName(name: string): boolean {

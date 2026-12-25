@@ -15,6 +15,7 @@ import {
   dashboardWidgetConfigSchema,
   DEFAULT_HISTOGRAM_BINS,
   decimalToNumber,
+  describeColumns,
   type EngineCatalog,
   MAX_CHART_CATEGORIES,
   type MetricFn,
@@ -23,6 +24,8 @@ import {
   type UpsertWidgetInput,
   WIDGET_SIZES,
   firstFreeSpot,
+  isComputedType,
+  isFieldType,
   widgetConfigForReader,
   ceilingOf,
   ownValue,
@@ -692,14 +695,26 @@ export async function widgetData(
       names,
     );
   // The client formats keys in the reader's language: a checkbox, a date,
-  // a person, whichever way the field came by them.
+  // a person, whichever way the field came by them. A field that gives
+  // dates without being one (a formula, a lookup) is told by what it gives:
+  // its keys are days, grouped and read as a date's are.
+  const given = new Map(
+    describeColumns(engine).map((column) => [column.name, column.kind]),
+  );
   const typeOf = (
     columns: readonly GroupedColumn[],
     name: string | undefined,
   ) => {
     if (hiddenField(name)) return null;
     const column = columns.find((item) => item.name === name);
-    return column?.people ? "user" : (column?.fieldType ?? null);
+    if (!column) return null;
+    if (column.people) return "user";
+    const kind = given.get(column.name);
+    return (kind === "date" || kind === "datetime") &&
+      isFieldType(column.fieldType) &&
+      isComputedType(column.fieldType)
+      ? kind
+      : column.fieldType;
   };
 
   if (parsed.kind === "pivot") {
