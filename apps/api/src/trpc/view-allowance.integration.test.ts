@@ -333,6 +333,13 @@ describe("a member limited to some views", () => {
     const copy = await as(ninaToken).catalog.duplicateView({ viewId: northId });
     const views = await as(ownerToken).catalog.views({ tableId });
     expect(views.views.some((view) => view.id === copy.id)).toBe(false);
+    // What she sorted on the shared view is kept on her copy.
+    const sort = [{ column: "name", direction: "desc" as const }];
+    const kept = await as(ninaToken).catalog.updateView({
+      viewId: copy.id,
+      patch: { sort },
+    });
+    expect(kept.config).toMatchObject({ sort });
   });
 
   it("opens a view that hides the field it filters by, on every way in", async () => {

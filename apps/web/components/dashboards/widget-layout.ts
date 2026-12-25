@@ -1,3 +1,4 @@
+import { WIDGET_SIDE } from "@tableurdb/core";
 import type { CSSProperties } from "react";
 
 /** A widget's place on a dashboard's grid of 12 columns. */
@@ -111,4 +112,37 @@ export function placeWidget<T extends PlacedWidget>(
   const rest = order.filter((widget) => widget.id !== id);
   rest.splice(index, 0, moved);
   return packWidgets(rest);
+}
+
+/** One step wider or narrower, taller or shorter. */
+export type WidgetStep = { side: "w" | "h"; by: -1 | 1 };
+
+/** Whether a widget may take that step: the server keeps the same bounds. */
+export function canResize(
+  widget: PlacedWidget,
+  { side, by }: WidgetStep,
+): boolean {
+  const next = widget[side] + by;
+  return next >= WIDGET_SIDE.min && next <= WIDGET_SIDE.max;
+}
+
+/**
+ * The layout with one widget a step larger or smaller, the others packed
+ * around it in the order they are read; null when it is unknown or already
+ * as large, or as small, as a widget may be.
+ */
+export function resizeWidget<T extends PlacedWidget>(
+  widgets: readonly T[],
+  id: string,
+  step: WidgetStep,
+): T[] | null {
+  const widget = widgets.find((item) => item.id === id);
+  if (!widget || !canResize(widget, step)) return null;
+  return packWidgets(
+    readingOrder(widgets).map((item) =>
+      item === widget
+        ? { ...item, [step.side]: item[step.side] + step.by }
+        : item,
+    ),
+  );
 }

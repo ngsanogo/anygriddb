@@ -229,7 +229,6 @@ describe("what a page of an extension may do", () => {
   it("closes the ordinary ways to send what it is given", () => {
     expect(directive("connect-src")).toBe("connect-src 'none'");
     expect(directive("form-action")).toBe("form-action 'none'");
-    expect(directive("webrtc")).toBe("webrtc 'block'");
     expect(directive("base-uri")).toBe("base-uri 'none'");
     expect(directive("img-src")).toBe(`img-src 'self' ${ORIGIN} data: blob:`);
     // No directive names another host, a scheme whole, or everything.

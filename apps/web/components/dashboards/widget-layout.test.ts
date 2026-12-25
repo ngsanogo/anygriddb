@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  canResize,
   moveWidget,
   packWidgets,
   placeWidget,
+  resizeWidget,
   widgetCell,
 } from "./widget-layout";
 
@@ -59,6 +61,49 @@ describe("moving a dashboard's widgets", () => {
       [0, 2, 8],
       [0, 4, 12],
     ]);
+  });
+});
+
+describe("a widget's size", () => {
+  it("grows and shrinks by a step, the others packed around it", () => {
+    expect(
+      resizeWidget([view, metric, chart], "chart", { side: "w", by: 1 }),
+    ).toEqual([
+      { id: "chart", x: 0, y: 0, w: 7, h: 4 },
+      { id: "metric", x: 7, y: 0, w: 3, h: 2 },
+      { id: "view", x: 0, y: 4, w: 12, h: 4 },
+    ]);
+    expect(
+      resizeWidget([chart, metric, view], "chart", { side: "h", by: -1 }),
+    ).toEqual([
+      { id: "chart", x: 0, y: 0, w: 6, h: 3 },
+      { id: "metric", x: 6, y: 0, w: 3, h: 2 },
+      { id: "view", x: 0, y: 3, w: 12, h: 4 },
+    ]);
+  });
+
+  it("sends what no longer fits beside it to the next row", () => {
+    const wide = { ...chart, w: 9 };
+    expect(
+      resizeWidget([wide, { ...metric, x: 9 }], "chart", { side: "w", by: 1 }),
+    ).toEqual([
+      { id: "chart", x: 0, y: 0, w: 10, h: 4 },
+      { id: "metric", x: 0, y: 4, w: 3, h: 2 },
+    ]);
+  });
+
+  it("stops at the sizes the server takes, and knows no other widget", () => {
+    const small = { ...metric, w: 2, h: 2 };
+    const large = { ...metric, w: 12, h: 12 };
+    for (const side of ["w", "h"] as const) {
+      expect(canResize(small, { side, by: -1 })).toBe(false);
+      expect(canResize(small, { side, by: 1 })).toBe(true);
+      expect(canResize(large, { side, by: 1 })).toBe(false);
+      expect(canResize(large, { side, by: -1 })).toBe(true);
+      expect(resizeWidget([small], "metric", { side, by: -1 })).toBeNull();
+      expect(resizeWidget([large], "metric", { side, by: 1 })).toBeNull();
+    }
+    expect(resizeWidget([chart], "gone", { side: "w", by: 1 })).toBeNull();
   });
 });
 

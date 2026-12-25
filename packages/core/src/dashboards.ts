@@ -80,7 +80,9 @@ export const WIDGET_SIZES: Record<
   extension: { w: 6, h: 4 },
 };
 
-/** Where a widget sits on the dashboard's twelve columns, and its size. */
+/** How wide and how tall a widget may be: columns of the twelve, and rows. */
+export const WIDGET_SIDE = { min: 2, max: 12 } as const;
+const widgetSide = z.int().min(WIDGET_SIDE.min).max(WIDGET_SIDE.max);
 
 /** First free place on the 12-column grid for a widget of size `w`×`h`. */
 export function firstFreeSpot(
@@ -105,11 +107,12 @@ export function firstFreeSpot(
   return { x: 0, y: 0 };
 }
 
+/** Where a widget sits on the dashboard's twelve columns, and its size. */
 export const widgetPlace = {
   x: gridInt(11),
   y: gridInt(WIDGET_ROW_MAX),
-  w: z.int().min(2).max(12),
-  h: z.int().min(2).max(12),
+  w: widgetSide,
+  h: widgetSide,
 };
 
 const metricConfigSchema = z
@@ -349,8 +352,8 @@ export const upsertWidgetInputSchema = z
      */
     x: gridInt(11).optional(),
     y: gridInt(WIDGET_ROW_MAX).optional(),
-    w: z.int().min(2).max(12).optional(),
-    h: z.int().min(2).max(12).optional(),
+    w: widgetSide.optional(),
+    h: widgetSide.optional(),
     config: z.record(z.string(), z.unknown()),
   })
   .strict()

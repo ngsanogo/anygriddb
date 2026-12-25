@@ -67,10 +67,11 @@ import { listExternalTrash } from "../sources/writes.js";
 import { readClientHistory } from "../sources/row-history.js";
 import { attachExternalStatuses, type Drift } from "../sources/statuses.js";
 import { loadEngine, type CatalogRows } from "../data/engine.js";
-import { newTableColumns } from "../data/import-options.js";
+import { eventView, newTableColumns } from "../data/import-options.js";
 import { keepStagedImport, loadStagedImport } from "../data/import-staging.js";
 import { insertTable } from "../data/schema-ops.js";
 import { linkCandidates } from "../data/relations.js";
+import { createView } from "../data/views.js";
 import {
   aggregateRows,
   assertFieldsWritable,
@@ -853,11 +854,30 @@ export const rowsRouter = t.router({
             viewName: (await requestNames(ctx)).grid,
           });
           access = await guardTable(ctx, table.id, "data.import");
-          const { rows } = await loadEngine(ctx.db, table.id, () => true);
-          created = rows.columns
+          const { engine, rows } = await loadEngine(
+            ctx.db,
+            table.id,
+            () => true,
+          );
+          const made = rows.columns
             .filter((column) => column.tableId === table.id)
             .sort((a, b) => a.position - b.position)
             .map((column) => column.name);
+          created = made;
+          // A calendar's events are read on a calendar, beside their grid.
+          const calendar =
+            staged.shape.format === "ics"
+              ? eventView(input.mapping, made)
+              : undefined;
+          if (calendar) {
+            await createView(ctx.db, engine, user.id, {
+              tableId: table.id,
+              name: (await requestNames(ctx)).calendar,
+              viewType: "calendar",
+              config: calendar,
+              ownerId: null,
+            });
+          }
           canManage = true;
         } else {
           access = await guardTable(ctx, input.target.tableId, "data.import");

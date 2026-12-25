@@ -24,6 +24,7 @@ export function TableHeader({
   rowId,
   role,
   presence,
+  onDuplicateView,
 }: {
   baseId: string;
   table: CatalogTable;
@@ -34,6 +35,7 @@ export function TableHeader({
   rowId: string | undefined;
   role: Grant | null;
   presence: readonly Presence[];
+  onDuplicateView: (viewId: string) => void;
 }) {
   const { t } = useLingui();
   const navigate = useNavigate();
@@ -119,6 +121,7 @@ export function TableHeader({
             queryKey: api.catalog.views.queryKey({ tableId }),
           })
         }
+        onDuplicate={onDuplicateView}
         onCreated={(view) =>
           void navigate({
             to: "/b/$baseId/t/$tableId/{-$viewId}",

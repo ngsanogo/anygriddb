@@ -1355,6 +1355,10 @@ msgstr "{name}, vient après {rows}"
 msgid "{name}, comes after {rows}, starts before {early} ends"
 msgstr "{name}, vient après {rows}, commence avant que se termine {early}"
 
+#: components/dashboards/dashboard-board.tsx
+msgid "{name}: {columns} columns of 12 wide, {rows} rows tall"
+msgstr "{name} : {columns} colonnes de large sur 12, {rows} lignes de haut"
+
 #: components/shell/notification-items.ts
 msgid "{name}: {message}"
 msgstr "{name} : {message}"
@@ -7032,6 +7036,10 @@ msgstr "Événements"
 msgid "Events are kept {days} days, then deleted. {total} events kept now. An email, a password, or a token is never stored."
 msgstr "Les événements sont gardés {days} jours, puis supprimés. {total} événements gardés aujourd’hui. Aucun email, mot de passe ni jeton n’est enregistré."
 
+#: components/table/import-page.tsx
+msgid "Events of whole days are kept at midnight, in this time zone: {zone}."
+msgstr "Les événements d’une journée entière sont gardés à minuit, dans ce fuseau horaire : {zone}."
+
 #: components/admin/integrations-tab.tsx
 msgid "Events stop going to it. One the instance's environment names stays in force."
 msgstr "Les événements ne lui sont plus envoyés. Celui que nomme l’environnement de l’instance reste en vigueur."
@@ -9441,6 +9449,10 @@ msgstr "Garder le rôle de {whose} sur {where}"
 msgid "Keep the table up to date with this address"
 msgstr "Tenir la table à jour depuis cette adresse"
 
+#: components/table/view-actions.tsx
+msgid "Keep them in a copy of the view"
+msgstr "Les garder dans une copie de la vue"
+
 #: components/reviews/review-lines.tsx
 msgid "Kept by {by} on {day}"
 msgstr "Gardé par {by} le {day}"
@@ -9961,10 +9973,6 @@ msgstr "Verrouillé jusqu’à déverrouillage"
 #: components/table/view-tabs.tsx
 msgid "Locked view"
 msgstr "Vue verrouillée"
-
-#: components/table/view-actions.tsx
-msgid "Locked view: your settings stay local."
-msgstr "Vue verrouillée : vos réglages restent locaux."
 
 #: components/admin/security-tab.tsx
 msgid "Locking until an administrator acts lets anyone who knows an address lock its account. An administrator is never locked for more than an hour."
@@ -10620,6 +10628,10 @@ msgstr "Nom : valeur"
 #: components/shell/product-tour.tsx
 msgid "Narrow what the view shows with a filter, or search for a value."
 msgstr "Restreignez ce que la vue montre avec un filtre, ou cherchez une valeur."
+
+#: components/dashboards/dashboard-board.tsx
+msgid "Narrower"
+msgstr "Moins large"
 
 #: components/fields/formula-docs.ts
 msgid "Natural logarithm; blank for 0 or less."
@@ -13628,6 +13640,7 @@ msgstr "Lien de réinitialisation envoyé"
 msgid "Reset the map"
 msgstr "Réinitialiser la carte"
 
+#: components/dashboards/dashboard-board.tsx
 #: components/grid/grid-header.tsx
 msgid "Resize"
 msgstr "Redimensionner"
@@ -15059,6 +15072,10 @@ msgstr "Maj"
 msgid "Short"
 msgstr "Compacte"
 
+#: components/dashboards/dashboard-board.tsx
+msgid "Shorter"
+msgstr "Moins haut"
+
 #: components/admin/logs-tab.tsx
 msgid "Show"
 msgstr "Afficher"
@@ -16270,6 +16287,10 @@ msgstr "Retirée · {when}"
 #: components/table/view-tools.tsx
 msgid "Tall"
 msgstr "Haute"
+
+#: components/dashboards/dashboard-board.tsx
+msgid "Taller"
+msgstr "Plus haut"
 
 #: components/shell/product-tour.tsx
 msgid "Tap a card to open the row, with its fields, comments, and history."
@@ -18658,9 +18679,17 @@ msgstr "Cette vue a plus de lignes qu’une impression n’en tient : filtrez-l
 msgid "This view has more rows than this instance exports at once: filter it first"
 msgstr "Cette vue a plus de lignes que l’instance n’en exporte d’un coup : filtrez-la d’abord"
 
+#: components/table/view-actions.tsx
+msgid "This view is locked: the sort, the filters and the fields you choose here are shown to you alone, until you leave the table."
+msgstr "Cette vue est verrouillée : le tri, les filtres et les champs que vous choisissez ici ne s’affichent que pour vous, jusqu’à ce que vous quittiez la table."
+
 #: components/dashboards/extension-widget.tsx
 msgid "This view is not among those you may open, or is no longer in the table."
 msgstr "Cette vue n’est pas de celles que vous pouvez ouvrir, ou n’est plus dans la table."
+
+#: components/table/view-actions.tsx
+msgid "This view is not yours to change: the sort, the filters and the fields you choose here are shown to you alone, until you leave the table."
+msgstr "Vous ne pouvez pas modifier cette vue : le tri, les filtres et les champs que vous choisissez ici ne s’affichent que pour vous, jusqu’à ce que vous quittiez la table."
 
 #: components/table/table-workspace.tsx
 msgid "This view's filter can no longer be read: it shows no rows until a filter is saved again."
@@ -20057,6 +20086,10 @@ msgstr "Pourquoi (facultatif)"
 msgid "Why you take these bases"
 msgstr "Pourquoi vous reprenez ces bases"
 
+#: components/dashboards/dashboard-board.tsx
+msgid "Wider"
+msgstr "Plus large"
+
 #: lib/errors.ts
 msgid "Widget not found"
 msgstr "Widget introuvable"
@@ -20478,10 +20511,6 @@ msgstr "Votre signature vous engage : votre connexion en est la preuve, si elle
 #: components/auth/auth-frame.tsx
 msgid "Your SQL tables, read and written like a page of a notebook."
 msgstr "Vos tables SQL, lues et écrites comme une page de cahier."
-
-#: components/table/view-actions.tsx
-msgid "Your view settings stay local."
-msgstr "Vos réglages de vue restent locaux."
 
 #: components/public/public-view.tsx
 #: components/table/view-tools.tsx

@@ -1086,6 +1086,35 @@ test.describe("a dashboard", () => {
     await expect(widget("Third")).toBeFocused();
     expect(await accessibilityViolations(page)).toEqual([]);
 
+    // Its size goes a step at a time from its menu, said once it is kept,
+    // and taken back as a move is.
+    const widthOf = async () =>
+      Math.round((await widget("First").boundingBox())?.width ?? 0);
+    const before = await widthOf();
+    await page.getByRole("button", { name: "Actions for First" }).click();
+    // A figure starts two rows tall, the least a widget may be.
+    await expect(
+      page.getByRole("menuitem", { name: "Shorter" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page.getByRole("menuitem", { name: "Wider" }).click();
+    await expect(
+      page.getByText("First: 4 columns of 12 wide, 2 rows tall"),
+    ).toBeAttached();
+    await expect.poll(widthOf).toBeGreaterThan(before);
+    await expect.poll(board).toEqual(["Second", "Third", "First"]);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect.poll(widthOf).toBe(before);
+    // On a phone, where widgets go one under another, no size is offered.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Actions for First" }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Move later" }),
+    ).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Wider" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1280, height: 720 });
+
     // A widget that shows a view takes the one its list shows: a table's
     // only view, with nothing to choose.
     await page.getByRole("button", { name: "Add a widget" }).click();
@@ -2059,6 +2088,26 @@ test.describe("a calendar of hours, and a list of many tables", () => {
       /^(17:30|5:30).*Closing$/,
     ]);
     expect(await accessibilityViolations(page)).toEqual([]);
+    // A fuller day counts what it does not draw, and lists it with its hours.
+    await send(page, "rows.insertMany", {
+      tableId,
+      rows: [10, 11, 13, 14, 15].map((hour) => ({
+        name: `Visit ${String(hour)}`,
+        starts: at(hour),
+      })),
+    });
+    await page.getByRole("button", { name: /^\+2 rows on / }).click();
+    await expect(page.getByRole("dialog").getByRole("listitem")).toHaveText([
+      /^0?9:30.*Opening$/,
+      /^10:30.*Visit 10$/,
+      /^11:30.*Visit 11$/,
+      /^12:30.*Lunch$/,
+      /^(13|1):30.*Visit 13$/,
+      /^(14|2):30.*Visit 14$/,
+      /^(15|3):30.*Visit 15$/,
+      /^(17|5):30.*Closing$/,
+    ]);
+    await page.keyboard.press("Escape");
 
     // The button pressed stays under the finger while the month is read:
     // pressed twice, it goes two months on.

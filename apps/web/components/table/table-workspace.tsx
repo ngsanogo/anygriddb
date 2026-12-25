@@ -49,6 +49,7 @@ import { type TableDialog, TableDialogs } from "./table-dialogs";
 import { CopyNote, TableHeader } from "./table-header";
 import { tableRights } from "./table-rights";
 import { useAggregates } from "./use-aggregates";
+import { useDuplicateView } from "./use-duplicate-view";
 import { useFieldChanges } from "./use-field-changes";
 import { useNewRow } from "./use-new-row";
 import { useReason } from "./use-reason";
@@ -201,6 +202,11 @@ function OpenTable({
   const settings = useViewSettings({ tableId, view: activeView, role });
   const { config } = settings;
   const patchView = settings.patch;
+  const duplicateView = useDuplicateView({
+    baseId,
+    tableId,
+    localOf: settings.localOf,
+  });
   // What the person may do on the page, and to its rows.
   const external = table?.external ?? null;
   const rights = tableRights({
@@ -554,6 +560,7 @@ function OpenTable({
           rowId={rowId}
           role={role}
           presence={presence}
+          onDuplicateView={duplicateView}
         />
         {table.external ? (
           <CopyNote external={table.external} locale={locale} />
@@ -620,7 +627,13 @@ function OpenTable({
           onFilterOpen={setFilterOpen}
           localSettings={
             !settings.editable && activeView
-              ? { locked: activeView.locked }
+              ? {
+                  locked: activeView.locked,
+                  onKeep:
+                    Object.keys(settings.local).length > 0
+                      ? () => duplicateView(activeView.id)
+                      : undefined,
+                }
               : undefined
           }
           savedAt={writes.savedAt}

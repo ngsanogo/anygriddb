@@ -42,6 +42,7 @@ import {
   initialChoices,
   initialKey,
   leftOut,
+  wholeDayZone,
   writableColumns,
 } from "./import-choices";
 import {
@@ -213,6 +214,10 @@ export function ImportPage(props: {
         (column) => column.name === choice.target && column.requireReason,
       ),
     );
+
+  const midnightIn = preview
+    ? wholeDayZone(preview, choices, writable)
+    : undefined;
 
   function reset() {
     shown.current = null;
@@ -988,6 +993,11 @@ export function ImportPage(props: {
                 })}
               </p>
             </div>
+          ) : null}
+          {midnightIn ? (
+            <p className="text-xs text-muted-foreground">
+              {t`Events of whole days are kept at midnight, in this time zone: ${{ zone: midnightIn }}.`}
+            </p>
           ) : null}
           {preview.encoding === "windows-1252" ? (
             <p role="status" className="text-xs text-warning">

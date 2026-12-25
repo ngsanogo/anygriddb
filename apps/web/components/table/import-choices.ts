@@ -1,9 +1,11 @@
 import {
+  EVENT_COLUMNS,
   isComputedType,
   isRelationType,
   isSystemType,
   WRITABLE_TYPES,
 } from "@tableurdb/core";
+import { dateFormatOf, editZone } from "../../lib/dates";
 import type { CatalogColumn } from "../../lib/types";
 
 /** Where one column of a file goes. */
@@ -96,4 +98,26 @@ export function leftOut(
   if (type === "attachment") return "file";
   if (isRelationType(type)) return "link";
   return isComputedType(type) || isSystemType(type) ? "calculated" : undefined;
+}
+
+/**
+ * The time zone whose midnight a calendar's events of whole days are kept
+ * at, when they go to a field that keeps an hour: that field's own, else
+ * the reader's. Undefined where a day stays a day, or for another file.
+ */
+export function wholeDayZone(
+  preview: { format: string },
+  choices: readonly Choice[],
+  columns: readonly CatalogColumn[],
+): string | undefined {
+  if (preview.format !== "ics") return undefined;
+  const start = choices[EVENT_COLUMNS.indexOf("start")];
+  if (!start) return undefined;
+  if (start.target === "new") {
+    return start.fieldType === "datetime" ? editZone({}) : undefined;
+  }
+  const field = columns.find((column) => column.name === start.target);
+  return field?.fieldType === "datetime"
+    ? editZone(dateFormatOf(field))
+    : undefined;
 }

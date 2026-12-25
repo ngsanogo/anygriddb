@@ -133,6 +133,21 @@ first.
 - The example extension (`integrations/extensions/row-cards`) drew an
   option changed in its widget only once the rows were sent again: it draws
   the rows it holds when its options change.
+- A widget's size could be set only through the API: while a dashboard is
+  arranged, its menu makes it wider, narrower, taller or shorter, a step at a
+  time, and Undo takes it back.
+- What a reader sorted, filtered or hid on a view that is not theirs to
+  change was said to "stay local", and was gone once they left the table. The
+  bar says so, and keeps it in a copy of the view; Duplicate copies a view as
+  the page shows it, where it copied what was stored.
+- A table made from a calendar file (.ics) has a calendar view beside its
+  grid, from each event's start to its end, and the import says in which time
+  zone the events of whole days are kept at midnight.
+- The list of a calendar day's rows ("+2") gives each its hour, and goes in
+  the day's order: it wrote no hour, and followed the order the rows were
+  added in.
+- A page of an extension is no longer sent a policy directive (`webrtc`)
+  that no browser knows, which each wrote in its console.
 - A chart or a pivot table grouped by a formula, a lookup or a rollup that
   gives dates offered no week, month, quarter or year, and wrote each day as
   the database gives it: the server grouped such a field by a period already,

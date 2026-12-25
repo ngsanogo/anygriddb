@@ -375,6 +375,25 @@ test("an owner invites an address, its account accepts, and reads what its permi
   await expect(guest.getByRole("menuitem", { name: "Rename" })).toBeVisible();
   await expect(guest.getByRole("menuitem", { name: "Earlier" })).toHaveCount(0);
   await guest.keyboard.press("Escape");
+  // That order goes when they leave the table: the bar says so, and keeps
+  // it in a copy of the view, which is theirs.
+  await guest.getByRole("button", { name: "Local settings" }).click();
+  const local = guest.getByRole("dialog", { name: "Local settings" });
+  await expect(local.getByText(/until you leave the table/)).toBeVisible();
+  expect(await accessibilityViolations(guest)).toEqual([]);
+  await local
+    .getByRole("button", { name: "Keep them in a copy of the view" })
+    .click();
+  await expect(
+    theirViews.getByRole("link", { name: /^Grid \(copy\)/ }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    guest.getByRole("button", { name: "Local settings" }),
+  ).toHaveCount(0);
+  await guest.reload();
+  await expect(firstRow).toHaveText("Lamp");
+  await theirViews.getByRole("link", { name: "Grid", exact: true }).click();
+  await expect(firstRow).toHaveText("Chair");
 
   // A field on some of the rule's rows only: the seller on the chair's.
   await rules

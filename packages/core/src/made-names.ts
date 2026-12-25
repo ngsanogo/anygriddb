@@ -15,6 +15,8 @@ export type MadeNames = {
   locale: NameLocale;
   /** A new table's first view. */
   grid: string;
+  /** The view on its dates of a table made from a calendar file. */
+  calendar: string;
   /** A copy's name; `index` from 2 when the first is taken. */
   copy: (name: string, index?: number) => string;
   /** A base read back from one of its restore points. */
@@ -50,6 +52,7 @@ const NAMES: Record<NameLocale, MadeNames> = {
   en: {
     locale: "en",
     grid: "Grid",
+    calendar: "Calendar",
     copy: (name, index) =>
       index === undefined ? `${name} (copy)` : `${name} (copy ${index})`,
     restored: (name) => `${name} (restored)`,
@@ -76,6 +79,7 @@ const NAMES: Record<NameLocale, MadeNames> = {
   fr: {
     locale: "fr",
     grid: "Grille",
+    calendar: "Calendrier",
     copy: (name, index) =>
       index === undefined ? `${name} (copie)` : `${name} (copie ${index})`,
     restored: (name) => `${name} (restaurée)`,
@@ -102,6 +106,7 @@ const NAMES: Record<NameLocale, MadeNames> = {
   de: {
     locale: "de",
     grid: "Raster",
+    calendar: "Kalender",
     copy: (name, index) =>
       index === undefined ? `${name} (Kopie)` : `${name} (Kopie ${index})`,
     restored: (name) => `${name} (wiederhergestellt)`,
@@ -128,6 +133,7 @@ const NAMES: Record<NameLocale, MadeNames> = {
   es: {
     locale: "es",
     grid: "Cuadrícula",
+    calendar: "Calendario",
     copy: (name, index) =>
       index === undefined ? `${name} (copia)` : `${name} (copia ${index})`,
     restored: (name) => `${name} (restaurada)`,
@@ -154,6 +160,7 @@ const NAMES: Record<NameLocale, MadeNames> = {
   pt: {
     locale: "pt",
     grid: "Grelha",
+    calendar: "Calendário",
     copy: (name, index) =>
       index === undefined ? `${name} (cópia)` : `${name} (cópia ${index})`,
     restored: (name) => `${name} (restaurada)`,

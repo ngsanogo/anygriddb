@@ -27,14 +27,10 @@ import {
   MAX_WORKBOOK_SHEETS,
   ceilingOf,
   ownValue,
+  EVENT_COLUMNS,
 } from "@tableurdb/core";
 import ExcelJS from "exceljs";
-import {
-  calendarRows,
-  datesUntil,
-  EVENT_COLUMNS,
-  EVENT_TYPES,
-} from "./calendar-file.js";
+import { calendarRows, datesUntil, EVENT_TYPES } from "./calendar-file.js";
 import { dateText, ShownNumbers } from "./workbook-format.js";
 
 export const IMPORT_LIMITS = {

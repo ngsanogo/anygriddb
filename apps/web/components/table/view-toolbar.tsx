@@ -38,7 +38,12 @@ import { FormatRulesEditor } from "./format-rules-editor";
 import { SaveState } from "../shell/save-state";
 import { useScreenActions, type ScreenAction } from "../shell/screen-actions";
 import { type OfferedTemplates, RowTemplateMenu } from "./row-template-menu";
-import { DataMenu, LocalSettings, RulesMenu } from "./view-actions";
+import {
+  DataMenu,
+  LocalSettings,
+  type LocalSettingsProps,
+  RulesMenu,
+} from "./view-actions";
 import {
   ActiveFilters,
   ColorControl,
@@ -99,10 +104,10 @@ export function ViewToolbar(props: {
   filterOpen: boolean;
   onFilterOpen: (open: boolean) => void;
   /**
-   * Set when the reader's settings stay in this browser: they may not
-   * change the view, which may be locked.
+   * Set when the reader's settings are theirs alone: they may not change
+   * the view, which may be locked.
    */
-  localSettings?: { locked: boolean };
+  localSettings?: LocalSettingsProps | undefined;
   /** When the last change reached the database: the bar says so. */
   savedAt?: Date | null;
   saveStatus?: "idle" | "saving" | "saved" | "error";
@@ -493,7 +498,7 @@ export function ViewToolbar(props: {
             compact
           />
           {props.localSettings ? (
-            <LocalSettings locked={props.localSettings.locked} />
+            <LocalSettings {...props.localSettings} />
           ) : null}
           <ToolButton
             aria-label={t`Undo`}

@@ -1,6 +1,8 @@
 import {
   ceilingOf,
   type ColumnDefinition,
+  EVENT_COLUMNS,
+  type EventColumn,
   holdsUnwritableText,
   type ImportCommitInput,
   isFormulaGuarded,
@@ -8,6 +10,7 @@ import {
   OPTION_COLORS,
   type SelectOption,
   unguarded,
+  type ViewConfig,
   type WriteColumn,
   isListType,
 } from "@tableurdb/core";
@@ -162,6 +165,30 @@ export function newTableColumns(
     }
     return [definition];
   });
+}
+
+/**
+ * The settings of the calendar view of a table made from a calendar file:
+ * from the field its events start in to the one they end in, whatever the
+ * person called them. Undefined when no field keeps the start as a date.
+ * `made` holds the name of each field made, in the mapping's order.
+ */
+export function eventView(
+  mapping: ImportCommitInput["mapping"],
+  made: readonly string[],
+): ViewConfig | undefined {
+  const dated = (event: EventColumn): string | undefined => {
+    const source = EVENT_COLUMNS.indexOf(event);
+    const at = mapping.findIndex((entry) => entry.source === source);
+    const fieldType = mapping[at]?.create?.fieldType;
+    return fieldType === "date" || fieldType === "datetime"
+      ? made[at]
+      : undefined;
+  };
+  const startColumn = dated("start");
+  const endColumn = dated("end");
+  if (!startColumn) return undefined;
+  return { startColumn, ...(endColumn ? { endColumn } : {}) };
 }
 
 /** Reads the file once for the options its select columns need. */
