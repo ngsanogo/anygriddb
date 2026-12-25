@@ -237,12 +237,62 @@ export function hasSubject(kind: string): kind is SubjectKind {
   return Object.hasOwn(NOTIFICATION_SUBJECTS.en, kind);
 }
 
-/** A notice's subject; of one that writes its own mail, the table's name. */
+/**
+ * What a proposer is told once theirs is answered. The notice of a proposal
+ * made and of one answered are one kind, told apart by their state: said in
+ * the words of a proposal made, an answer read as someone else's change to
+ * answer.
+ */
+const PROPOSAL_ANSWERED: Record<
+  MailLocale,
+  Record<"accepted" | "declined", (tableName: string) => string>
+> = {
+  en: {
+    accepted: (table) =>
+      `The change you proposed in ${tableQuoted("en", table)} was accepted`,
+    declined: (table) =>
+      `The change you proposed in ${tableQuoted("en", table)} was declined`,
+  },
+  fr: {
+    accepted: (table) =>
+      `La modification que vous avez proposée dans ${tableQuoted("fr", table)} a été acceptée`,
+    declined: (table) =>
+      `La modification que vous avez proposée dans ${tableQuoted("fr", table)} a été refusée`,
+  },
+  de: {
+    accepted: (table) =>
+      `Die Änderung, die Sie in ${tableQuoted("de", table)} vorgeschlagen haben, wurde angenommen`,
+    declined: (table) =>
+      `Die Änderung, die Sie in ${tableQuoted("de", table)} vorgeschlagen haben, wurde abgelehnt`,
+  },
+  es: {
+    accepted: (table) =>
+      `El cambio que usted propuso en ${tableQuoted("es", table)} ha sido aceptado`,
+    declined: (table) =>
+      `El cambio que usted propuso en ${tableQuoted("es", table)} ha sido rechazado`,
+  },
+  pt: {
+    accepted: (table) =>
+      `A alteração que propôs em ${tableQuoted("pt", table)} foi aceite`,
+    declined: (table) =>
+      `A alteração que propôs em ${tableQuoted("pt", table)} foi recusada`,
+  },
+};
+
+/**
+ * A notice's subject; of one that writes its own mail, the table's name.
+ * `state` is what the notice says of its proposal (`data.state`): accepted
+ * or declined for its proposer, anything else for one just made.
+ */
 export function notificationSubject(
   voice: MailVoice,
   kind: NotificationKind,
   tableName: string,
+  state?: string,
 ): string {
+  if (kind === "proposal" && (state === "accepted" || state === "declined")) {
+    return PROPOSAL_ANSWERED[voice.locale][state](tableName);
+  }
   return hasSubject(kind)
     ? NOTIFICATION_SUBJECTS[voice.locale][kind](tableName, voice.name)
     : tableName;
@@ -252,8 +302,9 @@ export function notificationMailSubject(
   voice: MailVoice,
   kind: NotificationKind,
   tableName: string,
+  state?: string,
 ): string {
-  return `${voice.name}${subjectSeparator(voice.locale)}${notificationSubject(voice, kind, tableName)}`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${notificationSubject(voice, kind, tableName, state)}`;
 }
 
 /** The line that stops immediate mail for one kind of notice. */
@@ -273,8 +324,9 @@ export function notificationMailBody(
   tableName: string,
   link: string,
   unsubscribe?: string,
+  state?: string,
 ): string {
-  const subject = notificationSubject(voice, kind, tableName);
+  const subject = notificationSubject(voice, kind, tableName, state);
   const footer = unsubscribe
     ? `${NOTIFICATION_FOOTER[voice.locale]}\n${unsubscribeLine(voice.locale, unsubscribe)}`
     : NOTIFICATION_FOOTER[voice.locale];

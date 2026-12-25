@@ -13,43 +13,64 @@ import {
 } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { useAct } from "../../lib/act";
 import { cellDisplay, formatInstant } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
-import { grants, type RowItem } from "../../lib/types";
+import type { RowItem } from "../../lib/types";
 import { PromptDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
-import { cellLets } from "../table/cell-lets";
 import { answersHolding } from "../table/new-row-fields";
 import { valuesSeen } from "../table/row-writes";
 import { useTable } from "../table/table-context";
 import type { ReasonAnswer } from "../table/use-reason";
 import { AnswerFields } from "../views/answer-fields";
 import { useAnswers } from "../views/use-answers";
-import { proposalFields, proposedValues } from "./row-proposal-model";
+import {
+  mayPropose,
+  proposalAnswer,
+  proposalFields,
+  proposedValues,
+} from "./row-proposal-model";
 
 type Proposal = RouterOutputs["rows"]["proposals"]["proposals"][number];
 
 /** Whoever may propose a change to rows of this table (ADR 0237). */
 export function useMayPropose(): boolean {
   const { table, role } = useTable();
-  // A copy of a client's table takes no change: none is proposed there.
-  return grants(role, "rows.comment") && !table.external?.synced;
+  return mayPropose(role, table);
+}
+
+/** Reads again what a proposal made or answered changes on the page. */
+function useProposalsRead(tableId: string) {
+  const api = useTRPC();
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: api.rows.proposals.queryKey({ tableId }),
+      }),
+      // How many wait, said on the panel's tab.
+      queryClient.invalidateQueries({
+        queryKey: api.rows.proposalCounts.pathKey(),
+      }),
+    ]);
 }
 
 /**
  * The form of a proposal: the row's fields as they are, to change. Only
  * what its reader changed is sent, with a word on why.
  */
-function ProposeDialog(props: {
+export function ProposeDialog(props: {
   row: RowItem;
   onClose: () => void;
-  onProposed: () => Promise<unknown>;
+  /** Once it is made: the panel shows it waiting. */
+  onProposed?: () => void;
 }) {
   const { t } = useLingui();
   const { table, people, peopleFailed, locale } = useTable();
+  const readAgain = useProposalsRead(table.id);
   const fields = proposalFields(table.columns, props.row);
   const asked = fields.map((column) => ({
     column,
@@ -60,7 +81,7 @@ function ProposeDialog(props: {
   const answers = useAnswers({ given: {}, opens, locale });
   const [note, setNote] = useState("");
   const [nothing, setNothing] = useState(false);
-  const { busy, run } = useAct(props.onProposed);
+  const { busy, run } = useAct(readAgain);
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -79,7 +100,9 @@ function ProposeDialog(props: {
         ...(note.trim() ? { note } : {}),
       }),
     );
-    if (sent) props.onClose();
+    if (!sent) return;
+    props.onClose();
+    props.onProposed?.();
   }
 
   return (
@@ -149,27 +172,23 @@ export function RowProposals(props: {
   row: RowItem;
   /** Asks why, when a field touched wants a reason for every change. */
   askReason: (touched: readonly string[]) => Promise<ReasonAnswer>;
+  /** Told once its list is drawn: the panel then shows it whole. */
+  onRead?: () => void;
 }) {
-  const { row } = props;
+  const { row, onRead } = props;
   const { t } = useLingui();
   const api = useTRPC();
-  const queryClient = useQueryClient();
   const context = useTable();
   const { table, locale, people, states } = context;
   const session = useSession();
   const mayPropose = useMayPropose();
   const place = { tableId: table.id, rowId: row.id };
   const proposals = useQuery(api.rows.proposals.queryOptions(place));
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: api.rows.proposals.queryKey({ tableId: table.id }),
-      }),
-      // How many wait, said on the panel's tab.
-      queryClient.invalidateQueries({
-        queryKey: api.rows.proposalCounts.pathKey(),
-      }),
-    ]);
+  const read = proposals.data !== undefined;
+  useEffect(() => {
+    if (read) onRead?.();
+  }, [read, onRead]);
+  const refresh = useProposalsRead(table.id);
   const { busy, run } = useAct(refresh);
   const [proposing, setProposing] = useState(false);
   const [declining, setDeclining] = useState<Proposal | null>(null);
@@ -182,13 +201,16 @@ export function RowProposals(props: {
   };
   const held = (name: string): unknown =>
     ownValue(row as unknown as Record<string, unknown>, name) ?? null;
-  // Theirs to apply: every field of it is one they may change on this row.
-  const mayApply = (proposal: Proposal) =>
-    grants(context.role, "rows.write") &&
-    !proposal.partial &&
-    Object.keys(proposal.values).every((name) => {
-      const column = byName.get(name);
-      return column !== undefined && cellLets(row, column, states);
+  // Theirs to answer: every field of it is one they may change on this
+  // row, or would while its state did not hold it.
+  const answerOf = (proposal: Proposal) =>
+    proposalAnswer({
+      role: context.role,
+      partial: proposal.partial,
+      names: Object.keys(proposal.values),
+      columns: table.columns,
+      row,
+      states,
     });
 
   const accept = (proposal: Proposal) =>
@@ -296,26 +318,31 @@ export function RowProposals(props: {
                     {proposal.answer}
                   </p>
                 ) : null}
+                {open && answerOf(proposal) === "decline" ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t`The row does not take this change in the state it is in: decline it, or accept it once the row can change again.`}
+                  </p>
+                ) : null}
                 {open ? (
                   <div className="mt-1 flex flex-wrap gap-2">
-                    {mayApply(proposal) ? (
-                      <>
-                        <Button
-                          size="sm"
-                          aria-disabled={busy || undefined}
-                          onClick={() => void accept(proposal)}
-                        >
-                          {t`Accept`}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setDeclining(proposal)}
-                        >
-                          {t`Decline`}
-                        </Button>
-                      </>
+                    {answerOf(proposal) === "both" ? (
+                      <Button
+                        size="sm"
+                        aria-disabled={busy || undefined}
+                        onClick={() => void accept(proposal)}
+                      >
+                        {t`Accept`}
+                      </Button>
                     ) : null}
+                    {answerOf(proposal) === "none" ? null : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setDeclining(proposal)}
+                      >
+                        {t`Decline`}
+                      </Button>
+                    )}
                     {proposal.proposedBy === session.data?.id ? (
                       <Button
                         size="sm"
@@ -355,11 +382,7 @@ export function RowProposals(props: {
         ) : null}
       </ul>
       {proposing ? (
-        <ProposeDialog
-          row={row}
-          onClose={() => setProposing(false)}
-          onProposed={refresh}
-        />
+        <ProposeDialog row={row} onClose={() => setProposing(false)} />
       ) : null}
       {declining ? (
         <PromptDialog

@@ -85,7 +85,8 @@ import { linkedTitles } from "./history-links";
 import { usePanelFocus } from "./panel-focus";
 import { panelDrawing } from "./panel-value";
 import { offersWholeRow } from "./put-back";
-import { RowProposals } from "./row-proposals";
+import { proposesOnly } from "./row-proposal-model";
+import { ProposeDialog, RowProposals } from "./row-proposals";
 import type { ReasonAnswer } from "../table/use-reason";
 import { printAlone } from "../../lib/print-alone";
 import { RowStatus, useSubmitRow, useSubmitRowLabel } from "./row-status";
@@ -899,8 +900,11 @@ function History({ row }: { row: RowItem }) {
 const SIDE_TABS = ["comments", "proposals", "history"] as const;
 type SideTab = (typeof SIDE_TABS)[number];
 
-/** A row opened on one of its tabs: a new one each time it is asked. */
-export type PanelAsk = { rowId: string; tab: SideTab };
+/**
+ * A row opened on one of its tabs: a new one each time it is asked.
+ * `propose` opens the form of a proposal with it.
+ */
+export type PanelAsk = { rowId: string; tab: SideTab; propose?: true };
 const SIDE_TAB_ICONS = {
   comments: MessageSquare,
   proposals: GitPullRequestArrow,
@@ -969,10 +973,30 @@ export function RecordPanel({
   // Asked again, for this row or another: the panel goes to that tab once,
   // and stays where the person puts it after.
   const [answered, setAnswered] = useState(asked);
+  const [proposing, setProposing] = useState(asked?.propose === true);
   if (asked !== answered) {
     setAnswered(asked);
     if (asked) setTab(asked.tab);
+    if (asked?.propose) setProposing(true);
   }
+  // The tabs sit under every field: a row asked for on one is shown there,
+  // or it reads as if nothing had been asked. Once the row is drawn.
+  const tabStrip = useRef<HTMLDivElement>(null);
+  // Still to show whole: the list under the tabs is read after they are
+  // drawn, and until then the panel is too short to bring them to its top.
+  const toShow = useRef(false);
+  const drawn = row?.id;
+  useEffect(() => {
+    if (!asked || !drawn) return;
+    toShow.current = true;
+    tabStrip.current?.scrollIntoView({ block: "start" });
+  }, [asked, drawn]);
+  const showAsked = () => {
+    if (!toShow.current) return;
+    toShow.current = false;
+    tabStrip.current?.scrollIntoView({ block: "start" });
+  };
+  const offersProposing = proposesOnly(table.role, table.table);
   const tabIds = useId();
   const tabId = (of: SideTab) => `${tabIds}-${of}-tab`;
   const panelId = (of: SideTab) => `${tabIds}-${of}-panel`;
@@ -1093,6 +1117,12 @@ export function RecordPanel({
                 {t`Save as a template…`}
               </DropdownMenuItem>
             ) : null}
+            {offersProposing ? (
+              <DropdownMenuItem onSelect={() => setProposing(true)}>
+                <GitPullRequestArrow className="h-4 w-4" aria-hidden />
+                {t`Propose a change…`}
+              </DropdownMenuItem>
+            ) : null}
             {canSubmitRow(row, table.role, circuit.data) && submitLabel ? (
               <DropdownMenuItem onSelect={() => void submitRow(row.id)}>
                 <Send className="h-4 w-4" aria-hidden />
@@ -1177,6 +1207,7 @@ export function RecordPanel({
         ) : null}
         <div className="mt-2 pb-6">
           <div
+            ref={tabStrip}
             className="mb-3 flex gap-4 border-b border-rule"
             role="tablist"
             aria-label={t`Row side notes`}
@@ -1222,7 +1253,12 @@ export function RecordPanel({
                 onDraft={(draft) => onCommentDraft(row.id, draft)}
               />
             ) : tab === "proposals" ? (
-              <RowProposals key={row.id} row={row} askReason={askReason} />
+              <RowProposals
+                key={row.id}
+                row={row}
+                askReason={askReason}
+                onRead={showAsked}
+              />
             ) : (
               <>
                 {table.table.external ? (
@@ -1236,6 +1272,17 @@ export function RecordPanel({
           </div>
         </div>
       </div>
+      {proposing ? (
+        <ProposeDialog
+          key={row.id}
+          row={row}
+          onClose={() => setProposing(false)}
+          onProposed={() => {
+            setTab("proposals");
+            tabStrip.current?.scrollIntoView({ block: "start" });
+          }}
+        />
+      ) : null}
       {printing
         ? createPortal(
             <div data-print-root className="bg-white p-6 text-black">

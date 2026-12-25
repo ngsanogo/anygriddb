@@ -104,6 +104,34 @@ describe("a person's notices", () => {
     );
   });
 
+  it("tells a proposer how theirs was answered, at once and in the digest", async () => {
+    await savePreference(db, userId, "proposal", [
+      "email_immediate",
+      "email_daily",
+    ]);
+    const link = `${env.PUBLIC_URL}/b/b/t/x?row=42&on=proposals`;
+    await deliverPersonNotices(deps, [
+      {
+        userId,
+        event: "proposal",
+        bellKind: "proposal",
+        rowId: "42",
+        data: { table: "Orders", state: "declined" },
+        link,
+      },
+    ]);
+    const now = mailText(await smtp.next(address));
+    expect(now).toContain('The change you proposed in "Orders" was declined');
+    expect(now).not.toContain("A change is proposed");
+    expect(now).toContain(link);
+    expect(await sendDigests({ db, env, log: () => undefined }, "daily")).toBe(
+      1,
+    );
+    expect(mailText(await smtp.next(address))).toContain(
+      'The change you proposed in "Orders" was declined',
+    );
+  });
+
   it("keeps for the digest a notice of a client's row, named by its key", async () => {
     await savePreference(db, userId, "reply", ["in_app", "email_daily"]);
     await deliverPersonNotices(deps, [

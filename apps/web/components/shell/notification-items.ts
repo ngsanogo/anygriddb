@@ -235,6 +235,19 @@ export function useDescribeNotification() {
 }
 
 /**
+ * The row a notice opens, as the table's address names it. A proposal is
+ * read and answered on its row's tab: opened on the row alone, the panel
+ * showed its comments, and the change asked for was under every field.
+ */
+export function noticeRow(item: {
+  kind: string;
+  rowId?: string | null | undefined;
+}): { row: string | undefined; on?: "proposals" } {
+  const row = item.rowId ?? undefined;
+  return item.kind === "proposal" && row ? { row, on: "proposals" } : { row };
+}
+
+/**
  * Opens what a notification is about, and marks it read: the row it names,
  * or the page that deals with it.
  */
@@ -334,7 +347,7 @@ export function useOpenNotification() {
     void navigate({
       to: "/b/$baseId/t/$tableId/{-$viewId}",
       params: tableAddress(item.baseId, item.tableId),
-      search: { row: item.rowId ?? undefined },
+      search: noticeRow(item),
     });
   };
 }

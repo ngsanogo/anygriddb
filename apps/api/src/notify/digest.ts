@@ -58,6 +58,7 @@ export function digestLine(voice: MailVoice, item: DigestItem): string {
           voice,
           item.event,
           text(item.payload, "table") ?? text(item.payload, "base") ?? "—",
+          text(item.payload, "state"),
         )
       : item.event);
   return `- ${moment(voice.locale, item.createdAt)} — ${what}`;

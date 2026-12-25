@@ -10,6 +10,16 @@ describe("rowAddress", () => {
     );
   });
 
+  it("names the tab of the row's panel, for a notice answered there", () => {
+    const address = new URL(
+      rowAddress("https://grid.example.org", table, "a&on=x", "proposals"),
+    );
+    expect([...address.searchParams]).toEqual([
+      ["row", "a&on=x"],
+      ["on", "proposals"],
+    ]);
+  });
+
   it("carries a client's key whole, whatever its characters", () => {
     for (const key of ['["AB & C",2]', "a#b", "50%", "x=1&row=2", "é +"]) {
       const address = new URL(

@@ -863,10 +863,12 @@ const tableRoute = createRoute({
   validateSearch: z.object({
     /** A record to open in the side panel, from a link or a notification. */
     row: addressText.optional(),
+    /** The tab of the panel that row opens on: a notice of a proposal. */
+    on: z.enum(["proposals"]).optional().catch(undefined),
   }),
   component: drawing([TableWorkspace], function Table() {
     const { baseId, tableId, viewId } = tableRoute.useParams();
-    const { row } = tableRoute.useSearch();
+    const { row, on } = tableRoute.useSearch();
     return (
       <InBase baseId={baseId}>
         <TableWorkspace
@@ -875,6 +877,7 @@ const tableRoute = createRoute({
           tableId={tableId}
           viewId={viewId}
           rowId={row}
+          rowTab={on}
         />
       </InBase>
     );

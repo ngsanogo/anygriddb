@@ -1617,8 +1617,22 @@ test("a commenter proposes a change to a row, and its owner accepts it", async (
   const theirs = guest.getByLabel("Row details");
   await theirs.getByRole("tab", { name: "Proposals" }).click();
   await expect(theirs.getByText("No change proposed")).toBeVisible();
-  await theirs.getByRole("button", { name: "Propose a change" }).click();
+  await expect(
+    theirs.getByRole("button", { name: "Propose a change", exact: true }),
+  ).toBeVisible();
+  // Who may not write a cell looks for a way in its menu, and in the
+  // panel's actions: both offer the form, which the owner's do not.
   const form = guest.getByRole("dialog", { name: "Propose a change" });
+  await guest
+    .getByRole("gridcell", { name: "Chair" })
+    .click({ button: "right" });
+  await guest.getByRole("menuitem", { name: "Propose a change…" }).click();
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue("Chair");
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await expect(form).toBeHidden();
+  await theirs.getByRole("tab", { name: "Comments" }).click();
+  await theirs.getByRole("button", { name: "More actions" }).click();
+  await guest.getByRole("menuitem", { name: "Propose a change…" }).click();
   await expect(form.getByLabel("Name", { exact: true })).toHaveValue("Chair");
   await form.getByRole("button", { name: "Propose", exact: true }).click();
   await expect(
@@ -1629,10 +1643,12 @@ test("a commenter proposes a change to a row, and its owner accepts it", async (
   expect(await accessibilityViolations(guest)).toEqual([]);
   await form.getByRole("button", { name: "Propose", exact: true }).click();
   await expect(form).toBeHidden();
-  await expect(theirs.getByText("Waiting for an answer")).toBeVisible();
+  // Made from the panel's actions, it is shown waiting: the panel goes to
+  // its proposals by itself.
   await expect(
     theirs.getByRole("tab", { name: "Proposals (1)" }),
-  ).toBeVisible();
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(theirs.getByText("Waiting for an answer")).toBeVisible();
   // Theirs to take back, not to accept; and the row holds what it held.
   await expect(
     theirs.getByRole("button", { name: "Take it back" }),
@@ -1663,7 +1679,20 @@ test("a commenter proposes a change to a row, and its owner accepts it", async (
     page.getByLabel("Row details").getByRole("tab", { name: "Proposals (1)" }),
   ).toHaveAttribute("aria-selected", "true");
 
-  // The owner is told, and the notice opens the row.
+  // Who writes the row is not offered to propose beside its cells.
+  await page
+    .getByLabel("Row details")
+    .getByRole("button", { name: "More actions" })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "Print the row" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Propose a change…" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // The owner is told, and the notice opens the row on its proposals.
   await page.reload();
   await page
     .getByRole("button", { name: /^Notifications, \d+ unread$/ })
@@ -1674,7 +1703,10 @@ test("a commenter proposes a change to a row, and its owner accepts it", async (
     })
     .click();
   const panel = page.getByLabel("Row details");
-  await panel.getByRole("tab", { name: "Proposals (1)" }).click();
+  await expect(
+    panel.getByRole("tab", { name: "Proposals (1)" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/[?&]on=proposals/);
   await expect(panel.getByText("The label says so.")).toBeVisible();
   // What the row holds now, struck, beside what is proposed.
   await expect(panel.getByText("Name: Chair → Armchair")).toBeVisible();

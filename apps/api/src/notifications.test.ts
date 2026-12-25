@@ -3,6 +3,7 @@ import {
   addedPeople,
   assignmentNotifies,
   commentNotifications,
+  noticeLink,
 } from "./notifications.js";
 
 const ADA = "11111111-1111-4111-8111-111111111111";
@@ -65,5 +66,36 @@ describe("assignmentNotifies", () => {
     expect(assignmentNotifies({})).toBe(true);
     expect(assignmentNotifies({ notify: true, multiple: true })).toBe(true);
     expect(assignmentNotifies({ notify: false })).toBe(false);
+  });
+});
+
+describe("where a notice's mail leads", () => {
+  const origin = "https://grid.example.org";
+  const table = { id: "t1", baseId: "b1" };
+
+  it("is the row, on its proposals for a proposal made or answered", () => {
+    expect(
+      noticeLink(origin, table, {
+        kind: "proposal",
+        rowId: "r1",
+        data: { state: "declined" },
+      }),
+    ).toBe(`${origin}/b/b1/t/t1?row=r1&on=proposals`);
+    expect(noticeLink(origin, table, { kind: "mention", rowId: "r1" })).toBe(
+      `${origin}/b/b1/t/t1?row=r1`,
+    );
+  });
+
+  it("is a failed automation's page, and the table for a notice of no row", () => {
+    expect(
+      noticeLink(origin, table, {
+        kind: "automation_failed",
+        rowId: "r1",
+        data: { automationId: "a1" },
+      }),
+    ).toBe(`${origin}/b/b1/t/t1/automations/a1`);
+    expect(noticeLink(origin, table, { kind: "proposal" })).toBe(
+      `${origin}/b/b1/t/t1`,
+    );
   });
 });
