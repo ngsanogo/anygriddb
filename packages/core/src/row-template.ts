@@ -7,22 +7,17 @@ import {
   assertCellValue,
   type CellColumn,
   type CellValue,
-  cellValueSchema,
 } from "./cell-values";
 import { AppError } from "./errors";
-import { newOptionNames, type OptionRename } from "./field-config";
-import { isRelationType } from "./field-types";
+import { canKeepValue, type KeptValues, keptValuesSchema } from "./kept-values";
 import { ceilingOf } from "./limits";
-import { columnNameSchema, labelSchema } from "./names";
+import { labelSchema } from "./names";
 import { isBlankCell } from "./schemas";
 
 export const MAX_ROW_TEMPLATES = ceilingOf("table.row_templates");
 
-export const rowTemplateValuesSchema = z.record(
-  columnNameSchema,
-  cellValueSchema,
-);
-export type RowTemplateValues = z.infer<typeof rowTemplateValuesSchema>;
+export const rowTemplateValuesSchema = keptValuesSchema;
+export type RowTemplateValues = KeptValues;
 
 export const listRowTemplatesInputSchema = z.object({ tableId: z.uuid() });
 
@@ -44,23 +39,6 @@ export const deleteRowTemplateInputSchema = z.object({
 });
 
 /**
- * Whether a template may fill a field. A link belongs to a row that exists,
- * and a file to the cell that holds it: a template keeps neither.
- */
-export function isTemplateField(column: CellColumn): boolean {
-  if (isRelationType(column.fieldType) || column.fieldType === "attachment") {
-    return false;
-  }
-  try {
-    assertCellValue(column, null);
-    return true;
-  } catch {
-    // Computed, or written by TableurDB itself.
-    return false;
-  }
-}
-
-/**
  * The values the fields of now take, the others left out: a field is deleted,
  * hidden or converted, and an option goes, after a template was written.
  */
@@ -70,7 +48,7 @@ export function templateValuesTaken(
 ): RowTemplateValues {
   const taken: RowTemplateValues = {};
   for (const column of columns) {
-    if (!Object.hasOwn(values, column.name) || !isTemplateField(column)) {
+    if (!Object.hasOwn(values, column.name) || !canKeepValue(column)) {
       continue;
     }
     const value = values[column.name];
@@ -83,21 +61,6 @@ export function templateValuesTaken(
     taken[column.name] = value as CellValue;
   }
   return taken;
-}
-
-/**
- * What a template puts in a field of options once they are renamed, as the
- * rows' own values are; two that become one stay once.
- */
-export function templateOptionRenamed(
-  value: CellValue,
-  renames: readonly OptionRename[],
-): CellValue {
-  const names = newOptionNames(renames);
-  const renamed = (option: string) => names.get(option) ?? option;
-  if (typeof value === "string") return renamed(value);
-  if (Array.isArray(value)) return [...new Set(value.map(renamed))];
-  return value;
 }
 
 /**

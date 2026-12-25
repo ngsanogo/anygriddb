@@ -17,6 +17,14 @@ first.
 
 ### Fixed
 
+- A proposed change that waited on a field of options kept an option's old
+  name once the option was renamed, and could then only be declined
+  (`invalid_cell` on accepting it). It follows the new name, as the rows and
+  the templates of new rows do; a proposal already answered keeps what was
+  proposed.
+- A row's list of proposed changes read its latest hundred, answered or not:
+  past them, one that still waited was counted on the row and could not be
+  answered. Those that wait are always listed.
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
 

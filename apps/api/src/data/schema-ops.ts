@@ -67,16 +67,17 @@ import {
   REMOVED_FIELD,
   renamedOptions,
   type RenamedOptions,
-  rowTemplateValuesSchema,
   selectOptionNames,
   storedFilter,
-  templateOptionRenamed,
   type ViewConfig,
   viewConfigToRead,
   viewOptionsRenamed,
   ceilingOf,
   MAX_TABLE_FIELDS,
   isListType,
+  keptOptionRenamed,
+  keptValuesSchema,
+  ownValue,
 } from "@tableurdb/core";
 
 export { PRIMARY_TYPES };
@@ -898,14 +899,28 @@ export async function loadBaseRows(
   return loadCatalogRows(db, ids);
 }
 
-/** The templates of a new row follow a renamed option, as the rows do. */
-async function renameTemplateOptions(
+/**
+ * What is kept beside a table for a field of options follows a renamed
+ * option, as the rows do: a template of new rows, and a change proposed to
+ * a row that still waits (it would be written under a name the field no
+ * longer takes). A proposal already answered says what was proposed then.
+ */
+async function renameKeptOptions(
   tx: AuditTx,
   tableId: string,
   name: string,
   renames: readonly OptionRename[],
 ): Promise<void> {
   if (renames.length === 0) return;
+  /** The values with the option's new name, or nothing when none changes. */
+  const renamed = (fieldValues: unknown) => {
+    const values = keptValuesSchema.safeParse(fieldValues);
+    const held = values.success ? ownValue(values.data, name) : undefined;
+    if (!values.success || held === undefined) return undefined;
+    const next = keptOptionRenamed(held, renames);
+    if (JSON.stringify(next) === JSON.stringify(held)) return undefined;
+    return { ...values.data, [name]: next };
+  };
   const templates = await tx
     .selectFrom("rowTemplates")
     .select(["id", "fieldValues"])
@@ -914,14 +929,28 @@ async function renameTemplateOptions(
     .forUpdate()
     .execute();
   for (const { id, fieldValues } of templates) {
-    const values = rowTemplateValuesSchema.safeParse(fieldValues);
-    const held = values.success ? values.data[name] : undefined;
-    if (!values.success || held === undefined) continue;
-    const next = templateOptionRenamed(held, renames);
-    if (JSON.stringify(next) === JSON.stringify(held)) continue;
+    const next = renamed(fieldValues);
+    if (!next) continue;
     await tx
       .updateTable("rowTemplates")
-      .set({ fieldValues: { ...values.data, [name]: next } })
+      .set({ fieldValues: next })
+      .where("id", "=", id)
+      .execute();
+  }
+  const waiting = await tx
+    .selectFrom("rowProposals")
+    .select(["id", "fieldValues"])
+    .where("tableId", "=", tableId)
+    .where("decision", "is", null)
+    .where(sqlTag<boolean>`field_values ? ${name}`)
+    .forUpdate()
+    .execute();
+  for (const { id, fieldValues } of waiting) {
+    const next = renamed(fieldValues);
+    if (!next) continue;
+    await tx
+      .updateTable("rowProposals")
+      .set({ fieldValues: next })
       .where("id", "=", id)
       .execute();
   }
@@ -1886,7 +1915,7 @@ export async function applyColumnUpdate(
       if (isListType(column.fieldType)) {
         // As asked, not as planned: a job has renamed the rows' already.
         const asked = input.optionRenames ?? [];
-        await renameTemplateOptions(tx, table.id, column.name, asked);
+        await renameKeptOptions(tx, table.id, column.name, asked);
         const renamed = renamedOptions(
           selectOptionNames(columnConfig(column)),
           selectOptionNames(config),

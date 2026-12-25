@@ -1,4 +1,4 @@
-import { isTemplateField, ownValue } from "@tableurdb/core";
+import { canKeepValue, ownValue } from "@tableurdb/core";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { newRowFields } from "./new-row-fields";
 
@@ -10,7 +10,7 @@ export function templateFields(
   columns: readonly CatalogColumn[],
 ): CatalogColumn[] {
   return newRowFields(columns, false).filter(
-    (column) => !column.isUnique && isTemplateField(column),
+    (column) => !column.isUnique && canKeepValue(column),
   );
 }
 

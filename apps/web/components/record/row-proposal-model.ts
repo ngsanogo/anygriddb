@@ -1,4 +1,4 @@
-import { isProposalField, ownValue, rowHidden } from "@tableurdb/core";
+import { canKeepValue, ownValue, rowHidden } from "@tableurdb/core";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { editingOf, type Editing } from "../fields/field-editing";
 import type { FormAnswer } from "../views/form-answers";
@@ -25,7 +25,7 @@ export function proposalFields(
   return columns.filter(
     (column) =>
       !column.error &&
-      isProposalField(column) &&
+      canKeepValue(column) &&
       ASKED.has(editingOf(column.fieldType).by) &&
       !rowHidden(row, column.name),
   );
