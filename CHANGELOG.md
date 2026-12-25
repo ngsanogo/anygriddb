@@ -8,6 +8,20 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **An install without a container** (ADR 0239): on a Linux machine with
+  systemd and no container engine, TableurDB runs as a service built from a
+  release's sources (`scripts/build-native.sh`, the units and settings under
+  `systemd/`). Two system accounts that PostgreSQL knows through its socket,
+  with no password: one owns the tables and runs the migrations before each
+  start, the other runs the application, with no privilege and nothing to
+  write but its two folders. The instance's commands are the same
+  (`sudo -u tableurdb_app tableurdb …`). Backups are made by the operator
+  there, and told to the instance; the guide gives the install, the update,
+  the backup and the restore
+  ([`docs/operations.md`](docs/operations.md#without-a-container)).
+
 ## 0.35.2 - 2026-12-25
 
 **Nothing to do by hand before upgrading from 0.35.1.** Three migrations, each

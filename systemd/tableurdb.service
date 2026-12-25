@@ -1,0 +1,70 @@
+# TableurDB as a service of this machine, without a container
+# (docs/operations.md, "Without a container").
+#
+# It expects the checkout built by scripts/build-native.sh in /opt/tableurdb,
+# its settings in /etc/tableurdb/env, and an account `tableurdb_app` that owns
+# neither: the application's, which PostgreSQL knows by the same name and
+# which owns no table. The database is made ready first, as the tables'
+# owner, by tableurdb-prepare.service. What the instance keeps is in
+# /var/lib/tableurdb, what it works on in /var/cache/tableurdb: systemd makes
+# both, for that account alone. What you change goes in a drop-in
+# (`systemctl edit tableurdb`), which an update leaves.
+
+[Unit]
+Description=TableurDB
+Documentation=https://github.com/tableurdb/tableurdb/blob/main/docs/operations.md
+Wants=network-online.target
+# A start runs the migrations first, and stops there when they are refused.
+Requires=tableurdb-prepare.service
+After=network-online.target postgresql.service tableurdb-prepare.service
+
+[Service]
+Type=exec
+User=tableurdb_app
+Group=tableurdb_app
+WorkingDirectory=/opt/tableurdb/apps/api
+Environment=NODE_ENV=production
+# Read by Node.js itself, as the command `tableurdb` reads it: one file,
+# one way of reading it. A setting given here would win over the file's.
+ExecStart=/usr/bin/env node --env-file=/etc/tableurdb/env --enable-source-maps dist/index.js
+Restart=on-failure
+RestartSec=5
+# A stop lets the process end what it runs: it gives itself twenty seconds.
+TimeoutStopSec=30
+StateDirectory=tableurdb
+StateDirectoryMode=0700
+CacheDirectory=tableurdb
+CacheDirectoryMode=0700
+UMask=0077
+
+# A process that crashes leaves no copy of its memory, which holds the
+# instance's keys and what it was reading.
+LimitCORE=0
+# Nothing is written outside the two folders above, and the process holds
+# no privilege: it listens on a port above 1024 (PORT in the settings).
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

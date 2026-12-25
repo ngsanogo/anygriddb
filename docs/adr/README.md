@@ -42,7 +42,7 @@ record, whose number and file never change.
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | [0001](0001-typescript-end-to-end.md)                        | TypeScript end to end                                                         | Superseded by 0021                                                                |
 | [0014](0014-runtime-and-toolchain.md)                        | Node 26, pnpm 11, compiled API, strict type-checked linting                   | Accepted; amended by 0097                                                         |
-| [0019](0019-deployment.md)                                   | Single container image, offline install, no telemetry                         | Accepted; amended by 0097 and 0102                                                |
+| [0019](0019-deployment.md)                                   | Single container image, offline install, no telemetry                         | Accepted; amended by 0097, 0102 and 0239                                          |
 | [0020](0020-kept-as-is.md)                                   | Stack components reviewed and kept                                            | Accepted; exceljs row amended by 0025                                             |
 | [0021](0021-typescript-end-to-end-measured.md)               | TypeScript end to end (rationale by shared code); CodeMirror 6 formula editor | Accepted                                                                          |
 | [0022](0022-application-services.md)                         | One application service layer behind every transport                          | Accepted                                                                          |
@@ -55,6 +55,7 @@ record, whose number and file never change.
 | [0200](0200-compatibility-and-deprecation-from-1-0.md)       | Compatibility and deprecation policy from 1.0                                 | Accepted (amends 0048)                                                            |
 | [0201](0201-a-release-carries-what-an-install-is-made-of.md) | One archive per release to install and update from                            | Accepted (amends 0048)                                                            |
 | [0222](0222-the-product-is-named-tableurdb.md)               | The product is named TableurDB, and its schema begins anew                    | Accepted (amends 0004, 0090, 0207)                                                |
+| [0239](0239-an-install-without-a-container.md)               | An install without a container, as a systemd service                          | Accepted (amends 0019)                                                            |
 
 ## Storage and data model
 

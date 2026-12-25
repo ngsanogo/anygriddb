@@ -74,10 +74,16 @@ async function parsed(response) {
 }
 
 /** One person's cookies, and the procedures they call with them. */
-class Session {
-  constructor(base) {
+export class Session {
+  /** `kept` takes up a session from what `cookies()` gave of it. */
+  constructor(base, kept = []) {
     this.base = base;
-    this.jar = new Map();
+    this.jar = new Map(kept);
+  }
+
+  /** The cookies, to keep for a later process. */
+  cookies() {
+    return [...this.jar];
   }
 
   headers(extra = {}) {
