@@ -80,7 +80,10 @@ ready() {
   die "TableurDB did not answer in a minute."
 }
 ask() { sudo -u postgres psql --dbname tableurdb --tuples-only --no-align --command "$1"; }
+# What a step of the account printed is given back to the steps after it,
+# and its password is this trial's: neither is written to a file.
 use() { NODE_EXTRA_CA_CERTS=/var/lib/tableurdb/tls/authority.crt VERIFY_URL="$url" \
+  NATIVE_STATE="${state:-}" NATIVE_PASSWORD="$password" \
   node "$root/scripts/verify/native-use.mjs" "$@"; }
 
 # The sources are this checkout's, whoever owns it, in place of the
@@ -160,16 +163,16 @@ fi
 
 # The first account, a table, two rows, and an image the server read and
 # made smaller with its native library.
-state="$(mktemp)"
+password="$(openssl rand -hex 24)"
 token="$(sudo -u tableurdb_app tableurdb install-token | head -n 1)"
-use first "$state" "$token"
+state="$(use first "$token")"
 [[ "$(ask "select width || 'x' || height || ' ' || (thumb_key is not null) from attachments")" == "1x1 true" ]] ||
   die "The image was not read, or its thumbnail not made."
 
 # The update, at the same version: stopped, built, checked, started.
 play 4 "cd /opt/tableurdb" '/^git fetch /d; /^git checkout /d'
 ready
-[[ "$(use rows "$state" | sort | tr '\n' ' ')" == "Alpha Bravo " ]] || die "The rows were not kept by the update."
+[[ "$(use rows | sort | tr '\n' ' ')" == "Alpha Bravo " ]] || die "The rows were not kept by the update."
 
 # A backup, a row written after it, and the restore: the instance is as
 # the backup was, and was told of the backup once.
@@ -180,21 +183,20 @@ restore="$(block 6)"
   die "The guide's backup and restore are no longer its blocks 5 and 6."
 told() { ask "select count(*) filter (where succeeded) || ' ' || count(*) from backup_runs"; }
 export -f use ready die ask told
-export root url state
+export root url state password
 # One shell for both blocks: the restore reads the name the backup made.
 bash -euo pipefail -c "$backup
 [[ \"\$(told)\" == '1 1' ]] || die 'The instance was not told, once, of the backup.'
-use write '$state' 'Written after'
-[[ \"\$(use rows '$state' | wc -l)\" == 3 ]] || die 'The row written after the backup is not there.'
+use write 'Written after'
+[[ \"\$(use rows | wc -l)\" == 3 ]] || die 'The row written after the backup is not there.'
 $restore
 ready
 "
-[[ "$(use rows "$state" | sort | tr '\n' ' ')" == "Alpha Bravo " ]] || die "The restore did not bring back what the backup held."
+[[ "$(use rows | sort | tr '\n' ' ')" == "Alpha Bravo " ]] || die "The restore did not bring back what the backup held."
 # The account signs in anew, its password and its second factor read by
 # the restored instance.
-use sign-in "$state"
-[[ "$(use rows "$state" | wc -l)" == 2 ]] || die "The session of a new sign-in reads nothing."
+state="$(use sign-in)"
+[[ "$(use rows | wc -l)" == 2 ]] || die "The session of a new sign-in reads nothing."
 # As the dump was taken: before the instance was told of it.
 [[ "$(told)" == "0 0" ]] || die "The restore kept what was written after the backup."
-rm -f "$state"
 echo "TableurDB runs on this machine without a container."
