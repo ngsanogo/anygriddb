@@ -329,7 +329,9 @@ export type ChannelRight = { hearing: ChannelHearing; print: string };
 
 /** The roles come in no order: sorted, the same ones print the same. */
 function rightsPrint(bindings: readonly Binding[]): string {
-  const held = bindings.map((binding) => JSON.stringify(binding)).sort();
+  const held = bindings
+    .map((binding) => JSON.stringify(binding))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return createHash("sha256").update(held.join("\n")).digest("base64url");
 }
 
