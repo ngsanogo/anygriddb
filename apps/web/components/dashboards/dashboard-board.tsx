@@ -53,13 +53,19 @@ import {
 } from "./widget-layout";
 import { ExtensionWidget } from "./extension-widget";
 import { ViewWidget } from "./view-widget";
+import { WidgetFaultNote } from "./widget-fault-note";
 import { WidgetForm } from "./widget-form";
 import {
   configString,
   isWidgetKind,
   type WidgetDraft,
 } from "./widget-form-model";
-import { lastValueText, measuredColumn, settingLabel } from "./widget-view";
+import {
+  lastValueText,
+  measuredColumn,
+  settingLabel,
+  widgetFault,
+} from "./widget-view";
 import { groupsPeople } from "./key-label";
 import { PivotView } from "./pivot-view";
 import { DashboardHistory, type WidgetBody } from "./dashboard-history";
@@ -629,6 +635,7 @@ function WidgetCard(props: {
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }),
   );
+  const fault = data.error ? widgetFault(reasonOf(data.error).code) : null;
   // Groups of people come as their accounts: the base's people name them.
   const named = groupsPeople(data.data);
   const collaborators = useQuery({
@@ -804,6 +811,9 @@ function WidgetCard(props: {
               options={shown.options}
               arranging={props.editing}
             />
+          ) : fault ? (
+            // What it reads is gone: trying again would answer the same.
+            <WidgetFaultNote fault={fault} />
           ) : (
             <div className="flex h-full flex-col items-start justify-center gap-2">
               <p className="text-sm text-danger">{errorText(data.error)}</p>

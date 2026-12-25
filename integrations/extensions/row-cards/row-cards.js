@@ -11,6 +11,9 @@ const note = document.getElementById("note");
 const channel = new MessageChannel();
 const dashboard = channel.port1;
 let options = {};
+// The rows last given: an option changed is drawn on them, without waiting
+// for rows that did not change and are not sent again.
+let given = null;
 
 function line(className, text) {
   const part = document.createElement("span");
@@ -56,8 +59,12 @@ dashboard.onmessage = (event) => {
     document.documentElement.lang = message.locale;
     document.documentElement.dataset.theme = message.theme;
     document.title = message.title;
+    if (given) draw(given);
   }
-  if (message.type === "rows") draw(message);
+  if (message.type === "rows") {
+    given = message;
+    draw(message);
+  }
 };
 
 // The dashboard is a page of the instance that served this one: the word,

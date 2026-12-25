@@ -31,6 +31,53 @@ export function embeddedViewId(
 }
 
 /**
+ * The views a widget may read: those every reader of the dashboard is
+ * given, and that draw rows. A personal view is its owner's alone, and a
+ * widget placed on one worked for its author and failed for everyone else;
+ * a form shows no row, and read as a view it gave the whole table.
+ */
+export function widgetViews<
+  View extends { personal: boolean; viewType: string },
+>(views: readonly View[]): View[] {
+  return views.filter((view) => !view.personal && view.viewType !== "form");
+}
+
+/**
+ * The view a figure's list shows as its filter: the one chosen while the
+ * list holds it, or the whole table, which that list shows first. `views`
+ * is null until they are read: what was chosen stands meanwhile.
+ */
+export function filterViewId(
+  views: ReadonlyArray<{ id: string }> | null,
+  chosen: string,
+): string {
+  if (!views) return chosen;
+  return views.some((view) => view.id === chosen) ? chosen : "";
+}
+
+/** What a widget that cannot be drawn lacks, from what its read answered. */
+export type WidgetFault = "view" | "personal" | "table" | "field" | "filter";
+
+const WIDGET_FAULTS: Readonly<Record<string, WidgetFault>> = {
+  unknown_view: "view",
+  invalid_view: "personal",
+  unknown_table: "table",
+  unknown_column: "field",
+  invalid_filter: "filter",
+};
+
+/**
+ * Why a widget's read was refused for good: trying again answers the same
+ * until someone restores what is gone or edits the widget. Any other
+ * failure may pass, and is tried again.
+ */
+export function widgetFault(code: string | undefined): WidgetFault | null {
+  return code !== undefined && Object.hasOwn(WIDGET_FAULTS, code)
+    ? (WIDGET_FAULTS[code] ?? null)
+    : null;
+}
+
+/**
  * The field a list shows as chosen: the one chosen while the list holds
  * it, or the list's first, which a list with no empty choice shows
  * whatever its form holds. A form that kept what was chosen for another

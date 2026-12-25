@@ -272,16 +272,22 @@ async function assertViewInTable(
   db: Database,
   tableId: string,
   viewId: string | undefined,
+  /** Asked when a widget is saved: its view must be one every reader has. */
+  shared = false,
 ): Promise<void> {
   if (!viewId) return;
   const view = await db
     .selectFrom("views")
-    .select("id")
+    .select(["id", "ownerId"])
     .where("id", "=", viewId)
     .where("tableId", "=", tableId)
     .where(liveView())
     .executeTakeFirst();
   if (!view) throw new AppError("unknown_view");
+  // A personal view is its owner's alone: a widget saved on one would be
+  // drawn for them and refused to every other reader of the dashboard, as
+  // a link to one is refused. One saved before is still read by its owner.
+  if (shared && view.ownerId) throw new AppError("invalid_view");
 }
 
 export async function upsertWidget(
@@ -300,6 +306,7 @@ export async function upsertWidget(
     db,
     parsed.config.tableId,
     "viewId" in parsed.config ? parsed.config.viewId : undefined,
+    true,
   );
   const fields = {
     kind: input.kind,

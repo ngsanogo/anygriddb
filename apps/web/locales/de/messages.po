@@ -1969,6 +1969,10 @@ msgstr "Ein Feld der verknüpften Zeilen"
 msgid "A field this view filters on no longer takes what the filter compares: the view shows no rows until its filter is corrected."
 msgstr "Ein Feld, nach dem diese Ansicht filtert, nimmt nicht mehr an, womit der Filter vergleicht: Die Ansicht zeigt keine Zeilen, bis ihr Filter korrigiert ist."
 
+#: components/dashboards/widget-fault-note.tsx
+msgid "A field this widget reads was deleted. Restore it from the table's trash, or edit the widget to read another."
+msgstr "Ein Feld, das dieses Widget liest, wurde gelöscht. Stellen Sie es aus dem Papierkorb der Tabelle wieder her oder bearbeiten Sie das Widget, damit es ein anderes liest."
+
 #: components/admin/limits-tab.tsx
 msgid "A field's name an import makes"
 msgstr "Name eines von einem Import erstellten Felds"
@@ -17517,6 +17521,10 @@ msgstr "Die Tabelle wird aus ihrer Kopie gelesen: Sie lässt sich in TableurDB n
 msgid "The table now follows this address. Its automations show each reading, and let you change or stop it."
 msgstr "Die Tabelle folgt jetzt dieser Adresse. Ihre Automatisierungen zeigen jedes Lesen, und dort können Sie es ändern oder beenden."
 
+#: components/dashboards/widget-fault-note.tsx
+msgid "The table this widget reads was deleted. Restore it from the base's trash, or edit the widget."
+msgstr "Die Tabelle, die dieses Widget liest, wurde gelöscht. Stellen Sie sie aus dem Papierkorb der Basis wieder her oder bearbeiten Sie das Widget."
+
 #: components/shell/sidebar.tsx
 msgid "The table, its views, and the links to it go to the base's trash for {days} days."
 msgstr "Die Tabelle, ihre Ansichten und die Verknüpfungen mit ihr kommen für {days} Tage in den Papierkorb der Basis."
@@ -17614,6 +17622,18 @@ msgstr "Die in Texten verwendbaren Werte, nach Schlüssel."
 #: components/table/view-tabs.tsx
 msgid "The view goes to the base's trash for {days} days. The data is not touched."
 msgstr "Die Ansicht kommt für {days} Tage in den Papierkorb der Basis. Die Daten bleiben unberührt."
+
+#: components/dashboards/widget-form.tsx
+msgid "The view this widget read is no longer one a widget can read: it was deleted, or is someone's own. Saved, the widget reads what is chosen here."
+msgstr "Die Ansicht, die dieses Widget gelesen hat, kann von einem Widget nicht mehr gelesen werden: Sie wurde gelöscht oder ist eine persönliche. Nach dem Speichern liest das Widget, was hier gewählt ist."
+
+#: components/dashboards/widget-fault-note.tsx
+msgid "The view this widget reads filters by a field that is gone. Correct the view's filter, or edit the widget."
+msgstr "Die Ansicht, die dieses Widget liest, filtert nach einem Feld, das es nicht mehr gibt. Korrigieren Sie den Filter der Ansicht oder bearbeiten Sie das Widget."
+
+#: components/dashboards/widget-fault-note.tsx
+msgid "The view this widget reads was deleted. Restore it from the base's trash, or edit the widget to read another."
+msgstr "Die Ansicht, die dieses Widget liest, wurde gelöscht. Stellen Sie sie aus dem Papierkorb der Basis wieder her oder bearbeiten Sie das Widget, damit es eine andere liest."
 
 #: components/public/public-view.tsx
 msgid "The view's order"
@@ -18633,6 +18653,10 @@ msgstr "Dieser Webhook schreibt jetzt an einen anderen Host: Geben Sie seinen HT
 #: components/table/filter-builder.tsx
 msgid "this week"
 msgstr "diese Woche"
+
+#: components/dashboards/widget-fault-note.tsx
+msgid "This widget reads a personal view, which only its owner sees. Edit the widget to read a view everyone has."
+msgstr "Dieses Widget liest eine persönliche Ansicht, die nur die Person sieht, der sie gehört. Bearbeiten Sie das Widget, damit es eine Ansicht liest, die alle haben."
 
 #: lib/errors.ts
 msgid "This workbook has too many sheets"

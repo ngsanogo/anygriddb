@@ -17,6 +17,7 @@ import {
   categoriesAsked,
   embeddedViewId,
   fieldKept,
+  filterViewId,
   fieldShown,
   groupChoices,
   measurableFields,
@@ -166,7 +167,8 @@ const GROUPED_FIRST = new Set([
 export function shownChoices(
   choice: WidgetChoice,
   columns: readonly CatalogColumn[],
-  views: ReadonlyArray<{ id: string }>,
+  /** The views a widget may read (`widgetViews`); null until they are read. */
+  views: ReadonlyArray<{ id: string }> | null,
   extensions: readonly InstalledExtension[] = [],
 ) {
   // The list of extensions has no empty choice. It shows the one chosen;
@@ -237,7 +239,17 @@ export function shownChoices(
     ordered,
     /** Series that add up stand one on another, or side by side. */
     stackable: ordered && Boolean(series) && measureAddsUp(measure),
-    embedded: embeddedViewId(views, choice.viewId),
+    embedded: embeddedViewId(views ?? [], choice.viewId),
+    /** The view a figure is filtered by, as its list shows it. */
+    filterView: filterViewId(views, choice.viewId),
+    /**
+     * The widget's view is not one its lists hold: deleted since, someone's
+     * own, or a form. Saved, the widget reads what the list shows instead.
+     */
+    viewGone:
+      views !== null &&
+      choice.viewId !== "" &&
+      !views.some((view) => view.id === choice.viewId),
     /**
      * The extension the list shows; none on an instance that holds none,
      * nor when the widget draws one that is gone.
@@ -315,8 +327,8 @@ export function widgetConfig(
   shown: WidgetShown,
   columns: readonly CatalogColumn[],
 ): Record<string, unknown> {
-  const { tableId, viewId, period } = choice;
-  const view = viewId ? { viewId } : {};
+  const { tableId, period } = choice;
+  const view = shown.filterView ? { viewId: shown.filterView } : {};
   // Counting rows needs no field; any other measure reads one.
   const measured =
     shown.measure === "count_all" ? {} : { column: shown.measured };

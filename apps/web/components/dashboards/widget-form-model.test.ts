@@ -71,6 +71,34 @@ function saved(change: Partial<WidgetChoice>, columns = COLUMNS) {
   return widgetConfig(choice, shownChoices(choice, columns, VIEWS), columns);
 }
 
+describe("a widget whose view is no longer one its list holds", () => {
+  it("saves the whole table, which the list shows, and says the view is gone", () => {
+    const choice = chose({ kind: "metric", viewId: "deleted" });
+    const shown = shownChoices(choice, COLUMNS, VIEWS);
+    expect(shown).toMatchObject({ filterView: "", viewGone: true });
+    expect(widgetConfig(choice, shown, COLUMNS)).not.toHaveProperty("viewId");
+    // An embedded view shows the list's first, and saves it.
+    const embed = chose({ kind: "view_embed", viewId: "deleted" });
+    expect(saved({ kind: "view_embed", viewId: "deleted" })).toMatchObject({
+      viewId: "grid",
+    });
+    expect(shownChoices(embed, COLUMNS, VIEWS).viewGone).toBe(true);
+  });
+
+  it("keeps the view chosen while it is listed, and while the list is not read", () => {
+    expect(saved({ kind: "metric", viewId: "kanban" })).toMatchObject({
+      viewId: "kanban",
+    });
+    const choice = chose({ kind: "metric", viewId: "kanban" });
+    const waiting = shownChoices(choice, COLUMNS, null);
+    expect(waiting).toMatchObject({ filterView: "kanban", viewGone: false });
+    expect(widgetConfig(choice, waiting, COLUMNS)).toMatchObject({
+      viewId: "kanban",
+    });
+    expect(shownChoices(chose({}), COLUMNS, VIEWS).viewGone).toBe(false);
+  });
+});
+
 describe("the form opened on a widget", () => {
   it("starts a new one on the first table, counting rows", () => {
     expect(choiceOf(null, "t1")).toMatchObject({

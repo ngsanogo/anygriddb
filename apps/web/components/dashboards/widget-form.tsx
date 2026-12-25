@@ -42,6 +42,7 @@ import {
   type WidgetDraft,
   type WidgetShown,
 } from "./widget-form-model";
+import { widgetViews } from "./widget-view";
 
 /** The measures the form offers; another, set elsewhere, is listed too. */
 const OFFERED_MEASURES = new Set([
@@ -79,14 +80,16 @@ export function WidgetForm(props: {
     ...api.catalog.views.queryOptions({ tableId }),
     enabled: Boolean(tableId),
   });
-  const views = viewsQuery.data?.views ?? [];
+  // Those every reader of the dashboard is given, that draw rows.
+  const read = viewsQuery.data ? widgetViews(viewsQuery.data.views) : null;
+  const views = read ?? [];
   // What the operator installed (ADR 0240): the kind is offered when
   // there is one, or on a widget that already draws one.
   const extensionsQuery = useQuery(
     api.dashboards.extensions.queryOptions({ baseId: props.baseId }),
   );
   const extensions = extensionsQuery.data?.extensions ?? [];
-  const shown = shownChoices(choice, columns, views, extensions);
+  const shown = shownChoices(choice, columns, read, extensions);
   const suggested = suggestedTitle(choice, shown, {
     table: tables.find((item) => item.id === tableId)?.name ?? "",
     columns,
@@ -187,7 +190,8 @@ export function WidgetForm(props: {
           <Label htmlFor="widget-view">{t`View (optional filter)`}</Label>
           <Select
             id="widget-view"
-            value={choice.viewId}
+            value={shown.filterView}
+            aria-describedby={shown.viewGone ? "widget-view-gone" : undefined}
             onChange={(event) => choose({ viewId: event.target.value })}
           >
             <option value="">{t`Whole table`}</option>
@@ -204,6 +208,7 @@ export function WidgetForm(props: {
           <Select
             id="widget-view"
             value={shown.embedded}
+            aria-describedby={shown.viewGone ? "widget-view-gone" : undefined}
             onChange={(event) => choose({ viewId: event.target.value })}
           >
             {views.map((view) => (
@@ -214,6 +219,15 @@ export function WidgetForm(props: {
           </Select>
         </div>
       )}
+      {shown.viewGone ? (
+        <p
+          id="widget-view-gone"
+          role="status"
+          className="text-xs text-warning sm:col-span-2"
+        >
+          {t`The view this widget read is no longer one a widget can read: it was deleted, or is someone's own. Saved, the widget reads what is chosen here.`}
+        </p>
+      ) : null}
       {kind === "metric" ? (
         <MeasureFields kind={kind} shown={shown} choose={choose} />
       ) : null}
