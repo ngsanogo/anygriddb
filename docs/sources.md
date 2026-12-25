@@ -129,6 +129,9 @@ TableurDB reads or writes.
   Formulas always compare by code point.
 - On MySQL a link between tables needs `FOREIGN KEY … REFERENCES`: it
   ignores an inline `REFERENCES`, which MariaDB applies.
+- A view the server cannot open for the account is not listed: one whose
+  table was dropped or renamed and, on MariaDB, one that calls a function the
+  account may not `EXECUTE`.
 - MariaDB's `JSON` shows as a long text to a read-only account. It is a
   `LONGTEXT` in `utf8mb4_bin`, filtered and sorted by bytes. MySQL's `JSON`
   is filtered and sorted by `utf8mb4_unicode_ci`; joined to a text field by a
