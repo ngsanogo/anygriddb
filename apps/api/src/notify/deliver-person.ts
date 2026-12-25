@@ -56,7 +56,7 @@ export type PersonNotice = {
   rowId?: string | null;
   commentId?: string | null;
   data?: Record<string, string>;
-  /** Link the immediate mail opens; digests use a settings page. */
+  /** What the notice leads to: said in its mail and under its digest line. */
   link?: string;
   /**
    * Subject and body of a mail that is not a table notification, written
@@ -173,23 +173,27 @@ export async function deliverPersonNotices(
 
   const digest = accepted.flatMap((notice) => {
     // A notice with a mail of its own (a security one) keeps its subject:
-    // the digest has no other words for it.
-    const payload =
-      notice.mail || notice.data
+    // the digest has no other words for it. Who did it may be named there:
+    // their account, for the day it is erased (`unnameNotices`). And its
+    // table, whose own column is emptied when it is deleted for good.
+    const payload = {
+      ...notice.data,
+      ...(notice.link ? { link: notice.link } : {}),
+      ...(notice.tableId ? { tableId: notice.tableId } : {}),
+      ...(notice.mail && voiceOf
         ? {
-            ...notice.data,
-            ...(notice.mail && voiceOf
-              ? { subject: notice.mail(voiceOf(notice.userId)).subject }
-              : {}),
+            subject: notice.mail(voiceOf(notice.userId)).subject,
+            ...(notice.actorId ? { actorId: notice.actorId } : {}),
           }
-        : null;
+        : {}),
+    };
     const rows: Array<{
       userId: string;
       event: PersonEvent;
       period: "daily" | "weekly";
       tableId: string | null;
       rowId: string | null;
-      payload: Record<string, string> | null;
+      payload: Record<string, string>;
     }> = [];
     if (notice.channels.includes("email_daily")) {
       rows.push({
@@ -252,26 +256,14 @@ export async function deliverPersonNotices(
       continue;
     }
     if (!notice.link) continue;
-    const tableName = notice.data?.table ?? notice.data?.base ?? "—";
+    const data = notice.data ?? {};
     const kind = (notice.bellKind ?? notice.event) as Parameters<
       typeof notificationMailSubject
     >[1];
     mails.push({
       userId: notice.userId,
-      subject: notificationMailSubject(
-        voice,
-        kind,
-        tableName,
-        notice.data?.state,
-      ),
-      text: notificationMailBody(
-        voice,
-        kind,
-        tableName,
-        notice.link,
-        unsub,
-        notice.data?.state,
-      ),
+      subject: notificationMailSubject(voice, kind, data),
+      text: notificationMailBody(voice, kind, data, notice.link, unsub),
     });
   }
   await queuePersonMail(deps.db, mails);

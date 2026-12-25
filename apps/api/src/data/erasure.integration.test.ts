@@ -72,6 +72,24 @@ describe("the notices about an erased account", () => {
         })
         .execute();
     }
+    // A role they gave: the subject its mail had names them, whom it went
+    // to does not.
+    const link = "https://grid.example.org/b/1/settings";
+    await db
+      .insertInto("notificationDigestItems")
+      .values({
+        userId: reader,
+        event: "role_given",
+        period: "weekly",
+        payload: {
+          base: "Lab",
+          name: "Staying",
+          link,
+          subject: 'Leaving gave Staying a role on "Lab"',
+          actorId: leaving,
+        },
+      })
+      .execute();
     // An automation of that name is not the person.
     await db
       .insertInto("notifications")
@@ -116,6 +134,7 @@ describe("the notices about an erased account", () => {
         userId: staying,
         subject: "Staying's account is locked",
       },
+      { base: "Lab", link, actorId: leaving },
     ]);
   });
 });

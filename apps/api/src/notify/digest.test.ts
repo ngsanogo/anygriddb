@@ -31,6 +31,36 @@ describe("a digest's lines", () => {
     expect(line()).toContain('A change is proposed in "Sales"');
   });
 
+  it("say what an automation wrote, on one line, and lead where its notice does", () => {
+    const link = "https://grid.example.org/b/1/t/2?row=3";
+    const told = {
+      event: "automation",
+      payload: {
+        table: "Orders",
+        name: "Tell the desk",
+        message: "Laptop\n- for\t1,200",
+        link,
+      },
+      createdAt: AT,
+    };
+    expect(digestLine(EN, told)).toBe(
+      `- 5 March 2026 at 14:30 UTC — Tell the desk: Laptop - for 1,200\n  ${link}`,
+    );
+    expect(digestLine(EN, { ...told, event: "automation_failed" })).toContain(
+      'Automation "Tell the desk" failed in "Orders"\n',
+    );
+  });
+
+  it("lead nowhere when the notice did not", () => {
+    expect(
+      digestLine(EN, {
+        event: "acting_as",
+        payload: { subject: "An administrator is acting as you" },
+        createdAt: AT,
+      }),
+    ).toBe("- 5 March 2026 at 14:30 UTC — An administrator is acting as you");
+  });
+
   it("keep a security notice's own subject", () => {
     expect(
       digestLine(EN, {

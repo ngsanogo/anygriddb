@@ -14,12 +14,14 @@ import type { KeyRing } from "../auth/key-ring.js";
 import { liveBase, liveTable } from "../data/live.js";
 import { resolveSmtp } from "../integrations/smtp.js";
 import {
+  automationMessage,
   hasSubject,
   moment,
   notificationSubject,
   phrase,
   subjectSeparator,
   type MailVoice,
+  type NoticeData,
 } from "../mail-i18n.js";
 import { sendMail, smtpReady, type SmtpConfig } from "../mail.js";
 import { readAccountVoices } from "../settings.js";
@@ -43,25 +45,25 @@ type DigestItem = {
   createdAt: Date;
 };
 
-function text(payload: unknown, key: string): string | undefined {
-  if (typeof payload !== "object" || payload === null) return undefined;
-  const value = (payload as Record<string, unknown>)[key];
-  return typeof value === "string" ? value : undefined;
+/** What a notice waited with: written from its data, text by text. */
+function heldBy(item: { payload: unknown }): NoticeData {
+  return (item.payload ?? {}) as NoticeData;
 }
 
-/** One line of a digest: when, then what, in the instance's language. */
+/**
+ * One notice of a digest: when, then what its mail would say, in the
+ * reader's language and on one line; under it, where it leads.
+ */
 export function digestLine(voice: MailVoice, item: DigestItem): string {
+  const held = heldBy(item);
   const what =
-    text(item.payload, "subject") ??
+    held.subject ??
+    automationMessage(voice, item.event, held)?.replace(/\s+/g, " ") ??
     (hasSubject(item.event)
-      ? notificationSubject(
-          voice,
-          item.event,
-          text(item.payload, "table") ?? text(item.payload, "base") ?? "—",
-          text(item.payload, "state"),
-        )
+      ? notificationSubject(voice, item.event, held)
       : item.event);
-  return `- ${moment(voice.locale, item.createdAt)} — ${what}`;
+  const line = `- ${moment(voice.locale, item.createdAt)} — ${what}`;
+  return held.link ? `${line}\n  ${held.link}` : line;
 }
 
 /** The whole text of one person's digest. */
@@ -126,15 +128,18 @@ export function digestText(
  * a notice of a table they no longer read, or of a table or a base gone,
  * waited up to a week and is dropped, not mailed (ADR 0123).
  */
-async function stillReadable<Item extends { tableId: string | null }>(
-  db: Database,
-  userId: string,
-  items: readonly Item[],
-): Promise<Item[]> {
+async function stillReadable<
+  Item extends { tableId: string | null; payload: unknown },
+>(db: Database, userId: string, queued: readonly Item[]): Promise<Item[]> {
+  // Deleted for good, a table leaves its notices without it: what they
+  // waited with still names it.
+  const items = queued.filter(
+    (item) => item.tableId !== null || heldBy(item).tableId === undefined,
+  );
   const named = [
     ...new Set(items.flatMap((item) => (item.tableId ? [item.tableId] : []))),
   ];
-  if (named.length === 0) return [...items];
+  if (named.length === 0) return items;
   const [tables, bindings] = await Promise.all([
     db
       .selectFrom("dataTables")

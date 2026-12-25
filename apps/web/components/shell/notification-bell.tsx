@@ -1,12 +1,17 @@
 import {
   Button,
+  Checkbox,
   cn,
   Popover,
   PopoverContent,
   PopoverTrigger,
   textLink,
 } from "@tableurdb/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useErrorText } from "../../lib/errors";
@@ -20,6 +25,7 @@ import {
   useOpenNotification,
   type NotificationItem,
 } from "./notification-items";
+import { firstOfEarlier, latestPage } from "./notification-pages";
 import { useWhen } from "../../lib/i18n";
 import { LoadFailed } from "./load-failed";
 import { sayAndReport } from "../../lib/act";
@@ -47,12 +53,27 @@ export function NotificationBell() {
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, []);
-  const options = api.notifications.list.queryOptions({ limit: 30 });
-  const list = useQuery({ ...options, enabled: mayRead(session.data) });
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  // The latest first; each earlier page is asked for from where the one
+  // before it ended.
+  const list = useInfiniteQuery({
+    ...api.notifications.list.infiniteQueryOptions(
+      { limit: 30, unreadOnly },
+      { getNextPageParam: (page) => page.next },
+    ),
+    enabled: mayRead(session.data),
+    placeholderData: keepPreviousData,
+  });
   const refresh = () =>
     queryClient.invalidateQueries({
-      queryKey: api.notifications.list.queryKey(),
+      queryKey: api.notifications.list.pathKey(),
     });
+  /** What the list is read again from: its latest page. */
+  const startAgain = () =>
+    queryClient.setQueriesData(
+      { queryKey: api.notifications.list.infiniteQueryKey() },
+      latestPage,
+    );
   useChannel(session.data?.id, {
     message: (message) => {
       if (message.type === "notification") void refresh();
@@ -62,18 +83,27 @@ export function NotificationBell() {
     },
   });
   // Until the first read, the badge stays off: a missing count is not zero.
-  const unread = list.data?.unread;
+  const pages = list.data?.pages ?? [];
+  const unread = pages[0]?.unread;
   const shown =
     unread !== undefined && unread > 99 ? "99+" : String(unread ?? "");
-  const items = list.data?.notifications ?? [];
+  const items = pages.flatMap((page) => page.notifications);
+  const takesKeyboard = firstOfEarlier(pages);
+
+  /** Opened or closed, the list is every notification, from the latest. */
+  function show(opened: boolean) {
+    setOpen(opened);
+    setUnreadOnly(false);
+    startAgain();
+  }
 
   function openItem(item: NotificationItem) {
-    setOpen(false);
+    show(false);
     openNotification(item);
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={show}>
       <PopoverTrigger asChild>
         <Button
           size="icon"
@@ -96,8 +126,18 @@ export function NotificationBell() {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 p-0">
-        <div className="flex items-center justify-between border-b border-border px-3 py-2">
-          <span className="text-sm font-semibold">{t`Notifications`}</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-3 py-2">
+          <span className="w-full text-sm font-semibold">{t`Notifications`}</span>
+          <label className="flex min-h-6 items-center gap-2 text-xs">
+            <Checkbox
+              checked={unreadOnly}
+              onChange={(event) => {
+                setUnreadOnly(event.target.checked);
+                startAgain();
+              }}
+            />
+            {t`Unread only`}
+          </label>
           {unread !== undefined && unread > 0 ? (
             <button
               type="button"
@@ -122,6 +162,7 @@ export function NotificationBell() {
               <li key={item.id}>
                 <button
                   type="button"
+                  autoFocus={takesKeyboard.has(item.id)} // NOSONAR: it follows the button that asked for it
                   onClick={() => openItem(item)}
                   className={cn(
                     "flex w-full gap-2 px-3 py-2 text-left text-sm hover:bg-muted",
@@ -159,7 +200,28 @@ export function NotificationBell() {
             </li>
           ) : list.data && items.length === 0 ? (
             <li className="px-3 py-6 text-center text-sm text-muted-foreground">
-              {t`No notifications`}
+              {unreadOnly ? t`No unread notifications` : t`No notifications`}
+            </li>
+          ) : null}
+          {list.isFetchNextPageError ? (
+            <li className="px-3 py-2">
+              <LoadFailed error={list.error} part />
+            </li>
+          ) : null}
+          {list.hasNextPage ? (
+            <li className="px-3 py-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full"
+                // It keeps the keyboard while it waits: disabled, it lost it.
+                aria-disabled={list.isFetchingNextPage || undefined}
+                onClick={() => {
+                  if (!list.isFetchingNextPage) void list.fetchNextPage();
+                }}
+              >
+                {list.isFetchingNextPage ? t`Loading` : t`Show earlier`}
+              </Button>
             </li>
           ) : null}
         </ul>

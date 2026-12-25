@@ -2119,6 +2119,40 @@ test("an automation tells whoever its row names, where a row starts it", async (
   await expect(fresh.getByText(/Bravo is yours/)).toBeVisible();
   expect(held).toBe(1);
   await context.close();
+
+  // A burst hides it under the latest thirty: the list reads back to it,
+  // the keyboard going on from where it was.
+  await page.keyboard.press("Escape");
+  await send(page, "rows.insertMany", {
+    tableId,
+    rows: Array.from({ length: 35 }, (_, index) => ({
+      name: `Burst ${String(index)}`,
+      owner: [id],
+    })),
+  });
+  await page
+    .getByRole("button", { name: "Notifications, 36 unread" })
+    .click({ timeout: 60_000 });
+  const listed = page.getByRole("dialog").getByRole("listitem");
+  const earlier = page.getByRole("button", { name: "Show earlier" });
+  await expect(told).toBeHidden();
+  await earlier.press("Enter");
+  await expect(told).toBeVisible();
+  await expect(listed).toHaveCount(36);
+  await expect(listed.nth(30).getByRole("button")).toBeFocused();
+  await expect(earlier).toBeHidden();
+  expect(await accessibilityViolations(page)).toEqual([]);
+
+  // Closed, it starts again from the latest; read, one is no longer unread.
+  await told.click();
+  const bell = page.getByRole("button", { name: "Notifications, 35 unread" });
+  await bell.click();
+  await expect(earlier).toBeVisible();
+  await expect(told).toBeHidden();
+  await page.getByRole("checkbox", { name: "Unread only" }).check();
+  await earlier.click();
+  await expect(listed).toHaveCount(35);
+  await expect(told).toBeHidden();
 });
 
 test("a new row starts from a template, written by hand or made from a row", async ({

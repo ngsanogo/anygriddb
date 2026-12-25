@@ -116,6 +116,24 @@ first.
 - A row's list of proposed changes read its latest hundred, answered or not:
   past them, one that still waited was counted on the row and could not be
   answered. Those that wait are always listed.
+- The mail of an automation that tells someone held neither its message nor
+  its name ("Automation in …", whatever it was made to say), and a failed
+  one's did not say which. The subject names the automation and the text
+  opens on its message, as the bell does; the daily and weekly digests write
+  the same line.
+- A digest's lines led nowhere: each has its notice's link under it. A notice
+  about a table deleted for good while it waited was still listed, by the
+  table's name; it is dropped, as one about a table its reader no longer
+  reads already was.
+- The mail "A role changed on …" said neither whose role, nor which, nor who
+  changed it: six roles given in a row made six mails alike. Its subject says
+  who gave which role to whom, on which base, and so does the digest.
+- An access review's mail gave the instant the review ends ("before 1 January
+  2027 at 00:00 UTC") where its pages give its last day. It gives the last
+  day.
+- The bell listed the latest thirty notifications and counted the others,
+  which could be read nowhere. "Show earlier" reads back to the first, and
+  "Unread only" leaves out those already read.
 - A dashboard chart of values below zero draws them as such: a column
   writes its number at its outer end, under a bar that goes down; a curve
   lays its axis on zero, and one alone writes its last value under a point

@@ -11423,6 +11423,10 @@ msgstr "Noch kein Token. Erstellen Sie unten eines, nur für das, was Ihr Skript
 msgid "No type matches"
 msgstr "Kein passender Typ"
 
+#: components/shell/notification-bell.tsx
+msgid "No unread notifications"
+msgstr "Keine ungelesenen Benachrichtigungen"
+
 #: components/admin/account-attributes.tsx
 #: components/dashboards/key-label.ts
 #: components/grid/grid-rows.tsx
@@ -15154,6 +15158,10 @@ msgstr "{field} unter einer Bedingung anzeigen"
 #: components/table/view-tools.tsx
 msgid "Show all"
 msgstr "Alle einblenden"
+
+#: components/shell/notification-bell.tsx
+msgid "Show earlier"
+msgstr "Frühere anzeigen"
 
 #: components/record/record-panel.tsx
 msgid "Show earlier changes"
@@ -19455,6 +19463,10 @@ msgstr "Anheftung von {name} aufheben"
 #: components/shell/notification-bell.tsx
 msgid "Unread"
 msgstr "Ungelesen"
+
+#: components/shell/notification-bell.tsx
+msgid "Unread only"
+msgstr "Nur ungelesene"
 
 #: lib/errors.ts
 msgid "Unreadable base file"

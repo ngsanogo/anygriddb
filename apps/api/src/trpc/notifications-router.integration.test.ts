@@ -253,6 +253,54 @@ describe("the bell", () => {
     await viewer.call().notifications.markRead({});
     expect(
       await viewer.call().notifications.list({ limit: 1, unreadOnly: true }),
-    ).toEqual({ notifications: [], unread: 0 });
+    ).toEqual({ notifications: [], unread: 0, next: null });
+  });
+
+  it("reads back to its first notification, page after page, those written together included", async () => {
+    // A burst is one instant, and a page ends inside it.
+    await world.db
+      .insertInto("notifications")
+      .values(
+        Array.from({ length: 5 }, (_, index) => ({
+          userId: viewerId,
+          kind: "automation" as const,
+          tableId: visits.tableId,
+          data: { name: "Burst", message: String(index) },
+        })),
+      )
+      .execute();
+    type Asked = { limit: number; unreadOnly?: boolean };
+    const readBack = async (asked: Asked) => {
+      const pages: string[][] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await viewer
+          .call()
+          .notifications.list({ ...asked, cursor });
+        pages.push(page.notifications.map((item) => item.id));
+        cursor = page.next ?? undefined;
+      } while (cursor && pages.length < 20);
+      return pages;
+    };
+    const [whole] = await readBack({ limit: 100 });
+    expect(whole).toHaveLength(9);
+    const pages = await readBack({ limit: 2 });
+    expect(pages.map((page) => page.length)).toEqual([2, 2, 2, 2, 1]);
+    expect(pages.flat()).toEqual(whole);
+    // The last page is full, and nothing is before it.
+    expect((await readBack({ limit: 3 })).map((page) => page.length)).toEqual([
+      3, 3, 3,
+    ]);
+    expect((await readBack({ limit: 2, unreadOnly: true })).flat()).toEqual(
+      whole?.slice(0, 5),
+    );
+  });
+
+  it("refuses a cursor it did not give", async () => {
+    for (const cursor of ["", "30", "2026-12-25~1", "x' or true --"]) {
+      expect(
+        await errorCode(viewer.call().notifications.list({ limit: 2, cursor })),
+      ).toBe("BAD_REQUEST");
+    }
   });
 });

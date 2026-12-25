@@ -7,6 +7,7 @@ import {
 } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { EN, FR } from "./mail.test-helpers.js";
+import type { RoleGift } from "./data/role-notices.js";
 import type { NotificationKind } from "./notifications.js";
 import {
   accountExistsMailBody,
@@ -28,6 +29,7 @@ import {
   type MailVoice,
   roleEndingMail,
   accessReviewMail,
+  roleGivenMail,
   actingAsBasesMailBody,
   actingAsBasesMailSubject,
   adminAccessMailBody,
@@ -48,6 +50,7 @@ import {
 } from "./mail-i18n.js";
 
 const TABLE = "Sales";
+const ON_TABLE = { table: TABLE };
 
 describe("resolveLocale", () => {
   it("prefers the user locale, then the instance default, then English", () => {
@@ -59,17 +62,17 @@ describe("resolveLocale", () => {
 
 describe("notificationSubject", () => {
   it("formats English subjects with placeholders", () => {
-    expect(notificationSubject(EN, "mention", TABLE)).toBe(
+    expect(notificationSubject(EN, "mention", ON_TABLE)).toBe(
       `You were mentioned in "${TABLE}"`,
     );
-    expect(notificationSubject(EN, "assigned", TABLE)).toContain(TABLE);
+    expect(notificationSubject(EN, "assigned", ON_TABLE)).toContain(TABLE);
   });
 
   it("formats French subjects with placeholders", () => {
-    expect(notificationSubject(FR, "mention", TABLE)).toBe(
+    expect(notificationSubject(FR, "mention", ON_TABLE)).toBe(
       `Vous avez été mentionné dans «\u00a0${TABLE}\u00a0»`,
     );
-    expect(notificationSubject(FR, "webhook_disabled", TABLE)).toContain(
+    expect(notificationSubject(FR, "webhook_disabled", ON_TABLE)).toContain(
       "«\u00a0Sales\u00a0»",
     );
   });
@@ -77,7 +80,7 @@ describe("notificationSubject", () => {
   it("gives a notice that writes its own mail the table's name", () => {
     expect(hasSubject("role_ending")).toBe(false);
     expect(hasSubject("access_review")).toBe(false);
-    expect(notificationSubject(EN, "role_ending", TABLE)).toBe(TABLE);
+    expect(notificationSubject(EN, "role_ending", ON_TABLE)).toBe(TABLE);
   });
 
   it("knows the notices it writes, and no name every object answers to", () => {
@@ -90,51 +93,111 @@ describe("notificationSubject", () => {
 
 describe("a proposal's notice, by what it says of the proposal", () => {
   it("tells its proposer that theirs was accepted or declined", () => {
-    expect(notificationSubject(EN, "proposal", TABLE, "accepted")).toBe(
-      `The change you proposed in "${TABLE}" was accepted`,
-    );
-    expect(notificationSubject(EN, "proposal", TABLE, "declined")).toBe(
-      `The change you proposed in "${TABLE}" was declined`,
-    );
-    expect(notificationSubject(FR, "proposal", TABLE, "declined")).toContain(
-      "a été refusée",
-    );
+    expect(
+      notificationSubject(EN, "proposal", { ...ON_TABLE, state: "accepted" }),
+    ).toBe(`The change you proposed in "${TABLE}" was accepted`);
+    expect(
+      notificationSubject(EN, "proposal", { ...ON_TABLE, state: "declined" }),
+    ).toBe(`The change you proposed in "${TABLE}" was declined`);
+    expect(
+      notificationSubject(FR, "proposal", { ...ON_TABLE, state: "declined" }),
+    ).toContain("a été refusée");
     const link = "https://grid.example.org/b/1/t/2?row=3&on=proposals";
     expect(
-      notificationMailBody(EN, "proposal", TABLE, link, undefined, "accepted"),
+      notificationMailBody(
+        EN,
+        "proposal",
+        { ...ON_TABLE, state: "accepted" },
+        link,
+      ),
     ).toMatch(/^The change you proposed in .* was accepted\.\n\nhttps:/);
     // Every language says an answer in other words than a proposal made.
     for (const locale of LOCALES) {
       const voice = mailVoice(INSTANCE_DEFAULTS, locale);
-      const made = notificationSubject(voice, "proposal", TABLE);
+      const made = notificationSubject(voice, "proposal", ON_TABLE);
       const texts = [
         made,
-        notificationSubject(voice, "proposal", TABLE, "accepted"),
-        notificationSubject(voice, "proposal", TABLE, "declined"),
+        notificationSubject(voice, "proposal", {
+          ...ON_TABLE,
+          state: "accepted",
+        }),
+        notificationSubject(voice, "proposal", {
+          ...ON_TABLE,
+          state: "declined",
+        }),
       ];
       expect(new Set(texts).size).toBe(3);
     }
   });
 
   it("keeps the words of a proposal made for one, and a state for no other notice", () => {
-    const made = notificationSubject(EN, "proposal", TABLE);
+    const made = notificationSubject(EN, "proposal", ON_TABLE);
     expect(made).toBe(`A change is proposed in "${TABLE}"`);
-    expect(notificationSubject(EN, "proposal", TABLE, "made")).toBe(made);
-    expect(notificationSubject(EN, "proposal", TABLE, "constructor")).toBe(
-      made,
+    expect(
+      notificationSubject(EN, "proposal", { ...ON_TABLE, state: "made" }),
+    ).toBe(made);
+    expect(
+      notificationSubject(EN, "proposal", {
+        ...ON_TABLE,
+        state: "constructor",
+      }),
+    ).toBe(made);
+    expect(
+      notificationSubject(EN, "mention", { ...ON_TABLE, state: "accepted" }),
+    ).toBe(notificationSubject(EN, "mention", ON_TABLE));
+  });
+});
+
+describe("an automation's notice", () => {
+  const held = {
+    ...ON_TABLE,
+    name: "Tell the desk",
+    message: "Laptop for 1,200",
+  };
+  const link = "https://grid.example.org/b/1/t/2?row=3";
+
+  it("names the automation in its subject, and opens on its message", () => {
+    expect(notificationMailSubject(EN, "automation", held)).toBe(
+      'TableurDB: Automation "Tell the desk" in "Sales"',
     );
-    expect(notificationSubject(EN, "mention", TABLE, "accepted")).toBe(
-      notificationSubject(EN, "mention", TABLE),
+    expect(notificationMailBody(EN, "automation", held, link)).toMatch(
+      /^Tell the desk: Laptop for 1,200\n\nhttps:/,
     );
+    expect(notificationMailBody(FR, "automation", held, link)).toMatch(
+      /^Tell the desk\u00a0: Laptop for 1,200\n\nhttps:/,
+    );
+  });
+
+  it("says which one failed, and never a message for it", () => {
+    for (const locale of LOCALES) {
+      const voice = mailVoice(INSTANCE_DEFAULTS, locale);
+      const failed = notificationMailBody(
+        voice,
+        "automation_failed",
+        held,
+        link,
+      );
+      expect(failed.split("\n")[0], locale).toContain("Tell the desk");
+      expect(failed, locale).not.toContain("Laptop");
+      expect(
+        notificationMailSubject(voice, "automation_failed", held),
+      ).toContain("Tell the desk");
+    }
+  });
+
+  it("says where it ran when its row's values left the message empty", () => {
+    expect(
+      notificationMailBody(EN, "automation", { ...held, message: "" }, link),
+    ).toMatch(/^Automation "Tell the desk" in "Sales"\.\n/);
   });
 });
 
 describe("notificationMailSubject", () => {
   it("prefixes the product name", () => {
-    expect(notificationMailSubject(EN, "reply", TABLE)).toBe(
+    expect(notificationMailSubject(EN, "reply", ON_TABLE)).toBe(
       `TableurDB: New reply in "${TABLE}"`,
     );
-    expect(notificationMailSubject(FR, "reply", TABLE)).toContain(
+    expect(notificationMailSubject(FR, "reply", ON_TABLE)).toContain(
       "TableurDB\u00a0: ",
     );
   });
@@ -313,8 +376,8 @@ describe("the instance's voice (ADR 0072)", () => {
     });
     for (const locale of ["de", "es", "pt"] as const) {
       expect(
-        notificationSubject(mailVoice(settings, locale), "mention", TABLE),
-      ).not.toBe(notificationSubject(EN, "mention", TABLE));
+        notificationSubject(mailVoice(settings, locale), "mention", ON_TABLE),
+      ).not.toBe(notificationSubject(EN, "mention", ON_TABLE));
     }
     expect(
       mailVoice(
@@ -345,7 +408,7 @@ describe("the instance's voice (ADR 0072)", () => {
     expect(securityMailBody(voice, { kind: "password_changed" })).toContain(
       "votre compte Registre",
     );
-    expect(notificationSubject(voice, "row_changed", TABLE)).toBe(
+    expect(notificationSubject(voice, "row_changed", ON_TABLE)).toBe(
       "Une ligne scellée de «\u00a0Sales\u00a0» a changé sans passer par Registre",
     );
     expect(securityMailBody(voice, { kind: "password_changed" })).not.toContain(
@@ -527,8 +590,9 @@ describe("roles to review (ADR 0150)", () => {
     expect(mail.subject).toBe(
       `${EN.name}: 12 roles to review for the access review "Q4"`,
     );
-    expect(mail.text).toContain("in the bases whose members you manage");
-    expect(mail.text).toContain("before 16 December 2026");
+    expect(mail.text).toContain(
+      "in the bases whose members you manage, by 15 December 2026: keep",
+    );
     expect(mail.text.endsWith("https://grid.example.org/reviews/1")).toBe(true);
   });
 
@@ -545,7 +609,99 @@ describe("roles to review (ADR 0150)", () => {
       `${FR.name}\u00a0: la revue des accès «\u00a0T4\u00a0» se termine bientôt`,
     );
     expect(mail.text).toContain("1 rôle reste à revoir dans l’Administration");
+    expect(mail.text).toContain("se termine le 15 décembre 2026\u00a0:");
     expect(mail.text).not.toContain("restent");
+  });
+
+  it("gives the last day chosen, whatever the zone whose midnight ends it", () => {
+    // Midnight after 31 December: in Honolulu, New York, London, Paris and
+    // Auckland, each as an offset from UTC in hours.
+    for (const offset of [-10, -5, 0, 1, 13]) {
+      const { text } = accessReviewMail(EN, {
+        review: "Q4",
+        dueAt: new Date(Date.UTC(2027, 0, 1, -offset)),
+        count: 2,
+        link: "https://grid.example.org/reviews/1",
+        when: "reminder",
+        to: "manager",
+      });
+      expect(text, String(offset)).toContain("ends on 31 December 2026:");
+    }
+  });
+});
+
+/** Each way a role reaches someone, and a value a rule reads. */
+const GIFTS: readonly RoleGift[] = [
+  { to: "person", userId: "1", role: "editor" },
+  {
+    to: "person",
+    userId: "1",
+    role: { id: "9", name: "Night desk", permissions: [] },
+  },
+  { to: "people", count: 1 },
+  { to: "people", count: 1500 },
+  { to: "group", groupId: "2", role: "viewer" },
+  { to: "member", userId: "1", groupId: "2", role: "viewer" },
+  { to: "member", userId: "1", groupId: "2", role: null },
+  { to: "values", userId: "1", attributes: "Ward" },
+  { to: "values", userId: "1", attributes: "Ward", reason: "On call" },
+  { to: "everyone", removed: "Ward" },
+];
+
+describe("the mail of a role given on a base", () => {
+  const given = (voice: MailVoice, gift: RoleGift) =>
+    roleGivenMail(voice, {
+      gift,
+      actor: "Ada",
+      base: "Sales",
+      person: "Grace",
+      group: "Finance",
+      link: "https://grid.example.org/b/1/settings",
+    });
+
+  it("says who gave which role to whom, on which base, in its subject and its text", () => {
+    const mail = given(EN, { to: "person", userId: "1", role: "editor" });
+    expect(mail).toEqual({
+      subject: 'TableurDB: Ada gave Grace a role on "Sales" (editor)',
+      text: 'Ada gave Grace a role on "Sales" (editor).\n\nhttps://grid.example.org/b/1/settings',
+    });
+    expect(
+      given(FR, { to: "group", groupId: "2", role: "owner" }).subject,
+    ).toBe(
+      "TableurDB\u00a0: Ada a donné au groupe Finance un rôle sur «\u00a0Sales\u00a0» (propriétaire)",
+    );
+  });
+
+  it("says each way a role is given in its own words", () => {
+    const said = GIFTS.map((gift) => given(EN, gift).text.split("\n")[0]);
+    expect(said).toEqual([
+      'Ada gave Grace a role on "Sales" (editor).',
+      'Ada gave Grace a role on "Sales" (Night desk).',
+      'Ada gave 1 person a role on "Sales".',
+      'Ada gave 1,500 people a role on "Sales".',
+      'Ada gave the group Finance a role on "Sales" (viewer).',
+      'Ada added Grace to the group Finance, which has a role on "Sales" (viewer).',
+      'Ada added Grace to the group Finance, which has a role on tables of "Sales".',
+      'Ada changed the Ward of Grace, which a rule of "Sales" reads.',
+      'Ada changed their own Ward, which a rule of "Sales" reads.',
+      'Ada removed the attribute Ward, which a rule of "Sales" reads.',
+    ]);
+  });
+
+  it("gives the reason of a value changed for oneself, and no other mail one", () => {
+    const [others, own] = GIFTS.filter(({ to }) => to === "values").map(
+      (gift) => given(EN, gift).text,
+    );
+    expect(own).toContain("The reason they gave:\nOn call\n\nhttps://");
+    expect(others).not.toContain("reason");
+  });
+
+  it("says what an attribute removed does to the rule, in its text alone", () => {
+    const mail = given(EN, { to: "everyone", removed: "Ward" });
+    expect(mail.text).toContain(
+      "\n\nThe rule's condition that names it keeps no row now:",
+    );
+    expect(mail.subject).not.toContain("condition");
   });
 });
 
@@ -579,6 +735,7 @@ const everyBellKindListed: [
 function everyMail(voice: MailVoice): string[] {
   const at = new Date("2026-12-15T23:00:00Z");
   const link = "https://grid.example.org/b/1";
+  const held = { table: "Sales", name: "Tell the desk", message: "Done" };
   const alerts = ALERT_CHOICES.map((kind) => ({
     kind,
     detail: {
@@ -630,6 +787,16 @@ function everyMail(voice: MailVoice): string[] {
       roleEndingMail(voice, { endsAt: at, to, link, ...scope }),
     ),
   );
+  const gifts = GIFTS.map((gift) =>
+    roleGivenMail(voice, {
+      gift,
+      actor: "Ada",
+      base: "Sales",
+      person: "Grace",
+      group: "Finance",
+      link,
+    }),
+  );
   const security = [
     { kind: "locked" as const, failures: 1500, until: at },
     { kind: "locked" as const, failures: 5, until: null },
@@ -662,12 +829,12 @@ function everyMail(voice: MailVoice): string[] {
   ];
   return [
     ...BELL_KINDS.flatMap((kind) => [
-      notificationMailSubject(voice, kind, "Sales"),
-      notificationMailBody(voice, kind, "Sales", link, `${link}/stop`),
+      notificationMailSubject(voice, kind, held),
+      notificationMailBody(voice, kind, held, link, `${link}/stop`),
     ]),
     ...["accepted", "declined"].flatMap((state) => [
-      notificationMailSubject(voice, "proposal", "Sales", state),
-      notificationMailBody(voice, "proposal", "Sales", link, undefined, state),
+      notificationMailSubject(voice, "proposal", { ...held, state }),
+      notificationMailBody(voice, "proposal", { ...held, state }, link),
     ]),
     invitationMailSubject(voice, "Sales"),
     invitationMailBody(voice, { inviterName: "Ada", link, expiresAt: at }),
@@ -704,7 +871,10 @@ function everyMail(voice: MailVoice): string[] {
       securityMailSubject(voice, notice),
       securityMailBody(voice, notice),
     ]),
-    ...[...endings, ...reviews].flatMap((mail) => [mail.subject, mail.text]),
+    ...[...endings, ...reviews, ...gifts].flatMap((mail) => [
+      mail.subject,
+      mail.text,
+    ]),
     alertMailSubject(voice, alerts.slice(0, 1)),
     alertMailSubject(voice, alerts),
     alertMailBody(voice, alerts, `${link}/health`),

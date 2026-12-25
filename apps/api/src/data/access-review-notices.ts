@@ -51,6 +51,7 @@ async function tell(
         when,
         to,
       },
+      link,
       mail: (voice) =>
         accessReviewMail(voice, {
           review: review.name,
