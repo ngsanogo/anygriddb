@@ -37,7 +37,8 @@ major="${found%%.*}"
 case "$major" in
   '' | *[!0-9]*) die "node --version answered $found, which names no version." ;;
 esac
-if [ "$major" -lt "$wanted" ]; then
+# Both are digits alone, read above: nothing else is compared as a number.
+if [[ "$major" -lt "$wanted" ]]; then
   die "Node.js $wanted or later is needed, and node is $found."
 fi
 command -v pnpm >/dev/null || die "pnpm is needed, and is not on the PATH (npm install --global pnpm)."
