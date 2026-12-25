@@ -716,6 +716,11 @@ msgstr "{0, plural, one {# Zeile duplizieren} other {# Zeilen duplizieren}}"
 msgid "{0, plural, one {Expand row, # comment} other {Expand row, # comments}}"
 msgstr "{0, plural, one {Zeile öffnen, # Kommentar} other {Zeile öffnen, # Kommentare}}"
 
+#. placeholder {0}: props.proposals
+#: components/grid/grid-rows.tsx
+msgid "{0, plural, one {Expand row, # proposed change waiting} other {Expand row, # proposed changes waiting}}"
+msgstr "{0, plural, one {Zeile öffnen, # Änderungsvorschlag wartet} other {Zeile öffnen, # Änderungsvorschläge warten}}"
+
 #. placeholder {0}: staged.members
 #: components/shell/new-base-page.tsx
 msgid "{0, plural, one {Give the member their role back, if they have an account here} other {Give their role back to the # members who have an account here}}"
@@ -1273,6 +1278,10 @@ msgstr "{name} hat eine Zeile in {table} verschoben"
 #: components/shell/base-activity.tsx
 msgid "{name} opened {table}"
 msgstr "{name} hat {table} geöffnet"
+
+#: components/record/proposals-waiting-dialog.tsx
+msgid "{name} proposes: {fields}"
+msgstr "{name} schlägt vor: {fields}"
 
 #: components/settings/table-rules-panel.tsx
 msgid "{name} reaches this table through a group's role on it: set that group's permissions here, or give {name} a role of their own on this table to set theirs."
@@ -5087,6 +5096,7 @@ msgid "Client secret copied"
 msgstr "Client-Geheimnis kopiert"
 
 #: app/providers.tsx
+#: components/record/proposals-waiting-dialog.tsx
 #: components/record/record-panel.tsx
 #: components/record/row-not-shown.tsx
 #: components/settings/table-rules-panel.tsx
@@ -11126,6 +11136,10 @@ msgstr "Keine Vorschau für diesen Dateityp: Laden Sie die Datei herunter."
 msgid "no primary key: read-only"
 msgstr "kein Primärschlüssel: schreibgeschützt"
 
+#: components/record/proposals-waiting-dialog.tsx
+msgid "No proposed change waits for an answer."
+msgstr "Kein Änderungsvorschlag wartet auf eine Antwort."
+
 #: components/admin/limits-tab.tsx
 msgid "No quota"
 msgstr "Kein Kontingent"
@@ -12109,6 +12123,10 @@ msgstr "Andere"
 msgid "Others see this name in comments, history, and signatures."
 msgstr "Andere sehen diesen Namen in Kommentaren, im Verlauf und in Signaturen."
 
+#: components/record/proposals-waiting-dialog.tsx
+msgid "Others wait after these: they show once these are answered."
+msgstr "Nach diesen warten weitere: Sie erscheinen, sobald diese beantwortet sind."
+
 #: components/table/automations-page.tsx
 msgid "otherwise"
 msgstr "sonst"
@@ -12641,6 +12659,12 @@ msgstr "Vorschlagen"
 #: components/record/row-proposals.tsx
 msgid "Propose a change"
 msgstr "Änderung vorschlagen"
+
+#: components/record/proposals-waiting-dialog.tsx
+#: components/table/view-actions.tsx
+#: components/table/view-toolbar.tsx
+msgid "Proposed changes"
+msgstr "Änderungsvorschläge"
 
 #: components/admin/limits-tab.tsx
 msgid "Proposed changes a row shows"
@@ -16495,6 +16519,10 @@ msgstr "Das Änderungsprotokoll reicht nicht bis zu diesem Datum zurück (ältes
 #: components/admin/trails.tsx
 msgid "The change trail, as {format}"
 msgstr "Das Änderungsprotokoll, als {format}"
+
+#: components/record/proposals-waiting-dialog.tsx
+msgid "The changes proposed to this table's rows that wait for an answer, the oldest first. Open a row to answer."
+msgstr "Die Änderungsvorschläge zu den Zeilen dieser Tabelle, die auf eine Antwort warten, die ältesten zuerst. Öffnen Sie eine Zeile, um zu antworten."
 
 #: components/fields/formula-docs.ts
 msgid "The characters from a position, 1 for the first."

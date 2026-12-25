@@ -13,6 +13,7 @@ import {
   ChevronDown,
   Database,
   Download,
+  GitPullRequestArrow,
   MonitorSmartphone,
   Printer,
   Trash2,
@@ -62,10 +63,13 @@ export function DataMenu(props: {
   onPrint?: (() => void) | undefined;
   onImport?: (() => void) | undefined;
   onTrash?: (() => void) | undefined;
+  /** The changes proposed to the table's rows that wait (ADR 0237). */
+  onProposals?: (() => void) | undefined;
 }) {
   const { t } = useLingui();
   const { onExport: exportTo, onImport: importFile, onTrash } = props;
-  if (!exportTo && !importFile && !onTrash) return null;
+  const { onProposals } = props;
+  if (!exportTo && !importFile && !onTrash && !onProposals) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -110,13 +114,21 @@ export function DataMenu(props: {
             </DropdownMenuItem>
           </>
         ) : null}
-        {onTrash ? (
+        {onProposals || onTrash ? (
           <>
             {exportTo || importFile ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuItem onSelect={onTrash}>
-              <Trash2 className="h-4 w-4" aria-hidden />
-              {t`Row trash`}
-            </DropdownMenuItem>
+            {onProposals ? (
+              <DropdownMenuItem onSelect={onProposals}>
+                <GitPullRequestArrow className="h-4 w-4" aria-hidden />
+                {t`Proposed changes`}
+              </DropdownMenuItem>
+            ) : null}
+            {onTrash ? (
+              <DropdownMenuItem onSelect={onTrash}>
+                <Trash2 className="h-4 w-4" aria-hidden />
+                {t`Row trash`}
+              </DropdownMenuItem>
+            ) : null}
           </>
         ) : null}
       </DropdownMenuContent>

@@ -92,8 +92,10 @@ import { revertRow } from "../services/revert-row.js";
 import {
   acceptRowProposal,
   proposalAnsweredNotice,
+  proposalFieldsShown,
   proposalMadeNotices,
   proposalsOfRow,
+  proposalsWaiting,
   proposeRowChange,
   withdrawRowProposal,
 } from "../services/row-proposals.js";
@@ -1083,8 +1085,22 @@ export const rowsRouter = t.router({
           "rows.read",
         );
         return {
-          counts: await countOpenProposals(ctx.db, input.tableId, shown),
+          counts: await countOpenProposals(
+            ctx.db,
+            input.tableId,
+            shown,
+            proposalFieldsShown(engine),
+          ),
         };
+      }),
+    ),
+  proposalsWaiting: asking({ asks: ["rows.read"] })
+    .input(rowsGetInputSchema.pick({ tableId: true }))
+    .query(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const access = await guardTable(ctx, input.tableId, "rows.read");
+        const { engine } = await engineFor(ctx, access);
+        return proposalsWaiting(ctx.db, engine);
       }),
     ),
   propose: asking({ asks: ["rows.comment"] })

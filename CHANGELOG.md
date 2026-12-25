@@ -8,6 +8,18 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **A table's proposed changes that wait** (ADR 0238): a row with a change
+  proposed to it and not answered carries a mark and their count in the grid,
+  and Data › Proposed changes lists the table's, the oldest first, each
+  opening its row where it is answered. One migration, an index.
+
+### Fixed
+
+- The count of proposed changes on a row's tab took in those whose every
+  field is hidden from its reader, and could say one above an empty list.
+
 ## 0.35.2 - 2026-12-25
 
 **Nothing to do by hand before upgrading from 0.35.1.** Three migrations, each

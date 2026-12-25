@@ -8,8 +8,11 @@ import {
   AppError,
   assertProposalValues,
   ceilingOf,
+  cellText,
   type EngineCatalog,
   type EngineColumn,
+  isProposalField,
+  ownValue,
   type ProposalValues,
   proposalValuesSchema,
 } from "@tableurdb/core";
@@ -21,6 +24,8 @@ import {
   listRowProposals,
   type RowProposal,
   type StoredProposal,
+  type WaitingProposal,
+  waitingProposals,
 } from "../data/row-proposals.js";
 import { fieldsHiddenOnRow, readByIds, visibleFields } from "../data/rows.js";
 import type { NotificationInput } from "../notifications.js";
@@ -29,6 +34,15 @@ import { type RowScope, type RowServiceDeps, updateRows } from "./rows.js";
 
 /** People told that a change waits for them; past it, the base's managers. */
 const MAX_PEOPLE_TOLD = ceilingOf("proposal.people_told");
+
+/** A table's waiting proposals listed at once. */
+const MAX_PROPOSALS_LISTED = ceilingOf("proposals.listed");
+
+/**
+ * Parts of that size read to fill the list: under a rule of rows, or with
+ * rows deleted since, a part may give fewer than it read.
+ */
+const WAITING_PARTS = 5;
 
 /** The fields of one row that this engine's reader is shown. */
 async function fieldsShownOnRow(
@@ -43,6 +57,72 @@ async function fieldsShownOnRow(
   return engine.table.columns.filter(
     (column) => visible.has(column.name) && !hidden.has(column.name),
   );
+}
+
+/**
+ * The fields a proposal can name that this engine's reader is shown in the
+ * table. One shown on some rows only (ADR 0144) counts on every row: a count
+ * and a list of rows are asked for many rows at once.
+ */
+export function proposalFieldsShown(engine: EngineCatalog): string[] {
+  const visible = new Set(
+    visibleFields(engine) ?? engine.table.columns.map((column) => column.name),
+  );
+  return engine.table.columns
+    .filter((column) => visible.has(column.name) && isProposalField(column))
+    .map((column) => column.name);
+}
+
+/** A waiting proposal with the name of its row. */
+export type ListedProposal = WaitingProposal & { label: string };
+
+/**
+ * A table's proposals that wait, the one waiting longest first, on rows
+ * that are still there and that this engine's reader reads. Read a part at
+ * a time, each part's rows asked of the read engine at once; past so many
+ * parts, it says that more wait.
+ */
+export async function proposalsWaiting(
+  db: Database,
+  engine: EngineCatalog,
+): Promise<{ proposals: ListedProposal[]; more: boolean }> {
+  const fields = proposalFieldsShown(engine);
+  // Each row by its primary field, which the read engine gives empty to a
+  // reader who is not shown it: the row is then named by its identifier.
+  const named = engine.table.primaryColumn;
+  const found: ListedProposal[] = [];
+  let after: string | undefined;
+  for (let part = 0; part < WAITING_PARTS; part += 1) {
+    const read = await waitingProposals(db, engine.table.id, fields, {
+      after,
+      limit: MAX_PROPOSALS_LISTED,
+    });
+    const rows = [...new Set(read.map((proposal) => proposal.rowId))];
+    const there = new Map(
+      rows.length > 0
+        ? (await readByIds(db, engine, rows, "UTC", named ? [named] : [])).map(
+            (row) => [
+              row.id,
+              (named ? cellText(ownValue(row, named)) : "") || row.id,
+            ],
+          )
+        : [],
+    );
+    for (const proposal of read) {
+      const label = there.get(proposal.rowId);
+      if (label !== undefined) found.push({ ...proposal, label });
+    }
+    if (found.length > MAX_PROPOSALS_LISTED) break;
+    if (read.length < MAX_PROPOSALS_LISTED) {
+      return { proposals: found, more: false };
+    }
+    after = read.at(-1)?.id;
+  }
+  return {
+    proposals: found.slice(0, MAX_PROPOSALS_LISTED),
+    // Stopped by the ceiling, or by the parts read: others may wait.
+    more: true,
+  };
 }
 
 /** A row's proposals as this engine's reader finds them, the latest first. */

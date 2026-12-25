@@ -962,6 +962,7 @@ describe("no way in gives a caller what is hidden from them", () => {
     "rows.commentCounts",
     "rows.proposals",
     "rows.proposalCounts",
+    "rows.proposalsWaiting",
     "rows.linkCandidates",
     "dashboards.get",
     "dashboards.widgetData",

@@ -54,6 +54,11 @@ the values are written as their own change, or declines with a word. You
 are told either way, and can take a proposal back while it waits. A
 computed field, a link or a file cannot be proposed.
 
+A row with a proposal waiting carries a mark beside its number in the grid,
+with their count: it opens the row on its proposals. Data › Proposed changes
+lists the table's proposals that wait, the oldest first; open one to answer
+it.
+
 ## See who changed a value
 
 Open a row and its history. Each entry says who changed what, when, and
