@@ -1,9 +1,11 @@
 import { rulesOwner } from "../data/acting-context.js";
 import {
+  acceptRowProposalInputSchema,
   addCommentInputSchema,
   andFilters,
   AppError,
   auditReadInputSchema,
+  declineRowProposalInputSchema,
   deleteCommentInputSchema,
   deleteRowsInputSchema,
   type EngineCatalog,
@@ -12,10 +14,12 @@ import {
   insertRowsInputSchema,
   linkCandidatesInputSchema,
   listCommentsInputSchema,
+  listRowProposalsInputSchema,
   moveRowsInputSchema,
   normalizeViewConfig,
   parseMentions,
   type ReadSpec,
+  proposeRowChangeInputSchema,
   resolveCommentInputSchema,
   restoreRowsInputSchema,
   revertRowInputSchema,
@@ -30,6 +34,7 @@ import {
   transitionRowInputSchema,
   trashInputSchema,
   updateCommentInputSchema,
+  withdrawRowProposalInputSchema,
   updateRowsInputSchema,
   viewFilter,
   takingOut,
@@ -84,6 +89,20 @@ import {
   type RowRecord,
 } from "../data/rows.js";
 import { revertRow } from "../services/revert-row.js";
+import {
+  acceptRowProposal,
+  proposalAnsweredNotice,
+  proposalMadeNotices,
+  proposalsOfRow,
+  proposeRowChange,
+  withdrawRowProposal,
+} from "../services/row-proposals.js";
+import {
+  countOpenProposals,
+  decideRowProposal,
+  type StoredProposal,
+  storedProposal,
+} from "../data/row-proposals.js";
 import { fieldNames, readableView, settingsToRead } from "../data/views.js";
 import { proveSigner } from "../auth/proofs.js";
 import { recordExport } from "../data/export-audit.js";
@@ -161,6 +180,29 @@ async function commentAccess(
   const { engine } = await engineFor(ctx, access);
   await assertRowsInScope(ctx.db, engine, [place.rowId], "rows.comment");
   return access;
+}
+
+/**
+ * Who may act on a proposal: one who may do this on its row, a row their
+ * rules let them act on. Who asks comes first, then the proposal.
+ */
+async function proposalAccess(
+  ctx: Context,
+  proposalId: string,
+  permission: "rows.comment" | "rows.write",
+): Promise<{ access: TableAccess; proposal: StoredProposal }> {
+  const actor = await authorize(ctx);
+  const proposal = await storedProposal(ctx.db, proposalId);
+  const access = await tableAccess(
+    ctx,
+    actor,
+    proposal.tableId,
+    permission,
+    "no_row",
+  );
+  const { engine } = await engineFor(ctx, access);
+  await assertRowsInScope(ctx.db, engine, [proposal.rowId], permission);
+  return { access, proposal };
 }
 
 /** Once a comment's change is written: the pages open on its table. */
@@ -1011,6 +1053,124 @@ export const rowsRouter = t.router({
           access.user.id,
           granted(access.role, "base.manage"),
         );
+        await announceComments(ctx, access.table.id);
+        return { ok: true as const };
+      }),
+    ),
+  proposals: asking({ asks: ["rows.read"] })
+    .input(listRowProposalsInputSchema)
+    .query(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const access = await guardTable(ctx, input.tableId, "rows.read");
+        const { engine } = await engineFor(ctx, access);
+        await assertRowsInScope(ctx.db, engine, [input.rowId], "rows.read");
+        return {
+          proposals: await proposalsOfRow(ctx.db, engine, input.rowId),
+        };
+      }),
+    ),
+  proposalCounts: asking({ asks: ["rows.read"] })
+    .input(rowsGetInputSchema.pick({ tableId: true, rowIds: true }))
+    .query(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const access = await guardTable(ctx, input.tableId, "rows.read");
+        const { engine } = await engineFor(ctx, access);
+        // Only the rows the reader's rules let them read are counted.
+        const shown = await rowsInScope(
+          ctx.db,
+          engine,
+          input.rowIds,
+          "rows.read",
+        );
+        return {
+          counts: await countOpenProposals(ctx.db, input.tableId, shown),
+        };
+      }),
+    ),
+  propose: asking({ asks: ["rows.comment"] })
+    .input(proposeRowChangeInputSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const access = await guardTable(ctx, input.tableId, "rows.comment");
+        const { engine } = await engineFor(ctx, access);
+        await assertRowsInScope(ctx.db, engine, [input.rowId], "rows.comment");
+        const created = await proposeRowChange(ctx.db, engine, {
+          rowId: input.rowId,
+          proposedBy: access.user.id,
+          values: input.values,
+          note: input.note,
+          updatable: access.table.externalUpdate,
+        });
+        await announceComments(ctx, input.tableId);
+        await notify(
+          await notifyDeps(ctx),
+          await proposalMadeNotices(
+            ctx.db,
+            access.table,
+            input.rowId,
+            access.user.id,
+          ),
+        );
+        return created;
+      }),
+    ),
+  acceptProposal: asking({ asks: ["rows.write"], also: ["rows.read"] })
+    .input(acceptRowProposalInputSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const { access, proposal } = await proposalAccess(
+          ctx,
+          input.proposalId,
+          "rows.write",
+        );
+        await acceptRowProposal(
+          serviceDeps(ctx),
+          await scopeOf(ctx, access),
+          proposal,
+          { seen: input.seen, reason: input.reason, answer: input.answer },
+        );
+        await announceComments(ctx, access.table.id);
+        await notify(
+          await notifyDeps(ctx),
+          proposalAnsweredNotice(proposal, access.user.id, "accepted"),
+        );
+        return { ok: true as const };
+      }),
+    ),
+  declineProposal: asking({ asks: ["rows.write"] })
+    .input(declineRowProposalInputSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const { access, proposal } = await proposalAccess(
+          ctx,
+          input.proposalId,
+          "rows.write",
+        );
+        // Theirs to accept, so theirs to decline.
+        await decideRowProposal(ctx.db, {
+          proposalId: proposal.id,
+          decision: "declined",
+          decidedBy: access.user.id,
+          answer: input.answer,
+        });
+        await announceComments(ctx, access.table.id);
+        await notify(
+          await notifyDeps(ctx),
+          proposalAnsweredNotice(proposal, access.user.id, "declined"),
+        );
+        return { ok: true as const };
+      }),
+    ),
+  withdrawProposal: asking({ asks: ["rows.comment"] })
+    .input(withdrawRowProposalInputSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const { access, proposal } = await proposalAccess(
+          ctx,
+          input.proposalId,
+          "rows.comment",
+        );
+        await withdrawRowProposal(ctx.db, proposal, access.user.id);
         await announceComments(ctx, access.table.id);
         return { ok: true as const };
       }),

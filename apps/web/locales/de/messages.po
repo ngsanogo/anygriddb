@@ -772,8 +772,16 @@ msgid "{0}, acting as {1}"
 msgstr "{0}, handelnd als {1}"
 
 #: components/shell/notification-items.ts
+msgid "{actor} accepted the change you proposed in {table}"
+msgstr "{actor} hat die Änderung angenommen, die Sie in {table} vorgeschlagen haben"
+
+#: components/shell/notification-items.ts
 msgid "{actor} assigned you a row in {table} ({field})"
 msgstr "{actor} hat Ihnen eine Zeile in {table} zugewiesen ({field})"
+
+#: components/shell/notification-items.ts
+msgid "{actor} declined the change you proposed in {table}"
+msgstr "{actor} hat die Änderung abgelehnt, die Sie in {table} vorgeschlagen haben"
 
 #: components/shell/notification-items.ts
 msgid "{actor} made {name} an owner of {base}"
@@ -782,6 +790,10 @@ msgstr "{actor} hat {name} zum Eigentümer von {base} gemacht"
 #: components/shell/notification-items.ts
 msgid "{actor} mentioned you in {table}"
 msgstr "{actor} hat Sie in {table} erwähnt"
+
+#: components/shell/notification-items.ts
+msgid "{actor} proposed a change to a row in {table}"
+msgstr "{actor} hat eine Änderung an einer Zeile in {table} vorgeschlagen"
 
 #: components/shell/notification-items.ts
 msgid "{actor} replied to your comment in {table}"
@@ -990,6 +1002,7 @@ msgstr "{failures, plural, one {Fehler in den letzten 24 Stunden} other {Fehler 
 
 #: components/history/earlier.tsx
 #: components/record/record-panel.tsx
+#: components/record/row-proposals.tsx
 msgid "{field}:"
 msgstr "{field}:"
 
@@ -1812,6 +1825,10 @@ msgstr "Zelle"
 msgid "A change made in Administration asks for your password or second factor again. The proof stays valid for five minutes."
 msgstr "Eine Änderung in der Administration verlangt erneut Ihr Passwort oder Ihren zweiten Faktor. Der Nachweis gilt fünf Minuten lang."
 
+#: lib/errors.ts
+msgid "A change of this field cannot be proposed: it is computed, a link or a file"
+msgstr "Für dieses Feld kann keine Änderung vorgeschlagen werden: Es ist berechnet, eine Verknüpfung oder eine Datei"
+
 #: components/admin/limits-tab.tsx
 msgid "A channel"
 msgstr "Kanal"
@@ -2179,6 +2196,10 @@ msgstr "Ein Punkt: 1,234 ist eintausendzweihundertvierunddreißig"
 #: components/views/calendar-feed.tsx
 msgid "A private address for your calendar application (Outlook, Google Calendar, Apple Calendar…). It shows what you can read of this view, from six months back to two years ahead. Keep it to yourself: whoever has it reads these rows."
 msgstr "Eine private Adresse für Ihre Kalenderanwendung (Outlook, Google Calendar, Apple Kalender…). Sie zeigt, was Sie in dieser Ansicht lesen dürfen, von sechs Monaten zurück bis zwei Jahre voraus. Behalten Sie sie für sich: Wer sie hat, liest diese Zeilen."
+
+#: components/record/record-panel.tsx
+msgid "a proposed change, accepted"
+msgstr "eine vorgeschlagene Änderung, angenommen"
 
 #: components/admin/limits-tab.tsx
 msgid "A provider's logout token"
@@ -2628,6 +2649,10 @@ msgstr "Eine Webadresse, als Link"
 msgid "A whole number from {min} to {max}."
 msgstr "Eine ganze Zahl von {min} bis {max}."
 
+#: components/record/row-proposals.tsx
+msgid "A word for {name}, who is told (optional)"
+msgstr "Eine Nachricht für {name} (optional); die Person wird benachrichtigt"
+
 #: components/admin/logs-tab.tsx
 msgid "A word in a message, a path, or a code"
 msgstr "Ein Wort in einer Meldung, einem Pfad oder einem Code"
@@ -2666,6 +2691,7 @@ msgstr "Mindestens ein Jahr: Der Papierkorb stellt gelöschte Zeilen aus diesem 
 msgid "About TableurDB"
 msgstr "Über TableurDB"
 
+#: components/record/row-proposals.tsx
 #: components/shell/pending-invitations.tsx
 msgid "Accept"
 msgstr "Annehmen"
@@ -2673,6 +2699,10 @@ msgstr "Annehmen"
 #: components/public/invitation-page.tsx
 msgid "Accept the invitation"
 msgstr "Einladung annehmen"
+
+#: components/record/row-proposals.tsx
+msgid "Accepted by {name} · {when}"
+msgstr "Angenommen von {name} · {when}"
 
 #: lib/errors.ts
 msgid "Access denied"
@@ -4522,6 +4552,7 @@ msgstr "Zu spät oder von einem anderen Browser zurückgekehrt"
 #: components/grid/number-prompt.tsx
 #: components/grid/replace-dialog.tsx
 #: components/record/record-panel.tsx
+#: components/record/row-proposals.tsx
 #: components/record/take-step.tsx
 #: components/settings/role-end.tsx
 #: components/settings/second-factor.tsx
@@ -4638,6 +4669,10 @@ msgctxt "webhook event"
 msgid "Change"
 msgstr "Änderung"
 
+#: components/record/row-proposals.tsx
+msgid "Change at least one field: this proposes nothing yet."
+msgstr "Ändern Sie mindestens ein Feld: Bisher wird nichts vorgeschlagen."
+
 #: components/admin/sources-tab.tsx
 msgid "change column"
 msgstr "Änderungsspalte"
@@ -4645,6 +4680,14 @@ msgstr "Änderungsspalte"
 #: components/admin/sources-tab.tsx
 msgid "Change column"
 msgstr "Änderungsspalte"
+
+#: components/settings/person-event-labels.ts
+msgid "Change proposed to a row, or your proposal answered"
+msgstr "Änderung an einer Zeile vorgeschlagen oder Ihr Vorschlag beantwortet"
+
+#: components/record/row-proposals.tsx
+msgid "Change the fields as they should be. Nothing is written in the row until someone who may edit it accepts."
+msgstr "Ändern Sie die Felder so, wie sie sein sollten. In die Zeile wird nichts geschrieben, bis jemand zustimmt, der sie bearbeiten darf."
 
 #: components/settings/password-form.tsx
 msgid "Change the password"
@@ -5933,9 +5976,18 @@ msgstr "Dezimal"
 msgid "Decimals"
 msgstr "Dezimalstellen"
 
+#: components/record/row-proposals.tsx
 #: components/shell/pending-invitations.tsx
 msgid "Decline"
 msgstr "Ablehnen"
+
+#: components/record/row-proposals.tsx
+msgid "Decline this change?"
+msgstr "Diese Änderung ablehnen?"
+
+#: components/record/row-proposals.tsx
+msgid "Declined by {name} · {when}"
+msgstr "Abgelehnt von {name} · {when}"
 
 #: components/fields/field-settings.tsx
 msgid "Default"
@@ -6712,6 +6764,7 @@ msgid "Embedded view"
 msgstr "Eingebettete Ansicht"
 
 #: components/fields/field-editor.tsx
+#: components/record/row-proposals.tsx
 msgid "empty"
 msgstr "leer"
 
@@ -9040,6 +9093,10 @@ msgstr "Aussteller-URL"
 msgid "Issuer URL: a whole address, such as https://id.example.org"
 msgstr "Aussteller-URL: eine vollständige Adresse, etwa https://id.example.org"
 
+#: components/record/row-proposals.tsx
+msgid "It also changes fields you do not see: someone who sees them all answers it."
+msgstr "Sie ändert auch Felder, die Sie nicht sehen: Jemand, der alle sieht, beantwortet sie."
+
 #: components/shell/about-dialog.tsx
 msgid "It comes with no warranty, to the extent the law allows."
 msgstr "Sie wird ohne Gewährleistung bereitgestellt, soweit gesetzlich zulässig."
@@ -10858,6 +10915,10 @@ msgstr "Noch keine Basen."
 msgid "No camera at hand? Type this key in the app instead."
 msgstr "Keine Kamera zur Hand? Geben Sie stattdessen diesen Schlüssel in der App ein."
 
+#: components/record/row-proposals.tsx
+msgid "No change proposed"
+msgstr "Keine Änderung vorgeschlagen"
+
 #: components/record/record-panel.tsx
 msgid "No changes yet."
 msgstr "Noch keine Änderungen."
@@ -12293,6 +12354,10 @@ msgstr "Personen zum Erwähnen"
 msgid "People to notify"
 msgstr "Zu benachrichtigende Personen"
 
+#: components/admin/limits-tab.tsx
+msgid "People told of a proposed change"
+msgstr "Personen, die über eine vorgeschlagene Änderung benachrichtigt werden"
+
 #: components/admin/admin-shell.tsx
 msgid "People, security, connections, sources, trails, and the instance itself."
 msgstr "Personen, Sicherheit, Verbindungen, Quellen, Protokolle und die Instanz selbst."
@@ -12560,6 +12625,30 @@ msgstr "Projekte und Aufgaben, mit einer Zeitachse und einer Statustafel."
 #: components/admin/auth-labels.ts
 msgid "Proof refused"
 msgstr "Nachweis abgelehnt"
+
+#: components/record/record-panel.tsx
+msgid "Proposals"
+msgstr "Vorschläge"
+
+#: components/record/record-panel.tsx
+msgid "Proposals ({count})"
+msgstr "Vorschläge ({count})"
+
+#: components/record/row-proposals.tsx
+msgid "Propose"
+msgstr "Vorschlagen"
+
+#: components/record/row-proposals.tsx
+msgid "Propose a change"
+msgstr "Änderung vorschlagen"
+
+#: components/admin/limits-tab.tsx
+msgid "Proposed changes a row shows"
+msgstr "Vorgeschlagene Änderungen, die eine Zeile anzeigt"
+
+#: components/admin/limits-tab.tsx
+msgid "Proposed changes waiting on a row"
+msgstr "Offene Änderungsvorschläge einer Zeile"
 
 #: components/shell/welcome-page.tsx
 msgid "Protect your account"
@@ -15355,6 +15444,7 @@ msgstr "Beliebiger Text"
 msgid "Some values are longer than their field holds (4,000 characters for a text, 20,000 for a long text): their rows will be refused and listed, nothing is cut."
 msgstr "Einige Werte sind länger, als ihr Feld fasst (4.000 Zeichen bei einem Text, 20.000 bei einem langen Text): Ihre Zeilen werden abgelehnt und aufgelistet, nichts wird gekürzt."
 
+#: components/record/row-proposals.tsx
 #: components/shell/notification-items.ts
 msgid "Someone"
 msgstr "Jemand"
@@ -16060,6 +16150,10 @@ msgstr "{name} aus {team} entfernen?"
 msgid "Take a circuit's steps"
 msgstr "Schritte eines Ablaufs ausführen"
 
+#: components/record/row-proposals.tsx
+msgid "Take it back"
+msgstr "Zurückziehen"
+
 #: components/shell/workspace-teams.tsx
 msgid "Take out"
 msgstr "Entfernen"
@@ -16071,6 +16165,10 @@ msgstr "Die Schritte im Ablauf einer Tabelle ausführen, die diese Rolle nennen 
 #: components/reviews/review-lines.tsx
 msgid "Taken away since the review began"
 msgstr "Seit Beginn der Prüfung entzogen"
+
+#: components/record/row-proposals.tsx
+msgid "Taken back · {when}"
+msgstr "Zurückgezogen · {when}"
 
 #: components/table/view-tools.tsx
 msgid "Tall"
@@ -18164,6 +18262,14 @@ msgid "This person is not a member of this base: invite them"
 msgstr "Diese Person ist kein Mitglied dieser Basis: Laden Sie sie ein"
 
 #: lib/errors.ts
+msgid "This proposed change was already answered"
+msgstr "Dieser Änderungsvorschlag wurde bereits beantwortet"
+
+#: lib/errors.ts
+msgid "This proposes nothing: the row already holds these values"
+msgstr "Damit wird nichts vorgeschlagen: Die Zeile enthält diese Werte bereits"
+
+#: lib/errors.ts
 msgid "This request took too long. Try again in a moment."
 msgstr "Diese Anfrage hat zu lange gedauert. Versuchen Sie es gleich noch einmal."
 
@@ -18659,6 +18765,10 @@ msgstr "In kurzer Zeit wurden zu viele Dateien gesendet. Warten Sie eine Minute 
 #: lib/errors.ts
 msgid "Too many jobs running: wait for one to finish"
 msgstr "Zu viele laufende Aufgaben: Warten Sie, bis eine abgeschlossen ist"
+
+#: lib/errors.ts
+msgid "Too many proposed changes wait on this row: one of them must be answered first"
+msgstr "Zu viele Änderungsvorschläge warten auf diese Zeile: Zuerst muss einer beantwortet werden"
 
 #: lib/errors.ts
 msgid "Too many recipients (500 at most per send)"
@@ -19313,6 +19423,10 @@ msgstr "Ansichten einer Tabelle in einem Snapshot"
 msgid "Views this member may open"
 msgstr "Ansichten, die dieses Mitglied öffnen darf"
 
+#: components/record/row-proposals.tsx
+msgid "Waiting for an answer"
+msgstr "Wartet auf eine Antwort"
+
 #: components/admin/security-tab.tsx
 msgid "Waiting for the trail's index, which a long trail gets after the start: run tableurdb database indexes as the tables' owner."
 msgstr "Wartet auf den Index des Protokolls, den ein langes Protokoll erst nach dem Start erhält: Führen Sie tableurdb database indexes als Eigentümer der Tabellen aus."
@@ -19763,6 +19877,10 @@ msgstr "Wen Eigentümer einladen können"
 #: components/settings/table-rules-panel.tsx
 msgid "Whose permissions are set"
 msgstr "Wessen Berechtigungen festgelegt werden"
+
+#: components/record/row-proposals.tsx
+msgid "Why (optional)"
+msgstr "Warum (optional)"
 
 #: components/admin/account-actions.tsx
 #: components/admin/account-handoff.tsx

@@ -955,6 +955,20 @@ async function forgetColumn(
     .where("tableId", "=", tableId)
     .where(sqlTag<boolean>`field_values ? ${name}`)
     .execute();
+  // A change proposed to that field (ADR 0237) goes with it, answered or
+  // not: a field made later under its name would take the value up. A
+  // proposal left with no field says nothing more.
+  await tx
+    .updateTable("rowProposals")
+    .set({ fieldValues: sqlTag`field_values - ${name}::text` })
+    .where("tableId", "=", tableId)
+    .where(sqlTag<boolean>`field_values ? ${name}`)
+    .execute();
+  await tx
+    .deleteFrom("rowProposals")
+    .where("tableId", "=", tableId)
+    .where(sqlTag<boolean>`field_values = '{}'::jsonb`)
+    .execute();
 }
 
 /**

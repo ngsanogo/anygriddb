@@ -146,6 +146,7 @@ export type NotificationKind =
   | "automation_failed"
   | "mention"
   | "owner_named"
+  | "proposal"
   | "reply"
   | "role_ending"
   | "role_given"
@@ -1069,6 +1070,20 @@ export interface RoleEndNotices {
   toldAt: Generated<Timestamp>;
 }
 
+export interface RowProposals {
+  answer: string | null;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  decision: string | null;
+  fieldValues: Json;
+  id: Generated<string>;
+  note: string | null;
+  proposedBy: string;
+  rowId: string;
+  tableId: string;
+}
+
 export interface RowSignatures {
   displayName: string;
   fingerprint: string | null;
@@ -1444,6 +1459,7 @@ export interface DB {
   releaseStatus: ReleaseStatus;
   restorePoints: RestorePoints;
   roleEndNotices: RoleEndNotices;
+  rowProposals: RowProposals;
   rowSignatures: RowSignatures;
   rowTemplates: RowTemplates;
   sessions: Sessions;

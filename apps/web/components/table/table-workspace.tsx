@@ -143,6 +143,13 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
       queryClient.invalidateQueries({
         queryKey: api.rows.commentCounts.queryKey({ tableId }),
       }),
+      // A change proposed or answered travels with them (ADR 0237).
+      queryClient.invalidateQueries({
+        queryKey: api.rows.proposals.queryKey({ tableId }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: api.rows.proposalCounts.queryKey({ tableId }),
+      }),
     ]),
   );
   const collaborators = useQuery(
@@ -748,6 +755,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                     }
                   : undefined
               }
+              askReason={reason.ask}
             />
           ) : record.lacks ? (
             <RowNotShown

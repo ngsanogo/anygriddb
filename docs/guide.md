@@ -43,6 +43,17 @@ TableurDB's own tables. A rule can hold a text to a regular expression:
 `AB-1234` or nothing. Without `IS_BLANK`, an empty text is refused too: it
 does not match.
 
+## Propose a change
+
+Someone who may comment on a row and not edit it can still say what it
+should hold. Open the row, then Proposals, then "Propose a change": change
+the fields as they should be and say why. Nothing is written in the row.
+
+Those who may edit the row are told. One of them opens it and accepts, and
+the values are written as their own change, or declines with a word. You
+are told either way, and can take a proposal back while it waits. A
+computed field, a link or a file cannot be proposed.
+
 ## See who changed a value
 
 Open a row and its history. Each entry says who changed what, when, and

@@ -25,6 +25,17 @@ first.
   same name, the same bases and as many days to answer; whoever has roles to
   answer is told, and the review before is closed if it was still open, each
   role kept where it stood. The pace is changed or ended on the latest review.
+- **A change proposed to a row** (ADR 0237): whoever may comment on a row and
+  not edit it proposes values for its fields, with a word saying why, from
+  the row's panel ("Proposals"). Nothing is written until someone who may
+  edit the row accepts: the values are then written as that person's change,
+  over what they saw, with the source `proposal` in the trail. A proposal can
+  be declined with a word, or taken back by its author; those who may edit
+  are told of a proposal, its author of the answer (a notification of its
+  own, "Change proposed to a row, or your proposal answered", in each
+  person's settings). No permission is added: proposing asks `rows.comment`.
+  Three ceilings in Administration › Limits: proposals waiting on a row (20),
+  shown for a row (100), people told of one (100).
 
 ### Changed
 

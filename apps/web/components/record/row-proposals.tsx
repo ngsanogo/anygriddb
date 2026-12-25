@@ -1,0 +1,387 @@
+import { ownValue } from "@tableurdb/core";
+import {
+  Avatar,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDraft,
+  DialogFooter,
+  Label,
+  Loading,
+  SkeletonText,
+  Spinner,
+} from "@tableurdb/ui";
+import { useLingui } from "@lingui/react/macro";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type SubmitEvent } from "react";
+import { useAct } from "../../lib/act";
+import { cellDisplay, formatInstant } from "../../lib/format";
+import { useSession } from "../../lib/session";
+import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
+import { grants, type RowItem } from "../../lib/types";
+import { PromptDialog } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
+import { cellLets } from "../table/cell-lets";
+import { answersHolding } from "../table/new-row-fields";
+import { valuesSeen } from "../table/row-writes";
+import { useTable } from "../table/table-context";
+import type { ReasonAnswer } from "../table/use-reason";
+import { AnswerFields } from "../views/answer-fields";
+import { useAnswers } from "../views/use-answers";
+import { proposalFields, proposedValues } from "./row-proposal-model";
+
+type Proposal = RouterOutputs["rows"]["proposals"]["proposals"][number];
+
+/** Whoever may propose a change to rows of this table (ADR 0237). */
+export function useMayPropose(): boolean {
+  const { table, role } = useTable();
+  // A copy of a client's table takes no change: none is proposed there.
+  return grants(role, "rows.comment") && !table.external?.synced;
+}
+
+/**
+ * The form of a proposal: the row's fields as they are, to change. Only
+ * what its reader changed is sent, with a word on why.
+ */
+function ProposeDialog(props: {
+  row: RowItem;
+  onClose: () => void;
+  onProposed: () => Promise<unknown>;
+}) {
+  const { t } = useLingui();
+  const { table, people, peopleFailed, locale } = useTable();
+  const fields = proposalFields(table.columns, props.row);
+  const asked = fields.map((column) => ({
+    column,
+    label: column.label,
+    required: false,
+  }));
+  const opens = answersHolding(fields, props.row, locale);
+  const answers = useAnswers({ given: {}, opens, locale });
+  const [note, setNote] = useState("");
+  const [nothing, setNothing] = useState(false);
+  const { busy, run } = useAct(props.onProposed);
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    const written = answers.read(asked);
+    if (!written) return;
+    const values = proposedValues(fields, opens, answers.values, written);
+    if (Object.keys(values).length === 0) {
+      setNothing(true);
+      return;
+    }
+    const sent = await run(() =>
+      trpc.rows.propose.mutate({
+        tableId: table.id,
+        rowId: props.row.id,
+        values: values as Record<string, string>,
+        ...(note.trim() ? { note } : {}),
+      }),
+    );
+    if (sent) props.onClose();
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
+      }}
+    >
+      <DialogContent
+        fullOnPhone
+        title={t`Propose a change`}
+        description={t`Change the fields as they should be. Nothing is written in the row until someone who may edit it accepts.`}
+      >
+        <DialogDraft changed={answers.changed || note.trim() !== ""} />
+        <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
+          <AnswerFields
+            asked={asked}
+            answers={{
+              ...answers,
+              answer: (name, value) => {
+                setNothing(false);
+                answers.answer(name, value);
+              },
+            }}
+            people={people}
+            peopleFailed={peopleFailed}
+            send={() => Promise.reject(new Error("no file in a proposal"))}
+          />
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="proposal-note">{t`Why (optional)`}</Label>
+            <textarea
+              id="proposal-note"
+              rows={3}
+              maxLength={2_000}
+              className="w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </div>
+          {nothing ? (
+            <p role="alert" className="text-sm text-danger">
+              {t`Change at least one field: this proposes nothing yet.`}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={props.onClose}>
+              {t`Cancel`}
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? <Spinner /> : null}
+              {t`Propose`}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * The changes proposed to a row, the latest first: who proposed what and
+ * why, what the row holds now beside it, and how each was answered. Who
+ * may edit the row accepts or declines; who proposed takes theirs back.
+ */
+export function RowProposals(props: {
+  row: RowItem;
+  /** Asks why, when a field touched wants a reason for every change. */
+  askReason: (touched: readonly string[]) => Promise<ReasonAnswer>;
+}) {
+  const { row } = props;
+  const { t } = useLingui();
+  const api = useTRPC();
+  const queryClient = useQueryClient();
+  const context = useTable();
+  const { table, locale, people, states } = context;
+  const session = useSession();
+  const mayPropose = useMayPropose();
+  const place = { tableId: table.id, rowId: row.id };
+  const proposals = useQuery(api.rows.proposals.queryOptions(place));
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: api.rows.proposals.queryKey({ tableId: table.id }),
+      }),
+      // How many wait, said on the panel's tab.
+      queryClient.invalidateQueries({
+        queryKey: api.rows.proposalCounts.pathKey(),
+      }),
+    ]);
+  const { busy, run } = useAct(refresh);
+  const [proposing, setProposing] = useState(false);
+  const [declining, setDeclining] = useState<Proposal | null>(null);
+  const byName = new Map(table.columns.map((column) => [column.name, column]));
+  const show = (name: string, value: unknown) => {
+    const column = byName.get(name);
+    // A field the page's catalogue does not hold yet is not written out.
+    const text = column ? cellDisplay(value, column, locale, people) : "…";
+    return text === "" ? t`empty` : text;
+  };
+  const held = (name: string): unknown =>
+    ownValue(row as unknown as Record<string, unknown>, name) ?? null;
+  // Theirs to apply: every field of it is one they may change on this row.
+  const mayApply = (proposal: Proposal) =>
+    grants(context.role, "rows.write") &&
+    !proposal.partial &&
+    Object.keys(proposal.values).every((name) => {
+      const column = byName.get(name);
+      return column !== undefined && cellLets(row, column, states);
+    });
+
+  const accept = (proposal: Proposal) =>
+    run(async () => {
+      const names = Object.keys(proposal.values);
+      const reason = await props.askReason(names);
+      if (reason === false) return;
+      const [seen] = valuesSeen(
+        [
+          {
+            rowId: row.id,
+            values: {},
+            seen: Object.fromEntries(names.map((name) => [name, held(name)])),
+          },
+        ] as Parameters<typeof valuesSeen>[0],
+        [],
+        table.columns,
+      );
+      await trpc.rows.acceptProposal.mutate({
+        proposalId: proposal.id,
+        seen: seen ?? {},
+        ...(reason ? { reason } : {}),
+      });
+    });
+
+  const list = proposals.data?.proposals ?? [];
+  const answered = (proposal: Proposal) => {
+    const when = proposal.decidedAt
+      ? formatInstant(proposal.decidedAt, locale)
+      : "";
+    const name = proposal.decidedByName ?? t`Someone`;
+    switch (proposal.decision) {
+      case "accepted":
+        return t`Accepted by ${name} · ${when}`;
+      case "declined":
+        return t`Declined by ${name} · ${when}`;
+      case "withdrawn":
+        return t`Taken back · ${when}`;
+      default:
+        return t`Waiting for an answer`;
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      {mayPropose ? (
+        <Button
+          size="sm"
+          variant="outline"
+          className="self-start"
+          onClick={() => setProposing(true)}
+        >
+          {t`Propose a change`}
+        </Button>
+      ) : null}
+      <ul className="flex flex-col gap-3">
+        {list.map((proposal) => {
+          const open = proposal.decision === null;
+          return (
+            <li key={proposal.id} className="flex gap-2">
+              <Avatar name={proposal.proposedByName} />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs">
+                  <span className="font-medium">{proposal.proposedByName}</span>{" "}
+                  <span className="text-muted-foreground">
+                    {formatInstant(proposal.createdAt, locale)}
+                  </span>
+                </p>
+                {proposal.note ? (
+                  <p className="text-sm whitespace-pre-wrap break-words">
+                    {proposal.note}
+                  </p>
+                ) : null}
+                <ul className="mt-1 flex flex-col gap-1">
+                  {Object.entries(proposal.values).map(([name, value]) => (
+                    <li
+                      key={name}
+                      className="rounded bg-muted px-2 py-1 text-xs break-words"
+                    >
+                      <span className="font-medium">
+                        {t`${{ field: byName.get(name)?.label ?? name }}:`}
+                      </span>{" "}
+                      {open ? (
+                        <>
+                          <span className="text-muted-foreground line-through">
+                            {show(name, held(name))}
+                          </span>{" "}
+                          →{" "}
+                        </>
+                      ) : null}
+                      <span className="text-primary">{show(name, value)}</span>
+                    </li>
+                  ))}
+                </ul>
+                {proposal.partial ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t`It also changes fields you do not see: someone who sees them all answers it.`}
+                  </p>
+                ) : null}
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {answered(proposal)}
+                </p>
+                {proposal.answer ? (
+                  <p className="text-sm whitespace-pre-wrap break-words">
+                    {proposal.answer}
+                  </p>
+                ) : null}
+                {open ? (
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {mayApply(proposal) ? (
+                      <>
+                        <Button
+                          size="sm"
+                          aria-disabled={busy || undefined}
+                          onClick={() => void accept(proposal)}
+                        >
+                          {t`Accept`}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setDeclining(proposal)}
+                        >
+                          {t`Decline`}
+                        </Button>
+                      </>
+                    ) : null}
+                    {proposal.proposedBy === session.data?.id ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-disabled={busy || undefined}
+                        onClick={() =>
+                          void run(() =>
+                            trpc.rows.withdrawProposal.mutate({
+                              proposalId: proposal.id,
+                            }),
+                          )
+                        }
+                      >
+                        {t`Take it back`}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+        {proposals.isPending ? (
+          <li>
+            <Loading>
+              <SkeletonText lines={2} />
+            </Loading>
+          </li>
+        ) : proposals.isError && !proposals.data ? (
+          <li>
+            <LoadFailed error={proposals.error} part />
+          </li>
+        ) : list.length === 0 ? (
+          <li className="text-sm text-muted-foreground">
+            {t`No change proposed`}
+          </li>
+        ) : null}
+      </ul>
+      {proposing ? (
+        <ProposeDialog
+          row={row}
+          onClose={() => setProposing(false)}
+          onProposed={refresh}
+        />
+      ) : null}
+      {declining ? (
+        <PromptDialog
+          open
+          optional
+          multiline
+          maxLength={2_000}
+          onOpenChange={(open) => {
+            if (!open) setDeclining(null);
+          }}
+          title={t`Decline this change?`}
+          label={t`A word for ${{ name: declining.proposedByName }}, who is told (optional)`}
+          submitLabel={t`Decline`}
+          onSubmit={async (answer) => {
+            await trpc.rows.declineProposal.mutate({
+              proposalId: declining.id,
+              ...(answer ? { answer } : {}),
+            });
+            await refresh();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

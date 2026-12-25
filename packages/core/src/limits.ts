@@ -287,6 +287,10 @@ export const LIMITS = {
   // More of what a page reads and shows.
   "widget.rows": fixed("rows", 20, "view", "code", "display"),
   "comments.listed": fixed("items", 500, "request"),
+  // Changes proposed to a row (ADR 0237): those that wait, and those shown.
+  "row.proposals_open": fixed("items", 20, "table"),
+  "proposals.listed": fixed("items", 100, "request"),
+  "proposal.people_told": fixed("items", 100, "request"),
   "chart.series": fixed("items", 8, "view", "code", "display"),
   "chart.categories": fixed("items", 40, "view", "code", "display"),
   "api.records_per_call": fixed("rows", 100, "request"),

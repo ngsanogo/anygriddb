@@ -34,6 +34,7 @@ import {
   Printer,
   RotateCcw,
   CornerDownRight,
+  GitPullRequestArrow,
   Link as LinkIcon,
   History as HistoryIcon,
   LayoutTemplate,
@@ -84,6 +85,8 @@ import { linkedTitles } from "./history-links";
 import { usePanelFocus } from "./panel-focus";
 import { panelDrawing } from "./panel-value";
 import { offersWholeRow } from "./put-back";
+import { RowProposals } from "./row-proposals";
+import type { ReasonAnswer } from "../table/use-reason";
 import { printAlone } from "../../lib/print-alone";
 import { RowStatus, useSubmitRow, useSubmitRowLabel } from "./row-status";
 import { canSubmitRow } from "./row-status-model";
@@ -779,11 +782,13 @@ function History({ row }: { row: RowItem }) {
                   {formatInstant(event.occurredAt, locale)}
                   {event.source === "revert"
                     ? ` · ${t`put back`}`
-                    : event.source &&
-                        event.source !== "web" &&
-                        event.source !== "check"
-                      ? ` · ${event.source}`
-                      : ""}
+                    : event.source === "proposal"
+                      ? ` · ${t`a proposed change, accepted`}`
+                      : event.source &&
+                          event.source !== "web" &&
+                          event.source !== "check"
+                        ? ` · ${event.source}`
+                        : ""}
                 </span>
               </p>
               {event.state === "pending" || event.state === "unverified" ? (
@@ -890,6 +895,23 @@ function History({ row }: { row: RowItem }) {
   );
 }
 
+/** What the panel shows under a row's fields, a tab each. */
+const SIDE_TABS = ["comments", "proposals", "history"] as const;
+type SideTab = (typeof SIDE_TABS)[number];
+const SIDE_TAB_ICONS = {
+  comments: MessageSquare,
+  proposals: GitPullRequestArrow,
+  history: HistoryIcon,
+} as const;
+
+/** The tab an arrow key goes to: the next or the one before, around. */
+function sideTabBeside(tab: SideTab, step: 1 | -1): SideTab {
+  const at = SIDE_TABS.indexOf(tab);
+  return (
+    SIDE_TABS[(at + step + SIDE_TABS.length) % SIDE_TABS.length] ?? "comments"
+  );
+}
+
 export function RecordPanel({
   row,
   columns,
@@ -901,6 +923,7 @@ export function RecordPanel({
   onDuplicate,
   onSaveTemplate,
   onDelete,
+  askReason,
 }: {
   row: RowItem | undefined;
   columns: readonly CatalogColumn[];
@@ -916,6 +939,8 @@ export function RecordPanel({
   onSaveTemplate?: (() => void) | undefined;
   /** Given when the reader may delete rows from the table. */
   onDelete?: () => void;
+  /** Asks why, when a field touched wants a reason for every change. */
+  askReason: (touched: readonly string[]) => Promise<ReasonAnswer>;
 }) {
   const { t } = useLingui();
   const table = useTable();
@@ -933,23 +958,28 @@ export function RecordPanel({
     printAlone(window, "record");
     return () => window.removeEventListener("afterprint", done);
   }, [printing]);
-  const [tab, setTab] = useState<"comments" | "history">("comments");
+  const api = useTRPC();
+  const [tab, setTab] = useState<SideTab>("comments");
   const tabIds = useId();
-  const commentsTabId = `${tabIds}-comments-tab`;
-  const historyTabId = `${tabIds}-history-tab`;
-  const commentsPanelId = `${tabIds}-comments-panel`;
-  const historyPanelId = `${tabIds}-history-panel`;
+  const tabId = (of: SideTab) => `${tabIds}-${of}-tab`;
+  const panelId = (of: SideTab) => `${tabIds}-${of}-panel`;
   const onSideTabKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const next = tab === "comments" ? "history" : "comments";
+    const next = sideTabBeside(tab, event.key === "ArrowRight" ? 1 : -1);
     setTab(next);
-    const target =
-      next === "comments"
-        ? document.getElementById(commentsTabId)
-        : document.getElementById(historyTabId);
-    target?.focus();
+    document.getElementById(tabId(next))?.focus();
   };
+  const waiting = useQuery({
+    ...api.rows.proposalCounts.queryOptions({
+      tableId: table.table.id,
+      rowIds: row ? [row.id] : [],
+    }),
+    enabled: row !== undefined,
+  });
+  const proposalsWaiting = row
+    ? (ownValue(waiting.data?.counts, row.id) ?? 0)
+    : 0;
   const [showHidden, setShowHidden] = useState(false);
   const narrow = useNarrowScreen();
   const panelRef = usePanelFocus(row?.id, !narrow);
@@ -1138,72 +1168,59 @@ export function RecordPanel({
             role="tablist"
             aria-label={t`Row side notes`}
           >
-            <button
-              type="button"
-              id={commentsTabId}
-              role="tab"
-              aria-selected={tab === "comments"}
-              aria-controls={commentsPanelId}
-              tabIndex={tab === "comments" ? 0 : -1}
-              className={cn(
-                "-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring",
-                tab === "comments"
-                  ? "border-primary font-medium text-foreground"
-                  : "border-unseen text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => setTab("comments")}
-              onKeyDown={onSideTabKey}
-            >
-              <MessageSquare className="h-3.5 w-3.5" aria-hidden />
-              {t`Comments`}
-            </button>
-            <button
-              type="button"
-              id={historyTabId}
-              role="tab"
-              aria-selected={tab === "history"}
-              aria-controls={historyPanelId}
-              tabIndex={tab === "history" ? 0 : -1}
-              className={cn(
-                "-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring",
-                tab === "history"
-                  ? "border-primary font-medium text-foreground"
-                  : "border-unseen text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => setTab("history")}
-              onKeyDown={onSideTabKey}
-            >
-              <HistoryIcon className="h-3.5 w-3.5" aria-hidden />
-              {t`History`}
-            </button>
+            {SIDE_TABS.map((of) => {
+              const Icon = SIDE_TAB_ICONS[of];
+              return (
+                <button
+                  key={of}
+                  type="button"
+                  id={tabId(of)}
+                  role="tab"
+                  aria-selected={tab === of}
+                  aria-controls={panelId(of)}
+                  tabIndex={tab === of ? 0 : -1}
+                  className={cn(
+                    "-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring",
+                    tab === of
+                      ? "border-primary font-medium text-foreground"
+                      : "border-unseen text-muted-foreground hover:text-foreground",
+                  )}
+                  onClick={() => setTab(of)}
+                  onKeyDown={onSideTabKey}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden />
+                  {of === "comments"
+                    ? t`Comments`
+                    : of === "history"
+                      ? t`History`
+                      : proposalsWaiting > 0
+                        ? t`Proposals (${{ count: proposalsWaiting }})`
+                        : t`Proposals`}
+                </button>
+              );
+            })}
           </div>
-          {tab === "comments" ? (
-            <div
-              id={commentsPanelId}
-              role="tabpanel"
-              aria-labelledby={commentsTabId}
-            >
+          <div id={panelId(tab)} role="tabpanel" aria-labelledby={tabId(tab)}>
+            {tab === "comments" ? (
               <Comments
                 key={row.id}
                 rowId={row.id}
                 draft={commentDraft}
                 onDraft={(draft) => onCommentDraft(row.id, draft)}
               />
-            </div>
-          ) : (
-            <div
-              id={historyPanelId}
-              role="tabpanel"
-              aria-labelledby={historyTabId}
-            >
-              {table.table.external ? (
-                <p className="mb-3 text-xs text-muted-foreground">
-                  {t`Only changes made in TableurDB show here: those of other applications stay in the client's database.`}
-                </p>
-              ) : null}
-              <History row={row} />
-            </div>
-          )}
+            ) : tab === "proposals" ? (
+              <RowProposals key={row.id} row={row} askReason={askReason} />
+            ) : (
+              <>
+                {table.table.external ? (
+                  <p className="mb-3 text-xs text-muted-foreground">
+                    {t`Only changes made in TableurDB show here: those of other applications stay in the client's database.`}
+                  </p>
+                ) : null}
+                <History row={row} />
+              </>
+            )}
+          </div>
         </div>
       </div>
       {printing

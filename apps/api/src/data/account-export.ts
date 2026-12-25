@@ -268,6 +268,8 @@ export const ACCOUNT_COLUMNS: Readonly<
   "recent_tables.user_id": { in: "preferences" },
   "relaxations.enabled_by": { out: ON_WRITES },
   "restore_points.created_by": { out: ON_WRITES },
+  "row_proposals.decided_by": { in: "proposals" },
+  "row_proposals.proposed_by": { in: "proposals" },
   "row_signatures.user_id": { in: "signatures" },
   "sessions.impersonated_user_id": {
     out: "an administrator acting as the account: among the sign-in events, the account as their subject",
@@ -291,6 +293,7 @@ export const ACCOUNT_COLUMNS: Readonly<
 const LISTS = [
   "signIns",
   "comments",
+  "proposals",
   "writes",
   "signatures",
   "clientWrites",
@@ -445,6 +448,37 @@ function listReaders(
         resolvedAt:
           row.resolvedBy === userId
             ? (row.resolvedAt?.toISOString() ?? null)
+            : null,
+      }),
+    ),
+    proposals: linesOf(
+      userId,
+      { table: "p", instant: "createdAt", by: ["proposedBy", "decidedBy"] },
+      (paged) =>
+        db
+          .selectFrom("rowProposals as p")
+          .leftJoin("dataTables as t", "t.id", "p.tableId")
+          .select([
+            "p.id",
+            "p.tableId",
+            "t.name as tableName",
+            "p.rowId",
+            "p.proposedBy",
+            "p.createdAt",
+            "p.decision",
+            "p.decidedBy",
+            "p.decidedAt",
+          ])
+          .$call(paged)
+          .execute(),
+      (row) => ({
+        ...onTable(row),
+        rowId: row.rowId,
+        asAuthor: row.proposedBy === userId,
+        decision: row.decision,
+        decidedAt:
+          row.decidedBy === userId
+            ? (row.decidedAt?.toISOString() ?? null)
             : null,
       }),
     ),
@@ -947,6 +981,7 @@ export async function writeAccountDataFile(
         "its own choices: notifications, pins, recent tables, personal views",
         "sign-in and account events, as author or as subject",
         "comments it wrote or resolved (where and when; not their text)",
+        "changes it proposed to a row or answered (where and when; not their values)",
         "writes, its own and those made acting as it (table, row, action, names of the fields changed)",
         "signatures, with their meaning",
         "writes and status steps on clients' tables",
