@@ -1642,6 +1642,27 @@ test("a commenter proposes a change to a row, and its owner accepts it", async (
   await expect(guest.getByRole("grid")).not.toContainText("Armchair");
   expect(await accessibilityViolations(guest)).toEqual([]);
 
+  // In the owner's grid the row carries the mark of a change that waits,
+  // and the table lists it: each opens the row on its proposals.
+  await page.goto(tablePath);
+  await expect(
+    page.getByRole("button", {
+      name: "Expand row, 1 proposed change waiting",
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Data" }).click();
+  await page.getByRole("menuitem", { name: "Proposed changes" }).click();
+  const waiting = page.getByRole("dialog", { name: "Proposed changes" });
+  await expect(
+    waiting.getByText(`Guest ${stamp} proposes: Name`),
+  ).toBeVisible();
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await waiting.getByRole("button", { name: /^Chair/ }).click();
+  await expect(waiting).toBeHidden();
+  await expect(
+    page.getByLabel("Row details").getByRole("tab", { name: "Proposals (1)" }),
+  ).toHaveAttribute("aria-selected", "true");
+
   // The owner is told, and the notice opens the row.
   await page.reload();
   await page
@@ -1666,6 +1687,10 @@ test("a commenter proposes a change to a row, and its owner accepts it", async (
   await accepted;
   await expect(panel.getByText(/^Accepted by Olive Owner · /)).toBeVisible();
   await expect(page.getByRole("grid")).toContainText("Armchair");
+  // Answered, it leaves the grid's mark and the table's list.
+  await expect(
+    page.getByRole("button", { name: /proposed change waiting/ }),
+  ).toHaveCount(0);
   // Written as the owner's, and said to come from a proposal.
   await panel.getByRole("tab", { name: "History" }).click();
   await expect(

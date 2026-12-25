@@ -898,6 +898,9 @@ function History({ row }: { row: RowItem }) {
 /** What the panel shows under a row's fields, a tab each. */
 const SIDE_TABS = ["comments", "proposals", "history"] as const;
 type SideTab = (typeof SIDE_TABS)[number];
+
+/** A row opened on one of its tabs: a new one each time it is asked. */
+export type PanelAsk = { rowId: string; tab: SideTab };
 const SIDE_TAB_ICONS = {
   comments: MessageSquare,
   proposals: GitPullRequestArrow,
@@ -924,6 +927,7 @@ export function RecordPanel({
   onSaveTemplate,
   onDelete,
   askReason,
+  asked,
 }: {
   row: RowItem | undefined;
   columns: readonly CatalogColumn[];
@@ -941,6 +945,8 @@ export function RecordPanel({
   onDelete?: () => void;
   /** Asks why, when a field touched wants a reason for every change. */
   askReason: (touched: readonly string[]) => Promise<ReasonAnswer>;
+  /** What the row was opened on, when something asked for one of its tabs. */
+  asked?: PanelAsk | undefined;
 }) {
   const { t } = useLingui();
   const table = useTable();
@@ -959,7 +965,14 @@ export function RecordPanel({
     return () => window.removeEventListener("afterprint", done);
   }, [printing]);
   const api = useTRPC();
-  const [tab, setTab] = useState<SideTab>("comments");
+  const [tab, setTab] = useState<SideTab>(asked?.tab ?? "comments");
+  // Asked again, for this row or another: the panel goes to that tab once,
+  // and stays where the person puts it after.
+  const [answered, setAnswered] = useState(asked);
+  if (asked !== answered) {
+    setAnswered(asked);
+    if (asked) setTab(asked.tab);
+  }
   const tabIds = useId();
   const tabId = (of: SideTab) => `${tabIds}-${of}-tab`;
   const panelId = (of: SideTab) => `${tabIds}-${of}-panel`;

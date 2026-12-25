@@ -1,5 +1,6 @@
 import type { CatalogColumn, CatalogTable } from "../../lib/types";
 import { FieldEditor, type FieldEditorTarget } from "../fields/field-editor";
+import { ProposalsWaitingDialog } from "../record/proposals-waiting-dialog";
 import { DeleteFieldDialog } from "./delete-field-dialog";
 import {
   RowTemplateDialog,
@@ -14,6 +15,7 @@ export type TableDialog =
   | { kind: "field"; target: FieldEditorTarget }
   | { kind: "delete-field"; column: CatalogColumn }
   | { kind: "trash" }
+  | { kind: "proposals" }
   | { kind: "templates" }
   | { kind: "template"; draft: TemplateDraft; listed: boolean };
 
@@ -33,6 +35,8 @@ export function TableDialogs(props: {
   refreshRows: () => void;
   /** Asks why, for a restore out of the trash. */
   askReason: () => Promise<ReasonAnswer>;
+  /** Opens a row on the changes proposed to it. */
+  openRow: (rowId: string) => void;
 }) {
   const { dialog, onClose, table } = props;
   switch (dialog?.kind) {
@@ -63,6 +67,16 @@ export function TableDialogs(props: {
           askReason={props.askReason}
           onClose={onClose}
           onRestored={props.refreshRows}
+        />
+      );
+    case "proposals":
+      return (
+        <ProposalsWaitingDialog
+          onClose={onClose}
+          onOpenRow={(rowId) => {
+            onClose();
+            props.openRow(rowId);
+          }}
         />
       );
     case "templates":

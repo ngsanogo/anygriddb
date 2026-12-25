@@ -14,6 +14,7 @@ import {
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
+import { sqlArray } from "../auth/delegated.js";
 
 /** Proposals of a row listed at once: its latest. */
 const MAX_PROPOSALS_LISTED = ceilingOf("proposals.listed");
@@ -45,6 +46,14 @@ export type StoredProposal = {
   values: Readonly<Record<string, unknown>>;
   decision: string | null;
 };
+
+/** Names one of these fields, at least. */
+function namesOneOf(fields: readonly string[], alias?: "p") {
+  const column = alias
+    ? sql.ref(`${alias}.field_values`)
+    : sql.ref("field_values");
+  return sql<boolean>`${column} ?| ${sqlArray(fields, "text")}`;
+}
 
 function held(values: unknown): Readonly<Record<string, unknown>> {
   return typeof values === "object" && values !== null && !Array.isArray(values)
@@ -106,22 +115,82 @@ export async function listRowProposals(
   });
 }
 
-/** How many proposals wait on each of these rows. */
+/**
+ * How many proposals wait on each of these rows. For a reader, those that
+ * name one of the `fields` they are shown in the table: the others say
+ * nothing to them, and are not counted for them.
+ */
 export async function countOpenProposals(
   db: Reads,
   tableId: string,
   rowIds: readonly string[],
+  fields?: readonly string[],
 ): Promise<Record<string, number>> {
-  if (rowIds.length === 0) return {};
+  if (rowIds.length === 0 || fields?.length === 0) return {};
   const rows = await db
     .selectFrom("rowProposals")
     .select(["rowId", sql<number>`count(*)::int`.as("count")])
     .where("tableId", "=", tableId)
     .where("rowId", "in", [...rowIds])
     .where("decision", "is", null)
+    .$if(fields !== undefined, (query) => query.where(namesOneOf(fields ?? [])))
     .groupBy("rowId")
     .execute();
   return Object.fromEntries(rows.map((row) => [row.rowId, row.count]));
+}
+
+/** A proposal that waits, as a table's list names it: no value of it. */
+export type WaitingProposal = {
+  id: string;
+  rowId: string;
+  proposedByName: string;
+  createdAt: string;
+  /** The fields it names among those its reader is shown in the table. */
+  fields: string[];
+};
+
+/**
+ * A table's proposals that wait, the one waiting longest first, after the
+ * one named: those that name one of these fields. Whether their rows are
+ * still there, and their reader's to read, is the caller's to ask.
+ */
+export async function waitingProposals(
+  db: Reads,
+  tableId: string,
+  fields: readonly string[],
+  page: { after: string | undefined; limit: number },
+): Promise<WaitingProposal[]> {
+  if (fields.length === 0) return [];
+  const shown = new Set(fields);
+  const rows = await db
+    .selectFrom("rowProposals as p")
+    .innerJoin("users as u", "u.id", "p.proposedBy")
+    .select([
+      "p.id",
+      "p.rowId",
+      "u.displayName as proposedByName",
+      "p.createdAt",
+      "p.fieldValues",
+    ])
+    .where("p.tableId", "=", tableId)
+    .where("p.decision", "is", null)
+    .where(namesOneOf(fields, "p"))
+    .$if(page.after !== undefined, (query) =>
+      query.where("p.id", ">", page.after ?? ""),
+    )
+    // An identifier is made in the order of time: the oldest first.
+    .orderBy("p.id")
+    .limit(page.limit)
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    rowId: row.rowId,
+    proposedByName: row.proposedByName,
+    createdAt: row.createdAt.toISOString(),
+    fields: Object.keys(held(row.fieldValues)).filter((name) =>
+      shown.has(name),
+    ),
+  }));
 }
 
 /** A proposal by its id; one that is not there is a row that is not. */

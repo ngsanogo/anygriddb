@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Expand,
   Lock,
+  GitPullRequestArrow,
   MessageSquare,
   Plus,
 } from "lucide-react";
@@ -219,7 +220,11 @@ export function GridDataRow(props: {
   onCheck: (checked: boolean) => void;
   /** How many comments it has. */
   comments: number;
+  /** How many changes proposed to it wait for an answer. */
+  proposals: number;
   onOpen: () => void;
+  /** Opens it on the changes proposed to it. */
+  onOpenProposals: () => void;
   /** Where it stands among rows moved by hand; unset where they are not. */
   slot: ListSlot | undefined;
   onPlace: (rowId: string, place: RowPlace, from: number | undefined) => void;
@@ -232,10 +237,13 @@ export function GridDataRow(props: {
   const slot = row ? props.slot : undefined;
   const fixed = row !== undefined && isFixed(row, states);
   // One mark beside the number, the most pressing: a change made
-  // elsewhere, then a state that holds the row, then its comments.
+  // elsewhere, then a state that holds the row, then a change proposed to
+  // it that waits, then its comments.
   const mark = row?.tableurdb_drift ? "drift" : fixed ? "fixed" : null;
+  const proposed = row !== undefined && props.proposals > 0 && mark === null;
   // Its comments open the row, as the button they stand in place of.
-  const commented = row !== undefined && comments > 0 && mark === null;
+  const commented =
+    row !== undefined && comments > 0 && mark === null && !proposed;
   return (
     <EditingRow
       selection={selection}
@@ -305,6 +313,20 @@ export function GridDataRow(props: {
               changes, is the record panel's. */}
           {index + 1}
         </span>
+        {proposed ? (
+          <button
+            type="button"
+            className="ml-auto inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-0.5 text-micro text-primary hover:bg-muted"
+            aria-label={plural(props.proposals, {
+              one: `Expand row, # proposed change waiting`,
+              other: `Expand row, # proposed changes waiting`,
+            })}
+            onClick={props.onOpenProposals}
+          >
+            <GitPullRequestArrow className="h-3.5 w-3.5" aria-hidden />
+            {props.proposals}
+          </button>
+        ) : null}
         {commented ? (
           <button
             type="button"
@@ -339,7 +361,7 @@ export function GridDataRow(props: {
             <AlertTriangle className="h-3.5 w-3.5 text-danger" aria-hidden />
           </span>
         ) : null}
-        {row && !commented ? (
+        {row && !commented && !proposed ? (
           <button
             type="button"
             aria-label={t`Expand row`}

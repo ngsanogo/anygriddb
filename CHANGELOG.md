@@ -10,6 +10,11 @@ first.
 
 ### Added
 
+- **A table's proposed changes that wait** (ADR 0238): a row with a change
+  proposed to it and not answered carries a mark and their count in the grid,
+  and Data › Proposed changes lists the table's, the oldest first, each
+  opening its row where it is answered. One migration, an index.
+
 - **An install without a container** (ADR 0239): on a Linux machine with
   systemd and no container engine, TableurDB runs as a service built from a
   release's sources (`scripts/build-native.sh`, the units and settings under
@@ -21,6 +26,11 @@ first.
   there, and told to the instance; the guide gives the install, the update,
   the backup and the restore
   ([`docs/operations.md`](docs/operations.md#without-a-container)).
+
+### Fixed
+
+- The count of proposed changes on a row's tab took in those whose every
+  field is hidden from its reader, and could say one above an empty list.
 
 ## 0.35.2 - 2026-12-25
 

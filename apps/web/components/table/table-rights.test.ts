@@ -49,8 +49,20 @@ describe("tableRights", () => {
       export: true,
       import: true,
       trash: true,
+      proposals: true,
       automations: false,
     });
+  });
+
+  it("lists the proposals that wait for whoever may make or answer one, where one can be made", () => {
+    expect(tableRights({ role: "commenter", ...own }).proposals).toBe(true);
+    expect(tableRights({ role: "viewer", ...own }).proposals).toBe(false);
+    expect(
+      tableRights({ role: "editor", ...client({ update: true }) }).proposals,
+    ).toBe(true);
+    expect(
+      tableRights({ role: "editor", ...client({ insert: true }) }).proposals,
+    ).toBe(false);
   });
 
   it("gives a viewer nothing but the export", () => {
