@@ -1,7 +1,8 @@
 import {
   automationSecretInputSchema,
   filterGap,
-  IMPORT_TRIGGERS,
+  ROW_ACTIONS,
+  triggerRow,
   type AutomationAction,
   type AutomationStep,
   type AutomationTrigger,
@@ -36,24 +37,6 @@ export type AutomationPart =
  * `t` for the trigger; the name has none.
  */
 export type AutomationProblem = { at: string; part: AutomationPart };
-
-/** Actions about the trigger's row, which some triggers have not. */
-export const ROW_ACTIONS: ReadonlySet<AutomationAction["type"]> = new Set<
-  AutomationAction["type"]
->(["update_record", "delete_record", "branch"]);
-
-/** Triggers that give the actions no row. */
-export const ROWLESS: ReadonlySet<AutomationTrigger["type"]> = new Set<
-  AutomationTrigger["type"]
->(["schedule", "webhook", "row_deleted"]);
-
-/**
- * Triggers that never had a row: a deleted one still names its people, as
- * the trail kept them.
- */
-export const NO_ROW: ReadonlySet<AutomationTrigger["type"]> = new Set<
-  AutomationTrigger["type"]
->(["schedule", "webhook"]);
 
 /** Whether an action tells the people its row names, which takes a row. */
 function tellsRowPeople(action: AutomationAction): boolean {
@@ -217,14 +200,15 @@ export function automationProblems(
     // Nothing else it lacks matters until it has a row to act on.
     if (
       draft.trigger &&
-      ((ROWLESS.has(draft.trigger.type) && ROW_ACTIONS.has(action.type)) ||
-        (NO_ROW.has(draft.trigger.type) && tellsRowPeople(action)))
+      ((triggerRow(draft.trigger.type) !== "row" &&
+        ROW_ACTIONS.has(action.type)) ||
+        (triggerRow(draft.trigger.type) === "none" && tellsRowPeople(action)))
     ) {
       found.push({ at, part: "row" });
       return;
     }
     if (action.type === "import_file") {
-      if (draft.trigger && !IMPORT_TRIGGERS.has(draft.trigger.type)) {
+      if (draft.trigger && triggerRow(draft.trigger.type) !== "none") {
         found.push({ at, part: "clock" });
         return;
       }

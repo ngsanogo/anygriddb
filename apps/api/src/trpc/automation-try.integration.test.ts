@@ -3,6 +3,7 @@
  * sends, calls, nor keeps a run in the history.
  */
 import { randomBytes } from "node:crypto";
+import type { AutomationAction } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
@@ -132,6 +133,116 @@ describe("a trial of an automation", () => {
     expect(refused.status).toBe("failed");
     expect(refused.steps.map((step) => step.ok)).toEqual([true, true, false]);
     expect(refused.error).toContain("header");
+  });
+
+  it("plays every kind of step without writing, sending, calling or telling", async () => {
+    const { id: ownerId } = await db
+      .selectFrom("users")
+      .select("id")
+      .where("email", "=", `owner-${suffix}@example.org`)
+      .executeTakeFirstOrThrow();
+    const { id: tableId } = await owner.call().catalog.createTable({
+      baseId,
+      name: "Every kind",
+      columns: [
+        { name: "title", label: "Title", fieldType: "text" },
+        { name: "state", label: "State", fieldType: "text" },
+      ],
+    });
+    await owner.call().rows.insertMany({
+      tableId,
+      rows: [
+        { title: "First", state: "open" },
+        { title: "Second", state: "open" },
+      ],
+    });
+    const write = { type: "update_record", values: { state: "changed" } };
+    // One of each kind, or the record does not compile: a kind added to
+    // the schema is played here, or says below which test holds its trial.
+    const KINDS: Record<AutomationAction["type"], object | string> = {
+      update_record: write,
+      create_record: {
+        type: "create_record",
+        tableId,
+        values: { title: "Made" },
+      },
+      delete_record: { type: "delete_record" },
+      send_email: {
+        type: "send_email",
+        to: "ada@example.org",
+        subject: "Tried",
+        body: "{{title}}",
+      },
+      call_webhook: {
+        type: "call_webhook",
+        url: "https://hooks.example.org/in",
+      },
+      send_slack: {
+        type: "send_slack",
+        url: "https://hooks.example.org/chat",
+        message: "{{title}}",
+      },
+      send_teams: {
+        type: "send_teams",
+        url: "https://hooks.example.org/team",
+        message: "{{title}}",
+      },
+      notify: { type: "notify", users: [ownerId], message: "{{title}}" },
+      branch: {
+        type: "branch",
+        when: {
+          conjunction: "and",
+          conditions: [{ column: "state", op: "is", value: "open" }],
+        },
+        then: [write, { type: "delete_record" }],
+      },
+      for_each: {
+        type: "for_each",
+        tableId,
+        actions: [write, { type: "delete_record" }],
+      },
+      run_script: "the scripts' tests below",
+      import_file: "automation-import.integration.test.ts",
+    };
+    const played = Object.values(KINDS).filter(
+      (step): step is object => typeof step === "object",
+    );
+    const before = await db
+      .selectFrom("notifications")
+      .select("id")
+      .where("userId", "=", ownerId)
+      .execute();
+    posts.mockClear();
+    const { id } = await owner.call().automations.create({
+      tableId,
+      name: "Every kind",
+      enabled: false,
+      trigger: { type: "row_created" },
+      actions: played as never,
+    });
+    const trial = await owner.call().automations.try({ automationId: id });
+    expect(trial.steps.filter((step) => !step.ok)).toEqual([]);
+    expect(trial).toMatchObject({ status: "success", trial: true });
+    // Each kind was reached, those a branch and a loop hold included.
+    expect(trial.steps.length).toBeGreaterThanOrEqual(played.length);
+
+    const { rows } = await owner.call().rows.read({ tableId, limit: 10 });
+    expect(rows.map((row) => [row.title, row.state]).sort()).toEqual([
+      ["First", "open"],
+      ["Second", "open"],
+    ]);
+    expect(smtp.received).toEqual([]);
+    expect(posts).not.toHaveBeenCalled();
+    expect(
+      await db
+        .selectFrom("notifications")
+        .select("id")
+        .where("userId", "=", ownerId)
+        .execute(),
+    ).toEqual(before);
+    expect(
+      (await owner.call().automations.runs({ automationId: id })).runs,
+    ).toEqual([]);
   });
 
   it.each([

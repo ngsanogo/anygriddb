@@ -302,36 +302,35 @@ export const automationActionSchema = z.union([
 
 export type AutomationAction = z.infer<typeof automationActionSchema>;
 
-/** Actions that need a row, which a run without one does not have. */
-const ROW_ACTIONS = new Set<AutomationAction["type"]>([
-  "update_record",
-  "delete_record",
-  "branch",
-]);
-
-/** Triggers that run without a row. */
-const ROWLESS_TRIGGERS = new Set<AutomationTrigger["type"]>([
-  "schedule",
-  "webhook",
-  "row_deleted",
-]);
+/** Actions about the trigger's row, which some triggers have not. */
+export const ROW_ACTIONS: ReadonlySet<AutomationAction["type"]> = new Set<
+  AutomationAction["type"]
+>(["update_record", "delete_record", "branch"]);
 
 /**
- * Triggers that never had a row: a deleted one still names its people, as
- * the trail kept them.
+ * What each trigger gives its actions of a row: the row it is about; one
+ * that is gone, whose people the trail still names; or none, for what
+ * comes from outside the table. A new trigger says which here, and the
+ * schema, the screens and a trial read it.
  */
-const NO_ROW_TRIGGERS = new Set<AutomationTrigger["type"]>([
-  "schedule",
-  "webhook",
-]);
+const TRIGGER_ROWS = {
+  row_created: "row",
+  row_updated: "row",
+  enters_filter: "row",
+  form_submitted: "row",
+  button: "row",
+  step_taken: "row",
+  row_deleted: "gone",
+  schedule: "none",
+  webhook: "none",
+} as const satisfies Record<AutomationTrigger["type"], "row" | "gone" | "none">;
 
-/**
- * Triggers a file is imported on: those that come from outside the table.
- * On a row's own, each write would read the whole file again.
- */
-export const IMPORT_TRIGGERS: ReadonlySet<AutomationTrigger["type"]> = new Set<
-  AutomationTrigger["type"]
->(["schedule", "webhook"]);
+/** What a trigger gives its actions of a row. */
+export function triggerRow(
+  type: AutomationTrigger["type"],
+): "row" | "gone" | "none" {
+  return TRIGGER_ROWS[type];
+}
 
 /** A secret's name, as a script writes it: `{{secret.NAME}}`. */
 const secretNameSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/);
@@ -393,17 +392,19 @@ function checkShape(
   }
   // A loop's actions have its row; the others need the trigger's.
   if (
-    ROWLESS_TRIGGERS.has(input.trigger.type) &&
+    triggerRow(input.trigger.type) !== "row" &&
     input.actions.some((action) => ROW_ACTIONS.has(action.type))
   ) {
     context.addIssue({ code: "custom", message: "Invalid automation" });
   }
-  if (!IMPORT_TRIGGERS.has(input.trigger.type) && importsFile(input.actions)) {
+  // A file is imported on what comes from outside the table: on a row's
+  // own trigger, each write would read the whole file again.
+  if (triggerRow(input.trigger.type) !== "none" && importsFile(input.actions)) {
     context.addIssue({ code: "custom", message: "Invalid automation" });
   }
   // Whoever a row names is told of that row: a loop's, where none started it.
   if (
-    NO_ROW_TRIGGERS.has(input.trigger.type) &&
+    triggerRow(input.trigger.type) === "none" &&
     input.actions.some(
       (action) => action.type === "notify" && action.columns !== undefined,
     )
