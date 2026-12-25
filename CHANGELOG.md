@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+## 0.35.1 - 2026-12-25
+
+**Nothing to do by hand before upgrading from 0.35.0.** One migration adds an
+index to the change trail, which takes a moment on a long one.
+
 ### Added
 
 - **A formula can be a rule of its rows** (ADR 0233): "Refuse a row where this
@@ -46,6 +51,9 @@ first.
 
 ### Fixed
 
+- **The demonstration no longer sends whoever signs in at once to set up a
+  second factor.** It said it was ready before the application served what it
+  had just set: for a few seconds, a base's owner was asked for one.
 - **A form's public link asks only what an answer can give.** A form whose
   fields nobody had chosen listed every field of its table: a formula, a
   lookup or a link showed as a label with nothing to type under it. A field
