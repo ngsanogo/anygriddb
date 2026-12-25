@@ -9,6 +9,7 @@ collector of your own are known.
 | Try TableurDB on your own machine        | [Try it first](#try-it-first)                                                             |
 | Install a release                        | [Install](#install)                                                                       |
 | Run it without Docker                    | [With Podman](#with-podman)                                                               |
+| Run it without a container               | [Without a container](#without-a-container)                                               |
 | Choose the machine                       | [What machine](#what-machine)                                                             |
 | Change the encryption key                | [Changing the encryption key](#changing-the-encryption-key)                               |
 | Keep files in an S3 store, or move them  | [Where files are kept](#where-files-are-kept)                                             |
@@ -243,6 +244,122 @@ but for this:
   `net.ipv4.ip_unprivileged_port_start=443` in `/etc/sysctl.d/`.
 - **`docker save`** ([Offline](#offline)) takes `--multi-image-archive`. Without
   it, the second image is saved as another name of the first.
+
+### Without a container
+
+On a Linux machine with systemd and no container engine, TableurDB runs as
+a service, built from a release's sources (ADR 0239). It needs PostgreSQL
+16 or later, on this machine in what follows, Node.js 26 or later with
+pnpm (`npm install --global pnpm`), `git`, `openssl`, and the port 4000
+free. On Debian and Ubuntu, Node.js's own build also asks for `libatomic1`.
+
+Two accounts with no shell, which PostgreSQL knows by their names through
+its socket and asks no password: `tableurdb` owns the tables and runs the
+migrations, `tableurdb_app` runs the application and owns none
+([The application's database role](#the-applications-database-role)). As
+root:
+
+```sh
+useradd --system --no-create-home --shell /usr/sbin/nologin tableurdb
+useradd --system --no-create-home --shell /usr/sbin/nologin tableurdb_app
+sudo -u postgres createuser tableurdb
+sudo -u postgres createuser tableurdb_app
+sudo -u postgres createdb --owner tableurdb tableurdb
+sudo -u postgres psql -c 'GRANT tableurdb_app TO tableurdb WITH INHERIT FALSE, SET TRUE'
+```
+
+Then the release, built where it will run, its settings, the command and
+the two units:
+
+```sh
+git clone https://github.com/tableurdb/tableurdb.git /opt/tableurdb
+cd /opt/tableurdb
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+scripts/build-native.sh
+install -d /etc/tableurdb
+install -m 640 -g tableurdb_app systemd/env.example /etc/tableurdb/env
+install -m 640 -g tableurdb systemd/owner.env.example /etc/tableurdb/owner.env
+install -m 755 systemd/tableurdb /usr/local/bin/tableurdb
+install -m 644 systemd/tableurdb.service systemd/tableurdb-prepare.service /etc/systemd/system/
+```
+
+In `/etc/tableurdb/env`, give `AUTH_ENCRYPTION_KEY` (`openssl rand -base64
+32`; keep a copy elsewhere) and `PUBLIC_URL`, the address people will open,
+`https://grid.example.org:4000`. Then start it, and ask for the token that
+makes the first account:
+
+```sh
+systemctl daemon-reload
+systemctl enable --now tableurdb
+sudo -u tableurdb_app tableurdb install-token
+```
+
+Each start makes the database ready first (`tableurdb-prepare.service`,
+as the tables' owner, with `/etc/tableurdb/owner.env`, which the
+application cannot read), then starts the application, which holds no
+privilege, writes in `/var/lib/tableurdb` and `/var/cache/tableurdb` alone,
+and listens above 1024: a [reverse proxy](#behind-a-reverse-proxy) on the
+machine answers on 443. What you change in a unit goes in a drop-in
+(`systemctl edit tableurdb`), which an update leaves.
+
+The rest of this guide is written for Compose. Here:
+
+| In this guide                                 | Without a container                                     |
+| --------------------------------------------- | ------------------------------------------------------- |
+| `docker/.env`                                 | `/etc/tableurdb/env`, under the same names              |
+| `docker compose up -d`, `docker compose stop` | `systemctl start tableurdb`, `systemctl stop tableurdb` |
+| `docker compose exec app tableurdb …`         | `sudo -u tableurdb_app tableurdb …`                     |
+| `docker compose logs app`, `… logs prepare`   | `journalctl -u tableurdb`, `-u tableurdb-prepare`       |
+| The volumes `files_data` and `tls_data`       | `/var/lib/tableurdb/files` and `/var/lib/tableurdb/tls` |
+| A file of the stack (`own-tls/`, `own-ca/`)   | A file `tableurdb_app` reads, named in the settings     |
+| `TABLEURDB_ACCEPT_UPGRADE` in `.env`          | In `/etc/tableurdb/owner.env`                           |
+| `docker compose run --rm indexes`             | `sudo -u tableurdb tableurdb database indexes`          |
+
+**To update**, back up first, then, the service stopped while the new
+version is built:
+
+```sh
+cd /opt/tableurdb
+git fetch --tags
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+systemctl stop tableurdb
+scripts/build-native.sh
+install -m 755 systemd/tableurdb /usr/local/bin/tableurdb
+install -m 644 systemd/tableurdb.service systemd/tableurdb-prepare.service /etc/systemd/system/
+systemctl daemon-reload
+sudo -u tableurdb_app tableurdb settings check && systemctl start tableurdb
+```
+
+The check names the line of the settings the new version refuses, before
+anything has changed. An upgrade that stops says why in `journalctl -u
+tableurdb-prepare` ([when an upgrade stops](#from-the-sources-and-when-an-upgrade-stops)):
+to go back, check out the version before, build it and start it.
+
+**Backups** are yours to make here: no backup service runs beside the
+instance, and Health says so. The database as its owner, then the two
+folders, then the instance told, so that Health shows the run and the alert
+of a late backup holds:
+
+```sh
+umask 077
+stamp="$(date -u +%Y%m%dT%H%M%SZ)" started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+sudo -u tableurdb pg_dump --format=custom --no-subscriptions tableurdb >"/backups/tableurdb-$stamp.dump"
+tar -C /var/lib/tableurdb -czf "/backups/tableurdb-$stamp.tar.gz" files tls
+sudo -u tableurdb_app tableurdb backups record --name "tableurdb-$stamp" --started "$started"
+```
+
+`AUTH_ENCRYPTION_KEY` is in neither: keep `/etc/tableurdb/env` apart. To
+restore, on this machine or another installed as above:
+
+```sh
+systemctl stop tableurdb
+sudo -u postgres dropdb --if-exists tableurdb
+sudo -u postgres createdb --owner tableurdb --template template0 tableurdb
+sudo -u tableurdb pg_restore --exit-on-error --dbname tableurdb <"/backups/tableurdb-$stamp.dump"
+rm -rf /var/lib/tableurdb/files /var/lib/tableurdb/tls
+tar -C /var/lib/tableurdb -xzf "/backups/tableurdb-$stamp.tar.gz"
+systemctl start tableurdb
+```
 
 ### What machine
 

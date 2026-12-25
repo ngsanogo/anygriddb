@@ -89,8 +89,9 @@ describe("the archive of a release", () => {
         ([, name]) => name,
       ),
     );
-    // The one that builds needs the sources it builds.
+    // Those that build need the sources they build.
     named.delete("build-image.sh");
+    named.delete("build-native.sh");
     assert.ok(named.has("backup.sh"), "the guide names the backup's script");
     for (const name of named) {
       assert.ok(scripts.includes(name), name);

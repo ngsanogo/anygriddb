@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# Installs TableurDB on this machine without a container, by the very
+# commands of the guide (docs/operations.md, "Without a container"), then
+# asks it what an operator would: that it serves, as an account that owns
+# no table and can write nowhere but in its folders; a first account, a
+# table, an image; the update, a backup and its restore.
+#
+# It makes two system accounts, a database, /opt/tableurdb, /etc/tableurdb,
+# /backups and two units, and removes none of them: for a machine made for
+# it and thrown away, as CI's. It runs as root, with PostgreSQL started,
+# and Node.js and pnpm where root and systemd find them, and refuses unless
+# it is told so:
+#
+#   sudo env "PATH=$PATH" SMOKE_NATIVE=this-machine scripts/smoke-native.sh
+#
+# SMOKE_UNPROTECTED=1 leaves out what is read inside the service's own view
+# of the files, on a machine whose settings switch systemd's protections
+# off (a container that runs systemd).
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+guide="$root/docs/operations.md"
+url="https://localhost:4000"
+
+die() {
+  echo "$1" >&2
+  exit 1
+}
+if [[ "${SMOKE_NATIVE:-}" != "this-machine" ]]; then
+  echo "This installs TableurDB on the machine it runs on and removes nothing: SMOKE_NATIVE=this-machine says that it may." >&2
+  exit 2
+fi
+[[ "$(id -u)" == "0" ]] || die "Run it as root."
+# A folder every account may stand in: the checkout may be someone's own.
+cd /
+for taken in /opt/tableurdb /etc/tableurdb /etc/systemd/system/tableurdb.service; do
+  [[ ! -e "$taken" ]] || die "$taken is there already: this machine holds a TableurDB."
+done
+
+# The nth block of commands of the guide's section, as it is written.
+block() {
+  awk -v want="$1" '
+    /^### Without a container$/ { inside = 1; next }
+    inside && /^### / { exit }
+    inside && /^```sh$/ { n += 1; show = (n == want); next }
+    inside && /^```$/ { show = 0; next }
+    show { print }' "$guide"
+}
+# A block is played only as the one this script takes it for.
+play() { # number, its first words, [a sed program]
+  local text
+  text="$(block "$1")"
+  [[ "$text" == "$2"* ]] || die "The guide's block $1 no longer starts with: $2"
+  if [[ -n "${3:-}" ]]; then text="$(sed -e "$3" <<<"$text")"; fi
+  echo "== the guide's block $1"
+  bash -euo pipefail -c "$text"
+}
+
+said=""
+failed() {
+  status=$?
+  if [[ "$status" -ne 0 ]]; then
+    echo "TableurDB did not install or run as it should: what its units said." >&2
+    systemctl status tableurdb-prepare tableurdb --no-pager --lines 0 >&2 || true
+    journalctl -u tableurdb-prepare -u tableurdb --no-pager --output cat --lines 80 >&2 || true
+  fi
+  exit "$status"
+}
+trap failed EXIT
+
+ready() {
+  local authority=/var/lib/tableurdb/tls/authority.crt
+  for _ in $(seq 1 60); do
+    if [[ -f "$authority" ]] &&
+      curl --fail --silent --cacert "$authority" "$url/ready" >/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  die "TableurDB did not answer in a minute."
+}
+ask() { sudo -u postgres psql --dbname tableurdb --tuples-only --no-align --command "$1"; }
+# What a step of the account printed is given back to the steps after it,
+# and its password is this trial's: neither is written to a file.
+use() { NODE_EXTRA_CA_CERTS=/var/lib/tableurdb/tls/authority.crt VERIFY_URL="$url" \
+  NATIVE_STATE="${state:-}" NATIVE_PASSWORD="$password" \
+  node "$root/scripts/verify/native-use.mjs" "$@"; }
+
+# The sources are this checkout's, whoever owns it, in place of the
+# release's: a clone, so that nothing uncommitted is built.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'
+
+play 1 "useradd --system"
+play 2 "git clone https://github.com/tableurdb/tableurdb.git /opt/tableurdb" \
+  "s|^git clone https://github.com/tableurdb/tableurdb.git /opt/tableurdb\$|git clone --quiet --no-hardlinks '$root' /opt/tableurdb|; /^git checkout /d"
+sed -i "s|^AUTH_ENCRYPTION_KEY=.*|AUTH_ENCRYPTION_KEY=$(openssl rand -base64 32)|" /etc/tableurdb/env
+play 3 "systemctl daemon-reload" >/dev/null
+ready
+
+# It serves, and says which version it is.
+curl --fail --silent --show-error --cacert /var/lib/tableurdb/tls/authority.crt "$url/health"
+echo
+version="$(sed -n 's/^  "version": *"\([^"]*\)".*/\1/p' "$root/package.json" | head -n 1)"
+reported="$(sudo -u tableurdb_app tableurdb version)"
+echo "$reported"
+grep -Fq "TableurDB $version (commit $(git -C /opt/tableurdb rev-parse --short=12 HEAD)," <<<"$reported" ||
+  die "It reports another version or commit than the checkout's."
+
+# The application's account owns no table, and neither account reads the
+# other's settings; a command run as anyone else is refused.
+pid="$(systemctl show tableurdb --property MainPID --value)"
+[[ "$(awk '$1 == "Uid:" { print $3 }' "/proc/$pid/status")" == "$(id -u tableurdb_app)" ]] ||
+  die "The server does not run as tableurdb_app."
+owners="$(ask "select string_agg(distinct tableowner, ',') from pg_tables where schemaname = 'public'")"
+[[ "$owners" == "tableurdb" ]] || die "The tables are not all the owner's: $owners"
+[[ "$(ask "select rolsuper or rolcreatedb or rolcreaterole from pg_roles where rolname = 'tableurdb_app'")" == "f" ]] ||
+  die "The application's role holds more than its own sign-in."
+if sudo -u tableurdb cat /etc/tableurdb/env >/dev/null 2>&1 ||
+  sudo -u tableurdb_app cat /etc/tableurdb/owner.env >/dev/null 2>&1; then
+  die "An account reads the other's settings."
+fi
+if tableurdb version >/dev/null 2>&1; then die "A command ran as root."; fi
+sudo -u tableurdb tableurdb database indexes >/dev/null
+
+# The process holds no privilege, and its system calls are filtered.
+status="$(cat "/proc/$pid/status")"
+for line in 'NoNewPrivs:[[:space:]]*1$' 'CapEff:[[:space:]]*0000000000000000$' \
+  'CapBnd:[[:space:]]*0000000000000000$' 'Seccomp:[[:space:]]*2$'; do
+  grep -Eq "^$line" <<<"$status" || die "The server's process is not held: $line"
+done
+# What is on its way is kept on a disk, not in memory.
+[[ "$(findmnt --noheadings --output FSTYPE --target /var/cache/tableurdb)" != "tmpfs" ]] ||
+  die "What is on its way is kept in memory."
+if [[ "${SMOKE_UNPROTECTED:-}" != "1" ]]; then
+  # As the service sees the files: nothing written but in its folders, no
+  # home, a /tmp of its own.
+  inside() { nsenter --target "$pid" --mount -- "$@"; }
+  touch /tmp/smoke-native-seen
+  for place in /etc/written /opt/tableurdb/written /usr/written; do
+    if inside touch "$place" 2>/dev/null; then
+      inside rm -f "$place"
+      die "The service can write $place."
+    fi
+  done
+  inside sh -c 'touch /var/lib/tableurdb/files/.written && rm /var/lib/tableurdb/files/.written' ||
+    die "The service cannot write its own folder."
+  [[ -z "$(inside ls -A /home 2>/dev/null)" ]] || die "The service sees /home."
+  if inside test -e /tmp/smoke-native-seen; then die "The service shares the machine's /tmp."; fi
+  rm -f /tmp/smoke-native-seen
+fi
+
+# An automation's script runs in a process of its own (ADR 0099).
+sudo -u tableurdb_app tableurdb scripts check
+
+# A first start leaves nothing to stop on: no warning, no error.
+said="$(journalctl -u tableurdb-prepare -u tableurdb --no-pager --output cat)"
+if loud="$(grep -E '^\{"level":(40|50|60),' <<<"$said")" ||
+  loud="$(grep -v '^{' <<<"$said" | grep -iE 'warn|error|fail|fatal|deprecat')"; then
+  echo "The log of a first start holds a warning or an error:" >&2
+  echo "$loud" >&2
+  exit 1
+fi
+
+# The first account, a table, two rows, and an image the server read and
+# made smaller with its native library.
+password="$(openssl rand -hex 24)"
+token="$(sudo -u tableurdb_app tableurdb install-token | head -n 1)"
+state="$(use first "$token")"
+[[ "$(ask "select width || 'x' || height || ' ' || (thumb_key is not null) from attachments")" == "1x1 true" ]] ||
+  die "The image was not read, or its thumbnail not made."
+
+# The update, at the same version: stopped, built, checked, started.
+play 4 "cd /opt/tableurdb" '/^git fetch /d; /^git checkout /d'
+ready
+[[ "$(use rows | sort | tr '\n' ' ')" == "Alpha Bravo " ]] || die "The rows were not kept by the update."
+
+# A backup, a row written after it, and the restore: the instance is as
+# the backup was, and was told of the backup once.
+install -d -m 700 /backups
+backup="$(block 5)"
+restore="$(block 6)"
+[[ "$backup" == "umask 077"* && "$restore" == "systemctl stop tableurdb"* ]] ||
+  die "The guide's backup and restore are no longer its blocks 5 and 6."
+told() { ask "select count(*) filter (where succeeded) || ' ' || count(*) from backup_runs"; }
+export -f use ready die ask told
+export root url state password
+# One shell for both blocks: the restore reads the name the backup made.
+bash -euo pipefail -c "$backup
+[[ \"\$(told)\" == '1 1' ]] || die 'The instance was not told, once, of the backup.'
+use write 'Written after'
+[[ \"\$(use rows | wc -l)\" == 3 ]] || die 'The row written after the backup is not there.'
+$restore
+ready
+"
+[[ "$(use rows | sort | tr '\n' ' ')" == "Alpha Bravo " ]] || die "The restore did not bring back what the backup held."
+# The account signs in anew, its password and its second factor read by
+# the restored instance.
+state="$(use sign-in)"
+[[ "$(use rows | wc -l)" == 2 ]] || die "The session of a new sign-in reads nothing."
+# As the dump was taken: before the instance was told of it.
+[[ "$(told)" == "0 0" ]] || die "The restore kept what was written after the backup."
+echo "TableurDB runs on this machine without a container."

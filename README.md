@@ -36,6 +36,8 @@ install -m 600 .env.example .env
 
 Fill in five lines of `.env`, then `docker compose up -d`. What those lines are, the first account, your own certificate, backups, and an upgrade: [`docs/operations.md`](docs/operations.md#install).
 
+On a machine with no container engine, it runs as a systemd service built from the same release: [`docs/operations.md`](docs/operations.md#without-a-container).
+
 ## What you can do
 
 A short tour is in [`docs/guide.md`](docs/guide.md).
