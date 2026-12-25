@@ -56,6 +56,11 @@ first.
   (`invalid_cell` on accepting it). It follows the new name, as the rows and
   the templates of new rows do; a proposal already answered keeps what was
   proposed.
+- A department, a division, an organization or a cost centre that SCIM sent
+  with more than 80 characters was cut to 80, and the account's attribute
+  held that beginning, which a rule of rows then compared. It is kept whole
+  up to 200 characters, and one longer says nothing, as a claim of a sign-in
+  already did: a value is never cut, since its beginning may be another's.
 - A row's list of proposed changes read its latest hundred, answered or not:
   past them, one that still waited was counted on the row and could not be
   answered. Those that wait are always listed.
