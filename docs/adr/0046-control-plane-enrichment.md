@@ -37,6 +37,12 @@ schema quickly; people still need notes and scores on ERP rows.
   first, then the values, then `applied`. (Amended: the bags are locked
   only while the client's part commits, and a value changed in between
   refuses the write, ADR 0182.)
+- **A row deleted here takes its values with it**, as it does in a side
+  schema: the trail records every one of them, those its author may not see
+  included, and a row put back finds them there. A row added here starts
+  with none, whatever a row of its key left. (Amended 2026-12-26: nothing
+  was ever taken away, and a new row showed what the last one of its key
+  had held.)
 - **A field records where it lives** (`data_columns.external_control_plane`).
   Naming a side schema later puts only new fields in the side table;
   existing control-plane fields stay where they are until a migration tool

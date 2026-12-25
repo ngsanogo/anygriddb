@@ -308,7 +308,9 @@ alter user tableurdb quota 100m on users;
 **Without such a schema**, the fields are kept in TableurDB, by the row's key
 (ADR 0046). They filter a view (conditions joined by AND, up to 1,000 rows
 found), and cannot sort or group it; formulas, automations and rules do not
-read them. A field stays where it was made.
+read them. A field stays where it was made. A row deleted in TableurDB takes
+its values with it, and finds them again if it is put back from the trash; a
+new row of the same key starts with none of them.
 
 ## Changes made elsewhere
 

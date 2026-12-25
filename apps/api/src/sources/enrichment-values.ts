@@ -97,3 +97,20 @@ export async function upsertEnrichmentValues(
     )
     .execute();
 }
+
+/**
+ * Takes away what is kept for these rows: they are gone, or a new row has
+ * just taken their key and starts with nothing of theirs.
+ */
+export async function forgetEnrichmentValues(
+  db: Database,
+  tableId: string,
+  rowIds: readonly string[],
+): Promise<void> {
+  if (rowIds.length === 0) return;
+  await db
+    .deleteFrom("externalEnrichmentValues")
+    .where("tableId", "=", tableId)
+    .where("rowId", "in", [...new Set(rowIds)])
+    .execute();
+}

@@ -13,7 +13,13 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { keyRing } from "../auth/key-ring.js";
 import { addColumn, insertBase } from "../data/schema-ops.js";
-import { loadRowScope, type RowScope, updateRows } from "../services/rows.js";
+import {
+  deleteRows,
+  loadRowScope,
+  type RowScope,
+  type RowServiceDeps,
+  updateRows,
+} from "../services/rows.js";
 import { createTestDatabase } from "../test-database.js";
 import { loadEnrichmentValues } from "./enrichment-values.js";
 import { exposeTables, setTableWrites } from "./expose.js";
@@ -55,7 +61,9 @@ describe("a write to a client's table", () => {
         "insert into pace values (0)",
         "create function slow() returns trigger language plpgsql as $$ begin perform pg_sleep((select seconds from pace)); return new; end $$",
         "create trigger slow before update on orders for each row execute function slow()",
-        `grant select, update on orders to ${role}`,
+        "create function slow_delete() returns trigger language plpgsql as $$ begin perform pg_sleep((select seconds from pace)); return old; end $$",
+        "create trigger slow_delete before delete on orders for each row execute function slow_delete()",
+        `grant select, update, delete on orders to ${role}`,
         `grant select on pace to ${role}`,
       ].join("; "),
     );
@@ -98,7 +106,7 @@ describe("a write to a client's table", () => {
       tableId,
       update: true,
       insert: false,
-      delete: false,
+      delete: true,
     });
     // Without a side schema, a field of its own is kept here (ADR 0046).
     score = (
@@ -129,16 +137,21 @@ describe("a write to a client's table", () => {
     await admin.end();
   });
 
+  const services = (): RowServiceDeps => ({
+    db,
+    bus: { publish: () => Promise.resolve() } as never,
+    log: () => undefined,
+  });
+
   const write = (rowId: string, values: Record<string, CellValue>) =>
-    updateRows(
-      {
-        db,
-        bus: { publish: () => Promise.resolve() } as never,
-        log: () => undefined,
-      },
-      scope,
-      [{ rowId, values }],
-      { source: "web" },
+    updateRows(services(), scope, [{ rowId, values }], { source: "web" });
+
+  /** What a write came to: done, or the code of its refusal. */
+  const ended = (writing: Promise<unknown>) =>
+    writing.then(
+      () => "written",
+      (error: unknown) =>
+        error instanceof AppError ? error.code : String(error),
     );
 
   /** How long TableurDB takes to answer something else, in milliseconds. */
@@ -194,11 +207,7 @@ describe("a write to a client's table", () => {
 
   it("refuses a write whose kept field another write changed while the client worked", async () => {
     const { took, mine } = await slowly(2, async () => {
-      const writing = write("11", { note: "mine", [score]: "mine" }).then(
-        () => "written",
-        (error: unknown) =>
-          error instanceof AppError ? error.code : String(error),
-      );
+      const writing = ended(write("11", { note: "mine", [score]: "mine" }));
       await delay(500);
       // Only the field kept here: it waits on nothing of the client's.
       const asked = Date.now();
@@ -216,5 +225,24 @@ describe("a write to a client's table", () => {
     await slowly(1, () => write("12", { note: "both", [score]: "both" }));
     expect(await noteOf(12)).toBe("both");
     expect(await keptOf("12")).toEqual(["both"]);
+  });
+
+  it("refuses a delete that would take away a kept value written while the client worked", async () => {
+    await write("13", { [score]: "seen" });
+    const gone = () =>
+      ended(deleteRows(services(), scope, ["13"], { source: "web" }));
+    const mine = await slowly(2, async () => {
+      const deleting = gone();
+      await delay(500);
+      await write("13", { [score]: "since" });
+      return deleting;
+    });
+    expect(mine).toBe("source_conflict");
+    expect(await noteOf(13)).toBe("first");
+    expect(await keptOf("13")).toEqual(["since"]);
+    // Asked again, it goes, and its kept value with it.
+    expect(await gone()).toBe("written");
+    expect(await noteOf(13)).toBeUndefined();
+    expect(await keptOf("13")).toEqual([]);
   });
 });
