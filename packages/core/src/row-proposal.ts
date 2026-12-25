@@ -7,12 +7,10 @@ import {
   assertCellValue,
   type CellColumn,
   type CellValue,
-  cellValueSchema,
 } from "./cell-values";
 import { AppError } from "./errors";
-import { isRelationType } from "./field-types";
+import { canKeepValue, type KeptValues, keptValuesSchema } from "./kept-values";
 import { ceilingOf } from "./limits";
-import { columnNameSchema } from "./names";
 import { ownValue } from "./own-value";
 import { reasonSchema, rowIdSchema } from "./schemas";
 import { sameAsSeen } from "./seen-cell";
@@ -27,8 +25,8 @@ export const PROPOSAL_DECISIONS = [
 ] as const;
 export type ProposalDecision = (typeof PROPOSAL_DECISIONS)[number];
 
-export const proposalValuesSchema = z.record(columnNameSchema, cellValueSchema);
-export type ProposalValues = z.infer<typeof proposalValuesSchema>;
+export const proposalValuesSchema = keptValuesSchema;
+export type ProposalValues = KeptValues;
 
 /** Why it is proposed, or why it is answered so. */
 const proposalNoteSchema = z.string().trim().max(2_000);
@@ -66,24 +64,6 @@ export const withdrawRowProposalInputSchema = z.object({
 });
 
 /**
- * Whether a change of this field may be proposed. A link is set between two
- * rows and a file is sent to the cell that holds it: neither is a value a
- * proposal can keep until it is answered.
- */
-export function isProposalField(column: CellColumn): boolean {
-  if (isRelationType(column.fieldType) || column.fieldType === "attachment") {
-    return false;
-  }
-  try {
-    assertCellValue(column, null);
-    return true;
-  } catch {
-    // Computed, or written by TableurDB itself.
-    return false;
-  }
-}
-
-/**
  * The values a proposal keeps: each checked as a cell's would be, and those
  * the row already holds left out. One that changes nothing is refused.
  */
@@ -96,7 +76,7 @@ export function assertProposalValues(
   const kept = Object.entries(values).filter(([name, value]) => {
     const column = byName.get(name);
     if (!column) throw new AppError("unknown_column", name);
-    if (!isProposalField(column)) throw new AppError("proposal_field", name);
+    if (!canKeepValue(column)) throw new AppError("proposal_field", name);
     assertCellValue(column, value);
     return !sameAsSeen(
       column.fieldType,
@@ -118,7 +98,7 @@ export function proposalValuesShown(
 ): ProposalValues {
   const shown: ProposalValues = {};
   for (const column of columns) {
-    if (!Object.hasOwn(values, column.name) || !isProposalField(column)) {
+    if (!Object.hasOwn(values, column.name) || !canKeepValue(column)) {
       continue;
     }
     const value = proposalValuesSchema.safeParse({

@@ -15,8 +15,28 @@ first.
   and Data › Proposed changes lists the table's, the oldest first, each
   opening its row where it is answered. One migration, an index.
 
+- **An install without a container** (ADR 0239): on a Linux machine with
+  systemd and no container engine, TableurDB runs as a service built from a
+  release's sources (`scripts/build-native.sh`, the units and settings under
+  `systemd/`). Two system accounts that PostgreSQL knows through its socket,
+  with no password: one owns the tables and runs the migrations before each
+  start, the other runs the application, with no privilege and nothing to
+  write but its two folders. The instance's commands are the same
+  (`sudo -u tableurdb_app tableurdb …`). Backups are made by the operator
+  there, and told to the instance; the guide gives the install, the update,
+  the backup and the restore
+  ([`docs/operations.md`](docs/operations.md#without-a-container)).
+
 ### Fixed
 
+- A proposed change that waited on a field of options kept an option's old
+  name once the option was renamed, and could then only be declined
+  (`invalid_cell` on accepting it). It follows the new name, as the rows and
+  the templates of new rows do; a proposal already answered keeps what was
+  proposed.
+- A row's list of proposed changes read its latest hundred, answered or not:
+  past them, one that still waited was counted on the row and could not be
+  answered. Those that wait are always listed.
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
 - A chart or a pivot table grouped by a formula, a lookup or a rollup that
