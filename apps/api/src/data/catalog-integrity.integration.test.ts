@@ -332,6 +332,11 @@ const RELEASED = [
     "0006",
     "911f03982741230a85da99a9ad4644a5769518c8a493af1fc96cb69373e48ce4",
   ],
+  [
+    "0.35.2",
+    "0009",
+    "04883c008f569666e413a7259a893eef95b0cb8ddb0df2e7cc3bb082e198022c",
+  ],
 ] as const;
 
 describe("an upgrade from each released version", () => {

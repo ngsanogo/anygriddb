@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+## 0.35.2 - 2026-12-25
+
+**Nothing to do by hand before upgrading from 0.35.1.** Three migrations, each
+quick: where an attribute takes its values from, the pace of an access review,
+and the proposals.
+
 ### Added
 
 - **A person's attributes from their sign-in** (ADR 0234): an attribute of
