@@ -18052,6 +18052,14 @@ msgid "This identity provider verifies addresses"
 msgstr "Este fornecedor de identidade verifica os endereços"
 
 #: lib/errors.ts
+msgid "This import stopped as the database wrote lines {detail} of the file: they may be in the table or not. Look for them there, then import the lines that are missing."
+msgstr "Esta importação parou enquanto a base de dados escrevia as linhas {detail} do ficheiro: podem estar na tabela ou não. Procure-as lá e depois importe as linhas em falta."
+
+#: lib/errors.ts
+msgid "This import stopped as the database wrote some of its lines: they may be in the table or not"
+msgstr "Esta importação parou enquanto a base de dados escrevia algumas das suas linhas: podem estar na tabela ou não"
+
+#: lib/errors.ts
 msgid "This install token is wrong, was used already, or is more than an hour old"
 msgstr "Este token de instalação está errado, já foi utilizado ou tem mais de uma hora"
 

@@ -304,7 +304,7 @@ record, whose number and file never change.
 | [0108](0108-a-snapshot-carries-dashboards.md)                | Dashboards included in base snapshots                     | Accepted (amends 0039, 0077); amended by 0122             |
 | [0117](0117-a-copy-keeps-its-rows-state.md)                  | Copies and restores preserve dates and statuses           | Accepted (amends 0065, 0076, 0077); amended by 0122, 0167 |
 | [0122](0122-a-copy-keeps-its-rows-comments.md)               | Copies and restores preserve comments                     | Accepted (amends 0108, 0117)                              |
-| [0149](0149-an-import-taken-up-where-it-stopped.md)          | Resumable imports                                         | Accepted; amended by 0168, 0169                           |
+| [0149](0149-an-import-taken-up-where-it-stopped.md)          | Resumable imports                                         | Accepted; amended by 0168, 0169, 0236                     |
 | [0156](0156-a-views-file-holds-the-page.md)                  | View exports match the settings on screen                 | Accepted (amends 0153)                                    |
 | [0160](0160-a-backup-holds-the-whole-database.md)            | Full database backup, restorable without a superuser      | Accepted; amended by 0197                                 |
 | [0169](0169-an-imports-file-is-kept-while-it-may-be-read.md) | Import files retained while in use                        | Accepted (amends 0149)                                    |
@@ -316,6 +316,7 @@ record, whose number and file never change.
 | [0226](0226-a-calendar-is-read-as-rows.md)                   | Import from calendar files, a row per date                | Accepted (amends 0064, 0188, 0192)                        |
 | [0227](0227-a-table-follows-an-address.md)                   | Tables kept up to date from a URL by an automation        | Accepted (amends 0188, 0192)                              |
 | [0197](0197-the-instance-makes-its-own-backups.md)           | Built-in scheduled backups                                | Accepted (amends 0160)                                    |
+| [0236](0236-an-import-into-a-clients-table-taken-up.md)      | Resumable imports into client tables                      | Accepted (amends 0149)                                    |
 
 ## Sharing
 
