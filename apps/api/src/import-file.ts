@@ -696,6 +696,17 @@ async function calendarRecords(
   }
 }
 
+/**
+ * A workbook's number as a spreadsheet shows it: fifteen significant
+ * digits. A cell computed from decimals keeps under it the binary's
+ * seventeen (3 × 1.1 is 3.3000000000000003), which no sheet ever showed,
+ * and which a filter, a unique field or a program would compare. A whole
+ * number is left as it is.
+ */
+function asShown(value: number): number {
+  return Number.isInteger(value) ? value : Number(value.toPrecision(15));
+}
+
 /** Text of one ExcelJS cell value. */
 export function excelText(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -707,9 +718,8 @@ export function excelText(value: unknown): string {
   }
   // A value left empty, as a program leaves the formulas it writes.
   if (Number.isNaN(value)) return "";
-  if (typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
+  if (typeof value === "boolean") return String(value);
+  if (typeof value === "number") return String(asShown(value));
   if (typeof value === "object") {
     const cell = value as {
       richText?: Array<{ text?: unknown }>;

@@ -148,6 +148,10 @@ export const ERRORS = {
   /** A text past what the index of a field of unique values holds. */
   unique_value_too_long: [BAD, "Value too long for a field of unique values"],
   key_not_unique: [BAD, "Field does not keep each value once"],
+  /** An import's line whose key several rows of the table hold. */
+  key_shared: [409, "Several rows hold this value"],
+  /** An import by key into a table of more rows than it can match. */
+  key_too_many_rows: [BAD, "Too many rows to match by a key"],
   no_columns: [BAD, "No columns"],
   no_tables: [BAD, "No tables"],
   invalid_column: [BAD, "Invalid column"],

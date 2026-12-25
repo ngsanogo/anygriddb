@@ -88,6 +88,23 @@ first.
   what the server takes, and a name hold a brace, which only formulas use:
   each was refused on saving as "Invalid", without a word of which. The
   dialog now stops at the server's lengths, and says of a brace why not.
+- A workbook's number computed from decimals came in with the seventeen
+  digits the file keeps under it (3 × 1.1 as 3.3000000000000003), which the
+  grid rounded on screen while a filter, a field of unique values and the API
+  compared them: "is 3.3" found no row. It is read at the fifteen digits a
+  spreadsheet shows. Rows imported before keep what they hold.
+- An import that updates rows by a column changed one row when several held
+  the line's value, the first it read, and counted the line as done. Such a
+  line is now refused and named, "Several rows hold this value", and none of
+  them is changed. **An import that matched on a column whose values repeat
+  in the table now lists those lines instead of writing one of the rows.**
+- A calendar imported again into its table added every event a second time
+  unless its importer chose "Update when Identifier matches", the last of the
+  list: that choice is now the one the page starts on for a calendar.
+- An import by a column into a table of more rows than it can match (100,000)
+  failed with "Too many rows (100,000 at most)", which read as the file's,
+  and offered a Retry that met the same refusal. It says that the table is
+  too large to be matched, and offers nothing to try again.
 
 ## 0.35.2 - 2026-12-25
 

@@ -946,6 +946,23 @@ describe("what a workbook's cells show", () => {
   });
 });
 
+describe("a number of a workbook", () => {
+  it("is read as a sheet shows a computed cell, without the binary's tail", () => {
+    expect(excelText(3 * 1.1)).toBe("3.3");
+    expect(excelText(100 * 4.35)).toBe("435");
+    expect(excelText(0.1 + 0.2)).toBe("0.3");
+    expect(excelText({ formula: "B2*C2", result: 3 * 1.15 })).toBe("3.45");
+  });
+
+  it("keeps every digit a sheet shows, and a whole number as it is", () => {
+    expect(excelText(1234567.12345678)).toBe("1234567.12345678");
+    expect(excelText(0.000123456789012345)).toBe("0.000123456789012345");
+    expect(excelText(2 ** 53)).toBe("9007199254740992");
+    expect(excelText(-2.5)).toBe("-2.5");
+    expect(excelText(true)).toBe("true");
+  });
+});
+
 describe("the escapes of a workbook", () => {
   it("reads the characters XML cannot hold", () => {
     expect(excelText("c_x0001_d")).toBe("c\u0001d");

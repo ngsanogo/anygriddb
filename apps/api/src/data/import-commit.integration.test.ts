@@ -646,6 +646,27 @@ describe("an import read as it is written", () => {
     expect(qty("B")).toBe("5");
   });
 
+  it("refuses a line whose key several rows hold, and writes none of them", async () => {
+    const target = await table("Shared");
+    await importFile(target, "csv", "Code,Qty\nA,1\nA,2\nB,3\n", {
+      mapping: CODE_QTY,
+    });
+    const result = await importFile(
+      target,
+      "csv",
+      "Code,Qty\nA,9\nB,4\nC,5\n",
+      { mapping: CODE_QTY, upsertSource: 0 },
+    );
+    expect(result).toMatchObject({ inserted: 1, updated: 1, failed: 1 });
+    expect(result.errors).toMatchObject([
+      { line: 2, column: "Code", value: "A", code: "key_shared" },
+    ]);
+    const rows = await stored(target, ["code", "qty"]);
+    expect(
+      rows.map(({ code, qty }) => `${String(code)}=${String(qty)}`).sort(),
+    ).toEqual(["A=1", "A=2", "B=4", "C=5"]);
+  });
+
   it("leaves alone the rows that hold what the file says", async () => {
     const target = await table("Unchanged");
     const history = async () => {

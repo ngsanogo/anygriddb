@@ -15001,6 +15001,10 @@ msgstr "Varias bases se llaman {base}: escriba en su lugar el ID que figura en s
 msgid "Several options from a list"
 msgstr "Varias opciones de una lista"
 
+#: lib/errors.ts
+msgid "Several rows hold this value: none was changed"
+msgstr "Varias filas tienen este valor: no se ha modificado ninguna"
+
 #: components/record/record-panel.tsx
 msgid "SHA-256 fingerprint: {short}…"
 msgstr "Huella SHA-256: {short}…"
@@ -18520,6 +18524,10 @@ msgstr "Esta tabla no tiene clave primaria: TableurDB no puede distinguir sus fi
 #: lib/errors.ts
 msgid "This table has over a million rows: read it live rather than from a copy"
 msgstr "Esta tabla tiene más de un millón de filas: léala en directo en lugar de desde una copia"
+
+#: lib/errors.ts
+msgid "This table holds too many rows for an import to match them by a field (100,000 at most)"
+msgstr "Esta tabla tiene demasiadas filas para que una importación las busque por un campo (100 000 como máximo)"
 
 #: lib/errors.ts
 msgid "This table is a copy refreshed on a schedule: change it in the client's database"

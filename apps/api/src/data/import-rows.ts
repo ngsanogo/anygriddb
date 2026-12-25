@@ -176,8 +176,9 @@ function merge(before: Merged | undefined, key: string, item: ReadLine) {
 /**
  * Finds the row each line's key names: the line changes it, or adds one
  * when no row has that key. A key repeated in the file writes the same
- * row, and the report names the lines the last one replaced. A row sealed,
- * or that its importer may not change, refuses its line.
+ * row, and the report names the lines the last one replaced. A key that
+ * several rows of the table hold, a row sealed, or one that its importer
+ * may not change, refuses its line.
  */
 export async function matchKeys(
   db: Database,
@@ -208,6 +209,9 @@ export async function matchKeys(
       inserts.push(item);
     } else if (!match) {
       added.set(key, merge(added.get(key), key, item));
+    } else if (match.twins) {
+      // Which of them the line means, nothing says: none is written.
+      refuse(item.line, key, { code: "key_shared" });
     } else if (match.locked) {
       refuse(item.line, key, { message: "Row locked", code: "row_locked" });
     } else {
