@@ -26,6 +26,7 @@ import {
   reorderDashboards,
   loadDashboard,
   updateDashboard,
+  extensionDrawn,
   upsertWidget,
   widgetData,
   widgetsForReader,
@@ -71,7 +72,24 @@ async function dashboardAccess(
   if (!shown.has(dashboard.id)) throw new AppError("access_denied");
 }
 
+/** The extension a widget names, as installed here; null when it is not. */
+function installedExtension(ctx: Context, id: string) {
+  return ctx.extensions?.installed.find((item) => item.id === id) ?? null;
+}
+
 export const dashboardsRouter = t.router({
+  /**
+   * The extensions the operator installed (ADR 0240), for whoever may
+   * place a widget on a dashboard of the base.
+   */
+  extensions: asking({ asks: ["dashboards.manage"] })
+    .input(listDashboardsInputSchema)
+    .query(({ ctx, input }) =>
+      handle(ctx, async () => {
+        await guardBase(ctx, input.baseId, "dashboards.manage");
+        return { extensions: [...(ctx.extensions?.installed ?? [])] };
+      }),
+    ),
   list: asking({ asks: ["rows.read"] })
     .input(listDashboardsInputSchema)
     .query(({ ctx, input }) =>
@@ -199,6 +217,22 @@ export const dashboardsRouter = t.router({
           "base",
           "unknown_dashboard",
         );
+        // A widget names an extension of this instance. One it already
+        // draws and the instance no longer holds is kept (its title, its
+        // view can still be changed); none is given to a widget anew.
+        if (input.kind === "extension") {
+          const named = String(input.config.extensionId);
+          const kept =
+            input.widgetId !== undefined &&
+            (await extensionDrawn(
+              ctx.db,
+              input.dashboardId,
+              input.widgetId,
+            )) === named;
+          if (!installedExtension(ctx, named) && !kept) {
+            throw new AppError("unknown_extension");
+          }
+        }
         return upsertWidget(ctx.db, user.id, dashboard.baseId, input);
       }),
     ),
@@ -258,7 +292,7 @@ export const dashboardsRouter = t.router({
             effectiveTableRole(bindings, read, dashboard.baseId),
           );
         }
-        return widgetData(
+        const data = await widgetData(
           { db: ctx.db },
           {
             widget,
@@ -272,6 +306,9 @@ export const dashboardsRouter = t.router({
               ),
           },
         );
+        return data.kind === "extension"
+          ? { ...data, extension: installedExtension(ctx, data.extensionId) }
+          : data;
       }),
     ),
 });

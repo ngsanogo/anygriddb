@@ -22,6 +22,8 @@ import {
   webhookTemplateValues,
   writeSlackMessage,
   writeTeamsMessage,
+  triggerRow,
+  type AutomationTrigger,
 } from "./automation";
 
 const TABLE = "11111111-1111-4111-8111-111111111111";
@@ -419,6 +421,86 @@ describe("a notification to the people a row names", () => {
         { type: "for_each", tableId: TABLE, limit: 5, actions: [named] },
       ]),
     ).toBe(true);
+  });
+});
+
+describe("what each trigger gives its actions of a row", () => {
+  // One of each: a trigger added to the schema has its line here, or the
+  // record does not compile.
+  const TRIGGERS: Record<AutomationTrigger["type"], object> = {
+    row_created: {},
+    row_updated: {},
+    enters_filter: { filter: { conjunction: "and", conditions: [] } },
+    form_submitted: {},
+    schedule: { every: "day", at: "08:00", timeZone: "Europe/Paris" },
+    button: { column: "go" },
+    row_deleted: {},
+    step_taken: {},
+    webhook: {},
+  };
+  const saved = (trigger: object, action: object) =>
+    createAutomationInputSchema.safeParse({
+      tableId: TABLE,
+      name: "Kept",
+      trigger,
+      actions: [action],
+    }).success;
+  const person = "00000000-0000-4000-8000-00000000000a";
+  const file = {
+    type: "import_file",
+    url: "https://files.example.org/stock.csv",
+    fields: [{ header: "Ref", column: "ref" }],
+    key: "ref",
+  };
+
+  it("lets every trigger tell an account, whatever it gives", () => {
+    for (const [type, rest] of Object.entries(TRIGGERS)) {
+      expect(
+        saved(
+          { type, ...rest },
+          { type: "notify", message: "m", users: [person] },
+        ),
+        type,
+      ).toBe(true);
+    }
+  });
+
+  it("holds the three rules to what the trigger gives, for each of them", () => {
+    for (const [type, rest] of Object.entries(TRIGGERS)) {
+      const trigger = { type, ...rest };
+      const gives = triggerRow(type as AutomationTrigger["type"]);
+      // An action on the trigger's row asks for the row itself.
+      expect(saved(trigger, { type: "delete_record" }), type).toBe(
+        gives === "row",
+      );
+      // A row's people are told where there is, or was, a row.
+      expect(
+        saved(trigger, {
+          type: "notify",
+          message: "m",
+          users: [],
+          columns: ["owner"],
+        }),
+        type,
+      ).toBe(gives !== "none");
+      // A file is imported on what comes from outside the table.
+      expect(saved(trigger, file), type).toBe(gives === "none");
+    }
+    expect(triggerRow("row_deleted")).toBe("gone");
+    expect(triggerRow("schedule")).toBe("none");
+    expect(triggerRow("webhook")).toBe("none");
+    expect(
+      Object.keys(TRIGGERS).filter(
+        (type) => triggerRow(type as AutomationTrigger["type"]) === "row",
+      ),
+    ).toEqual([
+      "row_created",
+      "row_updated",
+      "enters_filter",
+      "form_submitted",
+      "button",
+      "step_taken",
+    ]);
   });
 });
 

@@ -425,17 +425,37 @@ export async function provisionAttributes(
 ): Promise<void> {
   const bound = await boundAttributes(tx);
   if (bound.length === 0) return;
+  await writeSaid(
+    tx,
+    actorId,
+    userId,
+    bound.map(({ key, field }) => {
+      const sent = enterprise[field];
+      return [key, sent === null ? [] : [sent]];
+    }),
+  );
+}
+
+/**
+ * Writes, of what an identity provider says of an account's attributes,
+ * what differs from what the account holds: the trail then says what the
+ * provider changed, and nothing when it says the same again. Returns how
+ * many attributes changed.
+ */
+async function writeSaid(
+  tx: AuditTx,
+  actorId: string,
+  userId: string,
+  said: ReadonlyArray<readonly [key: string, values: string[]]>,
+): Promise<number> {
   const held = await accountAttributes(tx, userId);
-  const changed = bound.flatMap(({ key, field }) => {
-    const sent = enterprise[field];
-    const next = sent === null ? [] : [sent];
-    return sameValues(ownValue(held, key) ?? [], next)
-      ? []
-      : [[key, next] as const];
-  });
+  const changed = said.filter(
+    ([key, values]) => !sameValues(ownValue(held, key) ?? [], values),
+  );
   if (changed.length > 0) {
     await writeValues(tx, actorId, userId, Object.fromEntries(changed));
   }
+  return changed.length;
 }
 
 /** The providers whose sign-in says something of a person: not GitHub's. */
@@ -476,21 +496,19 @@ export async function signOnAttributes(
     .where("claim", "is not", null)
     .execute();
   if (bound.length === 0) return 0;
-  return withAudit(db, { userId, source: "sso" }, async (tx) => {
-    const held = await accountAttributes(tx, userId);
-    const changed = bound.flatMap(({ key, claim }) => {
+  return withAudit(db, { userId, source: "sso" }, (tx) =>
+    writeSaid(
+      tx,
+      userId,
+      userId,
       // In one order whatever the provider's: a list it shuffles between
       // two sign-ins changes nothing.
-      const next = claim === null ? [] : claimValues(said(claim)).sort();
-      return sameValues(ownValue(held, key) ?? [], next)
-        ? []
-        : [[key, next] as const];
-    });
-    if (changed.length > 0) {
-      await writeValues(tx, userId, userId, Object.fromEntries(changed));
-    }
-    return changed.length;
-  });
+      bound.map(({ key, claim }) => [
+        key,
+        claim === null ? [] : claimValues(said(claim)).sort(),
+      ]),
+    ),
+  );
 }
 
 /** The attributes a rule may name, for whoever sets one: keys and labels. */

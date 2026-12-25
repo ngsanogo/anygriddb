@@ -10,7 +10,8 @@ import {
   WRITABLE_TYPES,
   filterGap,
   hasScript,
-  IMPORT_TRIGGERS,
+  ROW_ACTIONS,
+  triggerRow,
   stepsOf,
   type AutomationAction,
   type AutomationStep,
@@ -73,9 +74,6 @@ import { useErrorText } from "../../lib/errors";
 import { useLocale, useWhen } from "../../lib/i18n";
 import { useSubmitGuard } from "../../lib/submit-guard";
 import {
-  NO_ROW,
-  ROWLESS,
-  ROW_ACTIONS,
   automationProblems,
   partControl,
   problemKey,
@@ -138,8 +136,6 @@ const ACTIONS: ActionType[] = [
     for_each: true,
   }),
 ];
-/** Triggers a manager may run by hand: those that wait for no row. */
-const RUN_BY_HAND = new Set<TriggerType>(["schedule", "webhook"]);
 /** What a new script starts as: its row's id, handed to the actions after it. */
 const FIRST_SCRIPT = `const row = input.record;
 console.log("Run for", row ? row.id : "no row");
@@ -1700,7 +1696,7 @@ function AutomationEditor(props: {
   const hasButton = table.columns.some(
     (column) => column.fieldType === "button",
   );
-  const rowless = ROWLESS.has(trigger.type);
+  const rowless = triggerRow(trigger.type) !== "row";
   const scripts = useScriptsOn();
   // Once a save was refused here, each part still missing says so; what
   // the trigger just chosen rules out, at once.
@@ -1872,7 +1868,7 @@ function AutomationEditor(props: {
                   (type) =>
                     type === action.type ||
                     (type === "import_file"
-                      ? IMPORT_TRIGGERS.has(trigger.type)
+                      ? triggerRow(trigger.type) === "none"
                       : !rowless || !ROW_ACTIONS.has(type)),
                 )}
                 value={action.type}
@@ -1906,7 +1902,7 @@ function AutomationEditor(props: {
             <ActionEditor
               at={`a${String(index)}`}
               action={action}
-              rowless={NO_ROW.has(trigger.type)}
+              rowless={triggerRow(trigger.type) === "none"}
               onChange={(next) =>
                 setActions((current) =>
                   current.map((item, at) => (at === index ? next : item)),
@@ -2452,7 +2448,8 @@ export function AutomationsPage(props: {
                     )}
                   </Button>
                 </Tooltip>
-                {RUN_BY_HAND.has(automation.trigger.type) ? (
+                {/* Run by hand: what waits for no row. */}
+                {triggerRow(automation.trigger.type) === "none" ? (
                   <Tooltip content={t`Run now`}>
                     <Button
                       size="icon"

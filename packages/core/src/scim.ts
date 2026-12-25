@@ -7,7 +7,8 @@ import { ceilingOf } from "./limits";
 import { z } from "zod";
 import { isEmail } from "./cell-values";
 import { madeNames } from "./made-names";
-import { labelSchema, tidyLabel } from "./names";
+import { labelSchema, onOneLine, tidyLabel } from "./names";
+import { attributeValueSchema } from "./sign-on-claims";
 
 const SCIM_USER = "urn:ietf:params:scim:schemas:core:2.0:User";
 const SCIM_GROUP = "urn:ietf:params:scim:schemas:core:2.0:Group";
@@ -237,11 +238,16 @@ export const NO_ENTERPRISE: ScimEnterprise = {
   costCenter: null,
 };
 
-/** An enterprise field as kept: a text on one line, null when empty. */
+/**
+ * An enterprise field as kept: a text on one line, null when empty. It is
+ * a value of an account's attribute (ADR 0142), held to what one is
+ * whoever sets it: a text an account could not hold says nothing, and is
+ * never cut, since its beginning may be another department's name.
+ */
 function enterpriseText(value: unknown): string | null {
-  return typeof value === "string"
-    ? tidyLabel(value).slice(0, 200) || null
-    : null;
+  if (typeof value !== "string") return null;
+  const text = attributeValueSchema.safeParse(onOneLine(value));
+  return text.success ? text.data : null;
 }
 
 /** The enterprise extension of a user's body: every field, null where absent. */

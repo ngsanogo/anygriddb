@@ -32,18 +32,24 @@ export const labelSchema = z
   .regex(new RegExp(`^(?=.*[\\p{L}\\p{N}])[^${NOT_IN_A_NAME}]+$`, "u"));
 
 /**
- * Words that came from elsewhere (a file, an import, an identity
- * provider) as a name may hold them: what no name holds becomes a
- * space, runs of spaces one, and the rest is cut to a name's length.
- * The result is still to be asked of `labelSchema`: nothing may be left.
+ * Words that came from elsewhere on one line, whole: what no name holds
+ * becomes a space, and runs of spaces one.
  */
-export function tidyLabel(text: string): string {
+export function onOneLine(text: string): string {
   return text
     .replace(new RegExp(`[${NOT_IN_A_NAME}]`, "gu"), " ")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, NAME_CHARS)
     .trim();
+}
+
+/**
+ * Words that came from elsewhere (a file, an import, an identity
+ * provider) as a name may hold them: on one line, and cut to a name's
+ * length. The result is still to be asked of `labelSchema`: nothing may
+ * be left.
+ */
+export function tidyLabel(text: string): string {
+  return onOneLine(text).slice(0, NAME_CHARS).trim();
 }
 
 /** The longest label of a field, as typed on a screen or sent. */

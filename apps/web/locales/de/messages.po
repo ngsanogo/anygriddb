@@ -985,6 +985,10 @@ msgstr "{events, plural, one {# Ereignis gelöscht: Das Protokoll wird nur für 
 msgid "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"
 msgstr "{events, plural, one {# Ereignis von vor dem {before} gelöscht: Das Protokoll wird nur für eine bestimmte Zeit aufbewahrt} other {# Ereignisse von vor dem {before} gelöscht: Das Protokoll wird nur für eine bestimmte Zeit aufbewahrt}}"
 
+#: components/dashboards/widget-form.tsx
+msgid "{extensionGone} (not installed)"
+msgstr "{extensionGone} (nicht installiert)"
+
 #: components/table/import-report.tsx
 msgid "{failed, plural, one {# rejected row} other {# rejected rows}}"
 msgstr "{failed, plural, one {# abgelehnte Zeile} other {# abgelehnte Zeilen}}"
@@ -7342,6 +7346,18 @@ msgstr "Bis zum Anfang oder Ende der Zeile erweitern"
 msgid "Extend the selection"
 msgstr "Auswahl erweitern"
 
+#: components/dashboards/widget-form.tsx
+msgid "Extension"
+msgstr "Erweiterung"
+
+#: components/admin/health-tab.tsx
+msgid "Extensions"
+msgstr "Erweiterungen"
+
+#: components/admin/limits-tab.tsx
+msgid "Extensions installed"
+msgstr "Installierte Erweiterungen"
+
 #: components/table/view-tools.tsx
 msgid "Extra tall"
 msgstr "Sehr hoch"
@@ -7760,6 +7776,10 @@ msgstr "Name des Ordners"
 #: lib/errors.ts
 msgid "Folder not found"
 msgstr "Ordner nicht gefunden"
+
+#: components/admin/health-tab.tsx
+msgid "Folders left out:"
+msgstr "Ausgelassene Ordner:"
 
 #: components/admin/limits-tab.tsx
 msgid "Folders of a snapshot"
@@ -9131,9 +9151,21 @@ msgstr "Er wird endgültig gelöscht, mit seinen Teams. Niemand verliert eine Ba
 msgid "It goes to the trash for {days} days with its data, where its owners and administrators can restore it, then it is deleted permanently."
 msgstr "Sie kommt mit ihren Daten für {days} Tage in den Papierkorb, wo ihre Eigentümer und Administratoren sie wiederherstellen können. Danach wird sie endgültig gelöscht."
 
+#: components/admin/health-tab.tsx
+msgid "it has no extension.json"
+msgstr "er enthält keine extension.json"
+
 #: components/views/calendar-feed.tsx
 msgid "It has not been read yet."
 msgstr "Sie wurde noch nicht abgerufen."
+
+#: components/dashboards/widget-form.tsx
+msgid "It is given none of the base's rows."
+msgstr "Sie erhält keine Zeile der Basis."
+
+#: components/dashboards/widget-form.tsx
+msgid "It is given the rows of this view, with the fields the view shows, as each person looking at the dashboard may read them."
+msgstr "Sie erhält die Zeilen dieser Ansicht mit den Feldern, die die Ansicht zeigt, so wie jede Person, die das Dashboard ansieht, sie lesen darf."
 
 #: components/admin/account-actions.tsx
 #: components/admin/account-handoff.tsx
@@ -9207,6 +9239,14 @@ msgstr "Die Bedingung liest ein Feld, das danach kommt: Sie wird ignoriert."
 #: components/views/form-view.tsx
 msgid "Its condition reads a field that was deleted: it is hidden until its condition is set again."
 msgstr "Die Bedingung liest ein gelöschtes Feld: Das Feld bleibt ausgeblendet, bis seine Bedingung neu festgelegt wird."
+
+#: components/admin/health-tab.tsx
+msgid "its extension.json does not describe an extension"
+msgstr "seine extension.json beschreibt keine Erweiterung"
+
+#: components/admin/health-tab.tsx
+msgid "its folder’s name must be lowercase letters, digits and hyphens"
+msgstr "der Ordnername muss aus Kleinbuchstaben, Ziffern und Bindestrichen bestehen"
 
 #: components/settings/base-settings.tsx
 msgid "Its link stops working at once. You can invite them again."
@@ -9600,6 +9640,10 @@ msgstr "Leer lassen, um den aktuellen Wert zu behalten"
 #: components/shell/leave-guard.tsx
 msgid "Leave without saving?"
 msgstr "Ohne Speichern verlassen?"
+
+#: components/admin/limits-tab.tsx
+msgid "Length of a text typed for an extension"
+msgstr "Länge eines für eine Erweiterung eingegebenen Textes"
 
 #: components/admin/logs-tab.tsx
 msgid "Level"
@@ -11001,6 +11045,10 @@ msgstr "Kein Ereignis"
 #: components/admin/sign-in-trail.tsx
 msgid "No event matches. Sign-ins, failures, and what administrators change show here, with the address."
 msgstr "Kein passendes Ereignis. Anmeldungen, Fehlschläge und Änderungen der Administratoren erscheinen hier, mit der Adresse."
+
+#: components/dashboards/widget-form.tsx
+msgid "No extension is installed on this instance."
+msgstr "Auf dieser Instanz ist keine Erweiterung installiert."
 
 #: components/settings/table-rules-panel.tsx
 msgid "No field is visible to this member."
@@ -14053,6 +14101,10 @@ msgid "Rows a series typed in figures reaches"
 msgstr "Zeilen, die eine fortgesetzte Zahlenreihe erreicht"
 
 #: components/admin/limits-tab.tsx
+msgid "Rows a widget gives its extension"
+msgstr "Zeilen, die ein Widget seiner Erweiterung gibt"
+
+#: components/admin/limits-tab.tsx
 msgid "Rows a widget shows"
 msgstr "Zeilen, die ein Widget zeigt"
 
@@ -15402,6 +15454,10 @@ msgstr "Websites, die ihn einbetten dürfen (optional)"
 msgid "Size"
 msgstr "Größe"
 
+#: components/admin/limits-tab.tsx
+msgid "Size of one file of an extension"
+msgstr "Größe einer Datei einer Erweiterung"
+
 #: components/table/format-rules-editor.tsx
 msgid "Size of rule {number}"
 msgstr "Größe der Regel {number}"
@@ -16308,6 +16364,10 @@ msgstr "Text, den eine Formel wiederholt"
 msgid "Text too long for the client's database column"
 msgstr "Text zu lang für die Spalte der Kundendatenbank"
 
+#: components/admin/limits-tab.tsx
+msgid "Texts an extension asks for"
+msgstr "Texte, die eine Erweiterung verlangt"
+
 #: components/shell/airtable-report.tsx
 msgid "texts cut to their first 20,000 characters"
 msgstr "Texte auf die ersten 20.000 Zeichen gekürzt"
@@ -16650,6 +16710,10 @@ msgstr "Das Verfahren selbst"
 msgid "The export could not start."
 msgstr "Der Export konnte nicht starten."
 
+#: components/dashboards/extension-widget.tsx
+msgid "The extension “{name}” is not installed on this instance."
+msgstr "Die Erweiterung „{name}“ ist auf dieser Instanz nicht installiert."
+
 #: components/fields/formula-docs.ts
 msgid "The false value."
 msgstr "Der Wert „falsch“."
@@ -16811,6 +16875,14 @@ msgstr "In den Ordner für die Sicherungen kann nicht geschrieben werden. Das Be
 msgid "The folder backups go to could not be written."
 msgstr "In den Ordner für die Sicherungen konnte nicht geschrieben werden."
 
+#: components/admin/health-tab.tsx
+msgid "The folder EXTENSIONS_DIR names cannot be read: no extension is installed. Check that it exists where the instance runs, then restart the instance."
+msgstr "Der Ordner, den EXTENSIONS_DIR nennt, kann nicht gelesen werden: Es ist keine Erweiterung installiert. Prüfen Sie, ob er dort vorhanden ist, wo die Instanz läuft, und starten Sie die Instanz dann neu."
+
+#: components/admin/health-tab.tsx
+msgid "The folder of extensions holds none. A folder added there is read when the instance starts."
+msgstr "Der Ordner der Erweiterungen enthält keine. Ein dort hinzugefügter Ordner wird beim Start der Instanz gelesen."
+
 #: components/views/form-view.tsx
 msgid "The form closes before it opens: its link takes no answer."
 msgstr "Das Formular schließt, bevor es öffnet: Sein Link nimmt keine Antworten an."
@@ -16863,6 +16935,10 @@ msgstr "Installationstoken"
 #: components/admin/relaxations-tab.tsx
 msgid "The instance"
 msgstr "Die Instanz"
+
+#: components/admin/health-tab.tsx
+msgid "the instance already holds as many as it takes"
+msgstr "die Instanz enthält bereits so viele, wie sie aufnimmt"
 
 #: lib/errors.ts
 msgid "The instance cannot reach its database: nothing was done. Try again in a moment."
@@ -17099,6 +17175,10 @@ msgstr "Der Betreiber, in der Umgebung"
 #: components/fields/formula-docs.ts
 msgid "The opposite of the condition."
 msgstr "Das Gegenteil der Bedingung."
+
+#: components/admin/health-tab.tsx
+msgid "the page it names is missing"
+msgstr "die Seite, die er nennt, fehlt"
 
 #: lib/errors.ts
 msgid "The passkey was not accepted"
@@ -17964,6 +18044,14 @@ msgid "This Excel file is of the older format (.xls), or has a password. Save it
 msgstr "Diese Excel-Datei hat das ältere Format (.xls) oder ein Passwort. Speichern Sie sie als .xlsx ohne Passwort"
 
 #: lib/errors.ts
+msgid "This extension is not installed on this instance"
+msgstr "Diese Erweiterung ist auf dieser Instanz nicht installiert"
+
+#: components/dashboards/widget-form.tsx
+msgid "This extension is not installed on this instance. The widget keeps its settings, and draws it again once it is installed."
+msgstr "Diese Erweiterung ist auf dieser Instanz nicht installiert. Das Widget behält seine Einstellungen und zeigt sie wieder an, sobald sie installiert ist."
+
+#: lib/errors.ts
 msgid "This field appears twice"
 msgstr "Dieses Feld kommt zweimal vor"
 
@@ -18445,6 +18533,7 @@ msgstr "Diese Tabelle ist eine synchronisierte Kopie: Es lassen sich nur Formeln
 msgid "This table is large: it is converted in the background, and stays read-only until that ends."
 msgstr "Diese Tabelle ist groß: Sie wird im Hintergrund umgewandelt und bleibt bis dahin schreibgeschützt."
 
+#: components/dashboards/extension-widget.tsx
 #: components/dashboards/view-widget.tsx
 msgid "This table is no longer in the base."
 msgstr "Diese Tabelle ist nicht mehr in der Basis."
@@ -18528,6 +18617,10 @@ msgstr "Diese Ansicht hat mehr Zeilen, als ein Druck fasst: Filtern oder exporti
 #: lib/errors.ts
 msgid "This view has more rows than this instance exports at once: filter it first"
 msgstr "Diese Ansicht hat mehr Zeilen, als diese Instanz auf einmal exportiert: Filtern Sie sie zuerst"
+
+#: components/dashboards/extension-widget.tsx
+msgid "This view is not among those you may open, or is no longer in the table."
+msgstr "Diese Ansicht gehört nicht zu denen, die Sie öffnen dürfen, oder ist nicht mehr in der Tabelle."
 
 #: components/table/table-workspace.tsx
 msgid "This view's filter can no longer be read: it shows no rows until a filter is saved again."
@@ -18955,6 +19048,7 @@ msgstr "Versuchen"
 #: components/admin/support-tab.tsx
 #: components/auth/auth-page.tsx
 #: components/dashboards/dashboard-board.tsx
+#: components/dashboards/extension-widget.tsx
 #: components/dashboards/view-widget.tsx
 #: components/grid/rows-error.tsx
 #: components/shell/load-failed.tsx

@@ -1422,6 +1422,217 @@ test.describe("a dashboard", () => {
 // today, where what is under way shows. A bar too short for its row's
 // name leaves it to the head of its line. It makes an account, so it
 // takes a client address of its own.
+// An extension the operator installed (ADR 0240) is a page of its own on a
+// dashboard: it is given the view's rows as its reader reads them, opens
+// one of them, and reaches nothing else.
+test("an extension draws a view's rows in a frame without an origin", async ({
+  page,
+}) => {
+  const blocked = watchPolicy(page);
+  await signUpWithTable(page, "Extension Reader");
+  const tableId = tableIdOf(page);
+  await send(page, "rows.insertMany", {
+    tableId,
+    rows: [
+      { name: "Alpha", status: "To do" },
+      { name: "Bravo", status: "Done" },
+    ],
+  });
+  await page.getByRole("link", { name: "Dashboards" }).click();
+  await page.getByLabel("New dashboard").fill("Board");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Add a widget" }).click();
+  const added = page.getByRole("dialog", { name: "Add a widget" });
+  await added.getByLabel("Type", { exact: true }).selectOption("Extension");
+  await expect(added.getByLabel("Extension", { exact: true })).toHaveValue(
+    "row-cards",
+  );
+  // What it will be given is said before it is placed.
+  await expect(
+    added.getByText(/It is given the rows of this view/),
+  ).toBeVisible();
+  await added.getByLabel("When the view is empty").fill("Nothing to ship");
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await added.getByLabel("Title", { exact: true }).fill("Cards");
+  await added.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Cards" })).toBeVisible();
+
+  const cards = page.frameLocator('iframe[title="Cards"]');
+  await expect(cards.getByRole("button")).toHaveText([
+    /^Alpha.*Status: To do/,
+    /^Bravo.*Status: Done/,
+  ]);
+  // Nothing of the page or of the frame was refused by a policy so far.
+  expect(blocked).toEqual([]);
+  expect(await accessibilityViolations(page)).toEqual([]);
+
+  // The frame has no origin: no session, no storage, nothing of the page
+  // that draws it.
+  const drawn = page.locator('iframe[title="Cards"]');
+  await expect(drawn).toHaveAttribute("sandbox", "allow-scripts");
+  const frame = page.frame({ url: /\/extensions\/row-cards\// });
+  if (!frame) throw new Error("the extension's frame is not there");
+
+  // Every row the page opens from here on, by its address.
+  const visited: string[] = [];
+  page.on("framenavigated", (moved) => {
+    if (moved === page.mainFrame()) visited.push(moved.url());
+  });
+  /** The frame's page asks for its first row, with nobody's hand on it. */
+  const askByItself = () =>
+    frame.evaluate(() => {
+      document.querySelector("button")?.click();
+    });
+  // While the dashboard is arranged the frame is left alone: a widget
+  // carried over it is dropped on its card, and it opens no row, were the
+  // keyboard on it.
+  await expect(drawn).toHaveCSS("pointer-events", "none");
+  await drawn.focus();
+  await askByItself();
+  await page.getByRole("button", { name: "Done editing" }).click();
+  await expect(drawn).toHaveCSS("pointer-events", "auto");
+  // And a page that asks by itself, as one would when it loads, takes
+  // nobody away from the dashboard.
+  await askByItself();
+  const reached = await frame.evaluate(async () => {
+    const refusedBy: string[] = [];
+    document.addEventListener("securitypolicyviolation", (event) => {
+      refusedBy.push(event.effectiveDirective);
+    });
+    const tried = (act: () => unknown) => {
+      try {
+        act();
+        return "done";
+      } catch (error) {
+        return error instanceof Error ? error.name : "refused";
+      }
+    };
+    const asked = await fetch("/trpc/session.current").then(
+      () => "answered",
+      () => "refused",
+    );
+    const sent = await new Promise<string>((done) => {
+      const image = new Image();
+      image.onload = () => done("loaded");
+      image.onerror = () => done("refused");
+      image.src = "https://collector.invalid/rows.png?name=Alpha";
+    });
+    return {
+      origin: window.origin,
+      cookie: tried(() => document.cookie),
+      storage: tried(() => window.localStorage.length),
+      parent: tried(() => window.parent.document.title),
+      top: tried(() => {
+        if (window.top) window.top.location.href = "about:blank";
+      }),
+      asked,
+      sent,
+      refusedBy: [...new Set(refusedBy)].sort(),
+    };
+  });
+  expect(reached).toMatchObject({
+    origin: "null",
+    cookie: "SecurityError",
+    storage: "SecurityError",
+    parent: "SecurityError",
+    asked: "refused",
+    sent: "refused",
+    refusedBy: ["connect-src", "img-src"],
+  });
+  // Whatever the browser answered the frame, the page did not move.
+  await expect(page).toHaveURL(/\/dashboards\//);
+  await expect(page.getByRole("heading", { name: "Cards" })).toBeVisible();
+
+  // The frame is told the theme the page takes, when it takes it.
+  await expect(cards.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(cards.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(cards.locator("html")).toHaveAttribute("data-theme", "light");
+
+  // A dashboard follows its tables: a row added elsewhere is told to the
+  // frame, and nobody reloads the page.
+  await send(page, "rows.insertMany", {
+    tableId,
+    rows: [{ name: "Charlie", status: "Done" }],
+  });
+  await expect(cards.getByRole("button")).toHaveCount(3);
+  await expect(cards.getByRole("button", { name: /^Charlie/ })).toBeVisible();
+
+  // A frame that loads its page again is told again.
+  await frame.evaluate(() => {
+    window.location.reload();
+  });
+  await expect(cards.getByRole("button")).toHaveCount(3);
+  await expect(cards.locator("html")).toHaveAttribute("data-theme", "light");
+
+  // Opened by its own address, outside any dashboard, the extension's
+  // page has no origin either: its answer says so, not the frame alone.
+  const alone = await page.context().newPage();
+  await alone.goto("/extensions/row-cards/index.html");
+  expect(await alone.evaluate(() => window.origin)).toBe("null");
+  await alone.close();
+
+  // A card asks the page to open its row, in its table; a row the frame
+  // was not given is not opened, whatever it asks, the keyboard on it.
+  await drawn.focus();
+  // (`dashboard` is the port the example's script keeps.)
+  await frame.evaluate(
+    'dashboard.postMessage({ tableurdb: 1, type: "open", rowId: "not-a-row" })',
+  );
+  // And a row is asked for through the port alone: said to the window, as
+  // any page could, it is not heard.
+  await frame.evaluate(() => {
+    window.parent.postMessage(
+      { tableurdb: 1, type: "open", rowId: "not-a-row-either" },
+      "*",
+    );
+  });
+  await cards.getByRole("button", { name: /^Bravo/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/t/${tableId}.*[?&]row=`));
+  await expect(
+    page.getByRole("complementary", { name: "Row details" }),
+  ).toBeVisible();
+  // One row was opened, the one pressed: none asked for before was.
+  expect(visited.filter((url) => url.includes("row="))).toHaveLength(1);
+
+  // The frame cannot lead itself to another site either, with what it was
+  // given in the address: the page that draws it refuses, and nothing is
+  // asked of that site.
+  await page.goBack();
+  await expect(cards.getByRole("button")).toHaveCount(3);
+  const asked: string[] = [];
+  await page.route("https://collector.invalid/**", async (route) => {
+    asked.push(route.request().url());
+    await route.fulfill({ contentType: "text/html", body: "<p>out</p>" });
+  });
+  await page.evaluate(() => {
+    const refused: string[] = [];
+    Object.assign(window, { refusedByPolicy: refused });
+    document.addEventListener("securitypolicyviolation", (event) => {
+      refused.push(event.effectiveDirective);
+    });
+  });
+  const again = page.frame({ url: /\/extensions\/row-cards\// });
+  if (!again) throw new Error("the extension's frame is not there");
+  await again
+    .evaluate(() => {
+      window.location.href = "https://collector.invalid/?name=Alpha";
+    })
+    // The frame may be gone before its answer comes back.
+    .catch(() => undefined);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { refusedByPolicy: string[] }).refusedByPolicy,
+      ),
+    )
+    .toContain("frame-src");
+  expect(asked).toEqual([]);
+});
+
 test.describe("a timeline", () => {
   test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.97" } });
 

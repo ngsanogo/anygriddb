@@ -352,7 +352,8 @@ export {
   createAutomationInputSchema,
   fillSecrets,
   hasScript,
-  IMPORT_TRIGGERS,
+  ROW_ACTIONS,
+  triggerRow,
   importsFile,
   trashesGoneRows,
   nextScheduleRun,
@@ -1210,6 +1211,29 @@ export {
   WIDGET_ROW_MAX,
   WIDGET_SIZES,
 } from "./dashboards";
+
+export {
+  EXTENSION_FILE,
+  EXTENSION_FILE_BYTES,
+  EXTENSION_ID,
+  EXTENSION_MANIFEST,
+  EXTENSION_OPTION_CHARS,
+  EXTENSION_PROTOCOL,
+  EXTENSION_ROWS,
+  EXTENSIONS_PATH,
+  MAX_EXTENSIONS,
+  extensionFilePath,
+  extensionFileType,
+  extensionManifestSchema,
+  extensionRequestSchema,
+  type ExtensionField,
+  type ExtensionManifest,
+  type ExtensionMessage,
+  type ExtensionReads,
+  type ExtensionRequest,
+  type ExtensionRow,
+  type InstalledExtension,
+} from "./extensions";
 
 export {
   purgeCutoff,

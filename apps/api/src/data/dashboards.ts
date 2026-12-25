@@ -374,6 +374,31 @@ export async function upsertWidget(
   return created;
 }
 
+/**
+ * The extension a widget of the dashboard draws; null for a widget that
+ * draws none, or that is not there.
+ */
+export async function extensionDrawn(
+  db: Database,
+  dashboardId: string,
+  widgetId: string,
+): Promise<string | null> {
+  const widget = await db
+    .selectFrom("dashboardWidgets")
+    .select(["kind", "config"])
+    .where("id", "=", widgetId)
+    .where("dashboardId", "=", dashboardId)
+    .executeTakeFirst();
+  if (widget?.kind !== "extension") return null;
+  const drawn = dashboardWidgetConfigSchema.safeParse({
+    kind: widget.kind,
+    config: widget.config,
+  });
+  return drawn.success && drawn.data.kind === "extension"
+    ? drawn.data.config.extensionId
+    : null;
+}
+
 export async function deleteWidget(
   db: Database,
   userId: string,
@@ -580,6 +605,13 @@ export async function widgetData(
       };
     } & PivotTable)
   | { kind: "view_embed"; tableId: string; viewId: string }
+  | {
+      kind: "extension";
+      tableId: string;
+      viewId: string;
+      extensionId: string;
+      options: Record<string, string>;
+    }
 > {
   const parsed = dashboardWidgetConfigSchema.parse({
     kind: input.widget.kind,
@@ -589,7 +621,7 @@ export async function widgetData(
     throw new AppError("access_denied");
   }
 
-  if (parsed.kind === "view_embed") {
+  if (parsed.kind === "view_embed" || parsed.kind === "extension") {
     // A view in the trash is said here, once: the page would ask for
     // its rows and be refused, again each time the table changes.
     await assertViewInTable(
@@ -597,11 +629,22 @@ export async function widgetData(
       parsed.config.tableId,
       parsed.config.viewId,
     );
-    return {
-      kind: "view_embed",
-      tableId: parsed.config.tableId,
-      viewId: parsed.config.viewId,
-    };
+    // An extension's rows are read by the page that draws it, as a view's
+    // are: the reader's own read, under their rules, and none of the
+    // server's on the extension's behalf (ADR 0240).
+    return parsed.kind === "view_embed"
+      ? {
+          kind: "view_embed",
+          tableId: parsed.config.tableId,
+          viewId: parsed.config.viewId,
+        }
+      : {
+          kind: "extension",
+          tableId: parsed.config.tableId,
+          viewId: parsed.config.viewId,
+          extensionId: parsed.config.extensionId,
+          options: parsed.config.options,
+        };
   }
 
   // Widgets read as the viewer: their roles, field rules, and row rules.

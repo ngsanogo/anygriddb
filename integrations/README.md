@@ -79,3 +79,12 @@ A connector lives here when it needs nothing but open code (ADR 0212).
 Until another one does, any service that sends an HTTPS request with a
 bearer token, or receives a webhook, reaches the same API: an API token
 from Settings, or an application registered in Administration.
+
+## An extension to start from
+
+`integrations/extensions/row-cards` is not a connector: it is an example of
+an extension, a page of your own that a dashboard draws in a closed frame
+(ADR 0240). It shows a view's rows as cards, and opens the row of the card
+pressed. Copy the folder into your instance's folder of extensions, or
+start yours from it:
+[`docs/integrations/extensions.md`](../docs/integrations/extensions.md).

@@ -114,6 +114,10 @@ services:
       S3_SERVER_SIDE_ENCRYPTION: ${S3_SERVER_SIDE_ENCRYPTION:-}
       S3_KMS_KEY_ID: ${S3_KMS_KEY_ID:-}
       S3_CA_FILE: ${S3_CA_FILE:-}
+      # What an operator accepts of an upgrade that refused (ADR 0131): here
+      # the application runs the migrations itself, at its start or as
+      # `run … app tableurdb database prepare`.
+      TABLEURDB_ACCEPT_UPGRADE: ${TABLEURDB_ACCEPT_UPGRADE:-}
     volumes:
       - files_data:/data/files
       - tls_data:/data/tls

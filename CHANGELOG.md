@@ -26,14 +26,41 @@ first.
   there, and told to the instance; the guide gives the install, the update,
   the backup and the restore
   ([`docs/operations.md`](docs/operations.md#without-a-container)).
+- **Extensions an operator installs** (ADR 0240): a folder of your own
+  pages, named by `EXTENSIONS_DIR` (with Compose, the folder `extensions`
+  and `compose.extensions.yml`), each drawn on a dashboard as a widget of
+  its own kind. Its page runs in a frame that has no origin: no session, no
+  storage, no request. It is given the rows of the widget's view as the
+  person looking may read them, and may ask that one be opened. It reads
+  only, and never acts as its reader; it is still code run in front of your
+  rows, to read before installing it.
+  `docs/integrations/extensions.md` says how to write one, and
+  `integrations/extensions/row-cards` is one to start from. One migration,
+  quick: the kind of widget.
 
 ### Fixed
 
+- `scripts/restore.sh` took `RESTORE_START_SECONDS` with a zero in front
+  (`090`, `0600`) as a number. The shell reads such a value as octal: `0600`
+  waited 384 seconds, and `090`, which is no number to it, ended the wait
+  before it began, so the restore went on to remove the previous database and
+  files without having seen the application healthy. Such a value is now
+  refused before anything is touched, as is one a container reports.
+- On a PostgreSQL of your own (`compose.managed.yml`),
+  `TABLEURDB_ACCEPT_UPGRADE` set in `.env` did not reach the application,
+  which runs the migrations there: an upgrade that may be accepted (ADR 0131)
+  stayed refused. The variable is passed, at a start and to
+  `run … app tableurdb database prepare`.
 - A proposed change that waited on a field of options kept an option's old
   name once the option was renamed, and could then only be declined
   (`invalid_cell` on accepting it). It follows the new name, as the rows and
   the templates of new rows do; a proposal already answered keeps what was
   proposed.
+- A department, a division, an organization or a cost centre that SCIM sent
+  with more than 80 characters was cut to 80, and the account's attribute
+  held that beginning, which a rule of rows then compared. It is kept whole
+  up to 200 characters, and one longer says nothing, as a claim of a sign-in
+  already did: a value is never cut, since its beginning may be another's.
 - A row's list of proposed changes read its latest hundred, answered or not:
   past them, one that still waited was counted on the row and could not be
   answered. Those that wait are always listed.

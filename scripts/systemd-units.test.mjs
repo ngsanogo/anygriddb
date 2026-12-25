@@ -172,6 +172,13 @@ describe("the units of an install without a container", async () => {
     const known = await applicationSettings();
     // The image's own folders, which are volumes in a stack.
     for (const name of ["STORAGE_PATH", "TLS_DIR"]) known.add(name);
+    // A folder of the machine, which a stack mounts with a file of its own.
+    assert.match(
+      await read("docker", "compose.extensions.yml"),
+      /^ {6}EXTENSIONS_DIR: /m,
+    );
+    known.add("EXTENSIONS_DIR");
+    assert.ok(settingsOf(settings).includes("EXTENSIONS_DIR"));
     for (const name of settingsOf(settings)) {
       assert.ok(known.has(name), `env.example names ${name}`);
     }

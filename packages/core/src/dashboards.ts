@@ -1,5 +1,6 @@
 import { ceilingOf } from "./limits";
 import { z } from "zod";
+import { extensionIdSchema, extensionOptionsSchema } from "./extensions";
 import { columnNameSchema, labelSchema } from "./names";
 import { AGGREGATE_FNS, MAX_HISTOGRAM_BINS } from "./query/read";
 import {
@@ -16,6 +17,7 @@ export const DASHBOARD_WIDGET_KINDS = [
   "chart",
   "pivot",
   "view_embed",
+  "extension",
 ] as const;
 /**
  * Columns, bars, a line, an area, each group's share of the total
@@ -75,6 +77,7 @@ export const WIDGET_SIZES: Record<
   chart: { w: 6, h: 4 },
   pivot: { w: 8, h: 5 },
   view_embed: { w: 6, h: 4 },
+  extension: { w: 6, h: 4 },
 };
 
 /** Where a widget sits on the dashboard's twelve columns, and its size. */
@@ -251,12 +254,29 @@ const viewEmbedConfigSchema = z
   })
   .strict();
 
+/**
+ * An extension's page (ADR 0240), by the name of its folder, with the view
+ * whose rows it is given when it reads rows, and the options typed for it.
+ * The view chooses the fields and their order: no setting names a field.
+ */
+const extensionConfigSchema = z
+  .object({
+    extensionId: extensionIdSchema,
+    tableId: z.uuid(),
+    viewId: z.uuid(),
+    options: extensionOptionsSchema.default({}),
+  })
+  .strict();
+
 export const dashboardWidgetConfigSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("metric"), config: metricConfigSchema }).strict(),
   z.object({ kind: z.literal("chart"), config: chartConfigSchema }).strict(),
   z.object({ kind: z.literal("pivot"), config: pivotConfigSchema }).strict(),
   z
     .object({ kind: z.literal("view_embed"), config: viewEmbedConfigSchema })
+    .strict(),
+  z
+    .object({ kind: z.literal("extension"), config: extensionConfigSchema })
     .strict(),
 ]);
 

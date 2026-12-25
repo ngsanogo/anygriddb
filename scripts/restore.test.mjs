@@ -194,10 +194,48 @@ describe("restore.sh, before it touches anything", () => {
   it("refuses a backup without the store's files on a stack that has one", () =>
     refused({ names: WHOLE }, { store: true, says: /--keep-store-files/ }));
 
-  for (const [what, hostile] of [
+  const NUMBERS = [
     ["the time it is given", (mark) => ({ RESTORE_START_SECONDS: mark })],
     ["the free space a container reports", (mark) => ({ FAKE_FREE: mark })],
-  ]) {
+  ];
+
+  // Read as octal, 090 is no number: bash ends the command that computes
+  // with it and goes on, past the wait for a healthy application.
+  for (const [what, given] of NUMBERS) {
+    for (const mark of ["090", "0600"]) {
+      it(`refuses ${mark}, a zero in front, for ${what}`, async () => {
+        const { dir, backup, bin, log, envFile } = await prepared({
+          names: WHOLE,
+        });
+        try {
+          await assert.rejects(
+            exec("bash", [restore, backup, "-p", "fake"], {
+              env: {
+                ...process.env,
+                PATH: `${bin}:${process.env.PATH}`,
+                ENV_FILE: envFile,
+                FAKE_LOG: log,
+                ...given(mark),
+              },
+            }),
+            (error) => {
+              assert.match(error.stderr, /is not a number/);
+              return true;
+            },
+          );
+          // Refused before the application is stopped: nothing is replaced.
+          assert.doesNotMatch(
+            await readFile(log, "utf8").catch(() => ""),
+            / stop app/,
+          );
+        } finally {
+          await rm(dir, { recursive: true, force: true });
+        }
+      });
+    }
+  }
+
+  for (const [what, hostile] of NUMBERS) {
     it(`runs nothing held by ${what}`, async () => {
       const { dir, backup, bin, log, envFile } = await prepared({
         names: WHOLE,

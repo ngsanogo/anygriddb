@@ -1,0 +1,14 @@
+{
+  "name": "Row cards",
+  "version": "1.0.0",
+  "description": "The rows of a view as cards: the first field as each card's name, the others under it. A card opens its row.",
+  "entry": "index.html",
+  "reads": "rows",
+  "options": [
+    {
+      "key": "empty",
+      "label": "When the view is empty",
+      "hint": "The sentence shown while the view holds no row."
+    }
+  ]
+}

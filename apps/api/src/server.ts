@@ -31,6 +31,7 @@ import { registerAttachmentRoutes } from "./attachments.js";
 import { uploadSlots } from "./upload-slots.js";
 import { registerClientErrors } from "./client-errors.js";
 import { registerLogoRoute } from "./instance-logo.js";
+import { readExtensions, registerExtensionFiles } from "./extensions.js";
 import { registerCompression } from "./compression.js";
 import { registerTextGuard } from "./text-guard.js";
 import { authorizeGrid, gridChannelRights } from "./auth/access.js";
@@ -340,6 +341,24 @@ export async function createApp(deps: {
     uploads,
   });
   registerLogoRoute(app, { db: deps.db });
+  // The operator's extensions, read once: a folder added later is taken
+  // at the next start.
+  const extensions = await readExtensions(deps.env.EXTENSIONS_DIR);
+  if (extensions.unread) {
+    app.log.warn(
+      "the folder EXTENSIONS_DIR names cannot be read: no extension is installed (docs/integrations/extensions.md)",
+    );
+  }
+  for (const { folder, reason } of extensions.refused) {
+    app.log.warn(
+      { folder, reason },
+      "a folder of EXTENSIONS_DIR is not an extension and is left out (docs/integrations/extensions.md)",
+    );
+  }
+  registerExtensionFiles(app, {
+    extensions,
+    publicUrl: deps.env.PUBLIC_URL,
+  });
 
   // HSTS only for a certificate browsers trust on their own: with the
   // instance's authority not yet installed, it would lock people out.
@@ -735,6 +754,7 @@ export async function createApp(deps: {
           files: deps.files,
           hub,
           sources,
+          extensions,
           tls: () => (tls ? tlsInfo(tls, deps.env.PUBLIC_URL) : null),
         }),
       },

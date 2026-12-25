@@ -6,13 +6,15 @@ import { fileURLToPath } from "node:url";
 
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 
-/** The names a Compose file passes to `app`, read from its own lines. */
-function appVariables(text) {
+/** The names a Compose file passes to a service, read from its own lines. */
+function variablesOf(text, service) {
   const lines = text.split("\n");
-  const app = lines.indexOf("  app:");
-  assert.notEqual(app, -1, "no service app");
+  const app = lines.findIndex((line) =>
+    new RegExp(`^  ${service}:(?: |$)`).test(line),
+  );
+  assert.notEqual(app, -1, `no service ${service}`);
   const start = lines.indexOf("    environment:", app);
-  assert.notEqual(start, -1, "app has no environment");
+  assert.notEqual(start, -1, `${service} has no environment`);
   const names = [];
   for (const line of lines.slice(start + 1)) {
     if (line.trimStart().startsWith("#")) continue;
@@ -22,6 +24,9 @@ function appVariables(text) {
   }
   return names.sort();
 }
+
+/** The names a Compose file passes to `app`. */
+const appVariables = (text) => variablesOf(text, "app");
 
 /** The settings an example file names, set or left commented. */
 function settingsOf(text) {
@@ -35,6 +40,8 @@ const OUTSIDE_COMPOSE = new Set([
   // The image's own folders, which are volumes there.
   "STORAGE_PATH",
   "TLS_DIR",
+  // A folder of the host's, which its own Compose file mounts and names.
+  "EXTENSIONS_DIR",
   // Development alone: the product asks an administrator instead (ADR 0140).
   "TABLEURDB_SOURCES_ALLOW_PLAINTEXT",
 ]);
@@ -76,13 +83,20 @@ function certsCommand(text) {
 }
 
 describe("the two ways to run TableurDB under Compose", () => {
-  it("pass it the same variables", async () => {
+  // On a PostgreSQL of one's own the application does what `prepare` does
+  // beside the bundled one: it runs the migrations, and takes what they read.
+  it("pass it the same variables, those of the migrations included", async () => {
     const [bundled, managed] = await Promise.all(
       ["compose.yml", "compose.managed.yml"].map((file) =>
         readFile(join(root, "docker", file), "utf8"),
       ),
     );
-    assert.deepEqual(appVariables(managed), appVariables(bundled));
+    const prepared = variablesOf(bundled, "prepare");
+    assert.ok(prepared.includes("TABLEURDB_ACCEPT_UPGRADE"));
+    assert.deepEqual(
+      appVariables(managed),
+      [...new Set([...appVariables(bundled), ...prepared])].sort(),
+    );
   });
 
   it("pass it every setting the example of a checkout names", async () => {
@@ -143,6 +157,16 @@ describe("the two ways to run TableurDB under Compose", () => {
     assert.ok(served, "the version of compose.yml's db");
     assert.match(image, new RegExp(`^FROM postgres:${served}-\\S+ AS`, "m"));
     assert.ok(image.includes(`/usr/lib/postgresql/${served}/bin/pg_dump`));
+    // The scripts read a dump and fill a volume with that image too: an
+    // older `pg_restore` calls a newer dump damaged.
+    for (const script of ["backup.sh", "restore.sh"]) {
+      const text = await readFile(join(root, "scripts", script), "utf8");
+      const run = [...text.matchAll(/library\/postgres:(\d+)/g)].map(
+        (match) => match[1],
+      );
+      assert.ok(run.length > 0, `${script} runs no PostgreSQL image`);
+      assert.deepEqual([...new Set(run)], [served], script);
+    }
   });
 
   it("give the tables' owner its password apart from its address", async () => {

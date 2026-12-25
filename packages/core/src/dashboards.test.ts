@@ -274,6 +274,7 @@ describe("where a new widget stands", () => {
       chart: { w: 6, h: 4 },
       pivot: { w: 8, h: 5 },
       view_embed: { w: 6, h: 4 },
+      extension: { w: 6, h: 4 },
     });
   });
 

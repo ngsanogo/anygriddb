@@ -291,6 +291,12 @@ export const LIMITS = {
   "row.proposals_open": fixed("items", 20, "table"),
   "proposals.listed": fixed("items", 100, "request"),
   "proposal.people_told": fixed("items", 100, "request"),
+  // Extensions (ADR 0240): those installed, one file, the rows given.
+  "extensions.installed": fixed("items", 50, "instance"),
+  "extension.file_bytes": fixed("bytes", 5_242_880, "instance"),
+  "extension.rows": fixed("rows", 500, "view", "code", "display"),
+  "extension.options": fixed("items", 12, "instance"),
+  "extension.option_chars": fixed("characters", 200, "request"),
   "chart.series": fixed("items", 8, "view", "code", "display"),
   "chart.categories": fixed("items", 40, "view", "code", "display"),
   "api.records_per_call": fixed("rows", 100, "request"),
