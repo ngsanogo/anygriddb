@@ -15001,6 +15001,10 @@ msgstr "Several bases are named {base}: write the id from its address instead"
 msgid "Several options from a list"
 msgstr "Several options from a list"
 
+#: lib/errors.ts
+msgid "Several rows hold this value: none was changed"
+msgstr "Several rows hold this value: none was changed"
+
 #: components/record/record-panel.tsx
 msgid "SHA-256 fingerprint: {short}…"
 msgstr "SHA-256 fingerprint: {short}…"
@@ -18520,6 +18524,10 @@ msgstr "This table has no primary key: TableurDB cannot tell its rows apart, so 
 #: lib/errors.ts
 msgid "This table has over a million rows: read it live rather than from a copy"
 msgstr "This table has over a million rows: read it live rather than from a copy"
+
+#: lib/errors.ts
+msgid "This table holds too many rows for an import to match them by a field (100,000 at most)"
+msgstr "This table holds too many rows for an import to match them by a field (100,000 at most)"
 
 #: lib/errors.ts
 msgid "This table is a copy refreshed on a schedule: change it in the client's database"

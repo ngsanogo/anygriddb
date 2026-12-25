@@ -160,7 +160,7 @@ describe("a table past the ceiling of a whole read", () => {
         canManage: true,
         eventKey: `import:grown-${suffix}`,
       }),
-    ).rejects.toMatchObject({ code: "too_many_rows" });
+    ).rejects.toMatchObject({ code: "key_too_many_rows" });
 
     // Back at the ceiling, the table is read whole.
     await withAudit(

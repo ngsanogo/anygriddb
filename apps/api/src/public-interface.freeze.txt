@@ -736,6 +736,8 @@ refusal duplicate_values 400
 refusal value_duplicate 409
 refusal unique_value_too_long 400
 refusal key_not_unique 400
+refusal key_shared 409
+refusal key_too_many_rows 400
 refusal no_columns 400
 refusal no_tables 400
 refusal invalid_column 400

@@ -67,6 +67,23 @@ export function initialChoices(
 }
 
 /**
+ * The column an import into a table starts matched on: a calendar's last,
+ * which names each of its events, when it goes to a field. A calendar read
+ * again then updates its rows, where it added every one of them a second
+ * time. Any other file adds its rows until its importer says which column
+ * finds them.
+ */
+export function initialKey(
+  preview: { format: string; headers: readonly string[] },
+  choices: readonly Choice[],
+): string {
+  if (preview.format !== "ics") return "";
+  const last = preview.headers.length - 1;
+  const target = choices[last]?.target ?? "";
+  return target !== "" && target !== "new" ? String(last) : "";
+}
+
+/**
  * Why a column named after a field of the table is left out: its values are
  * calculated, they are links or files, which a file of values cannot give.
  */

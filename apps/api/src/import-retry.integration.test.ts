@@ -12,6 +12,8 @@ import { join } from "node:path";
 import type { Database, JobRow } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withAudit } from "./data/audit-context.js";
+import { MAX_COPY_ROWS } from "./data/data-ops.js";
 import { stageImport } from "./data/import-staging.js";
 import { dropStagedUpload, purgeStagedUploads } from "./data/staged-uploads.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
@@ -268,6 +270,33 @@ describe("an import job taken up where it stood", () => {
     const kept = await rowsOf(physical);
     expect(kept).toHaveLength(LINES);
     expect(new Set(kept).size).toBe(LINES);
+  });
+
+  it("by key, is not offered again for a table of more rows than it can match", async () => {
+    const { job, physical } = await importOf("Vast", ["B-1"], true);
+    await withAudit(
+      db,
+      { userId: owner, tableId: job.tableId ?? "", source: "web" },
+      (tx) =>
+        sql`insert into ${sql.table(physical)} (title)
+            select 'T-' || i from generate_series(1, ${MAX_COPY_ROWS + 1}) i`.execute(
+          tx,
+        ),
+    );
+    await expect(
+      runners.import({
+        job,
+        making: unnoted,
+        progress: async () => undefined,
+      }),
+    ).rejects.toMatchObject({ code: "key_too_many_rows" });
+    const after = await db
+      .selectFrom("jobs")
+      .selectAll()
+      .where("id", "=", job.id)
+      .executeTakeFirstOrThrow();
+    // The same file would meet the same table.
+    expect(jobCanRetry({ ...after, status: "failed" })).toBe(false);
   });
 
   it("by key, is not tried again once a line with no key added a row", async () => {
