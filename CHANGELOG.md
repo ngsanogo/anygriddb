@@ -46,6 +46,10 @@ first.
   before it began, so the restore went on to remove the previous database and
   files without having seen the application healthy. Such a value is now
   refused before anything is touched, as is one a container reports.
+- A date of a workbook on 31 December 9999 with an hour (`23:59:59`, what
+  many databases write for a date with no end) was refused at import as a
+  number: it is read. In a workbook that counts its days from 1904, a number
+  past that day is a number.
 - On a PostgreSQL of your own (`compose.managed.yml`),
   `TABLEURDB_ACCEPT_UPGRADE` set in `.env` did not reach the application,
   which runs the migrations there: an upgrade that may be accepted (ADR 0131)

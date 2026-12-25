@@ -811,6 +811,27 @@ describe("what a workbook's cells show", () => {
     ]);
   });
 
+  it("reads the last day's hours, what a base writes for a date with no end", async () => {
+    const formats = ["yyyy-mm-dd hh:mm:ss", "yyyy-mm-dd hh:mm:ss"];
+    const last = await readImport(
+      "xlsx",
+      sheetBytes(
+        formats,
+        ["Until", "Past"],
+        [[n("2958465.999988426"), n("2958466")]],
+      ),
+    );
+    expect(cellsOf(last.rows)).toEqual([["9999-12-31 23:59:59", "2958466"]]);
+    // Counted from 1904, the same day has a number four years smaller.
+    const from1904 = await readImport(
+      "xlsx",
+      sheetBytes(formats, ["Until", "Past"], [[n("2957003.5"), n("2957004")]], {
+        date1904: "1",
+      }),
+    );
+    expect(cellsOf(from1904.rows)).toEqual([["9999-12-31 12:00", "2957004"]]);
+  });
+
   it("leaves out a cell that has a format and nothing in it", async () => {
     // The last column a sheet has, far past those an import takes.
     const { shape, rows } = await readImport(
