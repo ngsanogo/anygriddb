@@ -6,7 +6,7 @@
 import { AppError } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
-import { liveAttribution } from "./attributions.js";
+import { liveAttribution, rolesInBase } from "./attributions.js";
 import { type AuditTx, withAudit } from "./audit-context.js";
 import {
   assertOwnersLeft,
@@ -184,26 +184,25 @@ export async function joinWorkspace(
   }
 }
 
-/** Whoever holds a role of their own on the base joins its workspace. */
+/**
+ * Whoever holds a role of their own on the base, or on one of its tables
+ * only, joins its workspace.
+ */
 export async function enrolHolders(tx: AuditTx, baseId: string): Promise<void> {
   await tx
     .insertInto("workspaceMembers")
     .columns(["workspaceId", "userId", "role"])
-    .expression((eb) =>
-      eb
-        .selectFrom("attributions as a")
-        .innerJoin("bases as b", "b.id", "a.scopeId")
+    .expression(
+      rolesInBase(tx, baseId)
+        .innerJoin("bases as b", (join) => join.on("b.id", "=", baseId))
         .select([
           "b.workspaceId",
           sql<string>`a.user_id`.as("userId"),
           sql<string>`'member'`.as("role"),
         ])
         .distinct()
-        .where("a.scope", "=", "base")
-        .where("b.id", "=", baseId)
         .where("a.userId", "is not", null)
-        .where("a.userId", "<>", ERASED_USER_ID)
-        .where(liveAttribution),
+        .where("a.userId", "<>", ERASED_USER_ID),
     )
     .onConflict((oc) => oc.columns(["workspaceId", "userId"]).doNothing())
     .execute();
@@ -743,7 +742,8 @@ export async function leaveWorkspaces(
  * Moves a base into a workspace its owner also runs. The teams of the one
  * it leaves lose their roles on it and on its tables, since a team reaches
  * the bases of its own workspace only; an instance's group keeps its own.
- * Whoever holds a role on the base joins where it goes.
+ * Whoever holds a role on the base or on one of its tables joins where it
+ * goes.
  */
 export async function moveBaseToWorkspace(
   db: Database,

@@ -80,6 +80,24 @@ first.
   held that beginning, which a rule of rows then compared. It is kept whole
   up to 200 characters, and one longer says nothing, as a claim of a sign-in
   already did: a value is never cut, since its beginning may be another's.
+- A page already open did not follow a change of what its reader may read:
+  someone whose attribute changed (their ward, their department), or whose
+  rule of rows or fields was changed, kept the former rows on screen until
+  they reloaded, and someone given access saw nothing. Their open pages read
+  again within seconds, as they did when a right was taken away; no other
+  page does.
+- Removing a person's attribute emptied the tables of whoever read them by a
+  rule that names it, and said so nowhere. The question asked first names the
+  bases whose rules name it, their owners are told as they are of a changed
+  value, and the rule says that what it compares with was removed.
+- An attribute bound to a claim now says what that does: each sign-in through
+  the identity provider replaces the account's value, and takes it away when
+  the claim is missing. A claim's name with a space is refused in words
+  instead of a greyed button, and the page says when no OpenID Connect or
+  SAML provider is set up to send one.
+- A base moved to another workspace left behind whoever holds a role on some
+  of its tables only, who could then not be put in a team there. They join it
+  as the base's other members do.
 - An automation that starts when a row meets a condition started for rows
   that met it all along: one already inside when the automation was made, or
   changed, started it at its next change of anything, and any save of the

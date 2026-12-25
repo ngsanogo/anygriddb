@@ -646,6 +646,8 @@ describe("GridHub under the rights held now", () => {
     };
     /** What each account hears of the table; absent, it may not read it. */
     const rights = new Map<string, "rows" | "changes">();
+    /** What its rules leave each account, once a test changes them. */
+    const prints = new Map<string, string>();
     const asked: Array<ReadonlyMap<string, ReadonlySet<string>>> = [];
     const live = new Map<string, string>();
     let touchedDb = false;
@@ -669,10 +671,13 @@ describe("GridHub under the rights held now", () => {
         const answer = new Map(
           [...wanted].map(([userId, channels]) => {
             const hearing = rights.get(userId);
+            const print = prints.get(userId) ?? "";
             return [
               userId,
               new Map(
-                hearing ? [...channels].map((name) => [name, hearing]) : [],
+                hearing
+                  ? [...channels].map((name) => [name, { hearing, print }])
+                  : [],
               ),
             ] as const;
           }),
@@ -708,6 +713,7 @@ describe("GridHub under the rights held now", () => {
       grid,
       open,
       rights,
+      prints,
       asked,
       live,
       published,
@@ -865,6 +871,25 @@ describe("GridHub under the rights held now", () => {
     expect(reader.closed).toEqual([]);
     expect(heard(reader.sent)).toEqual([
       { type: "rows", channel: table, op: "refresh", rowIds: [] },
+    ]);
+  });
+
+  it("has a page read again once its reader's rules leave them something else, and no other", async () => {
+    const { grid, open, rights, prints } = await rig();
+    rights.set("moved", "changes");
+    rights.set("still", "changes");
+    rights.set("full", "rows");
+    const pages = ["moved", "still", "full"].map((name) => open(name));
+    for (const { socket } of pages) socket.emit("message", subscribe);
+    await settle();
+    prints.set("moved", "another ward");
+    await grid.recheck();
+    // Once: the next checks find what this page was told of.
+    await grid.recheck();
+    expect(pages.map(({ sent }) => heard(sent))).toEqual([
+      [{ type: "stale", channel: table }],
+      [],
+      [],
     ]);
   });
 

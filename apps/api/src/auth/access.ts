@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { holdsAnyInstanceRole, isAdminOf } from "./instance-roles.js";
 import {
   AppError,
@@ -318,6 +319,20 @@ export async function authorizeGrid(
  */
 export type ChannelHearing = "rows" | "changes";
 
+/**
+ * What an account holds of a channel: what it hears there, and a print of
+ * the roles that open it, their rules as this account reads them now. When
+ * the print moves, a page of theirs may show what they no longer read, or
+ * lack what they now do.
+ */
+export type ChannelRight = { hearing: ChannelHearing; print: string };
+
+/** The roles come in no order: sorted, the same ones print the same. */
+function rightsPrint(bindings: readonly Binding[]): string {
+  const held = bindings.map((binding) => JSON.stringify(binding)).sort();
+  return createHash("sha256").update(held.join("\n")).digest("base64url");
+}
+
 const CHANNEL_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -379,15 +394,15 @@ async function accountsToEnrol(
 }
 
 /**
- * For each account, the channels it may read now and what it hears of each:
+ * For each account, the channels it may read now and its right to each:
  * what `authorizeGrid` answers for a read, for many sockets at once, in the
  * same few questions however many there are. A channel left out is refused.
  */
 export async function gridChannelRights(
   db: Database,
   wanted: ReadonlyMap<string, ReadonlySet<string>>,
-): Promise<Map<string, Map<string, ChannelHearing>>> {
-  const answers = new Map<string, Map<string, ChannelHearing>>();
+): Promise<Map<string, Map<string, ChannelRight>>> {
+  const answers = new Map<string, Map<string, ChannelRight>>();
   const userIds = [...wanted.keys()];
   if (userIds.length === 0) return answers;
   const channels = [
@@ -432,8 +447,8 @@ export async function gridChannelRights(
   ]);
   const baseOf = new Map(tables.map((table) => [table.id, table.baseId]));
   for (const account of accounts) {
-    const heard = new Map<string, ChannelHearing>();
-    answers.set(account.id, heard);
+    const rights = new Map<string, ChannelRight>();
+    answers.set(account.id, rights);
     if (refused.has(account.id)) continue;
     const own = withOpenBases(
       held.get(account.id) ?? [],
@@ -443,20 +458,29 @@ export async function gridChannelRights(
       if (!CHANNEL_ID.test(asked)) continue;
       const channel = asked.toLowerCase();
       if (channel === account.id.toLowerCase()) {
-        heard.set(asked, "changes");
+        rights.set(asked, { hearing: "changes", print: "" });
         continue;
       }
       const baseId = baseOf.get(channel);
       if (baseId !== undefined) {
         if (!can(own, "rows.read", "table", channel, baseId)) continue;
-        heard.set(
-          asked,
-          tableRules(own, channel, baseId)?.narrows ? "changes" : "rows",
-        );
+        rights.set(asked, {
+          hearing: tableRules(own, channel, baseId)?.narrows
+            ? "changes"
+            : "rows",
+          print: rightsPrint(
+            own.filter(({ scopeId }) => [channel, baseId].includes(scopeId)),
+          ),
+        });
         continue;
       }
-      if (opensBase(own, channel, liveBases.get(channel))) {
-        heard.set(asked, "changes");
+      const inside = liveBases.get(channel);
+      if (opensBase(own, channel, inside)) {
+        const opening = new Set([channel, ...(inside ?? [])]);
+        rights.set(asked, {
+          hearing: "changes",
+          print: rightsPrint(own.filter(({ scopeId }) => opening.has(scopeId))),
+        });
       }
     }
   }

@@ -4,7 +4,7 @@ import type { Database } from "@tableurdb/db";
 import type { WebSocket } from "@fastify/websocket";
 import { z } from "zod";
 import { type Declaration, runDeclared } from "./access/declaration.js";
-import type { ChannelHearing } from "./auth/access.js";
+import type { ChannelRight } from "./auth/access.js";
 import { websocketRefused } from "./observability.js";
 import type { Bus } from "./realtime/bus.js";
 import {
@@ -142,9 +142,9 @@ export type HeldMessage = { raw: unknown; at: number };
 
 type ClientMessage = z.infer<typeof clientMessage>;
 type RelayMessage = z.infer<typeof relayMessage>;
-/** A channel a socket follows. */
+/** A channel a socket follows, with its account's right to it. */
 type Followed = {
-  hearing: ChannelHearing;
+  right: ChannelRight;
   /** The round of checks under way when it was last allowed. */
   since: number;
 };
@@ -176,10 +176,10 @@ type GridAuthorizer = (
 type SessionIdentities = (
   tokenHashes: readonly string[],
 ) => Promise<ReadonlyMap<string, string>>;
-/** For each account, the channels it may read now and what it hears of them. */
+/** For each account, the channels it may read now and its right to each. */
 type ChannelRights = (
   wanted: ReadonlyMap<string, ReadonlySet<string>>,
-) => Promise<ReadonlyMap<string, ReadonlyMap<string, ChannelHearing>>>;
+) => Promise<ReadonlyMap<string, ReadonlyMap<string, ChannelRight>>>;
 
 /**
  * A session that is over is told so. One that now holds someone else's
@@ -350,9 +350,8 @@ export class GridHub {
       const narrowed = withoutRowOrField(message);
       const reduced = narrowed && JSON.stringify(narrowed);
       for (const socket of sockets) {
-        const hearing = this.sockets
-          .get(socket)
-          ?.channels.get(channel)?.hearing;
+        const hearing = this.sockets.get(socket)?.channels.get(channel)
+          ?.right.hearing;
         const data =
           hearing === "rows"
             ? whole
@@ -368,13 +367,7 @@ export class GridHub {
       this.lostAt = performance.now();
       for (const [socket, state] of this.sockets) {
         for (const channel of state.channels.keys()) {
-          this.transmit(
-            socket,
-            JSON.stringify({
-              type: "stale",
-              channel: channel.slice("grid:".length),
-            }),
-          );
+          this.haveReadAgain(socket, channel);
         }
       }
       this.rightsHeard += 1;
@@ -587,9 +580,11 @@ export class GridHub {
   }
 
   /**
-   * One question for every socket. A channel no longer allowed is left, and
-   * its page told to read again, which is refused; a channel subscribed
-   * while this was reading has an answer of its own and is left alone.
+   * One question for every socket. A page whose right to a channel moved
+   * (their attribute, a rule of rows or fields) is told to read again, and
+   * no other is. A channel no longer allowed is left, and its page told the
+   * same, which is refused; a channel subscribed while this was reading has
+   * an answer of its own and is left alone.
    */
   private async checkChannels(): Promise<void> {
     if (!this.channelRights) return;
@@ -609,13 +604,24 @@ export class GridHub {
     for (const [socket, state] of this.sockets) {
       for (const [channel, followed] of state.channels) {
         if (followed.since >= round) continue;
-        const hearing = rights
+        const right = rights
           .get(state.userId)
           ?.get(channel.slice("grid:".length));
-        if (hearing) followed.hearing = hearing;
-        else this.leave(socket, state, channel);
+        if (!right) {
+          this.leave(socket, state, channel);
+          continue;
+        }
+        const moved = right.print !== followed.right.print;
+        followed.right = right;
+        if (moved) this.haveReadAgain(socket, channel);
       }
     }
+  }
+
+  /** Has the page read again what it shows of a channel. */
+  private haveReadAgain(socket: WebSocket, channel: string): void {
+    const name = channel.slice("grid:".length);
+    this.transmit(socket, JSON.stringify({ type: "stale", channel: name }));
   }
 
   /** The socket no longer follows this channel: the others see it go. */
@@ -623,7 +629,7 @@ export class GridHub {
     state.channels.delete(channel);
     this.unfollow(channel, socket);
     const name = channel.slice("grid:".length);
-    this.transmit(socket, JSON.stringify({ type: "stale", channel: name }));
+    this.haveReadAgain(socket, channel);
     this.bus
       .publish(
         channel,
@@ -638,12 +644,12 @@ export class GridHub {
       .catch((error: unknown) => this.log("error", error, "realtime failed"));
   }
 
-  /** What this account hears of a channel now; undefined if it may not. */
-  private async hearingOf(
+  /** This account's right to a channel now; undefined if it has none. */
+  private async rightTo(
     userId: string,
     channel: string,
-  ): Promise<ChannelHearing | undefined> {
-    if (!this.channelRights) return "rows";
+  ): Promise<ChannelRight | undefined> {
+    if (!this.channelRights) return { hearing: "rows", print: "" };
     const rights = await this.channelRights(
       new Map([[userId, new Set([channel])]]),
     );
@@ -856,12 +862,12 @@ export class GridHub {
           this.reject(socket);
           return;
         }
-        const hearing = await this.hearingOf(state.userId, parsed.channel);
-        if (!hearing) {
+        const right = await this.rightTo(state.userId, parsed.channel);
+        if (!right) {
           this.reject(socket);
           return;
         }
-        state.channels.set(channel, { hearing, since: this.round });
+        state.channels.set(channel, { right, since: this.round });
         this.follow(channel, socket);
         // Followed from here: what came in while the page was reading, it
         // reads again (ADR 0193).
@@ -889,7 +895,8 @@ export class GridHub {
       }
       // Every other message type returned above: this is a cell lock. It
       // names a row and a field, which a rule may keep from this reader.
-      if ((await this.hearingOf(state.userId, parsed.channel)) !== "rows") {
+      const right = await this.rightTo(state.userId, parsed.channel);
+      if (right?.hearing !== "rows") {
         this.reject(socket);
         return;
       }

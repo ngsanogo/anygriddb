@@ -13,7 +13,7 @@ import {
   type FilterOperator,
   type FilterValue,
 } from "@tableurdb/core";
-import { Button, Checkbox, Input, Select } from "@tableurdb/ui";
+import { Button, Checkbox, cn, Input, Select } from "@tableurdb/ui";
 import { Plus, Trash2 } from "lucide-react";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { optionsOf } from "../fields/cell-value";
@@ -145,6 +145,21 @@ export function takesAttribute(
   return column.kind === "options" && op === "has_any_of";
 }
 
+/**
+ * The attribute a condition names and the instance no longer knows, by its
+ * key: its name went with it. None where `attributes` is not given, for a
+ * filter that is no rule and while a rule's are being read.
+ */
+export function removedAttribute(
+  value: FilterValue | undefined,
+  attributes: readonly RuleAttribute[] | undefined,
+): string | undefined {
+  const key = attributeOf(value);
+  return attributes?.every((attribute) => attribute.key !== key)
+    ? key
+    : undefined;
+}
+
 export function newCondition(column: CatalogColumn): FilterCondition {
   const op = operatorsFor(column)[0] ?? "is";
   return { column: column.name, op, value: defaultValue(column, op) };
@@ -198,6 +213,52 @@ function NumberInput(props: {
           {refusedText(column.label, undefined, typedAs(column))}
         </span>
       ) : null}
+    </span>
+  );
+}
+
+/**
+ * What a rule's condition compares with: a value, or an attribute of the
+ * reader (ADR 0142). One the instance no longer knows stays chosen, and
+ * says what its condition does until it is changed.
+ */
+function ComparedWith(props: {
+  attributes: readonly RuleAttribute[];
+  value: FilterValue | undefined;
+  /** An attribute's key, or "" for a value. */
+  onChange: (key: string) => void;
+}) {
+  const { t } = useLingui();
+  const noteId = useId();
+  const removed = removedAttribute(props.value, props.attributes);
+  if (props.attributes.length === 0 && removed === undefined) return null;
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <Select
+        aria-label={t`Compared with`}
+        aria-invalid={removed !== undefined || undefined}
+        aria-describedby={removed === undefined ? undefined : noteId}
+        className={cn("h-8", removed === undefined ? "w-48" : "w-60")}
+        value={attributeOf(props.value) ?? ""}
+        onChange={(event) => props.onChange(event.target.value)}
+      >
+        <option value="">{t`A value`}</option>
+        {removed === undefined ? null : (
+          <option value={removed}>
+            {t`Removed attribute (${{ key: removed }})`}
+          </option>
+        )}
+        {props.attributes.map((attribute) => (
+          <option key={attribute.key} value={attribute.key}>
+            {t`The reader's ${{ attribute: attribute.label }}`}
+          </option>
+        ))}
+      </Select>
+      {removed === undefined ? null : (
+        <span id={noteId} className="max-w-60 text-xs text-danger">
+          {t`This attribute was removed from the instance: the condition keeps no row. Compare with something else, or remove the condition.`}
+        </span>
+      )}
     </span>
   );
 }
@@ -563,27 +624,19 @@ export function FilterBuilder({
                       </option>
                     ))}
                   </Select>
-                  {attributes?.length && takesAttribute(column, node.op) ? (
-                    <Select
-                      aria-label={t`Compared with`}
-                      className="h-8 w-48"
-                      value={attributeOf(node.value) ?? ""}
-                      onChange={(event) =>
+                  {attributes && takesAttribute(column, node.op) ? (
+                    <ComparedWith
+                      attributes={attributes}
+                      value={node.value}
+                      onChange={(key) =>
                         update(index, {
                           ...node,
-                          value: event.target.value
-                            ? { attribute: event.target.value }
+                          value: key
+                            ? { attribute: key }
                             : defaultValue(column, node.op),
                         })
                       }
-                    >
-                      <option value="">{t`A value`}</option>
-                      {attributes.map((attribute) => (
-                        <option key={attribute.key} value={attribute.key}>
-                          {t`The reader's ${{ attribute: attribute.label }}`}
-                        </option>
-                      ))}
-                    </Select>
+                    />
                   ) : null}
                   <ValueInput
                     column={column}

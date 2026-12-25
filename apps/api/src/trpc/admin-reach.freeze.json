@@ -19,6 +19,7 @@
   "admin.attributes.list": ["administrator", "auditor"],
   "admin.attributes.ofAccount": ["administrator", "auditor"],
   "admin.attributes.remove": ["administrator"],
+  "admin.attributes.ruledBases": ["administrator", "auditor"],
   "admin.attributes.setForAccount": ["administrator"],
   "admin.attributes.update": ["administrator"],
   "admin.audit": ["administrator", "support", "auditor"],

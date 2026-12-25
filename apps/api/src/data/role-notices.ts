@@ -17,14 +17,16 @@ import type { Publisher } from "../realtime/bus.js";
  * group's new member, whose group holds a role on the base or (`role`
  * null) on some of its tables only. Or a person's values of attributes
  * that a rule of the base reads (ADR 0143): with the reason an
- * administrator gave for their own.
+ * administrator gave for their own. Or such an attribute, taken away
+ * from everyone.
  */
 type RoleGift =
   | { to: "person"; userId: string; role: Given }
   | { to: "people"; count: number }
   | { to: "group"; groupId: string; role: Given }
   | { to: "member"; userId: string; groupId: string; role: Given | null }
-  | { to: "values"; userId: string; attributes: string; reason?: string };
+  | { to: "values"; userId: string; attributes: string; reason?: string }
+  | { to: "everyone"; removed: string };
 
 export type RoleNoticeDeps = {
   db: Database;
@@ -116,6 +118,7 @@ async function tell(
       data.attributes = gift.attributes;
       if (gift.reason) data.reason = gift.reason;
     }
+    if (gift.to === "everyone") data.removed = gift.removed;
   }
   const kind = named ? ("owner_named" as const) : ("role_given" as const);
   const link = deps.publicUrl

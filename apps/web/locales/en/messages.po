@@ -851,6 +851,10 @@ msgstr "{actor}, an administrator, is acting as you until {until}. Their reason:
 msgid "{actor}, an administrator, opened {base} to read it until {until}. Their reason: {reason}"
 msgstr "{actor}, an administrator, opened {base} to read it until {until}. Their reason: {reason}"
 
+#: components/shell/notification-items.ts
+msgid "{actor}, an administrator, removed the attribute {removed}, which a rule of {base} reads: that condition keeps no row now"
+msgstr "{actor}, an administrator, removed the attribute {removed}, which a rule of {base} reads: that condition keeps no row now"
+
 #: components/admin/people-file-dialog.tsx
 msgid "{added, plural, one {# person added. Their link is on its way by email.} other {# people added. Their links are on their way by email.}}"
 msgstr "{added, plural, one {# person added. Their link is on its way by email.} other {# people added. Their links are on their way by email.}}"
@@ -923,6 +927,10 @@ msgstr "{count, plural, one {# table added to {base}} other {# tables added to {
 #: components/table/restored-links.ts
 msgid "{count, plural, one {# value no longer fits its field, converted since: it came back empty, and stays in the row's history.} other {# values no longer fit their fields, converted since: they came back empty, and stay in the rows' history.}}"
 msgstr "{count, plural, one {# value no longer fits its field, converted since: it came back empty, and stays in the row's history.} other {# values no longer fit their fields, converted since: they came back empty, and stay in the rows' history.}}"
+
+#: components/admin/attributes-tab.tsx
+msgid "{count, plural, one {A rule of the base {bases} names it: that condition keeps no row from then on. Its owners are told.} other {Rules of the bases {bases} name it: those conditions keep no row from then on. Their owners are told.}}"
+msgstr "{count, plural, one {A rule of the base {bases} names it: that condition keeps no row from then on. Its owners are told.} other {Rules of the bases {bases} name it: those conditions keep no row from then on. Their owners are told.}}"
 
 #: components/admin/sources-tab.tsx
 msgid "{count, plural, one {Expose # table} other {Expose # tables}}"
@@ -1141,6 +1149,10 @@ msgstr "{more, plural, one {# more in your notifications} other {# more in your 
 #: components/shell/base-line.tsx
 msgid "{more, plural, one {# more table} other {# more tables}}"
 msgstr "{more, plural, one {# more table} other {# more tables}}"
+
+#: components/admin/attributes-tab.tsx
+msgid "{more, plural, one {# other} other {# others}}"
+msgstr "{more, plural, one {# other} other {# others}}"
 
 #: components/grid/replace-dialog.tsx
 msgid "{more, plural, one {and # more cell} other {and # more cells}}"
@@ -2369,10 +2381,6 @@ msgstr "A rule reads true or false, from fields its row stores: not a link, what
 #: lib/errors.ts
 msgid "A rule that applies to you reads this field: someone it does not limit changes how it is worked out"
 msgstr "A rule that applies to you reads this field: someone it does not limit changes how it is worked out"
-
-#: components/admin/attributes-tab.tsx
-msgid "A rule that names it keeps no row from then on."
-msgstr "A rule that names it keeps no row from then on."
 
 #: components/admin/account-attributes.tsx
 msgid "A rule that names them may let you read more rows. The owners of the bases whose rules name them are told, with your name and this reason, and it is written to the change trail."
@@ -6600,6 +6608,10 @@ msgstr "Each row is a real row of your database. Each change is signed, dated, a
 msgid "Each sheet you keep becomes a table, its first row that holds something naming its fields. You can change the name above."
 msgstr "Each sheet you keep becomes a table, its first row that holds something naming its fields. You can change the name above."
 
+#: components/admin/attributes-tab.tsx
+msgid "Each sign-in through your identity provider replaces the account's value with what this claim says, and takes the value away when the claim is missing."
+msgstr "Each sign-in through your identity provider replaces the account's value with what this claim says, and takes the value away when the claim is missing."
+
 #: components/dashboards/widget-form.tsx
 msgid "Each total is computed over its rows, not added up from the cells."
 msgstr "Each total is computed over its rows, not added up from the cells."
@@ -7045,8 +7057,8 @@ msgid "Every account, its roles on bases and in Administration, when each ends, 
 msgstr "Every account, its roles on bases and in Administration, when each ends, and its last sign-in, as a CSV file."
 
 #: components/admin/attributes-tab.tsx
-msgid "Every account's values go with it, and a rule that names it keeps no row from then on."
-msgstr "Every account's values go with it, and a rule that names it keeps no row from then on."
+msgid "Every account's values go with it."
+msgstr "Every account's values go with it."
 
 #: components/admin/auth-labels.ts
 msgid "Every active account"
@@ -11168,6 +11180,10 @@ msgstr "No one else owns these bases: {bases}. Name the active account that take
 msgid "No one found"
 msgstr "No one found"
 
+#: components/admin/attributes-tab.tsx
+msgid "No OpenID Connect or SAML provider is set up, so no claim is sent yet: set one up in <0>Mail and sign-on</0>."
+msgstr "No OpenID Connect or SAML provider is set up, so no claim is sent yet: set one up in <0>Mail and sign-on</0>."
+
 #: components/fields/cell-editor.tsx
 msgid "No options"
 msgstr "No options"
@@ -11271,6 +11287,10 @@ msgstr "No rows on this day."
 #: components/table/empty-table-hint.tsx
 msgid "No rows yet."
 msgstr "No rows yet."
+
+#: components/admin/attributes-tab.tsx
+msgid "No rule names it."
+msgstr "No rule names it."
 
 #: components/shell/jobs-menu.tsx
 msgid "No running tasks"
@@ -13402,6 +13422,10 @@ msgstr "Remove this integration?"
 msgctxt "what someone did"
 msgid "removed"
 msgstr "removed"
+
+#: components/table/filter-builder.tsx
+msgid "Removed attribute ({key})"
+msgstr "Removed attribute ({key})"
 
 #: components/reviews/review-lines.tsx
 msgid "Removed by {by} on {day}"
@@ -17930,6 +17954,10 @@ msgstr "This application is unknown or no longer allowed."
 #: lib/errors.ts
 msgid "This attribute is not one the instance knows"
 msgstr "This attribute is not one the instance knows"
+
+#: components/table/filter-builder.tsx
+msgid "This attribute was removed from the instance: the condition keeps no row. Compare with something else, or remove the condition."
+msgstr "This attribute was removed from the instance: the condition keeps no row. Compare with something else, or remove the condition."
 
 #: components/table/automations-page.tsx
 msgid "This automation is not there any more."

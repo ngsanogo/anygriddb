@@ -6,7 +6,8 @@
 import { randomBytes } from "node:crypto";
 import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { insertBase } from "../data/schema-ops.js";
+import { insertBase, insertTable } from "../data/schema-ops.js";
+import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
 import { removeBase } from "../data/tables.js";
 import type { FileStore } from "../files/index.js";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
@@ -384,5 +385,46 @@ describe("workspaces", () => {
       errorCode(insertBase(db, userId, { name: "Put in", workspaceId }));
     expect(await place(world.viewerId)).toBe("unknown_workspace");
     expect(await place(world.ownerId)).toBe("ok");
+  });
+
+  it("takes along whoever holds a role on one table of a moved base alone, and no one else", async () => {
+    const owner = world.owner.call();
+    const { id: from } = await owner.catalog.createWorkspace({ name: "From" });
+    const { id: to } = await owner.catalog.createWorkspace({ name: "To" });
+    const moved = await owner.catalog.createBase({
+      name: "Moved",
+      workspaceId: from,
+    });
+    const stays = await owner.catalog.createBase({
+      name: "Stays",
+      workspaceId: from,
+    });
+    const strangerId = (
+      await db
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", `stranger-${suffix}@example.org`)
+        .executeTakeFirstOrThrow()
+    ).id;
+    for (const [base, userId] of [
+      [moved, world.viewerId],
+      [stays, strangerId],
+    ] as const) {
+      const { id: tableId } = await insertTable(db, world.ownerId, {
+        baseId: base.id,
+        name: "Notes",
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      });
+      await giveOnTableOnly(db, world.ownerId, tableId, userId, "viewer");
+    }
+    await owner.catalog.moveBase({ baseId: moved.id, workspaceId: to });
+    const { members } = await owner.catalog.workspace({ workspaceId: to });
+    expect(members.map(({ id, role }) => ({ id, role }))).toEqual(
+      expect.arrayContaining([
+        { id: world.ownerId, role: "owner" },
+        { id: world.viewerId, role: "member" },
+      ]),
+    );
+    expect(members).toHaveLength(2);
   });
 });

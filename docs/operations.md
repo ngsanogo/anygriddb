@@ -1301,7 +1301,8 @@ is its password. App refuses start until `prepare` ran.
    provisioning, and is the provider's to change. A value set by hand on
    an account's page is told to the owners of each base whose rules name
    the attribute, as a role given is; an administrator's own asks a
-   reason first.
+   reason first. Removing an attribute names those bases before it is
+   confirmed, and tells their owners.
 
 - Accounts keyed by email; provisioned user takes existing account.
 - Local groups (ADR 0070) are invisible to IdP; same name → refused.

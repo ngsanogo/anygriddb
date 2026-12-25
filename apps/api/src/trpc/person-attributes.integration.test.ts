@@ -13,6 +13,7 @@ import { keyRing } from "../auth/key-ring.js";
 import { createApiToken } from "../auth/tokens.js";
 import { setMemberRole } from "../data/members.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
+import { restoreBase, trashBase } from "../data/trash.js";
 import type { Env } from "../env.js";
 import {
   addLocalGroupMember,
@@ -357,9 +358,38 @@ describe("a person's attributes in a row rule", () => {
     ]);
   });
 
-  it("keeps no row once the catalogue loses the attribute", async () => {
+  it("names the bases whose rules an attribute closes, those in the trash and those without one left out", async () => {
+    const ruled = async (key: string) =>
+      (await admin.call().admin.attributes.ruledBases({ key })).bases;
+    // By a rule of rows, and by a field's rows.
+    expect((await ruled("ward")).map(({ name }) => name)).toEqual([
+      "Clinic",
+      "Hospital",
+    ]);
+    expect(await ruled("site")).toEqual([]);
+    const clinic = (await ruled("ward"))[0]?.id ?? "";
+    await trashBase(db, ids.admin, clinic);
+    expect(await ruled("ward")).toEqual([{ id: baseId, name: "Hospital" }]);
+    await restoreBase(db, ids.admin, clinic);
+  });
+
+  it("keeps no row once the catalogue loses the attribute, and tells the owners of the bases it closes", async () => {
+    const otto = await ownerOf(baseId, "otto");
+    const elsewhere = (await insertBase(db, ids.admin, { name: "Pharmacy" }))
+      .id;
+    const paula = await ownerOf(elsewhere, "paula");
     await admin.call().admin.attributes.remove({ key: "ward" });
     expect(await names("nina")).toEqual([]);
     expect(await names("nate")).toEqual([]);
+    // By its name, which the rule no longer gives; it names no one.
+    expect(await toldTo(otto)).toEqual([
+      { baseId, base: "Hospital", removed: "Ward" },
+    ]);
+    expect(await toldTo(paula)).toEqual([]);
+    // One already gone is refused, and tells nothing more.
+    expect(
+      await errorCode(admin.call().admin.attributes.remove({ key: "ward" })),
+    ).toBe("unknown_attribute");
+    expect(await toldTo(otto)).toHaveLength(1);
   });
 });

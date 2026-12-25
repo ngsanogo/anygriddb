@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { attributeKeyOf, claimOf, scimFieldOf, sourceOf } from "./attributes";
+import {
+  attributeKeyOf,
+  claimOf,
+  firstNamed,
+  scimFieldOf,
+  sourceOf,
+} from "./attributes";
 
 describe("an attribute's key, from its name", () => {
   it("keeps letters and digits, drops accents, joins words", () => {
@@ -46,5 +52,19 @@ describe("claimOf", () => {
     for (const typed of ["", "   ", "two words", "x".repeat(201)]) {
       expect(claimOf(typed)).toBeNull();
     }
+  });
+});
+
+describe("firstNamed", () => {
+  const names = Array.from({ length: 12 }, (_, index) => `Base ${index}`);
+
+  it("names every one of a list a sentence holds", () => {
+    expect(firstNamed(["Hospital"])).toEqual({ first: ["Hospital"], more: 0 });
+    // Never "and 1 other", which is as long as its name.
+    expect(firstNamed(names.slice(0, 11)).more).toBe(0);
+  });
+
+  it("counts what is past the first ten", () => {
+    expect(firstNamed(names)).toEqual({ first: names.slice(0, 10), more: 2 });
   });
 });

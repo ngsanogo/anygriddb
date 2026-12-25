@@ -27,7 +27,7 @@ import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { sqlArray } from "../auth/delegated.js";
-import { liveAttribution } from "./attributions.js";
+import { holderOf, liveAttribution } from "./attributions.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
 import { liveBase, liveTable } from "./live.js";
 import { fieldRowsOf } from "./made-roles.js";
@@ -160,13 +160,14 @@ export async function updateAttribute(
 
 /**
  * Takes an attribute out of the catalogue, with every account's values of
- * it: a rule that names it keeps no row from then on.
+ * it: a condition that names it keeps no row from then on. Returns its label,
+ * which nothing else says any more.
  */
 export async function removeAttribute(
   db: Database,
   actorId: string,
   key: string,
-): Promise<void> {
+): Promise<string> {
   const removed = await withAudit(
     db,
     { userId: actorId, source: "web" },
@@ -174,9 +175,11 @@ export async function removeAttribute(
       tx
         .deleteFrom("personAttributes")
         .where("key", "=", key)
+        .returning("label")
         .executeTakeFirst(),
   );
-  if (removed.numDeletedRows === 0n) throw new AppError("unknown_attribute");
+  if (!removed) throw new AppError("unknown_attribute");
+  return removed.label;
 }
 
 /** One account's values, by attribute. */
@@ -303,22 +306,23 @@ function sameValues(
 }
 
 /**
- * The live bases where a rule naming one of these attributes reaches the
- * account, by a role on a table of its own or of one of its groups: those
- * whose rows, or a field's rows (ADR 0145), a change of its values opens
- * or closes (ADR 0143).
+ * The live bases with a rule naming one of these attributes, by name: those
+ * whose rows, or a field's rows (ADR 0145), it opens or closes. With an
+ * account, only where such a rule reaches it, by a role on a table of its
+ * own or of one of its groups: what a change of its values opens or closes
+ * (ADR 0143).
  */
 export async function basesRuledBy(
   db: Pick<Database, "selectFrom">,
-  userId: string,
   keys: readonly string[],
-): Promise<string[]> {
+  userId?: string,
+): Promise<Array<{ id: string; name: string }>> {
   if (keys.length === 0) return [];
-  const rows = await db
+  let ruled = db
     .selectFrom("attributions as a")
     .innerJoin("dataTables", "dataTables.id", "a.scopeId")
     .innerJoin("bases", "bases.id", "dataTables.baseId")
-    .select(["dataTables.baseId", "a.rowFilter", "a.fieldAccess"])
+    .select(["bases.id", "bases.name", "a.rowFilter", "a.fieldAccess"])
     .where("a.scope", "=", "table")
     .where((eb) =>
       eb.or([
@@ -326,26 +330,14 @@ export async function basesRuledBy(
         eb("a.fieldAccess", "is not", null),
       ]),
     )
-    .where((eb) =>
-      eb.or([
-        eb("a.userId", "=", userId),
-        eb(
-          "a.groupId",
-          "in",
-          eb
-            .selectFrom("groupMembers")
-            .select("groupId")
-            .where("userId", "=", userId),
-        ),
-      ]),
-    )
     .where(liveAttribution)
     .where(liveTable())
-    .where(liveBase())
-    .execute();
+    .where(liveBase());
+  if (userId !== undefined) ruled = ruled.where((eb) => holderOf(eb, userId));
+  const rows = await ruled.orderBy(sql`lower(bases.name)`).execute();
   const named = new Set(keys);
   return [
-    ...new Set(
+    ...new Map(
       rows
         .filter((row) =>
           [
@@ -355,8 +347,8 @@ export async function basesRuledBy(
             filterAttributes(rows).some((key) => named.has(key)),
           ),
         )
-        .map((row) => row.baseId),
-    ),
+        .map(({ id, name }) => [id, { id, name }]),
+    ).values(),
   ];
 }
 
