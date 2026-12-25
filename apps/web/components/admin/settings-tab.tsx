@@ -461,7 +461,7 @@ function MapTilesSetting(props: {
         onChange={(event) => setUrl(event.target.value)}
       />
       <p id="setting-map-tiles-hint" className="text-xs text-muted-foreground">
-        {t`The address of the tile server map views draw their background from: it starts with https:// and holds {z}, {x}, and {y}. Empty, maps keep their plain background. Each tile shown tells that server which places people look at; pages open before the change show it once reloaded.`}
+        {t`The address of the tile server map views draw their background from: it starts with https:// and holds ${"{z}"}, ${"{x}"}, and ${"{y}"}. Empty, maps keep their plain background. Each tile shown tells that server which places people look at; pages open before the change show it once reloaded.`}
       </p>
       <Label htmlFor="setting-map-credit" className="mt-1">
         {t`Credit shown on maps`}

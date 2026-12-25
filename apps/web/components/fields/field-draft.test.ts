@@ -80,6 +80,9 @@ describe("draftOf", () => {
     // A client's table takes a computed field first.
     const client = tableOf({ external: {} as CatalogTable["external"] });
     expect(draftOf(null, client, [client]).fieldType).toBe("formula");
+    // Asked by a view that lacks its field, it opens on that field's type.
+    expect(draftOf(null, table, tables, "place").fieldType).toBe("place");
+    expect(draftOf(null, client, [client], "place").fieldType).toBe("formula");
     // With no other table, a link reaches its own.
     expect(draftOf(null, table, [table]).linkTable).toBe("t1");
   });

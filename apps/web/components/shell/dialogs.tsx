@@ -58,6 +58,23 @@ export function Refusal(props: { text: string | null; className?: string }) {
 }
 
 /**
+ * The keyboard goes back to a dialog whose action was refused. The button
+ * that had it waited for the answer, disabled, and cannot keep it: left on
+ * the page, which is inert behind a dialog, neither Escape nor Tab reached
+ * the dialog again. It returns to what held it when that takes it back,
+ * or to the dialog on top.
+ */
+export function backToDialog(held: Element | null = null): void {
+  setTimeout(() => {
+    if (document.activeElement !== document.body) return;
+    if (held instanceof HTMLElement && held.isConnected) held.focus();
+    if (document.activeElement !== document.body) return;
+    const open = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+    open[open.length - 1]?.focus();
+  }, 50);
+}
+
+/**
  * Runs a dialog's action and says whether the dialog may close.
  *
  * An action that throws is said in the dialog (`refusal`, drawn by
@@ -74,12 +91,15 @@ export function useAction(): {
   return {
     run: async (action) => {
       refusal.clear();
+      const held = document.activeElement;
+      let done = false;
       try {
-        return (await action()) !== false;
+        done = (await action()) !== false;
       } catch (cause) {
         refusal.say(cause);
-        return false;
       }
+      if (!done) backToDialog(held);
+      return done;
     },
     refusal: refusal.text,
   };

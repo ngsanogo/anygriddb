@@ -16436,9 +16436,12 @@ msgstr "O endereço de um fluxo de trabalho do Teams que publica num canal quand
 msgid "The address of an incoming webhook made in your Slack workspace."
 msgstr "O endereço de um webhook de entrada criado no seu espaço do Slack."
 
+#. placeholder {0}: "{z}"
+#. placeholder {1}: "{x}"
+#. placeholder {2}: "{y}"
 #: components/admin/settings-tab.tsx
-msgid "The address of the tile server map views draw their background from: it starts with https:// and holds {z}, {x}, and {y}. Empty, maps keep their plain background. Each tile shown tells that server which places people look at; pages open before the change show it once reloaded."
-msgstr "O endereço do servidor de mosaicos de onde as vistas de mapa obtêm o fundo: começa por https:// e contém {z}, {x} e {y}. Vazio, os mapas mantêm o fundo liso. Cada mosaico apresentado indica a esse servidor que lugares as pessoas estão a ver; as páginas abertas antes da alteração mostram-no depois de recarregadas."
+msgid "The address of the tile server map views draw their background from: it starts with https:// and holds {0}, {1}, and {2}. Empty, maps keep their plain background. Each tile shown tells that server which places people look at; pages open before the change show it once reloaded."
+msgstr "O endereço do servidor de mosaicos de onde as vistas de mapa obtêm o fundo: começa por https:// e contém {0}, {1} e {2}. Vazio, os mapas mantêm o fundo liso. Cada mosaico apresentado indica a esse servidor que lugares as pessoas estão a ver; as páginas abertas antes da alteração mostram-no depois de recarregadas."
 
 #: components/table/share-dialog.tsx
 msgid "The addresses of the sites that may show this link in a frame, each starting with https://. Without one, no site can."

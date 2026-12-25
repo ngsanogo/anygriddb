@@ -2,6 +2,7 @@ import { cn } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { usePageTab } from "../../lib/page-tab";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { InstanceMark } from "../brand/instance-mark";
 import { AboutButton } from "../shell/about-dialog";
@@ -22,6 +23,7 @@ export function PublicBase({ token }: { token: string }) {
     ...api.share.openBase.queryOptions({ token, access: share.granted }),
     retry: false,
   });
+  usePageTab(opened.data?.locked === false ? opened.data.base.name : undefined);
 
   return (
     <ShareOpened

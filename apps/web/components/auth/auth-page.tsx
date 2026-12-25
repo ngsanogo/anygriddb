@@ -87,6 +87,14 @@ export function invitationToken(next: string): string | undefined {
   return /^\/invite\/([A-Za-z0-9_-]{32,64})$/.exec(next)?.[1];
 }
 
+/** The address a form shows: what was typed, or the invitation's until then. */
+export function startingAddress(
+  typed: string | null,
+  invited: string | undefined,
+): string {
+  return typed ?? invited ?? "";
+}
+
 /**
  * Whether a sign-up from this page would be refused for want of email:
  * without it, a sign-up of one's own cannot prove its address, and only an
@@ -132,7 +140,16 @@ export function AuthPage({
   // No account yet: this sign-up makes the instance's administrator, and
   // takes the token its operator asks for (ADR 0080).
   const firstAccount = instance.data?.firstAccount === true;
-  const [email, setEmail] = useState("");
+  // Come from an invitation, the form starts on the address it was sent
+  // to: typed anew, one letter off made an account the invitation refused.
+  const invitation = invitationToken(next);
+  const invited = useQuery({
+    ...api.auth.invitation.queryOptions({ token: invitation ?? "" }),
+    enabled: invitation !== undefined,
+    retry: false,
+  });
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const email = startingAddress(typedEmail, invited.data?.email);
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [installToken, setInstallToken] = useState("");
@@ -299,7 +316,6 @@ export function AuthPage({
     if (!ready) return;
     void run(async () => {
       if (mode === "signup") {
-        const invitation = invitationToken(next);
         const result = await trpc.auth.signup.mutate({
           email,
           password,

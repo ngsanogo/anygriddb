@@ -9,6 +9,7 @@ import { useRoleLabel } from "../settings/role-label";
 import { useLingui } from "@lingui/react/macro";
 import { refusedAs, useErrorText } from "../../lib/errors";
 import { LoadFailed } from "../shell/load-failed";
+import { usePageTab } from "../../lib/page-tab";
 import { AuthFrame } from "../auth/auth-frame";
 
 export function InvitationPage({ token }: { token: string }) {
@@ -63,6 +64,11 @@ export function InvitationPage({ token }: { token: string }) {
     }
   }
 
+  usePageTab(
+    preview.data
+      ? t`Invitation to “${{ name: preview.data.baseName }}”`
+      : t`Invitation`,
+  );
   // The frame of every page outside the app, as sign-in and reset are.
   return (
     <AuthFrame>

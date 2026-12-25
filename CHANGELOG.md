@@ -64,6 +64,24 @@ first.
 - A row's list of proposed changes read its latest hundred, answered or not:
   past them, one that still waited was counted on the row and could not be
   answered. Those that wait are always listed.
+- A confirmation that was refused (a wrong password on deleting an account,
+  the only owner's role removed) left the keyboard on the page behind it:
+  neither Escape nor Tab reached the dialog again, and only a pointer closed
+  it. The keyboard goes back to the button that was pressed, in every dialog
+  that runs an action.
+- An invitation's "Create an account" and "Sign in" opened a form with an
+  empty address, to be typed again: one letter off made an account the
+  invitation then refused. The form starts on the address the invitation was
+  sent to.
+- A page opened by a public link (a view, a form, a base) and an invitation's
+  page named their tab by the instance alone: two links open, a bookmark and
+  the history could not be told apart. Each says its view or form and its
+  table, its base, or the base it invites to.
+- A calendar, a timeline, a kanban or a map on a table that lacks its field
+  offered "Add a field" and opened the dialog on Text: it opens on the type
+  the view just named (a date, a single select, a place).
+- Administration's help for "Map tiles" read "holds , , and .": its three
+  names, {z}, {x} and {y}, are written again, in every language.
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
 - A chart or a pivot table grouped by a formula, a lookup or a rollup that

@@ -48,6 +48,7 @@ import { ShareOpened, useShareAccess } from "./share-access";
 import { useLocale } from "../../lib/i18n";
 import { intlLocale } from "../../lib/format";
 import { useNarrowScreen } from "../../lib/narrow-screen";
+import { usePageTab } from "../../lib/page-tab";
 import { AnswerFields, AnswerSaved } from "../views/answer-fields";
 import { FORM_TIME_ZONE, formKinds } from "../views/form-answers";
 import { useAnswers } from "../views/use-answers";
@@ -545,6 +546,12 @@ export function PublicView({ token }: { token: string }) {
     ...api.share.open.queryOptions({ token, access: share.granted }),
     retry: false,
   });
+  // A visitor's tab says which link it holds, as a signed-in page's does.
+  const held = opened.data?.locked === false ? opened.data : undefined;
+  usePageTab(
+    held?.view.config.form?.title || held?.view.name,
+    held?.table.name,
+  );
 
   return (
     <ShareOpened
