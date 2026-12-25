@@ -46,6 +46,10 @@ import { MFA_COOKIE } from "./challenge.js";
 import { saveTotpSecret } from "./totp.js";
 import { decodeBase32, generateTotpSecret, totpCode } from "./totp-code.js";
 import { purgeExpiredSignIns } from "./expired.js";
+import {
+  accountAttributes,
+  createAttribute,
+} from "../data/person-attributes.js";
 
 const suffix = randomBytes(6).toString("hex");
 const OIDC_ISSUER = `http://idp-${suffix}.test`;
@@ -1012,6 +1016,36 @@ describe("single sign-on, end to end", () => {
         .where("email", "=", email)
         .executeTakeFirst();
       expect(made?.displayName).toBe("Ada Example");
+    });
+
+    it("takes the attributes bound to what an assertion says, and nothing the library adds", async () => {
+      const bind = (key: string, claim: string) =>
+        createAttribute(db, operator, {
+          key,
+          label: key,
+          scimField: null,
+          claim,
+        });
+      await bind("saml_ward", `${CLAIMS}/ward`);
+      await bind("saml_site", "site");
+      // Not an attribute of the assertion: the library's own word.
+      await bind("saml_issuer", "issuer");
+      const email = address("said");
+      const signIn = (attributes: AssertionInput["attributes"]) =>
+        samlSignIn({ nameId: `said-${suffix}`, email, attributes });
+      const first = await signIn({
+        [`${CLAIMS}/ward`]: ["South", "North"],
+        site: "Lyon",
+      });
+      expect(opened(first.back)).not.toBeNull();
+      const held = async () => accountAttributes(db, (await idOf(email)) ?? "");
+      expect(await held()).toEqual({
+        saml_ward: ["North", "South"],
+        saml_site: ["Lyon"],
+      });
+      // An attribute it no longer sends takes the value away.
+      await signIn({ [`${CLAIMS}/ward`]: "East" });
+      expect(await held()).toEqual({ saml_ward: ["East"] });
     });
 
     it("finds an account by its NameID's address before a claim's", async () => {

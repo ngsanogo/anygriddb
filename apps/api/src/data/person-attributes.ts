@@ -2,13 +2,16 @@
  * The attributes an instance knows of a person, and each account's values
  * (ADR 0142): what a rule may name as "the reader's ward". Both are on the
  * change trail, written by whoever gives access, or by the identity
- * provider for an attribute bound to a field of SCIM's enterprise
- * extension.
+ * provider: at each provisioning for an attribute bound to a field of
+ * SCIM's enterprise extension, at each sign-in for one bound to a claim
+ * (ADR 0234).
  */
 import {
   AppError,
   attributeKeySchema,
   ceilingOf,
+  attributeValueSchema,
+  claimValues,
   filterAttributes,
   type FilterGroup,
   labelSchema,
@@ -18,6 +21,7 @@ import {
   type ScimEnterpriseField,
   ownValue,
   reasonSchema,
+  signOnClaimSchema,
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
@@ -33,7 +37,7 @@ import { postgresCode } from "./pg-error.js";
 const MAX_VALUES = ceilingOf("account.attribute_values");
 
 const valuesSchema = z
-  .array(z.string().trim().min(1).max(200))
+  .array(attributeValueSchema)
   .max(MAX_VALUES)
   .refine((values) => new Set(values).size === values.length)
   .refine((values) => values.join("").length <= 4_000);
@@ -43,8 +47,12 @@ export const attributeInputSchema = z
     key: attributeKeySchema,
     label: labelSchema.pipe(z.string().max(60)),
     scimField: z.enum(SCIM_ENTERPRISE_FIELDS).nullable(),
+    /** The claim a sign-in gives it from: an ID token's, an assertion's. */
+    claim: signOnClaimSchema.nullable(),
   })
-  .strict();
+  .strict()
+  // One source at most: the provider's provisioning, or its sign-in.
+  .refine((input) => input.scimField === null || input.claim === null);
 
 export const accountAttributesInputSchema = z
   .object({
@@ -60,6 +68,7 @@ export type PersonAttribute = {
   key: string;
   label: string;
   scimField: ScimEnterpriseField | null;
+  claim: string | null;
   /** How many accounts hold a value of it. */
   holders: number;
 };
@@ -72,6 +81,7 @@ export async function listAttributes(db: Database): Promise<PersonAttribute[]> {
       "p.key",
       "p.label",
       "p.scimField",
+      "p.claim",
       sql<number>`(select count(*)::int from account_attributes a where a.key = p.key)`.as(
         "holders",
       ),
@@ -82,6 +92,7 @@ export async function listAttributes(db: Database): Promise<PersonAttribute[]> {
     key: row.key,
     label: row.label,
     scimField: (row.scimField as ScimEnterpriseField | null) ?? null,
+    claim: row.claim,
     holders: row.holders,
   }));
 }
@@ -107,6 +118,7 @@ export async function createAttribute(
           key: input.key,
           label: input.label,
           scimField: input.scimField,
+          claim: input.claim,
           createdBy: actorId,
         })
         .execute(),
@@ -116,7 +128,10 @@ export async function createAttribute(
   }
 }
 
-/** Renames an attribute, or binds it to another field of SCIM, or to none. */
+/**
+ * Renames an attribute, or binds it to another field of SCIM, to a claim of
+ * the sign-in, or to neither.
+ */
 export async function updateAttribute(
   db: Database,
   actorId: string,
@@ -129,7 +144,11 @@ export async function updateAttribute(
       (tx) =>
         tx
           .updateTable("personAttributes")
-          .set({ label: input.label, scimField: input.scimField })
+          .set({
+            label: input.label,
+            scimField: input.scimField,
+            claim: input.claim,
+          })
           .where("key", "=", input.key)
           .executeTakeFirst(),
     );
@@ -210,9 +229,10 @@ async function writeValues(
 
 /**
  * Sets an account's values, as whoever gives access sets them. An
- * attribute the identity provider keeps for an account it provisions is
- * its own to change (`attribute_provisioned`), and one the catalogue does
- * not hold is refused. Returns the attributes whose values changed, with
+ * attribute the identity provider keeps is its own to change
+ * (`attribute_provisioned`): one bound to a field of SCIM for an account
+ * it provisions, one bound to a claim for an account it signs in. One the
+ * catalogue does not hold is refused. Returns the attributes whose values changed, with
  * their labels: only those change what the account reaches.
  */
 export async function setAccountAttributes(
@@ -236,13 +256,19 @@ export async function setAccountAttributes(
     if (!account) throw new AppError("unknown_account");
     const known = await tx
       .selectFrom("personAttributes")
-      .select(["key", "label", "scimField"])
+      .select(["key", "label", "scimField", "claim"])
       .where("key", "in", keys)
       .execute();
     if (known.length !== keys.length) throw new AppError("unknown_attribute");
     if (
       account.scimUserName !== null &&
       known.some((attribute) => attribute.scimField !== null)
+    ) {
+      throw new AppError("attribute_provisioned");
+    }
+    if (
+      known.some((attribute) => attribute.claim !== null) &&
+      (await signedInByClaims(tx, input.userId))
     ) {
       throw new AppError("attribute_provisioned");
     }
@@ -410,6 +436,61 @@ export async function provisionAttributes(
   if (changed.length > 0) {
     await writeValues(tx, actorId, userId, Object.fromEntries(changed));
   }
+}
+
+/** The providers whose sign-in says something of a person: not GitHub's. */
+const CLAIM_PROVIDERS = ["oidc", "saml"] as const;
+
+/** Whether a provider that sends claims signs this account in. */
+async function signedInByClaims(
+  db: Pick<Database, "selectFrom">,
+  userId: string,
+): Promise<boolean> {
+  const bound = await db
+    .selectFrom("ssoIdentities")
+    .select("userId")
+    .where("userId", "=", userId)
+    .where("provider", "in", CLAIM_PROVIDERS)
+    .limit(1)
+    .executeTakeFirst();
+  return bound !== undefined;
+}
+
+/**
+ * The values the identity provider says at a sign-in, for the attributes
+ * bound to a claim (ADR 0234): `said` gives what it sent under a name,
+ * `undefined` for nothing. A claim it did not send takes the value away,
+ * as a field SCIM no longer sends does: what the account reaches is what
+ * the provider says now. Only what changed is written, by the account
+ * itself, so the trail says what its sign-in changed. Returns how many
+ * attributes changed.
+ */
+export async function signOnAttributes(
+  db: Database,
+  userId: string,
+  said: (claim: string) => unknown,
+): Promise<number> {
+  const bound = await db
+    .selectFrom("personAttributes")
+    .select(["key", "claim"])
+    .where("claim", "is not", null)
+    .execute();
+  if (bound.length === 0) return 0;
+  return withAudit(db, { userId, source: "sso" }, async (tx) => {
+    const held = await accountAttributes(tx, userId);
+    const changed = bound.flatMap(({ key, claim }) => {
+      // In one order whatever the provider's: a list it shuffles between
+      // two sign-ins changes nothing.
+      const next = claim === null ? [] : claimValues(said(claim)).sort();
+      return sameValues(ownValue(held, key) ?? [], next)
+        ? []
+        : [[key, next] as const];
+    });
+    if (changed.length > 0) {
+      await writeValues(tx, userId, userId, Object.fromEntries(changed));
+    }
+    return changed.length;
+  });
 }
 
 /** The attributes a rule may name, for whoever sets one: keys and labels. */

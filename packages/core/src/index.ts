@@ -1280,6 +1280,11 @@ export {
   scimUserResource,
   type ScimUserState,
 } from "./scim";
+export {
+  attributeValueSchema,
+  claimValues,
+  signOnClaimSchema,
+} from "./sign-on-claims";
 
 export {
   PEOPLE_FILE_MAX,

@@ -1824,6 +1824,10 @@ msgstr "Ein Kanal, der oft genug fehlgeschlagen ist, wird pausiert, damit sich d
 msgid "A channel's window"
 msgstr "Zeitfenster eines Kanals"
 
+#: components/admin/attributes-tab.tsx
+msgid "A claim at sign-in"
+msgstr "Ein Claim bei der Anmeldung"
+
 #: components/admin/limits-tab.tsx
 msgid "A client's row held while its status changes"
 msgstr "Festhalten einer Kundenzeile während ihres Statuswechsels"
@@ -4927,6 +4931,14 @@ msgstr "Ausgewählt: {label}"
 #: lib/errors.ts
 msgid "Circular formula: it depends on itself"
 msgstr "Zirkuläre Formel: Sie hängt von sich selbst ab"
+
+#: components/admin/attributes-tab.tsx
+msgid "Claim sent at sign-in for {name}"
+msgstr "Bei der Anmeldung gesendeter Claim für {name}"
+
+#: components/admin/attributes-tab.tsx
+msgid "Claim's name"
+msgstr "Name des Claims"
 
 #: components/settings/api-docs.tsx
 msgid "Claude Desktop, and other clients that start a program"
@@ -9274,6 +9286,10 @@ msgstr "Ereignisse aufbewahren für"
 msgid "Keep restore points for"
 msgstr "Wiederherstellungspunkte aufbewahren für"
 
+#: components/admin/attributes-tab.tsx
+msgid "Keep the claim"
+msgstr "Claim übernehmen"
+
 #: components/settings/webhooks-panel.tsx
 msgid "Keep the HTTP header it has"
 msgstr "Den vorhandenen HTTP-Header behalten"
@@ -10433,6 +10449,10 @@ msgstr "Name oder E-Mail-Adresse"
 #: components/shell/new-base-page.tsx
 msgid "Name the base."
 msgstr "Geben Sie der Basis einen Namen."
+
+#: components/admin/attributes-tab.tsx
+msgid "Name the claim your identity provider sends: no space, 200 characters at most."
+msgstr "Nennen Sie den Claim, den Ihr Identitätsanbieter sendet: ohne Leerzeichen, höchstens 200 Zeichen."
 
 #: components/fields/field-editor.tsx
 msgid "Name the field."
@@ -14607,6 +14627,10 @@ msgstr "Gesendet von"
 #: components/admin/attributes-tab.tsx
 msgid "Sent by the identity provider as"
 msgstr "Vom Identitätsanbieter gesendet als"
+
+#: components/admin/account-attributes.tsx
+msgid "Sent by your identity provider at each sign-in, as {claim}"
+msgstr "Von Ihrem Identitätsanbieter bei jeder Anmeldung gesendet, als {claim}"
 
 #: components/admin/account-attributes.tsx
 msgid "Sent by your identity provider, as {field}"
@@ -19343,8 +19367,8 @@ msgid "What a role gives someone on a base or a table. The roles below come with
 msgstr "Was eine Rolle jemandem in einer Basis oder einer Tabelle gibt. Die Rollen unten gehören zu jeder Instanz und ändern sich nie. Erstellen Sie weitere aus denselben Berechtigungen oder duplizieren Sie eine und vergeben Sie sie dann genauso, in den Einstellungen einer Basis oder von hier aus."
 
 #: components/admin/attributes-tab.tsx
-msgid "What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider (SCIM) for an attribute bound to one of its fields."
-msgstr "Was eine Zeilenregel als eigenen Wert der lesenden Person nennen darf: eine Station, eine Filiale, eine Abteilung. Wer keinen Wert hat, erreicht über eine solche Regel keine Zeile. Die Werte jedes Kontos werden auf seiner Seite festgelegt oder, bei einem mit einem Feld des Anbieters verknüpften Attribut, von Ihrem Identitätsanbieter (SCIM) gesendet."
+msgid "What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider: as it provisions accounts (SCIM), for an attribute bound to one of its fields, or each time it signs a person in (OpenID Connect, SAML), for one bound to a claim."
+msgstr "Was eine Zeilenregel als eigenen Wert der lesenden Person nennen darf: eine Station, eine Filiale, eine Abteilung. Wer keinen Wert hat, erreicht über eine solche Regel keine Zeile. Die Werte jedes Kontos werden auf seiner Seite festgelegt oder von Ihrem Identitätsanbieter gesendet: bei der Bereitstellung der Konten (SCIM) für ein mit einem seiner Felder verknüpftes Attribut, oder bei jeder Anmeldung einer Person (OpenID Connect, SAML) für ein mit einem Claim verknüpftes Attribut."
 
 #: components/admin/account-attributes.tsx
 msgid "What a row rule may name as this person's own. Without a value, such a rule gives them no row."

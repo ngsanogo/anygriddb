@@ -127,6 +127,23 @@ export function samlAddress(person: SamlPerson): string | null {
 }
 
 /**
+ * What an assertion says under an attribute's name, as the library read it:
+ * a text, or a list when the attribute holds several values. Undefined for
+ * an attribute it does not hold. Read from the attributes alone, never from
+ * what the library adds beside them (the issuer, the NameID).
+ */
+export function samlSaid(person: SamlPerson, name: string): unknown {
+  const attributes = Object.hasOwn(person, "attributes")
+    ? person.attributes
+    : undefined;
+  return typeof attributes === "object" &&
+    attributes !== null &&
+    Object.hasOwn(attributes, name)
+    ? (attributes as Record<string, unknown>)[name]
+    : undefined;
+}
+
+/**
  * The name a new account takes, if the provider sends one: a whole name,
  * its two parts, or a loose one that is no address. Null for none.
  */

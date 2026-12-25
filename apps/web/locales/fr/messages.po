@@ -1824,6 +1824,10 @@ msgstr "Un canal qui a échoué trop souvent est mis en pause, pour que rien ne 
 msgid "A channel's window"
 msgstr "Fenêtre d’un canal"
 
+#: components/admin/attributes-tab.tsx
+msgid "A claim at sign-in"
+msgstr "Une revendication à la connexion"
+
 #: components/admin/limits-tab.tsx
 msgid "A client's row held while its status changes"
 msgstr "Ligne cliente tenue pendant son changement de statut"
@@ -4927,6 +4931,14 @@ msgstr "Choisie : {label}"
 #: lib/errors.ts
 msgid "Circular formula: it depends on itself"
 msgstr "Formule circulaire : elle dépend d’elle-même"
+
+#: components/admin/attributes-tab.tsx
+msgid "Claim sent at sign-in for {name}"
+msgstr "Revendication envoyée à la connexion pour {name}"
+
+#: components/admin/attributes-tab.tsx
+msgid "Claim's name"
+msgstr "Nom de la revendication"
 
 #: components/settings/api-docs.tsx
 msgid "Claude Desktop, and other clients that start a program"
@@ -9274,6 +9286,10 @@ msgstr "Conserver les événements"
 msgid "Keep restore points for"
 msgstr "Garder les points de restauration"
 
+#: components/admin/attributes-tab.tsx
+msgid "Keep the claim"
+msgstr "Garder la revendication"
+
 #: components/settings/webhooks-panel.tsx
 msgid "Keep the HTTP header it has"
 msgstr "Garder son en-tête HTTP actuel"
@@ -10433,6 +10449,10 @@ msgstr "Nom ou email"
 #: components/shell/new-base-page.tsx
 msgid "Name the base."
 msgstr "Nommez la base."
+
+#: components/admin/attributes-tab.tsx
+msgid "Name the claim your identity provider sends: no space, 200 characters at most."
+msgstr "Nommez la revendication qu’envoie votre fournisseur d’identité : sans espace, 200 caractères au plus."
 
 #: components/fields/field-editor.tsx
 msgid "Name the field."
@@ -14607,6 +14627,10 @@ msgstr "Envoyé par"
 #: components/admin/attributes-tab.tsx
 msgid "Sent by the identity provider as"
 msgstr "Envoyé par le fournisseur d’identité comme"
+
+#: components/admin/account-attributes.tsx
+msgid "Sent by your identity provider at each sign-in, as {claim}"
+msgstr "Envoyé par votre fournisseur d’identité à chaque connexion, comme {claim}"
 
 #: components/admin/account-attributes.tsx
 msgid "Sent by your identity provider, as {field}"
@@ -19343,8 +19367,8 @@ msgid "What a role gives someone on a base or a table. The roles below come with
 msgstr "Ce qu’un rôle donne à quelqu’un sur une base ou une table. Les rôles ci-dessous viennent avec chaque instance et ne changent jamais. Créez-en d’autres avec les mêmes permissions, ou dupliquez-en un, puis donnez-les comme ceux-ci, depuis les réglages d’une base ou d’ici."
 
 #: components/admin/attributes-tab.tsx
-msgid "What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider (SCIM) for an attribute bound to one of its fields."
-msgstr "Ce qu’une règle de lignes peut nommer comme propre à qui lit : un service, une agence, un département. Sans valeur, une telle règle ne donne aucune ligne. Les valeurs de chaque compte se règlent sur sa page, ou sont envoyées par votre fournisseur d’identité (SCIM) pour un attribut lié à l’un de ses champs."
+msgid "What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider: as it provisions accounts (SCIM), for an attribute bound to one of its fields, or each time it signs a person in (OpenID Connect, SAML), for one bound to a claim."
+msgstr "Ce qu’une règle de lignes peut nommer comme propre à qui lit : un service, une agence, un département. Sans valeur, une telle règle ne donne aucune ligne. Les valeurs de chaque compte se règlent sur sa page, ou sont envoyées par votre fournisseur d’identité : quand il provisionne les comptes (SCIM), pour un attribut lié à l’un de ses champs, ou chaque fois qu’il connecte une personne (OpenID Connect, SAML), pour un attribut lié à une revendication."
 
 #: components/admin/account-attributes.tsx
 msgid "What a row rule may name as this person's own. Without a value, such a rule gives them no row."

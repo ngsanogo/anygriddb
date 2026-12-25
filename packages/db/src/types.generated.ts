@@ -991,6 +991,7 @@ export interface PasswordResets {
 }
 
 export interface PersonAttributes {
+  claim: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: string | null;
   key: string;

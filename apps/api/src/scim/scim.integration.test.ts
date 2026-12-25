@@ -313,6 +313,7 @@ describe("SCIM 2.0", () => {
       key: "ward",
       label: "Ward",
       scimField: "department",
+      claim: null,
     });
     const created = await call("POST", "/Users", {
       schemas: [USER, ENTERPRISE],

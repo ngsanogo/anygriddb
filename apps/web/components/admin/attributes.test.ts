@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attributeKeyOf, scimFieldOf } from "./attributes";
+import { attributeKeyOf, claimOf, scimFieldOf, sourceOf } from "./attributes";
 
 describe("an attribute's key, from its name", () => {
   it("keeps letters and digits, drops accents, joins words", () => {
@@ -23,5 +23,28 @@ describe("scimFieldOf", () => {
     expect(scimFieldOf("department")).toBe("department");
     expect(scimFieldOf("")).toBeNull();
     expect(scimFieldOf("manager")).toBeNull();
+  });
+});
+
+describe("sourceOf", () => {
+  it("says what sets an attribute: a field of SCIM, a claim, or a person", () => {
+    expect(sourceOf({ scimField: "division", claim: null })).toBe("division");
+    expect(sourceOf({ scimField: null, claim: "wards" })).toBe("claim");
+    expect(sourceOf({ scimField: null, claim: null })).toBe("");
+  });
+});
+
+describe("claimOf", () => {
+  it("takes a claim's name as typed, spaces around it left out", () => {
+    expect(claimOf(" department ")).toBe("department");
+    expect(claimOf("https://example.org/claims/ward")).toBe(
+      "https://example.org/claims/ward",
+    );
+  });
+
+  it("gives none for a name no provider sends", () => {
+    for (const typed of ["", "   ", "two words", "x".repeat(201)]) {
+      expect(claimOf(typed)).toBeNull();
+    }
   });
 });

@@ -177,6 +177,7 @@ describe("a person's attributes in a row rule", () => {
       key: "ward",
       label: "Ward",
       scimField: "department",
+      claim: null,
     });
     expect(
       await errorCode(
@@ -184,6 +185,7 @@ describe("a person's attributes in a row rule", () => {
           key: "ward_two",
           label: "ward",
           scimField: null,
+          claim: null,
         }),
       ),
     ).toBe("attribute_exists");

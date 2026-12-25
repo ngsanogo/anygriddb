@@ -135,6 +135,19 @@ function sample(schema: Schema | undefined): unknown {
  * of its parts agree, or that a text be an address.
  */
 export const BY_HAND: Record<string, unknown> = {
+  // One source at most for an attribute: a field of SCIM, or a claim.
+  "admin.attributes.create": {
+    key: "asked",
+    label: "Asked",
+    scimField: null,
+    claim: "asked",
+  },
+  "admin.attributes.update": {
+    key: "asked",
+    label: "Asked",
+    scimField: null,
+    claim: "asked",
+  },
   "admin.oauthClients.create": {
     name: "Asked",
     redirectUris: ["https://client.example.org/back"],
