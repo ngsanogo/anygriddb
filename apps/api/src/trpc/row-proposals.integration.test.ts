@@ -633,6 +633,74 @@ describe("a change proposed to a row", () => {
     expect(await held()).toMatchObject({ title: "P", effort: null });
   });
 
+  it("follows an option renamed while it waits, and is then written under the new name", async () => {
+    const options = (...names: string[]) => ({
+      options: names.map((name) => ({ name, color: "gray" })),
+    });
+    await addColumn(db, people.owner, tableId, {
+      name: "kind",
+      label: "Kind",
+      fieldType: "single_select",
+      config: options("Bug", "Idea"),
+    });
+    const { id: waits } = await propose("owner", { kind: "Bug" });
+    const { id: answered } = await propose("owner", {
+      kind: "Bug",
+      title: "Q",
+    });
+    await as("owner").rows.declineProposal({ proposalId: answered });
+    await as("owner").catalog.updateColumn({
+      tableId,
+      name: "kind",
+      config: options("Defect", "Idea"),
+      optionRenames: [{ from: "Bug", to: "Defect" }],
+    });
+    // The one that waits follows, as the rows do; the one answered says
+    // what was proposed then.
+    expect(await list("owner")).toEqual([
+      expect.objectContaining({
+        id: answered,
+        values: { kind: "Bug", title: "Q" },
+      }),
+      expect.objectContaining({ id: waits, values: { kind: "Defect" } }),
+    ]);
+    await accept("owner", waits, { kind: null });
+    expect(await held()).toMatchObject({ kind: "Defect" });
+    const table = await findLiveTable(db, tableId);
+    if (!table) throw new Error("no table");
+    await trashColumn(db, people.owner, table, "kind");
+  });
+
+  it("lists every one that waits on a row, however many were answered since", async () => {
+    const { id: waits } = await propose("commenter", { title: "Old" });
+    const later = Date.now() + 60_000;
+    await db
+      .insertInto("rowProposals")
+      .values(
+        Array.from({ length: MAX_PROPOSALS_LISTED }, (_, index) => ({
+          tableId,
+          rowId,
+          proposedBy: people.commenter,
+          fieldValues: JSON.stringify({ title: `Later ${index}` }),
+          createdAt: new Date(later + index),
+          decision: "withdrawn",
+          decidedAt: new Date(later + index),
+        })),
+      )
+      .execute();
+    const listed = await list("owner");
+    expect(listed).toHaveLength(MAX_PROPOSALS_LISTED);
+    // The oldest of all, and the last of a list that reads the latest first.
+    expect(listed.at(-1)).toMatchObject({ id: waits, decision: null });
+    expect((listed[0]?.createdAt ?? "") > (listed[1]?.createdAt ?? "")).toBe(
+      true,
+    );
+    expect(
+      (await as("owner").rows.proposalCounts({ tableId, rowIds: [rowId] }))
+        .counts,
+    ).toEqual({ [rowId]: 1 });
+  });
+
   it("stays, under the erased account, once its author is erased", async () => {
     const { id } = await propose("commenter", { title: "Pump 2" }, "Mine.");
     await eraseAccount(db, people.commenter);

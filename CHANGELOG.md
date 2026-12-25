@@ -15,13 +15,33 @@ first.
   and Data › Proposed changes lists the table's, the oldest first, each
   opening its row where it is answered. One migration, an index.
 
+- **An install without a container** (ADR 0239): on a Linux machine with
+  systemd and no container engine, TableurDB runs as a service built from a
+  release's sources (`scripts/build-native.sh`, the units and settings under
+  `systemd/`). Two system accounts that PostgreSQL knows through its socket,
+  with no password: one owns the tables and runs the migrations before each
+  start, the other runs the application, with no privilege and nothing to
+  write but its two folders. The instance's commands are the same
+  (`sudo -u tableurdb_app tableurdb …`). Backups are made by the operator
+  there, and told to the instance; the guide gives the install, the update,
+  the backup and the restore
+  ([`docs/operations.md`](docs/operations.md#without-a-container)).
+
 ### Fixed
 
+- A proposed change that waited on a field of options kept an option's old
+  name once the option was renamed, and could then only be declined
+  (`invalid_cell` on accepting it). It follows the new name, as the rows and
+  the templates of new rows do; a proposal already answered keeps what was
+  proposed.
 - A department, a division, an organization or a cost centre that SCIM sent
   with more than 80 characters was cut to 80, and the account's attribute
   held that beginning, which a rule of rows then compared. It is kept whole
   up to 200 characters, and one longer says nothing, as a claim of a sign-in
   already did: a value is never cut, since its beginning may be another's.
+- A row's list of proposed changes read its latest hundred, answered or not:
+  past them, one that still waited was counted on the row and could not be
+  answered. Those that wait are always listed.
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
 

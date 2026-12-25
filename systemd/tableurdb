@@ -1,0 +1,26 @@
+#!/bin/sh
+# The instance's commands on a machine without a container
+# (docs/operations.md, "Without a container"): `tableurdb help` lists them.
+# Installed as /usr/local/bin/tableurdb, and run as one of the instance's
+# two accounts, each with the settings it alone reads:
+#
+#   sudo -u tableurdb_app tableurdb install-token     # the application's
+#   sudo -u tableurdb tableurdb database indexes      # the tables' owner's
+#
+# TABLEURDB_HOME names another checkout, TABLEURDB_ENV another file of
+# settings.
+set -eu
+home="${TABLEURDB_HOME:-/opt/tableurdb}"
+settings="${TABLEURDB_ENV:-}"
+if [ -z "$settings" ]; then
+  case "$(id -un)" in
+    tableurdb_app) settings=/etc/tableurdb/env ;;
+    tableurdb) settings=/etc/tableurdb/owner.env ;;
+    *)
+      echo "tableurdb: run it as the application's account (sudo -u tableurdb_app tableurdb …), or as tableurdb for the commands of the tables' owner." >&2
+      exit 2
+      ;;
+  esac
+fi
+NODE_ENV=production exec node --env-file="$settings" --enable-source-maps \
+  "$home/apps/api/dist/cli.js" "$@"

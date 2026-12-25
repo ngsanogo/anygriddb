@@ -681,15 +681,20 @@ export {
 } from "./option-renames";
 
 export {
+  canKeepValue,
+  type KeptValues,
+  keptOptionRenamed,
+  keptValuesSchema,
+} from "./kept-values";
+
+export {
   assertTemplateValues,
   createRowTemplateInputSchema,
   deleteRowTemplateInputSchema,
-  isTemplateField,
   listRowTemplatesInputSchema,
   MAX_ROW_TEMPLATES,
   rowTemplateValuesSchema,
   type RowTemplateValues,
-  templateOptionRenamed,
   templateValuesTaken,
   updateRowTemplateInputSchema,
 } from "./row-template";
@@ -698,7 +703,6 @@ export {
   acceptRowProposalInputSchema,
   assertProposalValues,
   declineRowProposalInputSchema,
-  isProposalField,
   listRowProposalsInputSchema,
   MAX_OPEN_PROPOSALS,
   PROPOSAL_DECISIONS,
