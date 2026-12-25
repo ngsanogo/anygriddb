@@ -16,7 +16,7 @@ import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { sqlArray } from "../auth/delegated.js";
 
-/** Proposals of a row listed at once: its latest. */
+/** Proposals of a row listed at once: those that wait, then its latest. */
 const MAX_PROPOSALS_LISTED = ceilingOf("proposals.listed");
 
 type Reads = Pick<Database, "selectFrom">;
@@ -64,6 +64,8 @@ function held(values: unknown): Readonly<Record<string, unknown>> {
 /**
  * A row's proposals, the latest first, as someone who reads these fields of
  * the row finds them: one whose every field is hidden from them is left out.
+ * Those that wait are all there, whatever was answered since: a row's count
+ * names them, and they are answered from this list alone.
  */
 export async function listRowProposals(
   db: Reads,
@@ -88,10 +90,16 @@ export async function listRowProposals(
     ])
     .where("p.tableId", "=", place.tableId)
     .where("p.rowId", "=", place.rowId)
+    .orderBy(sql`p.decision is null`, "desc")
     .orderBy("p.createdAt", "desc")
     .orderBy("p.id", "desc")
     .limit(MAX_PROPOSALS_LISTED)
     .execute();
+  rows.sort(
+    (a, b) =>
+      b.createdAt.getTime() - a.createdAt.getTime() ||
+      (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+  );
   return rows.flatMap((row) => {
     const kept = held(row.fieldValues);
     const values = proposalValuesShown(shown, kept);
