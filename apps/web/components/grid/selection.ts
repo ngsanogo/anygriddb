@@ -18,6 +18,17 @@ function normalize(a: Cell, b: Cell): Range {
   };
 }
 
+/** Whether a range holds a cell. */
+export function holdsCell(range: Range | null, { r, c }: Cell): boolean {
+  return (
+    range !== null &&
+    r >= range.r1 &&
+    r <= range.r2 &&
+    c >= range.c1 &&
+    c <= range.c2
+  );
+}
+
 /**
  * The cell being edited: its row and field, which stay what they are when
  * rows are added or removed above it, and where they stand now.
@@ -65,9 +76,7 @@ export class GridSelection {
   readonly getState = () => this.state;
 
   /** The selected range, from the anchor (or the active cell) to the active cell. */
-  getRange(): Range | null {
-    return this.range;
-  }
+  readonly getRange = (): Range | null => this.range;
 
   update(patch: Partial<SelectionState>): void {
     const next = { ...this.state, ...patch };
@@ -178,6 +187,11 @@ export function useCellFlags(
 /** The whole selection, for parts that show it all, such as a menu. */
 export function useSelectionState(selection: GridSelection): SelectionState {
   return useSyncExternalStore(selection.subscribe, selection.getState);
+}
+
+/** The selected range, for what draws it. */
+export function useSelectedRange(selection: GridSelection): Range | null {
+  return useSyncExternalStore(selection.subscribe, selection.getRange);
 }
 
 /**

@@ -808,6 +808,12 @@ test.describe("a table's rows", () => {
       .getByRole("button", { name: "Undo", exact: true })
       .click();
     await expect(names).toHaveText(["Bravo", "Alpha", "Alpha", "Charlie"]);
+    // The delete is taken back: the next undo is the copy's.
+    await names.first().click();
+    await page.keyboard.press("Control+z");
+    await expect(names).toHaveText(["Bravo", "Alpha", "Charlie"]);
+    await page.keyboard.press("Control+Shift+z");
+    await expect(names).toHaveText(["Bravo", "Alpha", "Alpha", "Charlie"]);
 
     // A row's link opens the table with the row's panel.
     const charlie = await firstRowId(page, "Charlie");
@@ -1194,6 +1200,14 @@ test.describe("the grid", () => {
       "Filled: 3 of 3 · Sum: 33 · Mean: 11 · Min: 1 · Max: 30",
     );
     expect(await accessibilityViolations(page)).toEqual([]);
+    // Its statistics go with it.
+    await page.keyboard.press("Escape");
+    await expect(selected).toHaveCount(1);
+    await expect(statistics).toHaveCount(0);
+    await amounts.first().click();
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect(selected).toHaveCount(3);
 
     // Copied, the range is pasted from another cell down; past the last
     // row, what is pasted adds rows.
@@ -1211,6 +1225,11 @@ test.describe("the grid", () => {
     await expect(notes).toHaveText(["n1", "1", "2", "1", "2", "30"]);
     await expect(names).toHaveCount(6);
     await expect(selected).toHaveCount(3);
+    // The cell written over and the rows added are one step.
+    await page.keyboard.press("Control+z");
+    await expect(notes).toHaveText(["n1", "1", "2", "30"]);
+    await page.keyboard.press("Control+Shift+z");
+    await expect(notes).toHaveText(["n1", "1", "2", "1", "2", "30"]);
 
     // A text pasted on a number is left out, and said.
     await names.first().click();

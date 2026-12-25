@@ -102,6 +102,11 @@ describe("an exact decimal, at its edges", () => {
     expect(isDecimalString(`-${"9".repeat(60)}`)).toBe(true);
     expect(isDecimalString(`-${"9".repeat(30)}.${"9".repeat(30)}`)).toBe(true);
     expect(isDecimalString(`-${"9".repeat(30)}.${"9".repeat(31)}`)).toBe(false);
+    // The room a sign and a point take is not room for two more digits.
+    expect(isDecimalString("9".repeat(61))).toBe(false);
+    expect(isDecimalString("9".repeat(62))).toBe(false);
+    expect(isDecimalString(`-${"9".repeat(61)}`)).toBe(false);
+    expect(isDecimalString(`${"9".repeat(30)}.${"9".repeat(31)}`)).toBe(false);
     expect(isDecimalString(5)).toBe(false);
     expect(isDecimalString(["1"])).toBe(false);
   });

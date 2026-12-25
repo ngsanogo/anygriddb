@@ -2161,6 +2161,8 @@ export async function restoreRows(
           >,
         ]),
       );
+      // No row takes a place while these look whether theirs is free.
+      await runRows(tx, buildOrderLock(context.physicalName));
       for (const item of snapshots) {
         const left = keys.left.get(item.recordId);
         const columns = left

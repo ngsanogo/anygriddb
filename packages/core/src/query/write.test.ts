@@ -455,8 +455,9 @@ describe("write builders", () => {
     expect(restore.text).toContain(
       `case when ${seq}::bigint <= 4503599627370496 then ${seq}::bigint else nextval(pg_get_serial_sequence('"t_orders"', 'tableurdb_seq')) end`,
     );
+    expect(restore.text).toContain(`lateral (select ${place} as "at") p`);
     expect(restore.text).toContain(
-      `case when abs(${place}) <= 4503599627370496 then ${place} else nextval('tableurdb_row_position') end`,
+      `case when abs(p."at") > 4503599627370496 then nextval('tableurdb_row_position') when exists (`,
     );
     expect(restore.text).not.toContain("tableurdb_status");
     // Its identity is read where the trail holds it; its fields come as

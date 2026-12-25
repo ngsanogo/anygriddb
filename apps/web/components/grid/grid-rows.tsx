@@ -260,6 +260,7 @@ export function GridDataRow(props: {
           ? { ...slot, rowId: row.id, onPlace: props.onPlace }
           : undefined
       }
+      // On its number: a cell's own press has made that cell active.
       onContextMenu={() => {
         const range = selection.getRange();
         if (!range || position < range.r1 || position > range.r2) {

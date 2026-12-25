@@ -21,10 +21,12 @@ conditions that chose them.
   A rule may stop the ones after it.
 - **The application evaluates the rules on the rows it already holds**, as
   it evaluates a row's colour, once a row whatever the fields shown. A rule
-  that names a field the reader does not see is left out for that reader,
-  so a fill cannot tell a hidden value. A rule whose condition names a
-  field deleted for good goes whole: without that condition alone, an "and"
-  would paint rows it left out.
+  whose condition names a field the reader does not see is left out for
+  that reader, so a fill cannot tell a hidden value. (Amended 2026-12-25:
+  a rule that only paints such a field was left out too, and a field put in
+  the trash took the paint off the others; it paints the fields left.) A
+  rule whose condition names a field deleted for good goes whole: without
+  that condition alone, an "and" would paint rows it left out.
 - **A public link is given the style, never the rules.** The server
   computes the style of each shown field and attaches it to the row. A
   rule whose condition reads a field the link does not show paints nothing.

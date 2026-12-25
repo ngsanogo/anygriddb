@@ -328,7 +328,7 @@ function OpenTable({
     filter: config.filter,
     reason,
   });
-  const { addRow, deleteRows, duplicateRows, insertRows, moveRows } = writes;
+  const { addRow, deleteRows, duplicateRows, moveRows } = writes;
   useUndoKeys(writes.undo, writes.redo);
 
   // A row being added.
@@ -736,9 +736,7 @@ function OpenTable({
                 onActiveCell={onActiveCell}
                 onAddRow={newRow.addInGrid}
                 emptyHint={emptyHint}
-                onInsertRows={async (list) => {
-                  await insertRows(list);
-                }}
+                onPasteCells={writes.pasteCells}
                 onDeleteRows={deleteRows}
                 onDuplicateRows={duplicateRows}
                 onSaveTemplate={writesTemplates ? saveAsTemplate : undefined}

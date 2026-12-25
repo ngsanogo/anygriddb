@@ -4,12 +4,14 @@ import {
   useEffect,
   useRef,
 } from "react";
-import type { Cell, GridSelection } from "./selection";
+import { type Cell, type GridSelection, holdsCell } from "./selection";
 
 /**
  * What the pointer does on cells: a press makes a cell active (with Shift,
  * stretches the selection to it), a drag selects a range, and a drag from
- * the fill handle fills down to where it is let go.
+ * the fill handle fills down to where it is let go. A right-click makes
+ * its cell active too, since the menu it opens acts on the selection; one
+ * inside the range keeps it.
  */
 export function useCellPointer(input: {
   selection: GridSelection;
@@ -35,6 +37,12 @@ export function useCellPointer(input: {
   }, [selection, applyFill]);
 
   function onPointerDown(event: ReactPointerEvent, cell: Cell) {
+    if (event.button === 2) {
+      if (cell.r >= 0 && !holdsCell(selection.getRange(), cell)) {
+        selection.update({ anchor: null, active: cell });
+      }
+      return;
+    }
     if (event.button !== 0) return;
     const { active, anchor, editing } = selection.getState();
     input.scroller.current?.focus({ preventScroll: true });

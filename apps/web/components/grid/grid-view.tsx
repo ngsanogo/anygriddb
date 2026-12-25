@@ -27,7 +27,7 @@ import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { DEFAULT_WIDTH } from "../fields/field-meta";
 import { useScreenActions } from "../shell/screen-actions";
-import { useTable, type CellValue } from "../table/table-context";
+import { useTable } from "../table/table-context";
 import {
   COLUMN_WIDTH,
   createLabelMeasure,
@@ -70,7 +70,7 @@ import { useCellPointer } from "./use-cell-pointer";
 import { useFieldMove } from "./use-field-move";
 import { useGridKeys } from "./use-grid-keys";
 import { useHeldEdit } from "./use-held-edit";
-import { useRangeEdits } from "./use-range-edits";
+import { type PasteCells, useRangeEdits } from "./use-range-edits";
 import type { RowsState } from "./use-rows";
 import { sayAndReport } from "../../lib/act";
 
@@ -108,7 +108,7 @@ type GridProps = {
   onActiveCell: (rowId: string | undefined, column: string | undefined) => void;
   /** Adds a row and names it; nothing when it is filled apart first. */
   onAddRow: () => Promise<string | undefined>;
-  onInsertRows: (rows: Array<Record<string, CellValue>>) => Promise<void>;
+  onPasteCells: PasteCells;
   /** Both give the rows it was done to: a refusal midway leaves the others. */
   onDeleteRows: (rowIds: string[]) => Promise<string[]>;
   onDuplicateRows: (rowIds: string[]) => Promise<string[]>;
@@ -493,7 +493,7 @@ export function GridView(props: GridProps) {
     waitFor: waitForPositions,
     canEdit: props.canEdit,
     canInsert: !grouped && canAdd,
-    onInsertRows: props.onInsertRows,
+    onPasteCells: props.onPasteCells,
   });
 
   const [seriesRoomAsked, setSeriesRoomAsked] = useState<number | null>(null);

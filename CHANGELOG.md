@@ -98,6 +98,29 @@ first.
   lays its axis on zero, and one alone writes its last value under a point
   below it. An axis of durations goes below zero by the same steps as above,
   and a stack of both signs is measured on each side: its bars were cut.
+- A right-click in the grid acted on another cell than the one under the
+  pointer: "Copy" copied, and "Continue the series…" wrote over, the cell of
+  that row in the column last used. The menu acts on the cell it is opened
+  on, or on the selection when it holds that cell.
+- More than 5,000 lines pasted in the grid broke each cell that holds a line
+  break or a quote into several, with no word. However long, a paste is read
+  as a short one.
+- A row restored where another had been put meanwhile took the same place: a
+  row then inserted or moved between the two landed elsewhere. It comes back
+  just after the row that took its place.
+- After "Undo" on the notice of a delete, Ctrl+Z answered "No row": it takes
+  back the change before the delete.
+- A paste that writes over the last rows and adds others took two undos, the
+  first of which left half of it. It is one step, asked for one reason.
+- A format rule painted nothing more once one of the fields it paints was in
+  the trash, or hidden from its reader: it paints the others. A rule whose
+  condition reads such a field still paints nothing.
+- The statistics of a selection stayed on screen once Escape or a click had
+  left one cell.
+- Ctrl+D sent a change for a reader who may write nothing, and showed
+  "Access denied": it does nothing, as Delete and a paste do.
+- A number of 61 or 62 digits was stored, and could not be edited in the
+  grid: past 60 digits it is refused, however it is written.
 - A confirmation that was refused (a wrong password on deleting an account,
   the only owner's role removed) left the keyboard on the page behind it:
   neither Escape nor Tab reached the dialog again, and only a pointer closed

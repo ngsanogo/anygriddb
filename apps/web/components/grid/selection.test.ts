@@ -7,6 +7,7 @@ import {
   GridSelection,
   SELECTED,
   cellId,
+  holdsCell,
 } from "./selection";
 
 describe("grid selection", () => {
@@ -26,6 +27,28 @@ describe("grid selection", () => {
     expect(selection.flags(3, 2, "r3", "b") & EDITING).toBe(EDITING);
     expect(selection.isEditingRow("r3")).toBe(true);
     expect(selection.isEditingRow("r2")).toBe(false);
+  });
+
+  it("says which cells a range holds, by its lines and its columns", () => {
+    const range = { r1: 1, c1: 1, r2: 3, c2: 2 };
+    expect(holdsCell(range, { r: 1, c: 1 })).toBe(true);
+    expect(holdsCell(range, { r: 3, c: 2 })).toBe(true);
+    expect(holdsCell(range, { r: 2, c: 0 })).toBe(false);
+    expect(holdsCell(range, { r: 2, c: 3 })).toBe(false);
+    expect(holdsCell(range, { r: 0, c: 1 })).toBe(false);
+    expect(holdsCell(range, { r: 4, c: 1 })).toBe(false);
+    expect(holdsCell(null, { r: 0, c: 0 })).toBe(false);
+  });
+
+  it("gives another range once it moves, for whoever draws it", () => {
+    const selection = new GridSelection();
+    selection.update({ anchor: { r: 1, c: 1 }, active: { r: 3, c: 1 } });
+    const { getRange } = selection;
+    const before = getRange();
+    expect(getRange()).toBe(before);
+    // Escape: the active cell alone, the state's cells being the same.
+    selection.update({ anchor: null });
+    expect(getRange()).toEqual({ r1: 3, c1: 1, r2: 3, c2: 1 });
   });
 
   it("keeps the edit on its row when the rows shift under it", () => {

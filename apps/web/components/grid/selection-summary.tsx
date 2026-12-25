@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { formatAggregate, formatNumber } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import type { CatalogColumn, RowItem } from "../../lib/types";
-import { type GridSelection, useSelectionState } from "./selection";
+import { type GridSelection, useSelectedRange } from "./selection";
 import { summarizeSelection } from "./selection-summary-model";
 
 /**
@@ -21,8 +21,7 @@ export function SelectionSummaryBar({
 }) {
   const { t } = useLingui();
   const { locale } = useLocale();
-  useSelectionState(selection);
-  const range = selection.getRange();
+  const range = useSelectedRange(selection);
   if (!range || (range.r1 === range.r2 && range.c1 === range.c2)) return null;
   const cells: Array<{ value: unknown; numeric: boolean }> = [];
   let read = 0;

@@ -178,15 +178,17 @@ function clipboardCells(text: string): string[][] {
     return [[normalized]];
   }
   try {
-    const rows = parseDelimited(`${normalized}\n`, {
+    // However long: the text is in the page already, and one read without
+    // its quotes would break each cell that holds a line.
+    return parseDelimited(`${normalized}\n`, {
       delimiter: "\t",
-      maxBytes: 5_000_000,
-      maxRows: 5_001,
-      maxColumns: 500,
+      maxBytes: Number.POSITIVE_INFINITY,
+      maxRows: Number.POSITIVE_INFINITY,
+      maxColumns: Number.POSITIVE_INFINITY,
       minRows: 1,
     });
-    return rows;
   } catch {
+    // Not a block of cells: a quote left open, or lines of uneven widths.
     return normalized.split("\n").map((line) => line.split("\t"));
   }
 }
@@ -244,7 +246,7 @@ export function planPaste(input: {
   const width =
     single && input.range
       ? input.range.columns
-      : Math.max(...matrix.map((line) => line.length));
+      : matrix.reduce((most, line) => Math.max(most, line.length), 0);
   // Each line of the paste lands on a row of its own.
   const updates: PastePlan["updates"] = [];
   const inserts: PastePlan["inserts"] = [];
