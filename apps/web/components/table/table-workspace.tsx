@@ -47,7 +47,7 @@ import { RowViews } from "./row-views";
 import { TableContext, type TableContextValue } from "./table-context";
 import { type TableDialog, TableDialogs } from "./table-dialogs";
 import { CopyNote, TableHeader } from "./table-header";
-import { tableRights } from "./table-rights";
+import { managesWebhooks, tableRights } from "./table-rights";
 import { useAggregates } from "./use-aggregates";
 import { useDuplicateView } from "./use-duplicate-view";
 import { useFieldChanges } from "./use-field-changes";
@@ -598,6 +598,17 @@ function OpenTable({
           // A client's rows have states when a key names them (ADR 0137);
           // without one, the editor says why.
           onCircuit={rights.manage ? () => openPage("circuit") : undefined}
+          // Listed with the base's settings, which the base's role opens.
+          onWebhooks={
+            managesWebhooks(base.role) && managesWebhooks(role)
+              ? () =>
+                  void navigate({
+                    to: "/b/$baseId/settings",
+                    params: { baseId },
+                    hash: `webhooks-${tableId}`,
+                  })
+              : undefined
+          }
           onAddField={
             rights.manage ? () => editField({ mode: "create" }) : undefined
           }

@@ -74,6 +74,43 @@ test("the API page lists and creates rows with the reader's session", async ({
   await expect(answer).toContainText('"Bolt, long"');
   await expect(answer).toContainText('"total": 2');
 
+  // Each write starts from a body it takes: this one names its key.
+  await page.reload();
+  await page.getByRole("tab", { name: "Try it" }).click();
+  await page.getByLabel("Operation").selectOption("save");
+  await expect(page.getByLabel("Body")).toHaveValue(/"key": "code"/);
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(answer).toContainText('"created": true');
+  // The place of now, then what changed since it: nothing yet.
+  await page.getByLabel("Operation").selectOption("changes");
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(answer).toContainText('"next"');
+  const { next } = JSON.parse((await answer.textContent()) ?? "") as {
+    next: string;
+  };
+  await page.getByLabel("Place (empty: the place of now)").fill(next);
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(answer).toContainText('"records": []');
+
+  // Who reads some rows only is refused them, by the server alone: the page
+  // says why, and offers neither the calls nor the operation.
+  await page.route("**/changes", (route) =>
+    route.fulfill({
+      status: 403,
+      json: { error: "Refused", code: "changes_under_rules" },
+    }),
+  );
+  await page.reload();
+  await expect(
+    page.getByText("Row rules apply to you on this table"),
+  ).toBeVisible();
+  await expect(page.getByText("/changes?since=")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Try it" }).click();
+  await expect(
+    page.getByLabel("Operation").locator("option", { hasText: "What changed" }),
+  ).toHaveCount(0);
+  await page.unroute("**/changes");
+
   // The arrows walk the tabs, and the one reached takes the keyboard.
   await page.getByRole("tab", { name: "Try it" }).press("ArrowRight");
   await expect(page.getByRole("tab", { name: "MCP (AI)" })).toBeFocused();
@@ -83,6 +120,71 @@ test("the API page lists and creates rows with the reader's session", async ({
   await expect(page.getByText(/transition_record/)).toBeVisible();
   await expect(page.getByText(/"mcp-remote"/)).toBeVisible();
   expect(blocked).toEqual([]);
+});
+
+// The calls the page shows are played as shown, with a token made from it:
+// a file is sent, put in a row, and read back.
+test("a token made from the API page sends a file, puts it in a row and reads it", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await signUpWithTable(page, "File Sender");
+  const [, baseId = "", tableId = ""] =
+    /\/b\/([^/]+)\/t\/([0-9a-f-]+)/.exec(page.url()) ?? [];
+  const added = await page.request.post("/trpc/catalog.addColumn", {
+    data: { tableId, name: "scan", label: "Scan", fieldType: "attachment" },
+  });
+  expect(added.ok(), await added.text()).toBe(true);
+  await page.goto(`/b/${baseId}/api`);
+  const files = page.getByRole("heading", { name: "Files", exact: true });
+  await expect(files).toBeVisible();
+  await expect(
+    page.getByText(`/api/attachments?tableId=${tableId}`),
+  ).toBeVisible();
+  // No field holds each value once: no write by key is shown.
+  await expect(page.getByText("records/by-key")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Create a token" }).click();
+  await page.waitForURL(/\/settings#api-tokens$/);
+  await expect(
+    page.getByRole("heading", { name: "API tokens" }),
+  ).toBeInViewport();
+  await page.getByLabel("Token name").fill("Scanner");
+  await page.getByLabel("Read only").uncheck();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  const token = (await page.getByText(/^tdb_/).textContent()) ?? "";
+
+  const program = await playwright.request.newContext({
+    ...(baseURL ? { baseURL } : {}),
+    extraHTTPHeaders: { authorization: `Bearer ${token}` },
+  });
+  try {
+    const document = (await (
+      await program.get(`/api/v1/bases/${baseId}/openapi.json`)
+    ).json()) as { paths: Record<string, { servers?: { url: string }[] }> };
+    expect(document.paths["/api/attachments"]?.servers).toHaveLength(1);
+    const sent = await program.post(`/api/attachments?tableId=${tableId}`, {
+      multipart: {
+        file: {
+          name: "note.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from("a scan"),
+        },
+      },
+    });
+    expect(sent.status(), await sent.text()).toBe(200);
+    const { key } = (await sent.json()) as { key: string };
+    const written = await program.post(`/api/v1/tables/${tableId}/records`, {
+      data: { records: [{ fields: { name: "Scanned", scan: [key] } }] },
+    });
+    expect(written.ok(), await written.text()).toBe(true);
+    const read = await program.get(`/api/attachments/${key}`);
+    expect(read.status()).toBe(200);
+    expect(await read.text()).toBe("a scan");
+  } finally {
+    await program.dispose();
+  }
 });
 
 // An application asks for bases: the page lists those its token would

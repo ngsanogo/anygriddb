@@ -216,6 +216,11 @@ A base has a REST API, and an OpenAPI document of its own, tried from the
 base's **API and documentation** page. The same page gives the address of
 the MCP server, for an assistant you run: [`mcp.md`](mcp.md).
 
+A file is sent apart, then put in a row. `POST /api/attachments?tableId=…`, a
+form (`multipart/form-data`) that holds one `file`, answers its `key`; a write
+puts `["<key>"]` in a field of files. `GET /api/attachments/<key>` reads the
+file back, with the same token.
+
 A program that keeps a copy of a table asks what changed since it last
 asked: `GET /api/v1/tables/{tableId}/changes`. Called once without `since`, it
 answers `next`, the place of now. The program then reads the table whole, and

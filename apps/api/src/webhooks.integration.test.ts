@@ -19,6 +19,7 @@ import { insertBase, insertTable } from "./data/schema-ops.js";
 import { createTestDatabase } from "./test-database.js";
 import {
   createWebhook,
+  renewWebhookSecret,
   testWebhook,
   updateWebhook,
   webhookDestination,
@@ -190,6 +191,66 @@ describe("a table's webhook, as its receiver gets it", () => {
     ).rejects.toMatchObject({ code: "invalid_webhook" });
     await expect(
       move("desk@example.org", { "X-Team": "ops" }, mail.id),
+    ).rejects.toMatchObject({ code: "invalid_webhook" });
+  });
+
+  it("signs with a new secret alone once one is asked for, and the trail says who asked", async () => {
+    const own = await createWebhook(db, key, {
+      tableId,
+      createdBy: ownerId,
+      kind: "http",
+      target: `https://${HOST}/renewed`,
+      events: ["insert"],
+      headers: { "X-Team": "ops" },
+    });
+    const other = await db
+      .insertInto("users")
+      .values({ email: "keeper@example.org", displayName: "Keeper" })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const secret = await renewWebhookSecret(db, key, other.id, own.id);
+    expect(secret).toMatch(/^whsec_/);
+    expect(secret).not.toBe(own.secret);
+    await testWebhook(deps(), own.id);
+    const [call] = received.splice(0);
+    if (!call) throw new Error("nothing was received");
+    expectSigned(call, secret);
+    expect(() => expectSigned(call, own.secret)).toThrow();
+    // Its headers, and whose rows it sends, stay.
+    expect(call.headers["x-team"]).toBe("ops");
+    expect(
+      await db
+        .selectFrom("webhooks")
+        .select(["createdBy", "active"])
+        .where("id", "=", own.id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ createdBy: ownerId, active: true });
+    const told = await db
+      .selectFrom("auditEvents")
+      .select(["userId", "tableId", "reason", "newValue"])
+      .where("catalogTable", "=", "webhooks")
+      .where("reason", "is not", null)
+      .execute();
+    expect(told).toEqual([
+      expect.objectContaining({
+        userId: other.id,
+        tableId,
+        reason: "New signing secret",
+      }),
+    ]);
+    expect(JSON.stringify(told)).not.toMatch(/whsec_|secret_/);
+  });
+
+  it("has no secret to renew when it mails", async () => {
+    const mail = await createWebhook(db, key, {
+      tableId,
+      createdBy: ownerId,
+      kind: "smtp",
+      target: "ops@example.org",
+      events: ["insert"],
+    });
+    await expect(
+      renewWebhookSecret(db, key, ownerId, mail.id),
     ).rejects.toMatchObject({ code: "invalid_webhook" });
   });
 

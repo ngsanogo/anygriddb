@@ -5,7 +5,12 @@ const TABLE = "11111111-1111-4111-8111-111111111111";
 
 describe("apiRequest", () => {
   it("builds each operation's verb, path, and body", () => {
-    const input = { query: "?limit=5", recordId: " 7 ", body: "{}" };
+    const input = {
+      query: "?limit=5",
+      recordId: " 7 ",
+      since: "",
+      body: "{}",
+    };
     expect(apiRequest(TABLE, "list", input)).toEqual({
       verb: "GET",
       path: `/api/v1/tables/${TABLE}/records?limit=5`,
@@ -28,8 +33,25 @@ describe("apiRequest", () => {
     );
   });
 
+  it("asks what changed from a place, or for the place of now", () => {
+    const input = { query: "", recordId: "", since: "", body: "" };
+    const changes = `/api/v1/tables/${TABLE}/changes`;
+    expect(apiRequest(TABLE, "changes", input)).toEqual({
+      verb: "GET",
+      path: changes,
+    });
+    expect(
+      apiRequest(TABLE, "changes", { ...input, since: " a+b/c " }).path,
+    ).toBe(`${changes}?since=a%2Bb%2Fc`);
+  });
+
   it("keeps a client's key inside its path segment", () => {
-    const input = { query: "", recordId: '{"k0":"a/b"}', body: "" };
+    const input = {
+      query: "",
+      recordId: '{"k0":"a/b"}',
+      since: "",
+      body: "",
+    };
     const { path } = apiRequest(TABLE, "get", input);
     expect(path).not.toContain("a/b");
     expect(path.endsWith(encodeURIComponent('{"k0":"a/b"}'))).toBe(true);

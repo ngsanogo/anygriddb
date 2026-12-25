@@ -27,6 +27,7 @@ import {
   Trash2,
   Undo2,
   Upload,
+  Webhook,
   Workflow,
   Zap,
 } from "lucide-react";
@@ -87,6 +88,7 @@ export function ViewToolbar(props: {
   onAutomations?: (() => void) | undefined;
   /** Opens the table's status circuit, for whoever manages its structure. */
   onCircuit?: (() => void) | undefined;
+  onWebhooks?: (() => void) | undefined;
   /** Opens the dialog that adds a field; unset when the person may not. */
   onAddField?: (() => void) | undefined;
   /** Opens a field's settings; given when the reader may change them. */
@@ -246,7 +248,7 @@ export function ViewToolbar(props: {
     if (action) actions.push(action);
   };
   const { onNewRow, onExport, onPrint, onImport, onTrash } = props;
-  const { onAutomations, onCircuit, onProposals } = props;
+  const { onAutomations, onCircuit, onProposals, onWebhooks } = props;
   offer(
     onNewRow && {
       id: "table.add-row",
@@ -398,6 +400,14 @@ export function ViewToolbar(props: {
       run: onCircuit,
     },
   );
+  offer(
+    onWebhooks && {
+      id: "table.webhooks",
+      label: t`Webhooks`,
+      icon: Webhook,
+      run: onWebhooks,
+    },
+  );
   useScreenActions(actions);
 
   const settingsActive =
@@ -537,7 +547,11 @@ export function ViewToolbar(props: {
             onTrash={onTrash}
             onProposals={onProposals}
           />
-          <RulesMenu onAutomations={onAutomations} onCircuit={onCircuit} />
+          <RulesMenu
+            onAutomations={onAutomations}
+            onCircuit={onCircuit}
+            onWebhooks={onWebhooks}
+          />
         </div>
       </div>
       {drawsRows && folded && settingsOpen ? (

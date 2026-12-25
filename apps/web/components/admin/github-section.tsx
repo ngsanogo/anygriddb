@@ -12,7 +12,7 @@ import { typedOver } from "../shell/leave-guard-model";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
-import { CopyField } from "./copy-field";
+import { CopyField } from "../shell/copy-field";
 import { ProviderStep, useSourceLabel } from "./provider-parts";
 
 export function GithubSection() {

@@ -134,6 +134,22 @@ first.
   the view just named (a date, a single select, a place).
 - Administration's help for "Map tiles" read "holds , , and .": its three
   names, {z}, {x} and {y}, are written again, in every language.
+- A table's webhooks could only be found in its base's settings, among those of
+  every other table: the table's Rules menu and the command palette lead to its
+  own list.
+- A webhook's signing secret was one small line under the list, gone with the
+  page: it is shown in a field, with a button that copies it, until you say it
+  is done. Lost or leaked, it meant making the webhook again: "New secret", in
+  its form, makes another. The last one signs nothing more, at once, and the
+  history says who asked.
+- The API page offered writes its reader may not make, a write by key on tables
+  where no field holds each value once, and one body for every operation. It
+  offers what the reader's role and the table take, each write with its own
+  body, "What changed since a place" among them, and both calls that keep a
+  copy in step. "Create a token" opens the tokens' section.
+- Sending and reading a file with a token was written nowhere: the base's
+  OpenAPI document, its API page and the guide tell both calls and what they
+  answer.
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
 - A dashboard's widget could be placed on a personal view, which only its

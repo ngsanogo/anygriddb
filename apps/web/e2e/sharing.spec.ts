@@ -1514,7 +1514,9 @@ test("a table's webhook is tested, delivers a new row, and is deleted once confi
     hasText: "Orders to the desk",
   });
   await expect(hook.getByText("Email", { exact: true })).toBeVisible();
-  await expect(page.getByText("Signing secret, shown once:")).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Signing secret" }),
+  ).toHaveCount(0);
   expect(await accessibilityViolations(page)).toEqual([]);
 
   // Its test arrives.
@@ -1586,6 +1588,73 @@ test("a table's webhook is tested, delivers a new row, and is deleted once confi
   await hook.getByRole("button", { name: "Delete", exact: true }).click();
   await asking.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(hook).toHaveCount(0);
+  expect(blocked).toEqual([]);
+});
+
+// A webhook over HTTPS is found from its table, among those of every other,
+// and its secret is shown in a field until it is said to be kept: another
+// one is made from its form, once asked again.
+test("a table leads to its webhooks, whose signing secret is copied, then made anew", async ({
+  page,
+}) => {
+  const blocked = watchPolicy(page);
+  await signUpWithTable(page, "Secret Keeper");
+  const [, baseId = "", first = ""] =
+    /\/b\/([^/]+)\/t\/([0-9a-f-]{36})/.exec(page.url()) ?? [];
+  // Another table before it on the page, whose list pushes its own down.
+  for (let more = 0; more < 6; more += 1) {
+    const made = await page.request.post("/trpc/catalog.createTable", {
+      data: {
+        baseId,
+        name: `Orders ${String(more)}`,
+        columns: [{ name: "ref", label: "Ref", fieldType: "text" }],
+      },
+    });
+    expect(made.ok(), await made.text()).toBe(true);
+    if (more < 5) continue;
+    const tableId = /"id":"([0-9a-f-]{36})"/.exec(await made.text())?.[1] ?? "";
+    expect(tableId).not.toBe(first);
+    await page.goto(`/b/${baseId}/t/${tableId}`);
+  }
+  await page.getByRole("button", { name: "Rules", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Webhooks" }).click();
+  await page.waitForURL(/\/settings#webhooks-/);
+  // Its own part, among those of every table.
+  const own = page.locator(`[id="${new URL(page.url()).hash.slice(1)}"]`);
+  await expect(own.getByRole("heading")).toHaveText("Orders 5");
+  await expect(own.getByRole("heading")).toBeInViewport();
+  // The keyboard goes on from there: the next button is this table's.
+  await page.keyboard.press("Tab");
+  await expect(own.getByRole("button", { name: "New webhook" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Target").fill("https://1.1.1.1/orders");
+  await page.getByRole("button", { name: "Add webhook" }).click();
+
+  const shown = page.getByRole("region", { name: "Signing secret" });
+  const field = shown.getByLabel("Signing secret");
+  await expect(field).toHaveValue(/^whsec_.{40,}$/);
+  await expect(shown).toContainText("it will not be shown again");
+  expect(await accessibilityViolations(page)).toEqual([]);
+  const secret = await field.inputValue();
+  await shown.getByRole("button", { name: "Done" }).click();
+  await expect(shown).toHaveCount(0);
+
+  const hook = page.getByRole("listitem").filter({
+    hasText: "https://1.1.1.1/orders",
+  });
+  await hook.getByRole("button", { name: "Change", exact: true }).click();
+  await hook.getByRole("button", { name: "New secret" }).click();
+  const asking = page.getByRole("dialog", {
+    name: "Make a new secret for “https://1.1.1.1/orders”?",
+  });
+  await expect(asking).toContainText("signs nothing more, at once");
+  await asking.getByRole("button", { name: "Cancel" }).click();
+  await expect(shown).toHaveCount(0);
+  await hook.getByRole("button", { name: "New secret" }).click();
+  await asking.getByRole("button", { name: "New secret" }).click();
+  await expect(field).toHaveValue(/^whsec_.{40,}$/);
+  expect(await field.inputValue()).not.toBe(secret);
+  expect(await accessibilityViolations(page)).toEqual([]);
   expect(blocked).toEqual([]);
 });
 

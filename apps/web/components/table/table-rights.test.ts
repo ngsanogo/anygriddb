@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Permission, ViewItem } from "../../lib/types";
-import { canEditView, tableRights } from "./table-rights";
+import { canEditView, managesWebhooks, tableRights } from "./table-rights";
 
 function view(partial: Partial<ViewItem>): ViewItem {
   return { id: "v1", personal: false, locked: false, ...partial } as ViewItem;
@@ -18,6 +18,23 @@ describe("canEditView", () => {
     expect(canEditView(view({ locked: true }), "editor", true)).toBe(false);
     expect(canEditView(view({ personal: true }), "owner", false)).toBe(false);
     expect(canEditView(undefined, "owner", true)).toBe(false);
+  });
+});
+
+describe("managesWebhooks", () => {
+  const made = (...permissions: Permission[]) => ({
+    role: null,
+    shipped: [],
+    made: [{ id: "r1", name: "Made" }],
+    permissions,
+  });
+
+  it("asks the export with the webhooks: one sends the rows out", () => {
+    expect(managesWebhooks("owner")).toBe(true);
+    expect(managesWebhooks("editor")).toBe(false);
+    expect(managesWebhooks(undefined)).toBe(false);
+    expect(managesWebhooks(made("webhooks.manage"))).toBe(false);
+    expect(managesWebhooks(made("webhooks.manage", "data.export"))).toBe(true);
   });
 });
 

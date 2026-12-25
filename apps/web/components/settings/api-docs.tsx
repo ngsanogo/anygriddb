@@ -1,11 +1,11 @@
-import { apiValueExample, MCP_TOOLS, takesApiWrites } from "@tableurdb/core";
+import { MCP_TOOLS } from "@tableurdb/core";
 import { Button, cn, partHeading, TableScroll, textLink } from "@tableurdb/ui";
 import { Copy, ExternalLink } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useCopy } from "../../lib/clipboard";
 import { useCatalog } from "../../lib/session";
-import type { CatalogColumn, CatalogTable } from "../../lib/types";
+import type { CatalogColumn } from "../../lib/types";
 import { FIELD_LABELS, FieldIcon } from "../fields/field-meta";
 import { useLingui } from "@lingui/react/macro";
 import { raw } from "../../lib/known-text";
@@ -13,37 +13,10 @@ import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
 import { NotebookPage, PageTabs, RuledSection } from "../shell/notebook-page";
 import { ApiConsole } from "./api-console";
+import { apiBody, apiExample, apiOffers } from "./api-offers";
+import { useChangesRefusal } from "./use-changes-refusal";
 
 type Tab = "guide" | "try" | "mcp";
-
-/** A value a field takes, as the guide shows it; `text` in the reader's language. */
-function example(column: CatalogColumn, text: string): unknown {
-  const options = (
-    column.config as { options?: Array<{ name: string }> }
-  ).options?.map((option) => option.name);
-  return apiValueExample(
-    {
-      fieldType: column.fieldType,
-      kind: column.kind,
-      ...(options ? { options } : {}),
-    },
-    text,
-  );
-}
-
-/** What the reader's own calls do with a field: not all they see is theirs to change. */
-function writing(
-  table: CatalogTable,
-  column: CatalogColumn,
-): "yes" | "no" | "computed" {
-  const { fieldType, relation } = column;
-  if (!takesApiWrites({ fieldType })) return "computed";
-  const external = table.external !== null;
-  return column.access === "write" &&
-    takesApiWrites({ fieldType, relation, external })
-    ? "yes"
-    : "no";
-}
 
 function Code({ text }: { text: string }) {
   const { t } = useLingui();
@@ -80,6 +53,11 @@ export function ApiDocs({ baseId }: { baseId: string }) {
   const fieldSort = useColumnSort<
     "key" | "label" | "type" | "write" | "example"
   >();
+  const table =
+    base?.tables.find((item) => item.id === tableId) ?? base?.tables[0];
+  const changesRefusal = useChangesRefusal(
+    table?.external === null ? table.id : null,
+  );
   if (!base) return null;
   const origin = window.location.origin;
   const text = t`Some text`;
@@ -88,10 +66,10 @@ export function ApiDocs({ baseId }: { baseId: string }) {
     { value: "try", label: t`Try it` },
     { value: "mcp", label: t`MCP (AI)` },
   ];
-  const table =
-    base.tables.find((item) => item.id === tableId) ?? base.tables[0];
-  const writable = (column: CatalogColumn) =>
-    table !== undefined && writing(table, column) === "yes";
+  const offers = table
+    ? apiOffers(table, table.role ?? base.role ?? null)
+    : undefined;
+  const writable = (column: CatalogColumn) => offers?.writing(column) === "yes";
   const fields = sortRows(
     table?.columns ?? [],
     fieldSort.sort,
@@ -100,7 +78,7 @@ export function ApiDocs({ baseId }: { baseId: string }) {
       if (key === "label") return column.label;
       if (key === "type") return column.fieldType;
       if (key === "write") return writable(column) ? 1 : 0;
-      const sample = example(column, text);
+      const sample = apiExample(column, text);
       if (
         sample === null ||
         sample === undefined ||
@@ -114,15 +92,17 @@ export function ApiDocs({ baseId }: { baseId: string }) {
     },
     (column) => column.name,
   );
-  // What a row may be found by: a client's table keeps no such field.
-  const key = table?.columns.find(
-    (column) => column.isUnique && writable(column),
+  const files = table?.columns.filter(
+    (column) => column.fieldType === "attachment",
   );
-  const sample = Object.fromEntries(
-    (table?.columns.filter(writable) ?? [])
-      .slice(0, 4)
-      .map((column) => [column.name, example(column, text)]),
-  );
+  const filled = files?.find(writable);
+  const call = `curl -H "Authorization: Bearer $TABLEURDB_TOKEN"`;
+  const writes =
+    offers !== undefined &&
+    (offers.added.length > 0 || offers.changed.length > 0 || offers.removes);
+  /** A call that sends a body, to the rows of the table. */
+  const sent = (verb: string, path: string, body: unknown) =>
+    `curl -X ${verb} -H "Authorization: Bearer $TABLEURDB_TOKEN" -H "Content-Type: application/json" \\\n  "${origin}/api/v1/tables/${table?.id ?? ""}/${path}" \\\n  -d '${JSON.stringify(body)}'`;
   return (
     <NotebookPage
       width="wide"
@@ -130,7 +110,7 @@ export function ApiDocs({ baseId }: { baseId: string }) {
       description={
         <>
           {t`REST at ${{ url: `${origin}/api/v1` }}. Authenticate with a token: Authorization: Bearer tdb_…`}{" "}
-          <Link to="/settings" className={textLink()}>
+          <Link to="/settings" hash="api-tokens" className={textLink()}>
             {t`Create a token`}
           </Link>
         </>
@@ -182,10 +162,17 @@ export function ApiDocs({ baseId }: { baseId: string }) {
             </div>
           </RuledSection>
         ) : null}
-        {tab === "try" && table ? (
-          <ApiConsole key={table.id} tableId={table.id} sample={sample} />
+        {tab === "try" && table && offers ? (
+          <ApiConsole
+            key={table.id}
+            tableId={table.id}
+            offers={
+              changesRefusal ? { ...offers, tellsChanges: false } : offers
+            }
+            text={text}
+          />
         ) : null}
-        {tab === "guide" && table ? (
+        {tab === "guide" && table && offers ? (
           <>
             <RuledSection title={t`${{ name: table.name }} fields`}>
               <TableScroll label={t`${{ name: table.name }} fields`}>
@@ -221,13 +208,13 @@ export function ApiDocs({ baseId }: { baseId: string }) {
                         <td className="whitespace-nowrap">
                           {writable(column)
                             ? t`Yes`
-                            : writing(table, column) === "computed"
+                            : offers.writing(column) === "computed"
                               ? t`Computed`
                               : t`Read only`}
                         </td>
                         <td className="font-mono text-xs whitespace-nowrap">
                           {writable(column)
-                            ? JSON.stringify(example(column, text))
+                            ? JSON.stringify(apiExample(column, text))
                             : "—"}
                         </td>
                       </tr>
@@ -247,32 +234,98 @@ export function ApiDocs({ baseId }: { baseId: string }) {
                 text={`curl -G -H "Authorization: Bearer $TABLEURDB_TOKEN" "${origin}/api/v1/tables/${table.id}/records" \\\n  --data-urlencode 'filter={"conjunction":"and","conditions":[{"column":"${table.columns[0]?.name ?? "id"}","op":"is_not_empty"}]}'`}
               />
             </RuledSection>
-            {table.external ? null : (
+            {offers.tellsChanges ? (
               <RuledSection
                 title={t`Keep a copy in step`}
-                description={t`Ask once without since for the place of now, read every row, then send back the next of each answer as since: you are given the rows added or changed, as they are now, and the ids of those gone. Ask again at once while more is true. What changed while your program was down is told when it asks again. Not told to a token that reads some rows only; 410 changes_lost means the copy starts again from every row.`}
+                description={
+                  changesRefusal ??
+                  t`Ask once without since for the place of now, read every row, then send back the next of each answer as since: you are given the rows added or changed, as they are now, and the ids of those gone. Ask again at once while more is true. What changed while your program was down is told when it asks again. Not told to a token that reads some rows only; 410 changes_lost means the copy starts again from every row.`
+                }
               >
-                <Code
-                  text={`curl -H "Authorization: Bearer $TABLEURDB_TOKEN" \\\n  "${origin}/api/v1/tables/${table.id}/changes?since=$NEXT"`}
-                />
+                {changesRefusal ? null : (
+                  <>
+                    <Code
+                      text={`${call} \\\n  "${origin}/api/v1/tables/${table.id}/changes"`}
+                    />
+                    <Code
+                      text={`${call} \\\n  "${origin}/api/v1/tables/${table.id}/changes?since=$NEXT"`}
+                    />
+                  </>
+                )}
               </RuledSection>
-            )}
+            ) : null}
             <RuledSection
-              title={t`Create or update`}
-              description={t`PATCH takes the same shape with an id per row; DELETE takes ?records=id1,id2. 100 rows per call. X-Reason header for fields that require a reason.`}
+              title={t`Write rows`}
+              description={
+                writes
+                  ? t`100 rows per call. X-Reason header for fields that require a reason.`
+                  : t`You write no row of this table, and a token has your rights: it reads it only.`
+              }
             >
-              <Code
-                text={`curl -X POST -H "Authorization: Bearer $TABLEURDB_TOKEN" -H "Content-Type: application/json" \\\n  "${origin}/api/v1/tables/${table.id}/records" \\\n  -d '${JSON.stringify({ records: [{ fields: sample }], typecast: true })}'`}
-              />
-              <p className="text-sm text-muted-foreground">
-                {t`To keep a table in step with another system, POST to records/by-key and name in key a field of unique values: the row that holds each value is changed, and one is created where none does. Every row is written, or none is.`}
-              </p>
-              {key ? (
+              {offers.added.length > 0 ? (
                 <Code
-                  text={`curl -X POST -H "Authorization: Bearer $TABLEURDB_TOKEN" -H "Content-Type: application/json" \\\n  "${origin}/api/v1/tables/${table.id}/records/by-key" \\\n  -d '${JSON.stringify({ key: key.name, records: [{ fields: { ...sample, [key.name]: example(key, text) } }], typecast: true })}'`}
+                  text={sent(
+                    "POST",
+                    "records",
+                    apiBody("create", offers, text),
+                  )}
                 />
               ) : null}
+              {offers.changed.length > 0 ? (
+                <Code
+                  text={sent(
+                    "PATCH",
+                    "records",
+                    apiBody("update", offers, text),
+                  )}
+                />
+              ) : null}
+              {offers.removes ? (
+                <Code
+                  text={`${call} -X DELETE \\\n  "${origin}/api/v1/tables/${table.id}/records?records=$ID1,$ID2"`}
+                />
+              ) : null}
+              {offers.key ? (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    {t`To keep a table in step with another system, POST to records/by-key and name in key a field of unique values: the row that holds each value is changed, and one is created where none does. Every row is written, or none is.`}
+                  </p>
+                  <Code
+                    text={sent(
+                      "POST",
+                      "records/by-key",
+                      apiBody("save", offers, text),
+                    )}
+                  />
+                </>
+              ) : null}
             </RuledSection>
+            {files?.length ? (
+              <RuledSection
+                title={t`Files`}
+                description={
+                  filled
+                    ? t`A file is sent first. The answer gives its key, which a write puts in a field of files. A row read gives the key of each of its files.`
+                    : t`A row read gives the key of each of its files, which reads the file.`
+                }
+              >
+                {filled ? (
+                  <>
+                    <Code
+                      text={`${call} -F "file=@photo.jpg" \\\n  "${origin}/api/attachments?tableId=${table.id}"`}
+                    />
+                    <Code
+                      text={JSON.stringify({
+                        fields: { [filled.name]: ["$KEY"] },
+                      })}
+                    />
+                  </>
+                ) : null}
+                <Code
+                  text={`${call} -o photo.jpg \\\n  "${origin}/api/attachments/$KEY"`}
+                />
+              </RuledSection>
+            ) : null}
           </>
         ) : null}
       </div>

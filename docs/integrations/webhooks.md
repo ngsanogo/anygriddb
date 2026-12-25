@@ -1,11 +1,14 @@
 # Webhooks
 
 A webhook tells another program what changes in a table. Whoever manages a
-base adds one under the base's settings, Webhooks: an HTTPS address, the events
-it hears, and, if only some rows matter, a filter. Its secret is shown once,
-when it is made.
+base adds one under the base's settings, Webhooks, which a table's **Rules**
+menu opens too: an HTTPS address, the events it hears, and, if only some rows
+matter, a filter. Its secret is shown once, when it is made.
 
-It is changed where it is listed, and keeps its secret and its log. A header it
+It is changed where it is listed, and keeps its secret and its log. **New
+secret**, in its form, makes another, shown once as well: the last one signs
+nothing more, at once, so give the new one to whoever checks the calls. A call
+that waits to be tried again leaves signed with the new one. A header the webhook
 was given is never shown again, and stays until it is replaced or taken off; a
 webhook moved to another host asks for it again, rather than send it there.
 

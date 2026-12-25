@@ -19,6 +19,7 @@ import {
   Printer,
   Trash2,
   Upload,
+  Webhook,
   Workflow,
   Zap,
 } from "lucide-react";
@@ -159,9 +160,11 @@ export function DataMenu(props: {
 export function RulesMenu(props: {
   onAutomations?: (() => void) | undefined;
   onCircuit?: (() => void) | undefined;
+  onWebhooks?: (() => void) | undefined;
 }) {
   const { t } = useLingui();
-  if (!props.onAutomations && !props.onCircuit) return null;
+  if (!props.onAutomations && !props.onCircuit && !props.onWebhooks)
+    return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -185,6 +188,12 @@ export function RulesMenu(props: {
           <DropdownMenuItem onSelect={props.onCircuit}>
             <Workflow className="h-4 w-4" aria-hidden />
             {t`Status circuit`}
+          </DropdownMenuItem>
+        ) : null}
+        {props.onWebhooks ? (
+          <DropdownMenuItem onSelect={props.onWebhooks}>
+            <Webhook className="h-4 w-4" aria-hidden />
+            {t`Webhooks`}
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

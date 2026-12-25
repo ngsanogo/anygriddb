@@ -265,6 +265,51 @@ export async function updateWebhook(
 }
 
 /**
+ * A new secret to sign a webhook's calls with, shown once: the one before
+ * signs nothing from then on, a call that waits to be tried again included.
+ * It changes nobody's reach, so whose rows are sent stays as it was. A mail
+ * is not signed: it has no secret to renew.
+ */
+export async function renewWebhookSecret(
+  db: Database,
+  key: KeyRing,
+  actorId: string,
+  webhookId: string,
+): Promise<string> {
+  const hook = await db
+    .selectFrom("webhooks")
+    .select(["tableId", "kind"])
+    .where("id", "=", webhookId)
+    .executeTakeFirst();
+  if (!hook) throw new AppError("no_row");
+  if (hook.kind !== "http") throw new AppError("invalid_webhook");
+  const secret = newSigningSecret();
+  const sealed = encryptSecret(secret, key, "webhook");
+  await withAudit(
+    db,
+    {
+      userId: actorId,
+      tableId: hook.tableId,
+      source: "web",
+      reason: "New signing secret",
+    },
+    (tx) =>
+      tx
+        .updateTable("webhooks")
+        .set((eb) => ({
+          secretCiphertext: sealed.ciphertext,
+          secretNonce: sealed.nonce,
+          // Named, and left as it is: the trail follows a webhook's
+          // settings, never its secret, and tells of a change to one alone.
+          active: eb.ref("active"),
+        }))
+        .where("id", "=", webhookId)
+        .execute(),
+  );
+  return secret;
+}
+
+/**
  * A table's webhooks, each saying whether its filter reads as written
  * (`filterBroken`): one that does not sends nothing until it is saved
  * again.
