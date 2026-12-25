@@ -61,7 +61,7 @@ describe("the place kept in each view", () => {
 
   it("opens every view at its top when the store holds something else", () => {
     for (const raw of ["not json", "{}", '[["orders",{"line":"far"}]]']) {
-      const places = new KeptPlaces(tab({ "ag:places": raw }));
+      const places = new KeptPlaces(tab({ tableurdb_places: raw }));
       expect(places.of(orders)).toBeNull();
       places.note(orders, { line: 2 });
       expect(places.of(orders)).toMatchObject({ line: 2 });
