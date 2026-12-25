@@ -141,6 +141,13 @@ describe("an import into a client's table taken up where it stood", () => {
     expect(rows).toHaveLength(LINES - 1);
     expect(new Set(rows).size).toBe(LINES - 1);
   };
+  /** Tried again with nothing in its way, the whole file is in. */
+  const expectWholeOnceTriedAgain = async (job: JobRow) => {
+    await owner.query("delete from test_stops");
+    const result = await rerun(job);
+    expect(result).toMatchObject({ inserted: LINES - 1, failed: 1 });
+    await expectWhole();
+  };
   const stopAt = (what: string) =>
     owner.query("insert into test_stops (what) values ($1)", [what]);
 
@@ -274,10 +281,7 @@ describe("an import into a client's table taken up where it stood", () => {
     expect(await kept()).toHaveLength(0);
     expect((await noted(job)).lines).toBeUndefined();
 
-    await owner.query("delete from test_stops");
-    const result = await rerun(job);
-    expect(result).toMatchObject({ inserted: LINES - 1, failed: 1 });
-    await expectWhole();
+    await expectWholeOnceTriedAgain(job);
   });
 
   it("takes as kept a transaction its trail says applied, the note of it lost", async () => {
@@ -292,11 +296,8 @@ describe("an import into a client's table taken up where it stood", () => {
     expect(after.writing).toMatchObject({ from: 2, lines: { line: 101 } });
     expect(after.writing?.writes).toHaveLength(100);
 
-    await owner.query("delete from test_stops");
-    const result = await rerun(job);
-    expect(result).toMatchObject({ inserted: LINES - 1, failed: 1 });
+    await expectWholeOnceTriedAgain(job);
     expect((await noted(job)).writing).toBeUndefined();
-    await expectWhole();
   });
 
   it("writes again a transaction its trail says abandoned", async () => {
@@ -318,10 +319,7 @@ describe("an import into a client's table taken up where it stood", () => {
       )
       .execute();
 
-    await owner.query("delete from test_stops");
-    const result = await rerun(job);
-    expect(result).toMatchObject({ inserted: LINES - 1, failed: 1 });
-    await expectWhole();
+    await expectWholeOnceTriedAgain(job);
   });
 
   it("is not tried again once it stopped as the client committed, and names the lines", async () => {
