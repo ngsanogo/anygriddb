@@ -557,9 +557,7 @@ export const ORACLE: SqlDialect = {
       : // Joined to '' so JSON_OBJECT takes it as text, not as a list.
         `('' || json_serialize(json_array(${columns.map((column) => column.sql).join(", ")})))`,
   contentId: (_alias, columns, bound) =>
-    columns.length === 0
-      ? unavailable("contentId")
-      : `lower(rawtohex(standard_hash(cast(${bound} as varchar2(32)) || lower(rawtohex(standard_hash(json_serialize(json_array(${columns.join(", ")})), 'MD5'))), 'MD5')))`,
+    `lower(rawtohex(standard_hash(cast(${bound} as varchar2(32)) || lower(rawtohex(standard_hash(json_serialize(json_array(${columns.join(", ")})), 'MD5'))), 'MD5')))`,
   keyText: (sql) => `cast(${sql} as varchar2(1000))`,
   limitOffset: (limit, offset, _bind) => {
     if (!Number.isSafeInteger(limit) || !Number.isSafeInteger(offset)) {

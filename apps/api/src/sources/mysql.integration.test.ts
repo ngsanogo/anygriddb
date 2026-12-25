@@ -20,9 +20,10 @@ import { withAudit } from "../data/audit-context.js";
 import { loadEngine } from "../data/engine.js";
 import { aggregateRows, readByIds, readPage } from "../data/rows.js";
 import { addColumn, insertBase } from "../data/schema-ops.js";
+import { trashColumn } from "../data/trash.js";
 import { createTestDatabase } from "../test-database.js";
 import { loadRowScope, updateRows } from "../services/rows.js";
-import { exposeTables, setTableWrites } from "./expose.js";
+import { exposeTables, refreshExposedTable, setTableWrites } from "./expose.js";
 import { checkSeals } from "./statuses.js";
 import { exerciseHostedBase } from "./host-table.test-helpers.js";
 import { startStandIn } from "./mysql-stand-in.test-helpers.js";
@@ -30,7 +31,7 @@ import { isAdministrator, mysqlTls } from "./mysql.js";
 import { introspectMysql } from "./mysql-schema.js";
 import { setSourcePools, SourcePools, toPositional } from "./pools.js";
 import { settledWithin, startRelay } from "./relay.test-helpers.js";
-import { checkConnection, createSource } from "./sources.js";
+import { checkConnection, createSource, listSourceTables } from "./sources.js";
 import type { SourceConnection, SourceSettings } from "./types.js";
 
 const NAMED_HOST = "db.example.test";
@@ -641,6 +642,87 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
     );
     // To 15 significant digits, what a double holds.
     expect(roots.rows[0]?.[root.name]).toBe("999999.999999995");
+  });
+  it("keeps the fields of a view the server no longer opens", async () => {
+    const deps = { db, key, settings };
+    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
+    setSourcePools(pools);
+    const asRoot = async (statements: string) => {
+      const done = await server?.exec([
+        flavor.client,
+        "-uroot",
+        "-prootpass",
+        "erp",
+        "-e",
+        statements,
+      ]);
+      expect(done?.exitCode, done?.output).toBe(0);
+    };
+    await asRoot(
+      [
+        "create table drafts (id int primary key, label varchar(40))",
+        "insert into drafts values (1, 'first'), (2, 'second')",
+        "create view open_drafts as select id, label from drafts",
+        "grant select on erp.open_drafts to 'reader'@'%'",
+      ].join("; "),
+    );
+    const source = await createSource(deps, admin, {
+      name: `Drafts ${flavor.engine}`,
+      ...connection(),
+      connectionLimit: 3,
+      timeZone: "UTC",
+    });
+    const base = await insertBase(db, admin, { name: "Drafts" });
+    const tables = [{ schema: "erp", name: "open_drafts" }];
+    const expose = (baseId: string) =>
+      exposeTables(deps, admin, { sourceId: source.id, baseId, tables });
+    const [tableId = ""] = (await expose(base.id)).tableIds;
+    const fields = async () =>
+      describeColumns((await loadEngine(db, tableId, () => true)).engine).map(
+        (column) => column.name,
+      );
+    expect(await fields()).toEqual(["f_id", "label"]);
+
+    await asRoot("rename table drafts to drafts_kept");
+    // The server lists the view still, and none of its columns.
+    await expect(
+      refreshExposedTable(deps, admin, tableId),
+    ).rejects.toMatchObject({ code: "source_table_missing" });
+    expect(await fields()).toEqual(["f_id", "label"]);
+    const other = await insertBase(db, admin, { name: "Other drafts" });
+    await expect(expose(other.id)).rejects.toMatchObject({
+      code: "unknown_table",
+    });
+    const names = (await listSourceTables(deps, source.id)).tables.map(
+      (table) => table.name,
+    );
+    expect(names).toContain("unpaid");
+    expect(names).not.toContain("open_drafts");
+
+    await asRoot("rename table drafts_kept to drafts");
+    expect(await refreshExposedTable(deps, admin, tableId)).toMatchObject({
+      added: [],
+      changed: [],
+      removed: [],
+    });
+
+    // Every field in the trash: the view is read, and shows none.
+    const table = await db
+      .selectFrom("dataTables")
+      .selectAll()
+      .where("id", "=", tableId)
+      .executeTakeFirstOrThrow();
+    for (const name of await fields()) {
+      await trashColumn(db, admin, table, name);
+    }
+    expect(await fields()).toEqual([]);
+    const page = await readPage(
+      db,
+      (await loadEngine(db, tableId, () => true)).engine,
+      { limit: 10, timeZone: "UTC" },
+      { total: true },
+    );
+    expect(page.total).toBe(2);
   });
   it("reads and writes a date and time of any year in the source's zone", async () => {
     // CONVERT_TZ leaves a value as it is once it falls outside TIMESTAMP's

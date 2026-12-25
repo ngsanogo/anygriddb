@@ -338,6 +338,15 @@ first.
   answer.
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
+- A view of a client's database without a key, once it had no field left,
+  kept the pages of its base's members from loading, those of their other
+  bases included. It is shown without a field, and everything else goes on.
+  **Refresh fields** on a view that MySQL or MariaDB can no longer open (its
+  table was dropped or renamed, or it calls a function the account may not
+  execute) put all its fields in the trash; it is refused now, and the view
+  reads again once the server opens it. Such a view is no longer offered in
+  a source's **Tables**. Fields that went to the trash that way are restored
+  from the base's trash.
 - A dashboard's widget could be placed on a personal view, which only its
   owner has: it was drawn for its author and said "Invalid view" to every
   other reader. The widget form lists the views everyone has, and the server
