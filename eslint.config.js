@@ -231,6 +231,7 @@ export default tseslint.config(
         ...Object.fromEntries(
           Object.keys(NODE_GLOBALS).map((name) => [name, "off"]),
         ),
+        MessageChannel: "readonly",
         document: "readonly",
         window: "readonly",
       },

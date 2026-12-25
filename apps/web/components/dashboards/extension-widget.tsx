@@ -18,7 +18,8 @@ import type { Collaborator } from "../../lib/types";
 import { orderColumns, visibleColumns } from "../table/column-layout";
 import {
   contextMessage,
-  requestFrom,
+  readyListener,
+  rowAsked,
   rowsMessage,
   shownTheme,
 } from "./extension-frame";
@@ -49,7 +50,8 @@ function useShownTheme(): "light" | "dark" {
  * An extension on a dashboard (ADR 0240): the page its operator installed,
  * in a frame that has no origin. The frame holds no session and reaches
  * nothing; this page reads the view's rows as its reader may, and tells
- * them to the frame once it says it is ready, and again when they change.
+ * them once the frame's page says it is ready, and again when they change,
+ * through the port that page gave: no other page is told.
  */
 export function ExtensionWidget(props: {
   baseId: string;
@@ -118,10 +120,10 @@ function ExtensionFrame(props: {
   useTableChanges(readsRows ? tableId : undefined, () => void read.refetch());
 
   const frame = useRef<HTMLIFrameElement>(null);
-  // How many times the frame said it is ready: nothing is told to a page
-  // still loading, and one that loads again (it moved to another of its
-  // pages) is told again.
-  const [ready, setReady] = useState(0);
+  // The port the frame's page gave when it said it is ready: nothing is
+  // told to a page still loading, and one that loads again (it moved to
+  // another of its pages) gives another port and is told again.
+  const [port, setPort] = useState<MessagePort | null>(null);
   const rows = read.data?.rows;
   const total = read.data?.total;
   const view = views.data?.views.find((item) => item.id === viewId);
@@ -156,36 +158,39 @@ function ExtensionFrame(props: {
   const told = given ? JSON.stringify(given) : null;
 
   useEffect(() => {
+    const listen = readyListener(
+      () => frame.current?.contentWindow ?? null,
+      setPort,
+    );
+    window.addEventListener("message", listen);
+    return () => window.removeEventListener("message", listen);
+  }, []);
+  // A port is closed once another took its place, or the widget is gone.
+  useEffect(() => () => port?.close(), [port]);
+
+  useEffect(() => {
+    if (!port) return;
     const listen = (event: MessageEvent) => {
-      const request = requestFrom(event, frame.current?.contentWindow ?? null);
-      if (!request) return;
-      if (request.type === "ready") {
-        setReady((times) => times + 1);
-        return;
-      }
+      const rowId = rowAsked(event.data);
       // A row it was given, and no other, opens in its table.
-      if (!rows?.some((row) => row.id === request.rowId)) return;
+      if (rowId === null || !rows?.some((row) => row.id === rowId)) return;
       void navigate({
         to: "/b/$baseId/t/$tableId/{-$viewId}",
         params: { baseId, tableId, viewId },
-        search: { row: request.rowId },
+        search: { row: rowId },
       });
     };
-    window.addEventListener("message", listen);
-    return () => window.removeEventListener("message", listen);
-  }, [rows, navigate, baseId, tableId, viewId]);
+    port.addEventListener("message", listen);
+    port.start();
+    return () => port.removeEventListener("message", listen);
+  }, [port, rows, navigate, baseId, tableId, viewId]);
 
   useEffect(() => {
-    if (ready === 0) return;
-    // A page without an origin cannot be named as the one to deliver to:
-    // the message goes to this frame's window, which draws nothing but a
-    // page of an extension.
-    frame.current?.contentWindow?.postMessage(JSON.parse(context), "*");
-  }, [ready, context]);
+    port?.postMessage(JSON.parse(context));
+  }, [port, context]);
   useEffect(() => {
-    if (ready === 0 || told === null) return;
-    frame.current?.contentWindow?.postMessage(JSON.parse(told), "*");
-  }, [ready, told]);
+    if (told !== null) port?.postMessage(JSON.parse(told));
+  }, [port, told]);
 
   if (readsRows && catalog.data && !table) {
     return (

@@ -2,7 +2,8 @@ import { EXTENSION_PROTOCOL, type InstalledExtension } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   contextMessage,
-  requestFrom,
+  readyListener,
+  rowAsked,
   rowsMessage,
   shownTheme,
 } from "./extension-frame";
@@ -12,59 +13,89 @@ const FRAME = { name: "frame" } as unknown as MessageEventSource;
 const OTHER = { name: "other" } as unknown as MessageEventSource;
 
 const ready = { tableurdb: EXTENSION_PROTOCOL, type: "ready" };
+const open = {
+  tableurdb: EXTENSION_PROTOCOL,
+  type: "open",
+  rowId: "5f0c1e9a-8a0b-4c57-9d44-2f6a3a1b7c10",
+};
 
-describe("a message taken from a frame", () => {
-  it("is one this widget's frame sent, from a page without an origin", () => {
-    expect(
-      requestFrom({ source: FRAME, origin: "null", data: ready }, FRAME),
-    ).toEqual(ready);
-    const open = {
-      tableurdb: EXTENSION_PROTOCOL,
-      type: "open",
-      rowId: "5f0c1e9a-8a0b-4c57-9d44-2f6a3a1b7c10",
-    };
-    expect(
-      requestFrom({ source: FRAME, origin: "null", data: open }, FRAME),
-    ).toEqual(open);
+/** The ports handed over when an event is heard as this frame's word. */
+function heard(
+  event: {
+    source?: MessageEventSource | null;
+    origin?: string;
+    data?: unknown;
+  },
+  frame: MessageEventSource | null = FRAME,
+  ports: readonly string[] = ["port"],
+): string[] {
+  const given: string[] = [];
+  readyListener<string>(
+    () => frame,
+    (port) => given.push(port),
+  )({ source: FRAME, origin: "null", data: ready, ports, ...event });
+  return given;
+}
+
+describe("a frame heard to be ready", () => {
+  it("is this widget's, on a page without an origin, and gives its port", () => {
+    expect(heard({})).toEqual(["port"]);
+    // The first port is the one: a page gives one.
+    expect(heard({}, FRAME, ["first", "second"])).toEqual(["first"]);
   });
 
-  it("is not one another window sent, this page included", () => {
-    expect(
-      requestFrom({ source: OTHER, origin: "null", data: ready }, FRAME),
-    ).toBe(null);
-    expect(
-      requestFrom({ source: null, origin: "null", data: ready }, FRAME),
-    ).toBe(null);
-    // A frame not drawn yet has no window: nothing is its message.
-    expect(
-      requestFrom({ source: null, origin: "null", data: ready }, null),
-    ).toBe(null);
+  it("is not another window, this page included", () => {
+    expect(heard({ source: OTHER })).toEqual([]);
+    expect(heard({ source: null })).toEqual([]);
+    // A frame not drawn yet has no window: nothing is its word.
+    expect(heard({ source: null }, null)).toEqual([]);
   });
 
-  it("is not one a page with an origin sent, were the frame led to it", () => {
+  it("is not a page with an origin, were the frame led to it", () => {
     for (const origin of ["https://grid.example.org", "https://example.net"]) {
-      expect(requestFrom({ source: FRAME, origin, data: ready }, FRAME)).toBe(
-        null,
-      );
+      expect(heard({ origin })).toEqual([]);
     }
   });
 
-  it("is not one this exchange does not know", () => {
+  it("gave a port: a word without one is answered nothing", () => {
+    expect(heard({}, FRAME, [])).toEqual([]);
+  });
+
+  it("said that word, and no other, to the window", () => {
     for (const data of [
       null,
       "ready",
       { type: "ready" },
       { tableurdb: 2, type: "ready" },
+      { tableurdb: EXTENSION_PROTOCOL, type: "ready", more: true },
+      // A row is asked for through the port, never from the window.
+      open,
+    ]) {
+      expect(heard({ data })).toEqual([]);
+    }
+  });
+});
+
+describe("a row a frame asks to open", () => {
+  it("is the one it names", () => {
+    expect(rowAsked(open)).toBe(open.rowId);
+  });
+
+  it("is none when it says anything else", () => {
+    for (const data of [
+      null,
+      "open",
+      ready,
+      { type: "open", rowId: "x" },
+      { tableurdb: 2, type: "open", rowId: "x" },
       { tableurdb: EXTENSION_PROTOCOL, type: "write", rowId: "x" },
       { tableurdb: EXTENSION_PROTOCOL, type: "open" },
       { tableurdb: EXTENSION_PROTOCOL, type: "open", rowId: "" },
       { tableurdb: EXTENSION_PROTOCOL, type: "open", rowId: 5 },
       { tableurdb: EXTENSION_PROTOCOL, type: "open", rowId: "r".repeat(201) },
-      { tableurdb: EXTENSION_PROTOCOL, type: "ready", more: true },
+      { tableurdb: EXTENSION_PROTOCOL, type: "open", rowId: "x", more: 1 },
     ]) {
-      expect(requestFrom({ source: FRAME, origin: "null", data }, FRAME)).toBe(
-        null,
-      );
+      expect(rowAsked(data)).toBe(null);
     }
   });
 });

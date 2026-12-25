@@ -1560,9 +1560,15 @@ test("an extension draws a view's rows in a frame that reaches nothing else", as
   page.on("framenavigated", (moved) => {
     if (moved === page.mainFrame()) visited.push(moved.url());
   });
+  // (`dashboard` is the port the example's script keeps.)
+  await frame.evaluate(
+    'dashboard.postMessage({ tableurdb: 1, type: "open", rowId: "not-a-row" })',
+  );
+  // And a row is asked for through the port alone: said to the window, as
+  // any page could, it is not heard.
   await frame.evaluate(() => {
     window.parent.postMessage(
-      { tableurdb: 1, type: "open", rowId: "not-a-row" },
+      { tableurdb: 1, type: "open", rowId: "not-a-row-either" },
       "*",
     );
   });

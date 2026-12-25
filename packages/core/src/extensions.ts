@@ -142,9 +142,11 @@ export function extensionFilePath(id: string, file: string): string {
 export const EXTENSION_PROTOCOL = 1;
 
 /**
- * What the frame may say. `ready` asks for its context, and for its rows
- * when it reads them: nothing is sent before, so that a page still
- * loading misses nothing. `open` asks to show a row it was given.
+ * What the frame's page may say. `ready`, said to the page that draws it
+ * with a port, asks for its context, and for its rows when it reads them:
+ * nothing is sent before, so that a page still loading misses nothing, and
+ * everything after goes through that port. `open` asks, there, to show a
+ * row it was given.
  */
 export const extensionRequestSchema = z.discriminatedUnion("type", [
   z

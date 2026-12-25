@@ -108,18 +108,35 @@ The frame has no origin of its own. So:
 - it stays on the instance: a link or a redirect that leads the frame to
   another site is refused, and it opens no window.
 
-It talks with the dashboard by messages, and only so.
+It talks with the dashboard by messages, and only so, through a port it
+gives the dashboard: no other page hears what is said.
 
 ## The messages
 
 Every message is an object whose `tableurdb` is `1`, the version of this
 exchange, and whose `type` names it.
 
-The page says it is ready, once its script listens:
+The page says it is ready, once its script listens, and gives a port with
+the word. The dashboard is a page of the instance that served the
+extension, so the word goes to that address and to no other:
 
 ```js
-window.parent.postMessage({ tableurdb: 1, type: "ready" }, "*");
+const channel = new MessageChannel();
+const dashboard = channel.port1;
+dashboard.onmessage = (event) => {
+  const message = event.data;
+  if (!message || message.tableurdb !== 1) return;
+  // message.type is "context" or "rows"
+};
+window.parent.postMessage(
+  { tableurdb: 1, type: "ready" },
+  window.location.origin,
+  [channel.port2],
+);
 ```
+
+Everything after is said through that port. A page that loads again says
+it is ready again, with a new port.
 
 The dashboard then tells it where it is drawn, and again whenever that
 changes:
@@ -176,20 +193,11 @@ table changes:
 The page may ask that one of those rows be opened, in its table:
 
 ```js
-window.parent.postMessage({ tableurdb: 1, type: "open", rowId: row.id }, "*");
+dashboard.postMessage({ tableurdb: 1, type: "open", rowId: row.id });
 ```
 
 A message of another shape is ignored, and so is a row the page was not
-given. The page should listen only to the dashboard:
-
-```js
-window.addEventListener("message", (event) => {
-  if (event.source !== window.parent) return;
-  const message = event.data;
-  if (!message || message.tableurdb !== 1) return;
-  // message.type is "context" or "rows"
-});
-```
+given.
 
 ## Place one on a dashboard
 

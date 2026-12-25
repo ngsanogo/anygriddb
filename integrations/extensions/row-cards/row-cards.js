@@ -1,19 +1,16 @@
 // The page of an extension talks with the dashboard that frames it, and
 // with nothing else: it has no session and no network. It says it is
-// ready, is told where it is drawn and then the view's rows, and may ask
-// that one of those rows be opened (docs/integrations/extensions.md).
+// ready and gives the dashboard a port; through that port it is told where
+// it is drawn and then the view's rows, and may ask that one of those rows
+// be opened (docs/integrations/extensions.md).
 "use strict";
 
 const PROTOCOL = 1;
 const list = document.getElementById("rows");
 const note = document.getElementById("note");
+const channel = new MessageChannel();
+const dashboard = channel.port1;
 let options = {};
-
-function tell(message) {
-  // The dashboard's address is not known to a framed page: what is sent
-  // holds nothing more than the id of a row the dashboard itself gave.
-  window.parent.postMessage({ tableurdb: PROTOCOL, ...message }, "*");
-}
 
 function line(className, text) {
   const part = document.createElement("span");
@@ -33,7 +30,7 @@ function card(row, fields) {
     if (text) button.append(line("field", `${field.label}: ${text}`));
   }
   button.addEventListener("click", () => {
-    tell({ type: "open", rowId: row.id });
+    dashboard.postMessage({ tableurdb: PROTOCOL, type: "open", rowId: row.id });
   });
   const item = document.createElement("li");
   item.append(button);
@@ -51,9 +48,7 @@ function draw({ fields, rows, more }) {
   }
 }
 
-window.addEventListener("message", (event) => {
-  // Only the dashboard that frames this page is listened to.
-  if (event.source !== window.parent) return;
+dashboard.onmessage = (event) => {
   const message = event.data;
   if (!message || message.tableurdb !== PROTOCOL) return;
   if (message.type === "context") {
@@ -63,6 +58,12 @@ window.addEventListener("message", (event) => {
     document.title = message.title;
   }
   if (message.type === "rows") draw(message);
-});
+};
 
-tell({ type: "ready" });
+// The dashboard is a page of the instance that served this one: the word,
+// and the port with it, go to that address and to no other.
+window.parent.postMessage(
+  { tableurdb: PROTOCOL, type: "ready" },
+  window.location.origin,
+  [channel.port2],
+);

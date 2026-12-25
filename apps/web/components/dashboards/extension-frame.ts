@@ -9,7 +9,6 @@ import {
   ownValue,
   type ExtensionField,
   type ExtensionMessage,
-  type ExtensionRequest,
   type ExtensionRow,
   type InstalledExtension,
 } from "@tableurdb/core";
@@ -17,20 +16,40 @@ import {
 /** The frame's own window, as the browser names the sender of a message. */
 type Sender = MessageEventSource | null;
 
+/** What the browser gives as the origin of a page that has none. */
+const NO_ORIGIN = "null";
+
 /**
- * A message the frame of this widget sent, when it is one this exchange
- * knows. A page without an origin says so (`"null"`): anything else did
- * not come from an extension's page, whatever window carried it.
+ * Hears the frame of this widget say it is ready, and hands over the port
+ * its page gave with the word: everything else is said through that port,
+ * which only the page that gave it holds. A page without an origin says so
+ * (`"null"`): anything else did not come from an extension's page,
+ * whatever window carried it.
  */
-export function requestFrom(
-  event: { source: Sender; origin: string; data: unknown },
-  frame: Sender,
-): ExtensionRequest | null {
-  if (frame === null || event.source !== frame || event.origin !== "null") {
-    return null;
-  }
-  const request = extensionRequestSchema.safeParse(event.data);
-  return request.success ? request.data : null;
+export function readyListener<Port>(
+  frame: () => Sender,
+  heard: (port: Port) => void,
+): (event: {
+  source: Sender;
+  origin: string;
+  data: unknown;
+  ports: readonly Port[];
+}) => void {
+  return (event) => {
+    if (event.origin !== NO_ORIGIN) return;
+    const sender = frame();
+    if (sender === null || event.source !== sender) return;
+    const said = extensionRequestSchema.safeParse(event.data);
+    if (!said.success || said.data.type !== "ready") return;
+    const port = event.ports[0];
+    if (port) heard(port);
+  };
+}
+
+/** The row a frame's page asks to open, when that is what it says. */
+export function rowAsked(data: unknown): string | null {
+  const said = extensionRequestSchema.safeParse(data);
+  return said.success && said.data.type === "open" ? said.data.rowId : null;
 }
 
 /** What a frame is told of where it is drawn. */

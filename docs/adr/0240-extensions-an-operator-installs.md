@@ -52,9 +52,16 @@ type makes a browser run code: a member chooses among what is there.
   rules of fields and of rows: the server reads nothing on an extension's
   behalf, and an extension has no credentials to read with. The rows are
   bounded by a ceiling, and the frame is told when the view holds more.
+- **The messages go through a port the frame's page gives.** A page
+  without an origin cannot be named as the one a message is for, and a
+  message sent to "any page" of a window reaches whatever that window shows
+  then. So the page says it is ready to the instance's address, with a
+  port; the dashboard takes that word from its own frame alone, from a page
+  without an origin, and says everything through the port, which only the
+  page that gave it holds.
 - **It may ask one thing: that a row it was given be opened.** The
-  dashboard listens only to its own frame, takes only the messages this
-  exchange knows, and opens only a row it gave.
+  dashboard takes only the messages this exchange knows, and opens only a
+  row it gave.
 - **A widget whose extension is gone says so** where it is drawn, and
   keeps its settings: a base copied to an instance without the extension,
   or an extension the operator removed, loses nothing.
