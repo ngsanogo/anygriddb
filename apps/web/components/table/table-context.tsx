@@ -43,7 +43,8 @@ export type TableContextValue = {
     column: string,
     targetIds: string[],
   ) => Promise<void>;
-  openRecord: (rowId: string) => void;
+  /** Opens a row's panel, on the changes proposed to it when asked so. */
+  openRecord: (rowId: string, on?: "proposals") => void;
   rowsById: ReadonlyMap<string, RowItem>;
   /** Whether a write is in flight, for the active cell hint. */
   saveStatus: "idle" | "saving" | "saved" | "error";

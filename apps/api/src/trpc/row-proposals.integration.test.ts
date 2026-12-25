@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MAX_OPEN_PROPOSALS } from "@tableurdb/core";
+import { ceilingOf, MAX_OPEN_PROPOSALS } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createApiToken } from "../auth/tokens.js";
@@ -32,6 +32,9 @@ const fieldsWith = (access: "read" | "write") => [
   })),
   { column: "cost", access: "hide" as const },
 ];
+
+/** A table's waiting proposals listed at once. */
+const MAX_PROPOSALS_LISTED = ceilingOf("proposals.listed");
 
 describe("a change proposed to a row", () => {
   let db: Database;
@@ -407,6 +410,174 @@ describe("a change proposed to a row", () => {
         });
       }
     }
+  });
+
+  it("is counted and listed for a reader only where it names a field they are shown", async () => {
+    const counted = async (who: Who) =>
+      (await as(who).rows.proposalCounts({ tableId, rowIds: [rowId] })).counts;
+    const waiting = async (who: Who) =>
+      (await as(who).rows.proposalsWaiting({ tableId })).proposals;
+    const { id: unseen } = await propose("owner", { cost: 900 });
+    expect(await counted("owner")).toEqual({ [rowId]: 1 });
+    expect(await waiting("owner")).toMatchObject([
+      {
+        id: unseen,
+        rowId,
+        label: "Pump",
+        proposedByName: "owner",
+        fields: ["cost"],
+      },
+    ]);
+    // Its one field is hidden from them: it says nothing to them.
+    expect(await counted("commenter")).toEqual({});
+    expect(await waiting("commenter")).toEqual([]);
+    const { id: partly } = await propose("owner", { cost: 800, effort: 4 });
+    expect(await counted("commenter")).toEqual({ [rowId]: 1 });
+    expect(await waiting("commenter")).toMatchObject([
+      { id: partly, fields: ["effort"] },
+    ]);
+    expect(await counted("owner")).toEqual({ [rowId]: 2 });
+  });
+
+  it("is listed with its table's others that wait, the oldest first, while its row is there and its reader's to read", async () => {
+    const waiting = async (who: Who) =>
+      (await as(who).rows.proposalsWaiting({ tableId })).proposals.map(
+        (proposal) => proposal.id,
+      );
+    const other = (
+      await as("owner").rows.insert({ tableId, values: { title: "Valve" } })
+    ).id;
+    const { id: first } = await propose("commenter", { title: "Pump 2" });
+    const { id: onOther } = await propose(
+      "commenter",
+      { title: "Valve 2" },
+      undefined,
+      other,
+    );
+    const { id: answered } = await propose("commenter", { effort: 9 });
+    await as("owner").rows.declineProposal({ proposalId: answered });
+    expect(await waiting("editor")).toEqual([first, onOther]);
+    expect(await errorCode(waiting("viewer"))).toBe("ok");
+    // A row a rule hides from its reader, then a row deleted.
+    await setTableAcl(db, people.owner, {
+      tableId,
+      userId: people.commenter,
+      rowFilter: {
+        conjunction: "and",
+        conditions: [{ column: "title", op: "is", value: "Pump" }],
+      },
+      columns: fieldsWith("read"),
+      viewIds: null,
+    });
+    try {
+      expect(await waiting("commenter")).toEqual([first]);
+    } finally {
+      await setTableAcl(db, people.owner, {
+        tableId,
+        userId: people.commenter,
+        rowFilter: null,
+        columns: fieldsWith("read"),
+        viewIds: null,
+      });
+    }
+    await as("owner").rows.deleteMany({ tableId, rowIds: [other] });
+    expect(await waiting("editor")).toEqual([first]);
+  });
+
+  it("is listed in its own table alone, and names its row by the row's identifier for who is not shown its primary field", async () => {
+    const elsewhere = (
+      await insertTable(db, people.owner, {
+        baseId,
+        name: `Spares ${randomBytes(3).toString("hex")}`,
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      })
+    ).id;
+    const there = (
+      await as("owner").rows.insert({
+        tableId: elsewhere,
+        values: { title: "Belt" },
+      })
+    ).id;
+    await as("owner").rows.propose({
+      tableId: elsewhere,
+      rowId: there,
+      values: { title: "Belt 2" },
+    });
+    // One of the other table, on a row of this one's identifier.
+    await db
+      .insertInto("rowProposals")
+      .values({
+        tableId: elsewhere,
+        rowId,
+        proposedBy: people.owner,
+        fieldValues: JSON.stringify({ title: "Belt 3" }),
+      })
+      .execute();
+    const { id } = await propose("owner", { effort: 3 });
+    const waiting = async (who: Who) =>
+      (await as(who).rows.proposalsWaiting({ tableId })).proposals;
+    expect(await waiting("owner")).toMatchObject([{ id, label: "Pump" }]);
+    expect(
+      (await as("owner").rows.proposalsWaiting({ tableId: elsewhere }))
+        .proposals,
+    ).toMatchObject([{ rowId: there, label: "Belt" }]);
+    // The viewer loses the primary field: the row keeps no name for them.
+    const viewerFields = (title: "read" | "hide") => [
+      ...fieldsWith("read").filter((field) => field.column !== "title"),
+      { column: "title", access: title },
+    ];
+    await setTableAcl(db, people.owner, {
+      tableId,
+      userId: people.viewer,
+      rowFilter: null,
+      columns: viewerFields("hide"),
+      viewIds: null,
+    });
+    try {
+      expect(await waiting("viewer")).toMatchObject([{ id, label: rowId }]);
+    } finally {
+      await setTableAcl(db, people.owner, {
+        tableId,
+        userId: people.viewer,
+        rowFilter: null,
+        columns: viewerFields("read"),
+        viewIds: null,
+      });
+    }
+  });
+
+  it("is found past a whole part of proposals whose rows are gone, and said to have others past the ceiling", async () => {
+    const plant = (count: number, of: string) =>
+      db
+        .insertInto("rowProposals")
+        .values(
+          Array.from({ length: count }, () => ({
+            tableId,
+            rowId: of,
+            proposedBy: people.commenter,
+            fieldValues: JSON.stringify({ title: "x" }),
+          })),
+        )
+        .execute();
+    const waiting = () => as("owner").rows.proposalsWaiting({ tableId });
+    const gone = "00000000-0000-7000-8000-000000000001";
+    await plant(MAX_PROPOSALS_LISTED, gone);
+    const { id } = await propose("commenter", { title: "Pump 2" });
+    expect(await waiting()).toMatchObject({
+      proposals: [{ id }],
+      more: false,
+    });
+    // More than the list holds: the oldest of them, and the word that others wait.
+    await plant(MAX_PROPOSALS_LISTED, rowId);
+    const many = await waiting();
+    expect(many.proposals).toHaveLength(MAX_PROPOSALS_LISTED);
+    expect(many.proposals[0]?.id).toBe(id);
+    expect(many.more).toBe(true);
+    // Nothing but rows that are gone, for as many parts as are read.
+    await db.deleteFrom("rowProposals").execute();
+    await plant(MAX_PROPOSALS_LISTED * 5, gone);
+    await plant(1, rowId);
+    expect(await waiting()).toEqual({ proposals: [], more: true });
   });
 
   it("loses a field deleted for good, which a field made again under its name does not take up", async () => {

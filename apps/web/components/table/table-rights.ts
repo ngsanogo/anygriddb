@@ -60,6 +60,13 @@ export function tableRights(input: {
       may("data.import") &&
       (own || external.writes.insert || external.writes.update),
     trash: own && may("rows.delete"),
+    /**
+     * The table's proposals that wait: whoever may make or answer one, where
+     * one can be made (a client's rows only where they are updated).
+     */
+    proposals:
+      (may("rows.comment") || may("rows.write")) &&
+      (own || external.writes.update),
     automations: own && may("automations.manage"),
   };
 }

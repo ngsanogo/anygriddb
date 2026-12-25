@@ -14,6 +14,7 @@ import {
   Download,
   EyeOff,
   Filter,
+  GitPullRequestArrow,
   Group,
   LayoutTemplate,
   Palette,
@@ -75,6 +76,8 @@ export function ViewToolbar(props: {
   onPrint?: (() => void) | undefined;
   onImport?: (() => void) | undefined;
   onTrash?: (() => void) | undefined;
+  /** Shown to whoever may propose a change to a row, or answer one. */
+  onProposals?: (() => void) | undefined;
   /** Shown to those who manage the table's automations. */
   onAutomations?: (() => void) | undefined;
   /** Opens the table's status circuit, for whoever manages its structure. */
@@ -238,7 +241,7 @@ export function ViewToolbar(props: {
     if (action) actions.push(action);
   };
   const { onNewRow, onExport, onPrint, onImport, onTrash } = props;
-  const { onAutomations, onCircuit } = props;
+  const { onAutomations, onCircuit, onProposals } = props;
   offer(
     onNewRow && {
       id: "table.add-row",
@@ -356,6 +359,14 @@ export function ViewToolbar(props: {
       label: t`Import a file`,
       icon: Upload,
       run: onImport,
+    },
+  );
+  offer(
+    onProposals && {
+      id: "table.proposals",
+      label: t`Proposed changes`,
+      icon: GitPullRequestArrow,
+      run: onProposals,
     },
   );
   offer(
@@ -519,6 +530,7 @@ export function ViewToolbar(props: {
             onPrint={onPrint}
             onImport={onImport}
             onTrash={onTrash}
+            onProposals={onProposals}
           />
           <RulesMenu onAutomations={onAutomations} onCircuit={onCircuit} />
         </div>

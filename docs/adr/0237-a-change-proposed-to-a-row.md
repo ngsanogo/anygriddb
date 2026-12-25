@@ -1,6 +1,6 @@
 # 0237 — A change proposed to a row
 
-- Status: Accepted
+- Status: Accepted; amended by [0238](0238-a-tables-proposals-that-wait.md)
 - Date: 2026-12-25
 - Relates to: 0103 (a write compared with what was seen), 0123 (person
   events), 0144 and 0145 (fields shown on some rows), 0046 (a client's table)

@@ -317,6 +317,18 @@ export function GridView(props: GridProps) {
   });
   const counts: Readonly<Record<string, number>> =
     commentCounts.data?.counts ?? {};
+  // And the changes proposed to them that wait (ADR 0237), for the same
+  // place: asked with the comments, in one request.
+  const proposalCounts = useQuery({
+    ...api.rows.proposalCounts.queryOptions({
+      tableId: table.table.id,
+      rowIds: shownIds.length > 0 ? shownIds.slice(0, 500) : [EMPTY_ROW_ID],
+    }),
+    enabled: shownIds.length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+  const waiting = proposalCounts.data?.counts;
   // The rows on screen, by their place in the view: under group headers,
   // those of the first and last row lines drawn.
   let firstRow: number | undefined;
@@ -637,8 +649,12 @@ export function GridView(props: GridProps) {
           });
         }}
         comments={row ? (counts[row.id] ?? 0) : 0}
+        proposals={row ? (ownValue(waiting, row.id) ?? 0) : 0}
         onOpen={() => {
           if (row) table.openRecord(row.id);
+        }}
+        onOpenProposals={() => {
+          if (row) table.openRecord(row.id, "proposals");
         }}
         slot={onMoveRows ? { list: GRID_LIST, index: index } : undefined}
         onPlace={moveRow}

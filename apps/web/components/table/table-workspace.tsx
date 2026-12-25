@@ -21,7 +21,7 @@ import { useCircuitStates } from "../fields/use-row-states";
 import { GridTips } from "../grid/grid-tips";
 import { GridView } from "../grid/grid-view";
 import { LaterRowsError, RowsError } from "../grid/rows-error";
-import { RecordPanel } from "../record/record-panel";
+import { type PanelAsk, RecordPanel } from "../record/record-panel";
 import { RowNotShown } from "../record/row-not-shown";
 import { LoadFailed } from "../shell/load-failed";
 import { NotShared } from "../shell/not-shared";
@@ -150,6 +150,9 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
       queryClient.invalidateQueries({
         queryKey: api.rows.proposalCounts.queryKey({ tableId }),
       }),
+      queryClient.invalidateQueries({
+        queryKey: api.rows.proposalsWaiting.queryKey({ tableId }),
+      }),
     ]),
   );
   const collaborators = useQuery(
@@ -252,6 +255,13 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     rowsById: loadedById,
     rows,
   });
+  // A row asked for on one of its tabs: by a mark of the grid, or the list
+  // of the changes proposed to the table's rows.
+  const [panelAsk, setPanelAsk] = useState<PanelAsk | null>(null);
+  const openRecord = (rowId: string, on?: "proposals") => {
+    setPanelAsk(on ? { rowId, tab: on } : null);
+    record.open(rowId);
+  };
   const rowsById =
     record.row && !loadedById.has(record.row.id)
       ? new Map([...loadedById, [record.row.id, record.row]])
@@ -342,7 +352,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const [dialog, setDialog] = useState<TableDialog | null>(null);
   const editField = (target: FieldEditorTarget) =>
     setDialog({ kind: "field", target });
-  const openDialog = (kind: "trash") => setDialog({ kind });
+  const openDialog = (kind: "trash" | "proposals") => setDialog({ kind });
   // What a new row may start from (ADR 0228): offered to who adds rows, and
   // written by who may change the views and sees more than some of them.
   const templates = useRowTemplates(tableId, canAdd && external === null);
@@ -465,7 +475,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     updateCells: (updates) => writes.updateCells(updates),
     setLinks: (row, column, targetIds) =>
       writes.setLinks(row, column, targetIds),
-    openRecord: record.open,
+    openRecord,
     rowsById,
     saveStatus: writes.saveStatus,
     states,
@@ -545,6 +555,9 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           }
           onImport={rights.import ? () => openPage("import") : undefined}
           onTrash={rights.trash ? () => openDialog("trash") : undefined}
+          onProposals={
+            rights.proposals ? () => openDialog("proposals") : undefined
+          }
           onAutomations={
             rights.automations ? () => openPage("automations") : undefined
           }
@@ -756,6 +769,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                   : undefined
               }
               askReason={reason.ask}
+              asked={panelAsk?.rowId === openRow.id ? panelAsk : undefined}
             />
           ) : record.lacks ? (
             <RowNotShown
@@ -772,6 +786,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
         dialog={dialog}
         onClose={() => setDialog(null)}
         onOpen={setDialog}
+        openRow={(rowId) => openRecord(rowId, "proposals")}
         columns={ordered}
         table={table}
         tables={base.tables}
