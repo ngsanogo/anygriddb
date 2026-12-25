@@ -46,6 +46,8 @@ const FROM_1904 = Date.UTC(1904, 0, 1);
 const YEAR = 366;
 /** The days from 1900 to the end of 9999, past which no cell shows a date. */
 const LAST_DAY = 2_958_465;
+/** The first instant past them, whichever day the workbook counts from. */
+const PAST_DATES = Date.UTC(10_000, 0, 1);
 
 /**
  * A format's pieces: a text in quotes or after a backslash, the room or the
@@ -282,7 +284,8 @@ export class ShownNumbers {
       case "date":
       case "clock":
       case "elapsed": {
-        if (Math.abs(value) > LAST_DAY) return undefined;
+        // That day's hours are its own.
+        if (Math.abs(value) >= LAST_DAY + 1) return undefined;
         if (shown.as === "date") return this.day(value);
         const alone = shown.as === "clock";
         if (alone && Math.abs(value) >= YEAR) return this.day(value);
@@ -297,8 +300,9 @@ export class ShownNumbers {
     }
   }
 
-  private day(days: number): { text: string; clock: boolean } {
+  private day(days: number): { text: string; clock: boolean } | undefined {
     const time = this.start + Math.round(days * DAY_MS);
+    if (time >= PAST_DATES) return undefined;
     return { text: dateText(new Date(time)), clock: false };
   }
 }
