@@ -7,8 +7,13 @@ arranges a base's dashboards then places it, on a table and one of its
 views.
 
 It runs in a closed frame. It is given the rows of that view as the person
-looking at the dashboard may read them, and nothing else: it has no session,
-reads nothing by itself, and cannot send anything out (ADR 0240).
+looking at the dashboard may read them, and nothing else: it has no session
+and reads nothing by itself (ADR 0240).
+
+**An extension is code you run in front of your rows: install one you have
+read.** The frame keeps it from acting as the person looking, and closes
+the ordinary ways to send what it is given; it is not a seal ([what its page
+may do](#what-its-page-may-do)).
 
 Example instance: `https://grid.example.org`.
 
@@ -91,8 +96,9 @@ put no secret in them. It serves pages (`.html`), scripts (`.js`, `.mjs`),
 styles (`.css`), data (`.json`, `.txt`), images (`.svg`, `.png`, `.jpg`,
 `.jpeg`, `.gif`, `.webp`) and fonts (`.woff2`), each of at most 5 MiB, in
 folders at most six deep, with plain names (letters, digits, `.`, `_`, `-`).
-A hidden file, a file of another kind, `extension.json` itself and a link
-that leads out of the folder are not served.
+A hidden file, a file of another kind, `extension.json` itself, a file the
+instance may not read and a link that leads out of the folder are not
+served.
 
 ## What its page may do
 
@@ -107,6 +113,13 @@ The frame has no origin of its own. So:
 - it opens no connection: no `fetch`, no socket, no form sent, no beacon;
 - it stays on the instance: a link or a redirect that leads the frame to
   another site is refused, and it opens no window.
+
+What this holds is that an extension never acts as the person looking: it
+cannot read, change or share anything in their name. What it does not hold
+is a script written to send out the rows it was given. A browser leaves
+such a script ways the frame's policy does not govern (a peer connection, a
+name it has looked up), which is why an extension is installed by the
+instance's operator, on the machine, and by nobody from a screen.
 
 It talks with the dashboard by messages, and only so, through a port it
 gives the dashboard: no other page hears what is said.
@@ -197,7 +210,9 @@ dashboard.postMessage({ tableurdb: 1, type: "open", rowId: row.id });
 ```
 
 A message of another shape is ignored, and so is a row the page was not
-given.
+given. A row is opened for someone at work in the frame, by the pointer or
+the keyboard: a page that asks by itself, as it loads, is not answered, nor
+is one on a dashboard being arranged.
 
 ## Place one on a dashboard
 
@@ -208,7 +223,13 @@ type is offered once the instance holds an extension.
 
 The view decides what the extension reads: hide a field in the view, filter
 or sort it, and the extension is given that. Each person is given what
-their own role and rules let them read of it.
+their own role and rules let them read of it; someone who may not open that
+view is given nothing.
+
+Every widget sits on a table, an extension's too, even one that reads no
+row: who may not read that table does not see the widget.
 
 A widget whose extension is no longer on the instance says so and keeps its
 settings; so does one that came with a base copied from another instance.
+Its title and its view can still be changed, and it draws the extension
+again once it is installed.

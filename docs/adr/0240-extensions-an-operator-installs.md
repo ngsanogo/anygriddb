@@ -39,10 +39,17 @@ type makes a browser run code: a member chooses among what is there.
   page: scripts run, and nothing else is allowed. Such a page has no
   cookie, no storage and no session; it cannot read the page around it nor
   move it. Its policy loads the instance's files and nothing else, and
-  opens no connection at all. And the dashboard's own policy lets its
-  frames show the instance's files alone: a page that leads itself to
-  another site, with rows in the address, is refused there. What it is
-  given has no way out.
+  opens no connection: no request, no socket, no form, no window. And the
+  dashboard's own policy lets its frames show the instance's files alone: a
+  page that leads itself to another site, with rows in the address, is
+  refused there.
+- **The frame keeps an extension from acting as its reader; it is not a
+  seal.** A browser leaves a script ways no policy governs: a peer
+  connection (the policy asks that it be refused, and none of the three
+  browsers tried does), a name looked up. A script written to send out the
+  rows it was given could. That is why an extension is its operator's
+  code, read before it is installed, and why nothing a member or an
+  administrator does from a screen installs one.
 - **It is given, and asks, by messages.** The dashboard tells the frame
   where it is drawn (its title, the reader's language, the theme, the texts
   typed for it) and, for an extension that reads rows, the rows of the
@@ -61,10 +68,14 @@ type makes a browser run code: a member chooses among what is there.
   page that gave it holds.
 - **It may ask one thing: that a row it was given be opened.** The
   dashboard takes only the messages this exchange knows, and opens only a
-  row it gave.
+  row it gave, for someone at work in the frame: a page that asks by
+  itself, or on a dashboard being arranged, would take its reader away
+  from the dashboard and from the means to remove it.
 - **A widget whose extension is gone says so** where it is drawn, and
   keeps its settings: a base copied to an instance without the extension,
-  or an extension the operator removed, loses nothing.
+  or an extension the operator removed, loses nothing. Saving such a
+  widget keeps the extension it names; no widget is given one the instance
+  lacks.
 
 ## Rejected
 

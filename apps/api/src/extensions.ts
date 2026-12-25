@@ -18,9 +18,15 @@ import {
   type InstalledExtension,
 } from "@tableurdb/core";
 import type { FastifyInstance } from "fastify";
-import { createReadStream } from "node:fs";
-import { readdir, readFile, realpath, stat } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { constants } from "node:fs";
+import {
+  open,
+  readdir,
+  realpath,
+  stat,
+  type FileHandle,
+} from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
 import { publicErrorBody } from "./http.js";
 
 /** A manifest larger than this is no manifest. */
@@ -63,9 +69,16 @@ async function manifestOf(
   const id = folder.slice(folder.lastIndexOf(sep) + 1);
   let text: string;
   try {
-    const file = join(folder, EXTENSION_MANIFEST);
-    if ((await stat(file)).size > MANIFEST_BYTES) return "manifest_refused";
-    text = await readFile(file, "utf8");
+    // Measured and read as one file opened: its name may lead elsewhere
+    // between the two.
+    const opened = await open(join(folder, EXTENSION_MANIFEST));
+    try {
+      const { size } = await opened.stat();
+      if (size > MANIFEST_BYTES) return "manifest_refused";
+      text = await opened.readFile("utf8");
+    } finally {
+      await opened.close();
+    }
   } catch {
     return "manifest_missing";
   }
@@ -77,26 +90,40 @@ async function manifestOf(
   }
   const manifest = extensionManifestSchema.safeParse(said);
   if (!manifest.success) return "manifest_refused";
-  if (!(await fileWithin(folder, manifest.data.entry))) return "entry_missing";
+  const entry = await openWithin(folder, manifest.data.entry);
+  if (!entry) return "entry_missing";
+  await entry.file.close();
   return { id, ...manifest.data };
 }
 
+/** A file opened to be read, and not through a link put in its place. */
+const TO_READ = constants.O_RDONLY | constants.O_NOFOLLOW;
+
 /**
- * The file `path` names inside `folder`, where it really is, and its
- * size; nothing for one that is missing, is no plain file, is too large,
- * or that a link leads out of the folder.
+ * The file `path` names inside `folder`, opened where it really is;
+ * nothing for one that is missing, cannot be read, is no plain file, is
+ * too large, or that a link leads out of the folder. The name is held to
+ * the folder as it is written, then again where its links lead; what is
+ * said of the file is asked of the file opened, which a name changed
+ * since no longer moves. Whoever is given it closes it.
  */
-async function fileWithin(
+async function openWithin(
   folder: string,
   path: string,
-): Promise<{ path: string; size: number; changed: number } | undefined> {
+): Promise<{ file: FileHandle; size: number; changed: number } | undefined> {
   try {
     const root = await realpath(folder);
-    const real = await realpath(join(root, path));
+    const named = resolve(root, path);
+    if (!named.startsWith(root + sep)) return undefined;
+    const real = await realpath(named);
     if (!real.startsWith(root + sep)) return undefined;
-    const found = await stat(real);
-    if (!found.isFile() || found.size > EXTENSION_FILE_BYTES) return undefined;
-    return { path: real, size: found.size, changed: found.mtimeMs };
+    const file = await open(real, TO_READ);
+    const found = await file.stat().catch(() => undefined);
+    if (found?.isFile() && found.size <= EXTENSION_FILE_BYTES) {
+      return { file, size: found.size, changed: found.mtimeMs };
+    }
+    await file.close();
+    return undefined;
   } catch {
     return undefined;
   }
@@ -151,9 +178,15 @@ export async function readExtensions(
  *
  * `sandbox allow-scripts` gives the page no origin: it has no cookie, no
  * storage, and a request it made would carry no session. It loads its own
- * files and nothing else, and `connect-src 'none'` leaves it no way to
- * send what it is given: no request, no socket, no form, no window, no
- * peer connection. It is drawn by the instance's own pages only.
+ * files and nothing else, and `connect-src 'none'` closes the ordinary ways
+ * to send what it is given: no request, no socket, no form, no window. It
+ * is drawn by the instance's own pages only.
+ *
+ * This keeps a page from acting as its reader; it does not seal it. A
+ * script can still open a peer connection, or have a name looked up: the
+ * policy asks that the first be refused (`webrtc 'block'`), and no browser
+ * tried here (Chromium, Firefox, WebKit) does. An extension is code its
+ * operator read before installing it, and the guide says so.
  *
  * A page without an origin does not match `'self'` in every browser, so
  * the instance's address is named as well.
@@ -189,7 +222,13 @@ export function registerExtensionFiles(
 ): void {
   const policy = extensionPolicy(deps.publicUrl);
   const { dir } = deps.extensions;
-  const known = new Set(deps.extensions.installed.map((item) => item.id));
+  // Each one's folder, by its name: an address chooses among them, and
+  // writes none.
+  const folders = new Map(
+    dir === null
+      ? []
+      : deps.extensions.installed.map((item) => [item.id, join(dir, item.id)]),
+  );
   app.get<{ Params: { id: string; "*": string } }>(
     `${EXTENSIONS_PATH}/:id/*`,
     declaredRoute({ exception: "page" }),
@@ -197,18 +236,20 @@ export function registerExtensionFiles(
       const { id } = request.params;
       const path = request.params["*"];
       const type = extensionFileType(path);
-      const file =
-        dir !== null &&
-        known.has(id) &&
+      const folder = folders.get(id);
+      const found =
+        folder !== undefined &&
         // A kind served is also a plain name: no hidden file, no climb.
         type !== undefined &&
-        path !== EXTENSION_MANIFEST
-          ? await fileWithin(join(dir, id), path)
+        // Whatever the case: some file systems read both as one file.
+        path.toLowerCase() !== EXTENSION_MANIFEST
+          ? await openWithin(folder, path)
           : undefined;
-      if (!file || type === undefined) {
+      if (!found || type === undefined) {
         return reply.code(404).send(publicErrorBody(404));
       }
-      const etag = `"${String(file.size)}-${String(Math.trunc(file.changed))}"`;
+      const { file } = found;
+      const etag = `"${String(found.size)}-${String(Math.trunc(found.changed))}"`;
       reply
         .header("Content-Security-Policy", policy)
         // Browsers that know frame-ancestors ignore this one.
@@ -221,12 +262,13 @@ export function registerExtensionFiles(
         .header("Cache-Control", "no-cache")
         .header("ETag", etag);
       if (request.headers["if-none-match"] === etag) {
+        await file.close();
         return reply.code(304).send();
       }
-      return reply
-        .header("Content-Type", type)
-        .header("Content-Length", file.size)
-        .send(createReadStream(file.path));
+      // No length is announced: a file its operator is writing again may
+      // end sooner or later than it measured, and the answer still ends
+      // where it ends. The stream closes the file.
+      return reply.header("Content-Type", type).send(file.createReadStream());
     },
   );
 }

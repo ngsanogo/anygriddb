@@ -26,6 +26,7 @@ import {
   reorderDashboards,
   loadDashboard,
   updateDashboard,
+  extensionDrawn,
   upsertWidget,
   widgetData,
   widgetsForReader,
@@ -216,14 +217,21 @@ export const dashboardsRouter = t.router({
           "base",
           "unknown_dashboard",
         );
-        // A widget names an extension of this instance: one brought by a
-        // snapshot or put back from the trail may name another, and says
-        // so where it is drawn.
-        if (
-          input.kind === "extension" &&
-          !installedExtension(ctx, String(input.config.extensionId))
-        ) {
-          throw new AppError("unknown_extension");
+        // A widget names an extension of this instance. One it already
+        // draws and the instance no longer holds is kept (its title, its
+        // view can still be changed); none is given to a widget anew.
+        if (input.kind === "extension") {
+          const named = String(input.config.extensionId);
+          const kept =
+            input.widgetId !== undefined &&
+            (await extensionDrawn(
+              ctx.db,
+              input.dashboardId,
+              input.widgetId,
+            )) === named;
+          if (!installedExtension(ctx, named) && !kept) {
+            throw new AppError("unknown_extension");
+          }
         }
         return upsertWidget(ctx.db, user.id, dashboard.baseId, input);
       }),

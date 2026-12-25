@@ -1,5 +1,5 @@
 // The page of an extension talks with the dashboard that frames it, and
-// with nothing else: it has no session and no network. It says it is
+// with nothing else: it has no session and asks nothing. It says it is
 // ready and gives the dashboard a port; through that port it is told where
 // it is drawn and then the view's rows, and may ask that one of those rows
 // be opened (docs/integrations/extensions.md).

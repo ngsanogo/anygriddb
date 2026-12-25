@@ -169,7 +169,8 @@ describe("what a frame may say", () => {
       { tableurdb: 1, type: "open", rowId: "" },
       { tableurdb: 1, type: "ready", token: "x" },
       { tableurdb: 1, type: "open", rowId: "1", tableId: "2" },
-      { tableurdb: 1, type: "open", rowId: "r".repeat(201) },
+      { tableurdb: 1, type: "open", rowId: "r".repeat(1_001) },
+      { tableurdb: 1, type: "open", rowId: "row\u0000" },
       "ready",
       null,
     ]) {

@@ -644,9 +644,11 @@ chmod -R a+rX extensions
 COMPOSE_FILE=compose.yml:compose.extensions.yml
 ```
 
-The folders are read when the instance starts, and Administration's Health
-lists them, with each one left out and why. The instance serves their files
-to anyone who asks, as it does its own: an extension holds no secret. With
+An extension is code run in the browser of whoever looks at the dashboard,
+in front of the rows it is given: install one you have read. The folders
+are read when the instance starts, and Administration's Health lists them,
+with each one left out and why. The instance serves their files to anyone
+who asks, as it does its own: an extension holds no secret. With
 several API processes, each one reads the folder: give them the same. The
 backups do not hold it.
 

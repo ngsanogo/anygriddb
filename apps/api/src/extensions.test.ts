@@ -6,6 +6,7 @@ import {
 } from "@tableurdb/core";
 import Fastify from "fastify";
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
@@ -55,7 +56,18 @@ beforeAll(async () => {
     "notes.md": "# notes",
     // A folder named as a script is.
     "pack.js/inner.txt": "inside",
+    // The manifest again, as a file system that knows no case would
+    // answer for it.
+    "Extension.json": manifest({ reads: "rows" }),
+    "closed.js": "closed();",
   });
+  // A file copied in by another account, which the instance may not read.
+  await chmod(join(dir, "gauge", "closed.js"), 0o000);
+  await folder("closed-entry", {
+    "extension.json": manifest(),
+    "index.html": "<p>",
+  });
+  await chmod(join(dir, "closed-entry", "index.html"), 0o000);
   await symlink(join(outside, "secret.js"), join(dir, "gauge", "leak.js"));
   await symlink(outside, join(dir, "gauge", "out"));
   await writeFile(join(dir, "gauge", "huge.js"), "");
@@ -120,6 +132,7 @@ describe("the operator's folder of extensions", () => {
     ]);
     expect(read.refused).toEqual([
       { folder: "Bad_Name", reason: "name" },
+      { folder: "closed-entry", reason: "entry_missing" },
       { folder: "entry-out", reason: "entry_missing" },
       { folder: "no-entry", reason: "entry_missing" },
       { folder: "no-manifest", reason: "manifest_missing" },
@@ -213,7 +226,7 @@ describe("what a page of an extension may do", () => {
     expect(directive("default-src")).toBe("default-src 'none'");
   });
 
-  it("has no way to send what it is given", () => {
+  it("closes the ordinary ways to send what it is given", () => {
     expect(directive("connect-src")).toBe("connect-src 'none'");
     expect(directive("form-action")).toBe("form-action 'none'");
     expect(directive("webrtc")).toBe("webrtc 'block'");
@@ -262,6 +275,8 @@ describe("the files of an extension", () => {
       "text/javascript; charset=utf-8",
     );
     expect(script.body).toBe("draw();");
+    // No length is announced for a file its operator may be writing again.
+    expect(script.headers["content-length"]).toBeUndefined();
   });
 
   it("are not sent again to a browser that holds them, until they change", async () => {
@@ -286,6 +301,8 @@ describe("the files of an extension", () => {
     ["an extension that is not installed", "/extensions/other/index.html"],
     ["a folder left out", "/extensions/no-manifest/index.html"],
     ["the manifest", "/extensions/gauge/extension.json"],
+    ["the manifest in another case", "/extensions/gauge/Extension.json"],
+    ["a file the instance may not read", "/extensions/gauge/closed.js"],
     ["a hidden file", "/extensions/gauge/.env"],
     ["a kind not served", "/extensions/gauge/notes.md"],
     ["a file that is not there", "/extensions/gauge/missing.js"],

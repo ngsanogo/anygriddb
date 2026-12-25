@@ -64,6 +64,8 @@ export function ExtensionWidget(props: {
   /** The name the widget keeps, shown when the extension is not there. */
   extensionId: string;
   options: Readonly<Record<string, string>>;
+  /** The dashboard is being arranged: the frame is drawn, and left alone. */
+  arranging: boolean;
 }) {
   const { t } = useLingui();
   const { extension } = props;
@@ -85,6 +87,7 @@ function ExtensionFrame(props: {
   title: string;
   extension: InstalledExtension;
   options: Readonly<Record<string, string>>;
+  arranging: boolean;
 }) {
   const { t } = useLingui();
   const { locale } = useLocale();
@@ -94,6 +97,7 @@ function ExtensionFrame(props: {
   const api = useTRPC();
   const catalog = useCatalog();
   const { extension, tableId, viewId, baseId, title, options } = props;
+  const { arranging } = props;
   const readsRows = extension.reads === "rows";
   const table = catalog.data
     ?.find((base) => base.id === baseId)
@@ -136,8 +140,9 @@ function ExtensionFrame(props: {
   const people = collaborators.data
     ? new Map(collaborators.data.users.map((person) => [person.id, person]))
     : NO_PEOPLE;
+  // The view says which fields are given: without it, none is.
   const given =
-    readsRows && rows && columns && views.data
+    readsRows && rows && columns && view
       ? rowsMessage({
           columns,
           rows,
@@ -172,6 +177,10 @@ function ExtensionFrame(props: {
     if (!port) return;
     const listen = (event: MessageEvent) => {
       const rowId = rowAsked(event.data);
+      // A row is opened for someone at work in the frame: a page that asks
+      // by itself, as it loads, takes no one away from the dashboard, nor
+      // from arranging it.
+      if (arranging || document.activeElement !== frame.current) return;
       // A row it was given, and no other, opens in its table.
       if (rowId === null || !rows?.some((row) => row.id === rowId)) return;
       void navigate({
@@ -183,7 +192,7 @@ function ExtensionFrame(props: {
     port.addEventListener("message", listen);
     port.start();
     return () => port.removeEventListener("message", listen);
-  }, [port, rows, navigate, baseId, tableId, viewId]);
+  }, [port, rows, navigate, baseId, tableId, viewId, arranging]);
 
   useEffect(() => {
     port?.postMessage(JSON.parse(context));
@@ -196,6 +205,13 @@ function ExtensionFrame(props: {
     return (
       <p className="flex h-full items-center text-sm text-muted-foreground">
         {t`This table is no longer in the base.`}
+      </p>
+    );
+  }
+  if (readsRows && views.data && !view) {
+    return (
+      <p className="flex h-full items-center text-sm text-muted-foreground">
+        {t`This view is not among those you may open, or is no longer in the table.`}
       </p>
     );
   }
@@ -232,7 +248,13 @@ function ExtensionFrame(props: {
         referrerPolicy="no-referrer"
         // Nothing of the device: no camera, place, clipboard or screen.
         allow=""
-        className="h-full w-full border-0 bg-transparent"
+        // While the dashboard is arranged, a widget carried over the frame
+        // is dropped on its card, not taken by the frame's page.
+        className={
+          arranging
+            ? "pointer-events-none h-full w-full border-0 bg-transparent"
+            : "h-full w-full border-0 bg-transparent"
+        }
       />
     </div>
   );

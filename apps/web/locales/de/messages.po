@@ -985,6 +985,10 @@ msgstr "{events, plural, one {# Ereignis gelöscht: Das Protokoll wird nur für 
 msgid "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"
 msgstr "{events, plural, one {# Ereignis von vor dem {before} gelöscht: Das Protokoll wird nur für eine bestimmte Zeit aufbewahrt} other {# Ereignisse von vor dem {before} gelöscht: Das Protokoll wird nur für eine bestimmte Zeit aufbewahrt}}"
 
+#: components/dashboards/widget-form.tsx
+msgid "{extensionGone} (not installed)"
+msgstr "{extensionGone} (nicht installiert)"
+
 #: components/table/import-report.tsx
 msgid "{failed, plural, one {# rejected row} other {# rejected rows}}"
 msgstr "{failed, plural, one {# abgelehnte Zeile} other {# abgelehnte Zeilen}}"
@@ -18039,6 +18043,10 @@ msgstr "Diese Excel-Datei hat das ältere Format (.xls) oder ein Passwort. Speic
 msgid "This extension is not installed on this instance"
 msgstr "Diese Erweiterung ist auf dieser Instanz nicht installiert"
 
+#: components/dashboards/widget-form.tsx
+msgid "This extension is not installed on this instance. The widget keeps its settings, and draws it again once it is installed."
+msgstr "Diese Erweiterung ist auf dieser Instanz nicht installiert. Das Widget behält seine Einstellungen und zeigt sie wieder an, sobald sie installiert ist."
+
 #: lib/errors.ts
 msgid "This field appears twice"
 msgstr "Dieses Feld kommt zweimal vor"
@@ -18605,6 +18613,10 @@ msgstr "Diese Ansicht hat mehr Zeilen, als ein Druck fasst: Filtern oder exporti
 #: lib/errors.ts
 msgid "This view has more rows than this instance exports at once: filter it first"
 msgstr "Diese Ansicht hat mehr Zeilen, als diese Instanz auf einmal exportiert: Filtern Sie sie zuerst"
+
+#: components/dashboards/extension-widget.tsx
+msgid "This view is not among those you may open, or is no longer in the table."
+msgstr "Diese Ansicht gehört nicht zu denen, die Sie öffnen dürfen, oder ist nicht mehr in der Tabelle."
 
 #: components/table/table-workspace.tsx
 msgid "This view's filter can no longer be read: it shows no rows until a filter is saved again."

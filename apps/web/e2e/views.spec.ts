@@ -1425,7 +1425,7 @@ test.describe("a dashboard", () => {
 // An extension the operator installed (ADR 0240) is a page of its own on a
 // dashboard: it is given the view's rows as its reader reads them, opens
 // one of them, and reaches nothing else.
-test("an extension draws a view's rows in a frame that reaches nothing else", async ({
+test("an extension draws a view's rows in a frame without an origin", async ({
   page,
 }) => {
   const blocked = watchPolicy(page);
@@ -1468,13 +1468,33 @@ test("an extension draws a view's rows in a frame that reaches nothing else", as
   expect(await accessibilityViolations(page)).toEqual([]);
 
   // The frame has no origin: no session, no storage, nothing of the page
-  // that draws it, and its policy lets nothing out.
-  await expect(page.locator('iframe[title="Cards"]')).toHaveAttribute(
-    "sandbox",
-    "allow-scripts",
-  );
+  // that draws it.
+  const drawn = page.locator('iframe[title="Cards"]');
+  await expect(drawn).toHaveAttribute("sandbox", "allow-scripts");
   const frame = page.frame({ url: /\/extensions\/row-cards\// });
   if (!frame) throw new Error("the extension's frame is not there");
+
+  // Every row the page opens from here on, by its address.
+  const visited: string[] = [];
+  page.on("framenavigated", (moved) => {
+    if (moved === page.mainFrame()) visited.push(moved.url());
+  });
+  /** The frame's page asks for its first row, with nobody's hand on it. */
+  const askByItself = () =>
+    frame.evaluate(() => {
+      document.querySelector("button")?.click();
+    });
+  // While the dashboard is arranged the frame is left alone: a widget
+  // carried over it is dropped on its card, and it opens no row, were the
+  // keyboard on it.
+  await expect(drawn).toHaveCSS("pointer-events", "none");
+  await drawn.focus();
+  await askByItself();
+  await page.getByRole("button", { name: "Done editing" }).click();
+  await expect(drawn).toHaveCSS("pointer-events", "auto");
+  // And a page that asks by itself, as one would when it loads, takes
+  // nobody away from the dashboard.
+  await askByItself();
   const reached = await frame.evaluate(async () => {
     const refusedBy: string[] = [];
     document.addEventListener("securitypolicyviolation", (event) => {
@@ -1555,11 +1575,8 @@ test("an extension draws a view's rows in a frame that reaches nothing else", as
   await alone.close();
 
   // A card asks the page to open its row, in its table; a row the frame
-  // was not given is not opened, whatever it asks.
-  const visited: string[] = [];
-  page.on("framenavigated", (moved) => {
-    if (moved === page.mainFrame()) visited.push(moved.url());
-  });
+  // was not given is not opened, whatever it asks, the keyboard on it.
+  await drawn.focus();
   // (`dashboard` is the port the example's script keeps.)
   await frame.evaluate(
     'dashboard.postMessage({ tableurdb: 1, type: "open", rowId: "not-a-row" })',
@@ -1577,8 +1594,8 @@ test("an extension draws a view's rows in a frame that reaches nothing else", as
   await expect(
     page.getByRole("complementary", { name: "Row details" }),
   ).toBeVisible();
-  expect(visited.filter((url) => url.includes("not-a-row"))).toEqual([]);
-  expect(visited.some((url) => url.includes("row="))).toBe(true);
+  // One row was opened, the one pressed: none asked for before was.
+  expect(visited.filter((url) => url.includes("row="))).toHaveLength(1);
 
   // The frame cannot lead itself to another site either, with what it was
   // given in the address: the page that draws it refuses, and nothing is

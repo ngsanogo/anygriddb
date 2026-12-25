@@ -237,19 +237,48 @@ describe("an extension on a dashboard", () => {
       extensionId: "gauge",
       extension: null,
     });
-    // Its title and its place are changed still; its settings, once the
-    // extension is back or another is chosen.
+    // The widget keeps the extension it draws: its title and its view are
+    // changed still, and it is the same widget when the extension is back.
+    const kept = (config: Record<string, unknown>, widgetId?: string) =>
+      on(owner, null).dashboards.upsertWidget({
+        dashboardId,
+        ...(widgetId ? { widgetId } : {}),
+        title: "Left behind",
+        kind: "extension",
+        config,
+      });
+    const renamed = await kept(
+      { extensionId: "gauge", tableId, viewId, options: { unit: "kg" } },
+      made.id,
+    );
+    expect(renamed).toMatchObject({
+      id: made.id,
+      title: "Left behind",
+      config: { extensionId: "gauge", options: { unit: "kg" } },
+    });
+    // It is given no other the instance lacks, and no widget is made for
+    // one: neither by naming this widget, nor a widget that draws none.
+    expect(
+      await errorCode(kept({ extensionId: "map", tableId, viewId }, made.id)),
+    ).toBe("unknown_extension");
+    expect(
+      await errorCode(kept({ extensionId: "gauge", tableId, viewId })),
+    ).toBe("unknown_extension");
+    const embedded = await on(owner).dashboards.upsertWidget({
+      dashboardId,
+      title: "A view",
+      kind: "view_embed",
+      config: { tableId, viewId },
+    });
     expect(
       await errorCode(
-        on(owner, null).dashboards.upsertWidget({
-          dashboardId,
-          widgetId: made.id,
-          title: "Left",
-          kind: "extension",
-          config: { extensionId: "gauge", tableId, viewId },
-        }),
+        kept({ extensionId: "gauge", tableId, viewId }, embedded.id),
       ),
     ).toBe("unknown_extension");
+    await on(owner).dashboards.deleteWidget({
+      dashboardId,
+      widgetId: embedded.id,
+    });
     await on(owner, null).dashboards.deleteWidget({
       dashboardId,
       widgetId: made.id,

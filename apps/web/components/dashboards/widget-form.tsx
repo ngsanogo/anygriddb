@@ -256,8 +256,8 @@ function ExtensionFields(props: {
   choose: Choose;
 }) {
   const { t } = useLingui();
-  const { extension } = props.shown;
-  if (!extension) {
+  const { extension, extensionGone } = props.shown;
+  if (!extension && extensionGone === null) {
     return (
       <p className="text-sm text-muted-foreground sm:col-span-2">
         {t`No extension is installed on this instance.`}
@@ -270,19 +270,24 @@ function ExtensionFields(props: {
         <Label htmlFor="widget-extension">{t`Extension`}</Label>
         <Select
           id="widget-extension"
-          value={extension.id}
+          value={extension?.id ?? extensionGone ?? ""}
           aria-describedby="widget-extension-given"
           onChange={(event) =>
             props.choose({ extensionId: event.target.value })
           }
         >
+          {extensionGone !== null ? (
+            <option value={extensionGone}>
+              {t`${extensionGone} (not installed)`}
+            </option>
+          ) : null}
           {props.extensions.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
             </option>
           ))}
         </Select>
-        {extension.description ? (
+        {extension?.description ? (
           <p className="text-sm text-muted-foreground">
             {extension.description}
           </p>
@@ -291,12 +296,14 @@ function ExtensionFields(props: {
           id="widget-extension-given"
           className="text-sm text-muted-foreground"
         >
-          {extension.reads === "rows"
-            ? t`It is given the rows of this view, with the fields the view shows, as each person looking at the dashboard may read them.`
-            : t`It is given none of the base's rows.`}
+          {!extension
+            ? t`This extension is not installed on this instance. The widget keeps its settings, and draws it again once it is installed.`
+            : extension.reads === "rows"
+              ? t`It is given the rows of this view, with the fields the view shows, as each person looking at the dashboard may read them.`
+              : t`It is given none of the base's rows.`}
         </p>
       </div>
-      {extension.options.map((option) => (
+      {(extension?.options ?? []).map((option) => (
         <div key={option.key} className="flex flex-col gap-1">
           <Label htmlFor={`widget-option-${option.key}`}>{option.label}</Label>
           <Input

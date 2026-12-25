@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { ceilingOf } from "./limits";
 import { labelSchema } from "./names";
+import { rowIdSchema } from "./schemas";
 
 /** An extension's folder, which is its name in addresses and in a widget. */
 export const EXTENSION_ID = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
@@ -159,7 +160,7 @@ export const extensionRequestSchema = z.discriminatedUnion("type", [
     .object({
       tableurdb: z.literal(EXTENSION_PROTOCOL),
       type: z.literal("open"),
-      rowId: z.string().min(1).max(200),
+      rowId: rowIdSchema,
     })
     .strict(),
 ]);

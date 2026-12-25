@@ -315,9 +315,14 @@ describe("what the form's lists show", () => {
         names,
       ),
     ).toBe("The map · Orders");
-    // On an instance that holds none, the table alone.
+    // One the instance lacks is named as the widget names it; a new
+    // widget on an instance that holds none, by its table alone.
     expect(
       suggestedTitle(drawn, shownChoices(drawn, COLUMNS, VIEWS), names),
+    ).toBe("map · Orders");
+    const fresh = chose({ kind: "extension" });
+    expect(
+      suggestedTitle(fresh, shownChoices(fresh, COLUMNS, VIEWS), names),
     ).toBe("Orders");
   });
 
@@ -501,13 +506,38 @@ describe("an extension's widget", () => {
     return widgetConfig(choice, shown, COLUMNS);
   };
 
-  it("shows the extension chosen, or the first when this instance does not hold it", () => {
-    expect(shownOf({ extensionId: "map" }).shown.extension?.id).toBe("map");
-    expect(shownOf({}).shown.extension?.id).toBe("gauge");
-    expect(shownOf({ extensionId: "gone" }).shown.extension?.id).toBe("gauge");
-    expect(shownOf({ extensionId: "gauge" }, []).shown.extension).toBe(
-      undefined,
-    );
+  it("shows the extension chosen, and the first for a new widget", () => {
+    expect(shownOf({ extensionId: "map" }).shown).toMatchObject({
+      extension: { id: "map" },
+      extensionGone: null,
+    });
+    expect(shownOf({}).shown).toMatchObject({
+      extension: { id: "gauge" },
+      extensionGone: null,
+    });
+    expect(shownOf({}, []).shown).toMatchObject({
+      extension: undefined,
+      extensionGone: null,
+    });
+  });
+
+  it("keeps the extension a widget draws when this instance lacks it", () => {
+    const gone = { extensionId: "gone", options: { unit: "kg", zoom: "4" } };
+    // Not the first of the list in its place: the widget would be given
+    // to another extension, and its rows with it.
+    expect(shownOf(gone).shown).toMatchObject({
+      extension: undefined,
+      extensionGone: "gone",
+    });
+    expect(shownOf(gone, []).shown.extensionGone).toBe("gone");
+    expect(savedOf({ ...gone, viewId: "kanban" })).toEqual({
+      extensionId: "gone",
+      tableId: "t1",
+      viewId: "kanban",
+      options: { unit: "kg", zoom: "4" },
+    });
+    const { choice, shown } = shownOf(gone, []);
+    expect(widgetSavable(choice, shown)).toBe(true);
   });
 
   it("saves the extension and the view its lists show", () => {

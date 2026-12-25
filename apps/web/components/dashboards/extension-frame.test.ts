@@ -92,7 +92,7 @@ describe("a row a frame asks to open", () => {
       { tableurdb: EXTENSION_PROTOCOL, type: "open" },
       { tableurdb: EXTENSION_PROTOCOL, type: "open", rowId: "" },
       { tableurdb: EXTENSION_PROTOCOL, type: "open", rowId: 5 },
-      { tableurdb: EXTENSION_PROTOCOL, type: "open", rowId: "r".repeat(201) },
+      { tableurdb: EXTENSION_PROTOCOL, type: "open", rowId: "r".repeat(1_001) },
       { tableurdb: EXTENSION_PROTOCOL, type: "open", rowId: "x", more: 1 },
     ]) {
       expect(rowAsked(data)).toBe(null);

@@ -170,10 +170,14 @@ export function shownChoices(
   views: ReadonlyArray<{ id: string }>,
   extensions: readonly InstalledExtension[] = [],
 ) {
-  // The list of extensions has no empty choice: it shows the one chosen
-  // when this instance holds it, its first otherwise.
-  const extension =
-    extensions.find((item) => item.id === choice.extensionId) ?? extensions[0];
+  // The list of extensions has no empty choice. It shows the one chosen;
+  // one the widget draws and this instance no longer holds stays in the
+  // list, said to be missing, so that saving the widget keeps it; a new
+  // widget shows the first.
+  const chosen = extensions.find((item) => item.id === choice.extensionId);
+  const extensionGone =
+    !chosen && choice.extensionId !== "" ? choice.extensionId : null;
+  const extension = chosen ?? (extensionGone ? undefined : extensions[0]);
   const measure = measureShown(choice.kind, choice.fn);
   const measurable = measurableFields(columns, measure);
   const ordering = orderingFields(columns);
@@ -231,8 +235,13 @@ export function shownChoices(
     /** Series that add up stand one on another, or side by side. */
     stackable: ordered && Boolean(series) && measureAddsUp(measure),
     embedded: embeddedViewId(views, choice.viewId),
-    /** The extension the list shows; none on an instance that holds none. */
+    /**
+     * The extension the list shows; none on an instance that holds none,
+     * nor when the widget draws one that is gone.
+     */
     extension,
+    /** The extension the widget draws, when this instance lacks it. */
+    extensionGone,
   };
 }
 
@@ -264,7 +273,10 @@ export function suggestedTitle(
     return beside(names.table, view?.name ?? "");
   }
   if (choice.kind === "extension") {
-    return beside(shown.extension?.name ?? "", names.table);
+    return beside(
+      shown.extension?.name ?? shown.extensionGone ?? "",
+      names.table,
+    );
   }
   if (choice.kind === "chart" && choice.chartType === "histogram") {
     return beside(names.table, labelOf(shown.binField));
@@ -283,7 +295,9 @@ export function widgetSavable(
   shown: WidgetShown,
 ): boolean {
   if (choice.kind === "view_embed") return true;
-  if (choice.kind === "extension") return shown.extension !== undefined;
+  if (choice.kind === "extension") {
+    return shown.extension !== undefined || shown.extensionGone !== null;
+  }
   if (choice.kind === "chart" && choice.chartType === "histogram") {
     return shown.binnable.length > 0;
   }
@@ -354,6 +368,16 @@ export function widgetConfig(
     case "view_embed":
       return { tableId, viewId: shown.embedded };
     case "extension":
+      // One that is gone is kept as it was, its texts too: which of them
+      // it asks for is not known here.
+      if (shown.extensionGone !== null) {
+        return {
+          extensionId: shown.extensionGone,
+          tableId,
+          viewId: shown.embedded,
+          options: choice.options,
+        };
+      }
       return {
         extensionId: shown.extension?.id ?? "",
         tableId,

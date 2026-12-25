@@ -985,6 +985,10 @@ msgstr "{events, plural, one {# événement supprimé : le journal est conserv�
 msgid "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"
 msgstr "{events, plural, one {# événement d’avant le {before} supprimé : le journal est conservé un temps} other {# événements d’avant le {before} supprimés : le journal est conservé un temps}}"
 
+#: components/dashboards/widget-form.tsx
+msgid "{extensionGone} (not installed)"
+msgstr "{extensionGone} (non installée)"
+
 #: components/table/import-report.tsx
 msgid "{failed, plural, one {# rejected row} other {# rejected rows}}"
 msgstr "{failed, plural, one {# ligne rejetée} other {# lignes rejetées}}"
@@ -18039,6 +18043,10 @@ msgstr "Ce fichier Excel est dans l’ancien format (.xls), ou il a un mot de pa
 msgid "This extension is not installed on this instance"
 msgstr "Cette extension n’est pas installée sur cette instance"
 
+#: components/dashboards/widget-form.tsx
+msgid "This extension is not installed on this instance. The widget keeps its settings, and draws it again once it is installed."
+msgstr "Cette extension n’est pas installée sur cette instance. Le widget garde ses réglages, et la dessine de nouveau dès qu’elle est installée."
+
 #: lib/errors.ts
 msgid "This field appears twice"
 msgstr "Ce champ apparaît deux fois"
@@ -18605,6 +18613,10 @@ msgstr "Cette vue a plus de lignes qu’une impression n’en tient : filtrez-l
 #: lib/errors.ts
 msgid "This view has more rows than this instance exports at once: filter it first"
 msgstr "Cette vue a plus de lignes que l’instance n’en exporte d’un coup : filtrez-la d’abord"
+
+#: components/dashboards/extension-widget.tsx
+msgid "This view is not among those you may open, or is no longer in the table."
+msgstr "Cette vue n’est pas de celles que vous pouvez ouvrir, ou n’est plus dans la table."
 
 #: components/table/table-workspace.tsx
 msgid "This view's filter can no longer be read: it shows no rows until a filter is saved again."

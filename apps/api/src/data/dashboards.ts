@@ -371,6 +371,31 @@ export async function upsertWidget(
   return created;
 }
 
+/**
+ * The extension a widget of the dashboard draws; null for a widget that
+ * draws none, or that is not there.
+ */
+export async function extensionDrawn(
+  db: Database,
+  dashboardId: string,
+  widgetId: string,
+): Promise<string | null> {
+  const widget = await db
+    .selectFrom("dashboardWidgets")
+    .select(["kind", "config"])
+    .where("id", "=", widgetId)
+    .where("dashboardId", "=", dashboardId)
+    .executeTakeFirst();
+  if (widget?.kind !== "extension") return null;
+  const drawn = dashboardWidgetConfigSchema.safeParse({
+    kind: widget.kind,
+    config: widget.config,
+  });
+  return drawn.success && drawn.data.kind === "extension"
+    ? drawn.data.config.extensionId
+    : null;
+}
+
 export async function deleteWidget(
   db: Database,
   userId: string,

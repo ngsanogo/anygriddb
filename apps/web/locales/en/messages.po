@@ -985,6 +985,10 @@ msgstr "{events, plural, one {# event deleted: the trail is kept for a time} oth
 msgid "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"
 msgstr "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"
 
+#: components/dashboards/widget-form.tsx
+msgid "{extensionGone} (not installed)"
+msgstr "{extensionGone} (not installed)"
+
 #: components/table/import-report.tsx
 msgid "{failed, plural, one {# rejected row} other {# rejected rows}}"
 msgstr "{failed, plural, one {# rejected row} other {# rejected rows}}"
@@ -18039,6 +18043,10 @@ msgstr "This Excel file is of the older format (.xls), or has a password. Save i
 msgid "This extension is not installed on this instance"
 msgstr "This extension is not installed on this instance"
 
+#: components/dashboards/widget-form.tsx
+msgid "This extension is not installed on this instance. The widget keeps its settings, and draws it again once it is installed."
+msgstr "This extension is not installed on this instance. The widget keeps its settings, and draws it again once it is installed."
+
 #: lib/errors.ts
 msgid "This field appears twice"
 msgstr "This field appears twice"
@@ -18605,6 +18613,10 @@ msgstr "This view has more rows than one print holds: filter it, or export it"
 #: lib/errors.ts
 msgid "This view has more rows than this instance exports at once: filter it first"
 msgstr "This view has more rows than this instance exports at once: filter it first"
+
+#: components/dashboards/extension-widget.tsx
+msgid "This view is not among those you may open, or is no longer in the table."
+msgstr "This view is not among those you may open, or is no longer in the table."
 
 #: components/table/table-workspace.tsx
 msgid "This view's filter can no longer be read: it shows no rows until a filter is saved again."

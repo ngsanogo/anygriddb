@@ -802,6 +802,7 @@ function WidgetCard(props: {
               extension={shown.extension}
               extensionId={shown.extensionId}
               options={shown.options}
+              arranging={props.editing}
             />
           ) : (
             <div className="flex h-full flex-col items-start justify-center gap-2">
