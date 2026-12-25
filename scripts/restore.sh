@@ -109,10 +109,13 @@ refuse() {
 }
 
 # What the environment or a container says is taken for a number only once
-# it is digits: in arithmetic, bash runs what such a value holds.
+# it is digits: in arithmetic, bash runs what such a value holds. And with
+# no zero in front, which bash reads as octal: 0600 would be 384, and 090,
+# no number to it, ends the command that reads it and lets the script go on
+# past it (the wait for a healthy application, the room there is).
 whole_number() {
   case "${1:-}" in
-    '' | *[!0-9]*) refuse "$2 is not a number." ;;
+    '' | *[!0-9]* | 0?*) refuse "$2 is not a number: digits, with no zero in front." ;;
   esac
 }
 whole_number "${RESTORE_START_SECONDS:-600}" RESTORE_START_SECONDS
