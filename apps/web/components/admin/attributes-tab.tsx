@@ -3,17 +3,22 @@ import {
   Input,
   Label,
   Loading,
+  notice,
   Select,
   SkeletonRows,
+  textLink,
 } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
+import { intlLocale } from "../../lib/format";
 import { useNeeds } from "../../lib/form-needs";
+import { useLocale } from "../../lib/i18n";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
@@ -22,6 +27,7 @@ import { RuledSection } from "../shell/notebook-page";
 import {
   attributeKeyOf,
   claimOf,
+  firstNamed,
   SCIM_FIELDS,
   scimFieldOf,
   SIGN_ON_CLAIM,
@@ -45,7 +51,9 @@ export function AttributesTab() {
   const api = useTRPC();
   const queryClient = useQueryClient();
   const scimLabel = useScimFieldLabel();
+  const { locale } = useLocale();
   const listed = useQuery(api.admin.attributes.list.queryOptions());
+  const providers = useQuery(api.session.providers.queryOptions());
   const [label, setLabel] = useState("");
   const [scimField, setScimField] = useState("");
   const [claim, setClaim] = useState("");
@@ -56,6 +64,8 @@ export function AttributesTab() {
     key: string;
     label: string;
     holders: number;
+    /** The names of the bases whose rules name it. */
+    bases: string[];
   } | null>(null);
   const needs = useNeeds();
   // A claim's name typed and not kept is something to lose, as a new name is.
@@ -161,6 +171,47 @@ export function AttributesTab() {
     void bind(attribute, { field: value });
   }
 
+  /** Asked with what goes with it: the bases whose rules name it. */
+  async function askRemoval(attribute: {
+    key: string;
+    label: string;
+    holders: number;
+  }) {
+    try {
+      const { bases } = await trpc.admin.attributes.ruledBases.query({
+        key: attribute.key,
+      });
+      setRemoving({ ...attribute, bases: bases.map((base) => base.name) });
+    } catch (cause) {
+      sayAndReport(cause, errorText);
+    }
+  }
+
+  /** What stops working with an attribute removed, base by base. */
+  function closedWith(names: readonly string[]): string {
+    const count = names.length;
+    if (count === 0) return t`No rule names it.`;
+    const { first, more } = firstNamed(names);
+    const bases = new Intl.ListFormat(intlLocale(locale)).format(
+      more === 0
+        ? first
+        : [...first, plural(more, { one: "# other", other: "# others" })],
+    );
+    return plural(count, {
+      one: `A rule of the base ${bases} names it: that condition keeps no row from then on. Its owners are told.`,
+      other: `Rules of the bases ${bases} name it: those conditions keep no row from then on. Their owners are told.`,
+    });
+  }
+
+  // A claim comes with a sign-in through one of these two, never GitHub's.
+  const unsent =
+    providers.data !== undefined &&
+    !providers.data.oidc &&
+    !providers.data.saml &&
+    (scimField === SIGN_ON_CLAIM ||
+      Object.keys(claims).length > 0 ||
+      listed.data.attributes.some((attribute) => attribute.claim !== null));
+
   const claimNeeded = t`Name the claim your identity provider sends: no space, 200 characters at most.`;
   const sources = (
     <>
@@ -217,14 +268,16 @@ export function AttributesTab() {
                   size="icon"
                   variant="ghost"
                   aria-label={t`Remove the attribute ${{ name: attribute.label }}`}
-                  onClick={() => setRemoving(attribute)}
+                  onClick={() => void askRemoval(attribute)}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </Button>
                 {attribute.claim !== null ||
                 ownValue(claims, attribute.key) !== undefined ? (
                   <ClaimOfAttribute
+                    id={`claim-${attribute.key}`}
                     name={attribute.label}
+                    needed={claimNeeded}
                     kept={attribute.claim}
                     typed={ownValue(claims, attribute.key)}
                     onType={(text) =>
@@ -274,6 +327,7 @@ export function AttributesTab() {
                 spellCheck={false}
                 autoCapitalize="none"
                 aria-invalid={needs.invalid("attribute-claim")}
+                aria-describedby="attribute-claim-hint"
                 value={claim}
                 onChange={(event) => setClaim(event.target.value)}
               />
@@ -284,7 +338,22 @@ export function AttributesTab() {
             {t`Add the attribute`}
           </Button>
         </form>
+        {scimField === SIGN_ON_CLAIM ? (
+          <ClaimHint id="attribute-claim-hint" />
+        ) : null}
         <Refusal text={needs.said} />
+        {unsent ? (
+          <p className={notice()}>
+            <Trans>
+              No OpenID Connect or SAML provider is set up, so no claim is sent
+              yet: set one up in{" "}
+              <Link to="/admin/connections" className={textLink()}>
+                Mail and sign-on
+              </Link>
+              .
+            </Trans>
+          </p>
+        ) : null}
       </RuledSection>
       {removing ? (
         <ConfirmDialog
@@ -294,8 +363,8 @@ export function AttributesTab() {
           title={t`Remove the attribute ${{ name: removing.label }}?`}
           description={
             removing.holders > 0
-              ? t`Every account's values go with it, and a rule that names it keeps no row from then on.`
-              : t`A rule that names it keeps no row from then on.`
+              ? `${t`Every account's values go with it.`} ${closedWith(removing.bases)}`
+              : closedWith(removing.bases)
           }
           confirmLabel={t`Remove`}
           onConfirm={async () => {
@@ -309,13 +378,27 @@ export function AttributesTab() {
   );
 }
 
+/** What binding an attribute to a claim does, under the claim's field. */
+function ClaimHint({ id }: { id: string }) {
+  const { t } = useLingui();
+  return (
+    <p id={id} className="basis-full text-xs text-muted-foreground">
+      {t`Each sign-in through your identity provider replaces the account's value with what this claim says, and takes the value away when the claim is missing.`}
+    </p>
+  );
+}
+
 /**
  * The claim an attribute of the list takes its values from: its name as
  * kept, changed in place, and kept again once it is one a provider sends.
  */
 function ClaimOfAttribute(props: {
+  /** The field's id, for what is said of it. */
+  id: string;
   /** The attribute's name, for whoever hears the field. */
   name: string;
+  /** What to say of a name no provider could send. */
+  needed: string;
   kept: string | null;
   /** What is being typed, when it differs from what is kept. */
   typed: string | undefined;
@@ -324,20 +407,29 @@ function ClaimOfAttribute(props: {
 }) {
   const { t } = useLingui();
   const [busy, setBusy] = useState(false);
+  const needs = useNeeds();
   const text = props.typed ?? props.kept ?? "";
   const name = claimOf(text);
+  // Said until the name typed is one a provider could send.
+  const refused = name === null ? needs.said : null;
   return (
     <form
       className="flex basis-full flex-wrap items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (name === null) return;
+        const ready = needs.met([
+          { missing: name === null, say: props.needed, field: props.id },
+        ]);
+        if (!ready || name === null) return;
         setBusy(true);
         void props.onKeep(name).finally(() => setBusy(false));
       }}
     >
       <Input
+        id={props.id}
         aria-label={t`Claim sent at sign-in for ${{ name: props.name }}`}
+        aria-invalid={refused !== null || undefined}
+        aria-describedby={`${props.id}-hint`}
         className="h-8 min-w-48 flex-1 font-mono text-xs"
         placeholder="department"
         maxLength={200}
@@ -350,10 +442,12 @@ function ClaimOfAttribute(props: {
         type="submit"
         size="sm"
         variant="outline"
-        disabled={busy || name === null || name === props.kept}
+        disabled={busy || (name !== null && name === props.kept)}
       >
         {t`Keep the claim`}
       </Button>
+      <Refusal text={refused} className="mt-0 basis-full" />
+      <ClaimHint id={`${props.id}-hint`} />
     </form>
   );
 }

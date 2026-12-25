@@ -20,6 +20,20 @@ import { tellOwnersOfRole } from "../data/role-notices.js";
 import { handle } from "./guard.js";
 import { t } from "./init.js";
 import { asking, requireInstance, roleNoticeDeps } from "./admin-procedure.js";
+import type { Context } from "./context.js";
+
+/** Tells the owners of each base, whose rules name what changed. */
+async function tellOwnersOfBases(
+  ctx: Context,
+  bases: ReadonlyArray<{ id: string }>,
+  notice: Omit<Parameters<typeof tellOwnersOfRole>[1], "baseId">,
+): Promise<void> {
+  if (bases.length === 0) return;
+  const deps = await roleNoticeDeps(ctx);
+  for (const { id: baseId } of bases) {
+    await tellOwnersOfRole(deps, { baseId, ...notice });
+  }
+}
 
 export const attributesRouter = t.router({
   list: asking({ asks: ["access.grant"] }).query(({ ctx }) =>
@@ -50,14 +64,32 @@ export const attributesRouter = t.router({
         return { ok: true as const };
       }),
     ),
+  /** The bases whose rules name an attribute: what removing it closes. */
+  ruledBases: asking({ asks: ["access.grant"] })
+    .input(z.object({ key: attributeKeySchema }).strict())
+    .query(({ ctx, input }) =>
+      handle(ctx, async () => {
+        await requireInstance(ctx);
+        return { bases: await basesRuledBy(ctx.db, [input.key]) };
+      }),
+    ),
+  /**
+   * Removes an attribute. The owners of the bases whose rules name it are
+   * told, as they are of a value: a condition on it keeps no row from then on.
+   */
   remove: asking({ asks: ["access.grant"] })
     .input(z.object({ key: attributeKeySchema }).strict())
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const admin = await requireInstance(ctx);
-        await removeAttribute(ctx.db, admin.id, input.key);
+        const removed = await removeAttribute(ctx.db, admin.id, input.key);
+        const bases = await basesRuledBy(ctx.db, [input.key]);
+        await tellOwnersOfBases(ctx, bases, {
+          actorId: admin.id,
+          gift: { to: "everyone", removed },
+        });
         ctx.req.log.info(
-          { actor: admin.id, attribute: input.key },
+          { actor: admin.id, attribute: input.key, bases: bases.length },
           "person attribute removed",
         );
         return { ok: true as const };
@@ -91,22 +123,18 @@ export const attributesRouter = t.router({
         });
         const bases = await basesRuledBy(
           ctx.db,
-          input.userId,
           changed.map(({ key }) => key),
+          input.userId,
         );
-        const attributes = changed.map(({ label }) => label).join(", ");
-        if (bases.length > 0) {
-          const deps = await roleNoticeDeps(ctx);
-          const gift = {
-            to: "values" as const,
+        await tellOwnersOfBases(ctx, bases, {
+          actorId: admin.id,
+          gift: {
+            to: "values",
             userId: input.userId,
-            attributes,
+            attributes: changed.map(({ label }) => label).join(", "),
             ...(own && input.reason ? { reason: input.reason } : {}),
-          };
-          for (const baseId of bases) {
-            await tellOwnersOfRole(deps, { baseId, actorId: admin.id, gift });
-          }
-        }
+          },
+        });
         ctx.req.log.info(
           { actor: admin.id, target: input.userId, bases: bases.length },
           "person attributes set",

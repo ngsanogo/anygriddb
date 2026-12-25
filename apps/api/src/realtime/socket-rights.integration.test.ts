@@ -493,6 +493,124 @@ describe("what an open socket hears", () => {
     expect(socket.sent.at(-1)).toMatchObject({ rowIds: [ROW] });
   });
 
+  it("has the open pages of whoever a changed rule or attribute reaches read again, and no other", async () => {
+    const ward = {
+      conjunction: "and" as const,
+      conditions: [
+        { column: "title", op: "is" as const, value: { attribute: "ward" } },
+      ],
+    };
+    await admin.call().admin.attributes.create({
+      key: "ward",
+      label: "Ward",
+      scimField: null,
+      claim: null,
+    });
+    const setWard = (userId: string, values: string[]) =>
+      admin
+        .call()
+        .admin.attributes.setForAccount({ userId, values: { ward: values } });
+    const setRule = (
+      userId: string,
+      rule: {
+        rowFilter: typeof ward | null;
+        columns: Array<{ column: string; access: "read" | "hide" }>;
+      },
+    ) => admin.call().catalog.setTableAcl({ tableId, userId, ...rule });
+    const ruled = async (name: string) => {
+      const member = await person(name);
+      await admin
+        .call()
+        .admin.setBaseRole({ userId: member.id, baseId, role: "viewer" });
+      await giveTableByTable(db, adminId, { tableId, userId: member.id });
+      await setRule(member.id, { rowFilter: ward, columns: [] });
+      return member.id;
+    };
+    const mina = await ruled("mina");
+    const milo = await ruled("milo");
+    await setWard(milo, ["South"]);
+    const reader = await following(mina);
+    const catalog = await following(mina, baseId);
+    const others = [await following(milo), await following(adminId)];
+    /** Told by the bus alone: no heartbeat runs here. */
+    const readsAgain = async (what: string, change: () => Promise<unknown>) => {
+      const before = reader.sent.length;
+      const inBase = catalog.sent.length;
+      await change();
+      await until(
+        () => reader.sent.length > before && catalog.sent.length > inBase,
+        what,
+      );
+      await hubThere.recheck();
+      // Once, and it names no one, nor what changed.
+      expect(reader.sent.slice(before)).toEqual([
+        { type: "stale", channel: tableId },
+      ]);
+      expect(catalog.sent.slice(inBase)).toEqual([
+        { type: "stale", channel: baseId },
+      ]);
+    };
+
+    await readsAgain("given a first ward", () => setWard(mina, ["North"]));
+    await readsAgain("moved to another", () => setWard(mina, ["South"]));
+    await readsAgain("a field hidden", () =>
+      setRule(mina, {
+        rowFilter: ward,
+        columns: [{ column: "title", access: "hide" }],
+      }),
+    );
+    await readsAgain("a field shown again, every row given", () =>
+      setRule(mina, { rowFilter: null, columns: [] }),
+    );
+    // Another table of the base: its pages list one more, this one's rows
+    // are the same.
+    const table = async (inBase: string, name: string) =>
+      (
+        await insertTable(db, adminId, {
+          baseId: inBase,
+          name,
+          columns: [{ name: "title", fieldType: "text", label: "Title" }],
+        })
+      ).id;
+    const before = reader.sent.length;
+    const inBase = catalog.sent.length;
+    await giveOnTableOnly(
+      db,
+      adminId,
+      await table(baseId, "Beds"),
+      mina,
+      "viewer",
+    );
+    await until(
+      () => catalog.sent.length > inBase,
+      "a table given in the base",
+    );
+    // A role in another base, and the same rule saved again, say nothing.
+    const away = (await insertBase(db, adminId, { name: "Ailleurs" })).id;
+    await giveOnTableOnly(
+      db,
+      adminId,
+      await table(away, "Other"),
+      mina,
+      "viewer",
+    );
+    await setRule(mina, { rowFilter: null, columns: [] });
+    await hubThere.recheck();
+    expect(reader.sent).toHaveLength(before);
+    expect(catalog.sent).toHaveLength(inBase + 1);
+
+    for (const { sent } of others) {
+      expect(sent.filter((message) => message.type === "stale")).toEqual([]);
+    }
+    const left = others[0];
+    await admin.call().admin.attributes.remove({ key: "ward" });
+    await until(
+      () => left?.sent.at(-1)?.type === "stale",
+      "the attribute removed took the ward away",
+    );
+    expect(reader.sent).toHaveLength(before);
+  });
+
   it("does the same for a field hidden from the reader", async () => {
     const member = await person("masked");
     await admin
@@ -545,13 +663,11 @@ describe("what an open socket hears", () => {
       },
     });
     // No heartbeat runs here: only the bus can have told that process.
-    const deadline = Date.now() + 8_000;
-    do {
-      await change();
-    } while (
-      (socket.sent.at(-1)?.rowIds as string[]).length > 0 &&
-      Date.now() < deadline
+    await until(
+      () => socket.sent.at(-1)?.type === "stale",
+      "the page was told",
     );
+    await change();
     expect(socket.sent.at(-1)).toMatchObject({ rowIds: [] });
   });
 
@@ -736,7 +852,14 @@ describe("what an open socket hears", () => {
         ],
       ]),
     );
-    expect(Object.fromEntries(rights.get(holder.id) ?? [])).toEqual({
+    expect(
+      Object.fromEntries(
+        [...(rights.get(holder.id) ?? [])].map(([channel, { hearing }]) => [
+          channel,
+          hearing,
+        ]),
+      ),
+    ).toEqual({
       [holder.id]: "changes",
       [ownBase]: "changes",
       [viaTable]: "changes",
@@ -779,7 +902,7 @@ describe("what an open socket hears", () => {
       expect(await authorizeGrid(db, provided.id, tableId, "rows.read")).toBe(
         "ok",
       );
-      expect(rights.get(provided.id)?.get(tableId)).toBe("rows");
+      expect(rights.get(provided.id)?.get(tableId)?.hearing).toBe("rows");
       // A password signs in without the provider: its factor is not theirs.
       expect(
         await authorizeGrid(db, withPassword.id, tableId, "rows.read"),

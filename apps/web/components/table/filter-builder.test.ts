@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn } from "../../lib/types";
-import { operatorsFor, takesAttribute } from "./filter-builder";
+import {
+  operatorsFor,
+  removedAttribute,
+  takesAttribute,
+} from "./filter-builder";
 
 function column(
   partial: Partial<CatalogColumn> & Pick<CatalogColumn, "kind" | "name">,
@@ -67,5 +71,21 @@ describe("takesAttribute", () => {
     expect(takesAttribute(text, "contains")).toBe(false);
     expect(takesAttribute(tags, "has_none_of")).toBe(false);
     expect(takesAttribute(beds, "is")).toBe(false);
+  });
+});
+
+describe("removedAttribute", () => {
+  const known = [{ key: "ward", label: "Ward" }];
+
+  it("names what a condition compares with once the instance lost it", () => {
+    expect(removedAttribute({ attribute: "site" }, known)).toBe("site");
+    expect(removedAttribute({ attribute: "ward" }, [])).toBe("ward");
+  });
+
+  it("says nothing of one it knows, of a value, nor before they are read", () => {
+    expect(removedAttribute({ attribute: "ward" }, known)).toBeUndefined();
+    expect(removedAttribute("ward", known)).toBeUndefined();
+    expect(removedAttribute(undefined, [])).toBeUndefined();
+    expect(removedAttribute({ attribute: "ward" }, undefined)).toBeUndefined();
   });
 });

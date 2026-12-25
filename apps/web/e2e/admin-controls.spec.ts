@@ -1081,8 +1081,8 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     expect(await accessibilityViolations(page)).toEqual([]);
 
     // An attribute of a person (ADR 0142): a ward, which the member holds,
-    // set on their page; a rule below names it as the reader's own. Each
-    // run adds its own: an attribute is the instance's, and stays.
+    // set on their page; a rule below names it as the reader's own, until
+    // it is removed. Each run adds its own: an attribute is the instance's.
     const memberPage = new URL(page.url()).pathname;
     const ward = `Ward ${stamp}`;
     await openAdmin(page, "People", "Attributes");
@@ -1120,6 +1120,13 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       .filter({ hasText: site })
       .getByRole("button", { name: "Keep the claim" });
     await expect(keepClaim).toBeDisabled();
+    // A name no provider sends is refused in words, where it is typed.
+    await siteClaim.fill("site name");
+    await keepClaim.click();
+    await expect(siteClaim).toBeFocused();
+    await expect(
+      page.getByText("Name the claim your identity provider sends"),
+    ).toBeVisible();
     await siteClaim.fill("https://example.org/claims/site");
     const claimKept = answered(page, "admin.attributes.update");
     await keepClaim.click();
@@ -1202,6 +1209,31 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await page.goto(groupPage);
     await expect(page.getByText(`${baseName} › Samples`)).toBeVisible();
     await expect(page.getByText("Viewer, narrowed by its rules")).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+
+    // The ward removed: the bases whose rules name it are said first, and
+    // the rule says after that what it compares with is gone.
+    await openAdmin(page, "People", "Attributes");
+    await page
+      .getByRole("button", { name: `Remove the attribute ${ward}` })
+      .click();
+    const removing = page.getByRole("dialog", {
+      name: `Remove the attribute ${ward}?`,
+    });
+    await expect(removing).toContainText(
+      `A rule of the base ${baseName} names it`,
+    );
+    expect(await accessibilityViolations(page)).toEqual([]);
+    const wardRemoved = answered(page, "admin.attributes.remove");
+    await removing.getByRole("button", { name: "Remove", exact: true }).click();
+    await wardRemoved;
+    await openBaseSettings(page, `/b/${adminBase?.id ?? ""}`);
+    await ruling
+      .getByLabel("Whose permissions are set")
+      .selectOption({ label: `Team ${stamp}` });
+    await expect(
+      ruling.getByLabel("Compared with").locator("option:checked"),
+    ).toContainText("Removed attribute");
     expect(await accessibilityViolations(page)).toEqual([]);
 
     await other.close();

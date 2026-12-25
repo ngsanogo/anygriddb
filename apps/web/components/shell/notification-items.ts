@@ -164,12 +164,16 @@ export function useDescribeNotification() {
         // An administrator gave a role on a base this person owns
         // (ROADMAP #91): to someone, to several, or through a group; or
         // changed values of someone that a rule of the base reads (ADR
-        // 0143), their own with a reason.
+        // 0143), their own with a reason; or removed such an attribute.
         const base = item.data?.base ?? "—";
         const name = item.data?.name ?? "—";
         const group = item.data?.group;
         const role = roleLabel(item.data?.role);
         const attributes = item.data?.attributes;
+        const removed = item.data?.removed;
+        if (removed) {
+          return t`${actor}, an administrator, removed the attribute ${removed}, which a rule of ${base} reads: that condition keeps no row now`;
+        }
         if (attributes && item.data?.reason) {
           const reason = item.data.reason;
           return t`${actor}, an administrator, changed their own ${attributes}, which a rule of ${base} reads. Their reason: ${reason}`;

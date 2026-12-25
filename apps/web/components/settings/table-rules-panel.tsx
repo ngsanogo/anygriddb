@@ -91,6 +91,8 @@ export function TableRulesPanel(props: {
   );
   // What a rule may name as the reader's own (ADR 0142).
   const attributes = useQuery(api.catalog.personAttributes.queryOptions());
+  // Left out until read: an attribute not read yet is not one removed.
+  const ruleAttributes = attributes.data ?? {};
   const subjects = ruleSubjects(props.reach.people, props.reach.groups);
   const [chosen, setChosen] = useState("");
   const key = subjectShown(subjects, chosen);
@@ -378,7 +380,7 @@ export function TableRulesPanel(props: {
                   group={rowFilter}
                   columns={props.columns}
                   people={props.people}
-                  attributes={attributes.data?.attributes ?? []}
+                  {...ruleAttributes}
                   onChange={(group) => edit({ rowFilter: group })}
                 />
                 <p className="text-xs text-muted-foreground">
@@ -456,7 +458,7 @@ export function TableRulesPanel(props: {
                           group={rows}
                           columns={props.columns}
                           people={props.people}
-                          attributes={attributes.data?.attributes ?? []}
+                          {...ruleAttributes}
                           onChange={(group) =>
                             edit({
                               fieldRows: { ...fieldRows, [column.name]: group },

@@ -314,7 +314,7 @@ export async function holdersOf(
 }
 
 /** The roles on a base or one of its tables that have not ended. */
-function rolesInBase(db: Pick<Database, "selectFrom">, baseId: string) {
+export function rolesInBase(db: Pick<Database, "selectFrom">, baseId: string) {
   return db
     .selectFrom("attributions as a")
     .where((eb) =>

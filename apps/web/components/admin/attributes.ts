@@ -50,6 +50,18 @@ export function claimOf(typed: string): string | null {
   return name.success ? name.data : null;
 }
 
+/** How many bases a sentence names: past them, it counts the others. */
+const NAMED = 10;
+
+/** The first names of a list, and how many more there are: never one alone. */
+export function firstNamed(names: readonly string[]): {
+  first: string[];
+  more: number;
+} {
+  if (names.length <= NAMED + 1) return { first: [...names], more: 0 };
+  return { first: names.slice(0, NAMED), more: names.length - NAMED };
+}
+
 /** A field of the enterprise extension, as an administrator reads it. */
 export function useScimFieldLabel(): (field: ScimEnterpriseField) => string {
   const { t } = useLingui();
