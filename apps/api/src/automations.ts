@@ -57,6 +57,7 @@ import {
   isHeaderValue,
   secretNames,
   type AutomationParts,
+  triggerRow,
 } from "@tableurdb/core";
 import { granted } from "./access/declaration.js";
 import { enrichAttachments } from "./attachments.js";
@@ -1540,13 +1541,7 @@ async function trialRowId(
 ): Promise<string | undefined> {
   const parsed = parseStored(automation);
   if (!parsed) return undefined;
-  if (
-    parsed.trigger.type === "schedule" ||
-    parsed.trigger.type === "webhook" ||
-    parsed.trigger.type === "row_deleted"
-  ) {
-    return undefined;
-  }
+  if (triggerRow(parsed.trigger.type) !== "row") return undefined;
   const creatorId = as ?? automation.createdBy;
   if (!creatorId) return undefined;
   const own = await creatorEngine(deps.db, creatorId, automation.tableId);
