@@ -1,9 +1,11 @@
 import {
+  type Binding,
   effectiveTableRole,
   roleGrants,
   type RowEvent,
   ceilingOf,
   ownValue,
+  tableRules,
 } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { sql as sqlTag } from "kysely";
@@ -15,8 +17,10 @@ import {
 } from "./notify/deliver-person.js";
 import type { Publisher } from "./realtime/bus.js";
 import { liveBase, liveColumn, liveTable } from "./data/live.js";
+import { readerEngine } from "./data/acl.js";
 import { attributionsOf } from "./data/attributions.js";
 import { rowAddress } from "./data/row-address.js";
+import { hiddenInPast, rowsInScope } from "./data/rows.js";
 import { exactInstant, lastCursor, type TrailCursor } from "./trail-cursor.js";
 import { loadBindings } from "./auth/access.js";
 import type { SmtpConfig } from "./mail.js";
@@ -30,6 +34,8 @@ export type NotificationInput = {
   tableId?: string | null;
   rowId?: string | null;
   commentId?: string | null;
+  /** The field it tells of, by name: nobody it is hidden from is told. */
+  field?: string;
   data?: Record<string, string>;
 };
 
@@ -45,24 +51,80 @@ export type NotifyDeps = {
 const READ_RETENTION_DAYS = ceilingOf("retention.notifications_read_days");
 const UNREAD_RETENTION_DAYS = ceilingOf("retention.notifications_unread_days");
 
+/** What each of `userIds` who still reads the table holds. */
+async function readingTable(
+  db: Database,
+  table: { id: string; baseId: string },
+  userIds: readonly string[],
+): Promise<Map<string, Binding[]>> {
+  if (userIds.length === 0) return new Map();
+  const held = await attributionsOf(db, [...new Set(userIds)]);
+  return new Map(
+    [...held].filter(([, bindings]) =>
+      roleGrants(
+        effectiveTableRole(bindings, table.id, table.baseId),
+        "rows.read",
+      ),
+    ),
+  );
+}
+
 /** Who among `userIds` can still read the table: nobody is told about rows they cannot see. */
 export async function readersOf(
   db: Database,
   table: { id: string; baseId: string },
   userIds: readonly string[],
 ): Promise<Set<string>> {
-  if (userIds.length === 0) return new Set();
-  const held = await attributionsOf(db, userIds);
-  const readers = new Set<string>();
-  for (const userId of userIds) {
-    const own = held.get(userId) ?? [];
+  return new Set((await readingTable(db, table, userIds)).keys());
+}
+
+/**
+ * What reaches someone for what was done on a row, and says so: nothing of
+ * a row, or of a field, their rules keep from them. The others are said to
+ * whoever a person chose to tell.
+ */
+const OF_A_ROW: ReadonlySet<NotificationKind> = new Set([
+  "assigned",
+  "mention",
+  "reply",
+  "proposal",
+  "row_changed",
+]);
+
+/** Those of a table's notices whose person reads what they are about. */
+async function readBy(
+  db: Database,
+  table: { id: string; baseId: string },
+  items: readonly NotificationInput[],
+): Promise<NotificationInput[]> {
+  const readers = await readingTable(
+    db,
+    table,
+    items.map((item) => item.userId),
+  );
+  const told: NotificationInput[] = [];
+  for (const item of items) {
+    const bindings = readers.get(item.userId);
+    if (!bindings) continue;
     if (
-      roleGrants(effectiveTableRole(own, table.id, table.baseId), "rows.read")
+      item.rowId &&
+      OF_A_ROW.has(item.kind) &&
+      tableRules(bindings, table.id, table.baseId)
     ) {
-      readers.add(userId);
+      const reader = { userId: item.userId, bindings };
+      const { engine } = await readerEngine(db, table.id, reader);
+      const read = await rowsInScope(db, engine, [item.rowId], "rows.read");
+      if (read.length === 0) continue;
+      if (
+        item.field !== undefined &&
+        (await hiddenInPast(db, engine, item.rowId))(item.field)
+      ) {
+        continue;
+      }
     }
+    told.push(item);
   }
-  return readers;
+  return told;
 }
 
 /**
@@ -93,21 +155,17 @@ export function noticeLink(
 /**
  * Stores notifications, tells each recipient's open tabs, and emails those
  * who asked for it. Nobody is notified of their own action, and a row
- * notification only reaches people who can read the table. Preferences
- * and mutes are applied in deliverPersonNotices (ADR 0123).
+ * notification only reaches people who read the table, and that row where
+ * a rule leaves them some (`readBy`). Preferences and mutes are applied in
+ * deliverPersonNotices (ADR 0123).
  */
 export async function notify(
   deps: NotifyDeps,
   items: readonly NotificationInput[],
 ): Promise<number> {
-  const seen = new Set<string>();
-  const wanted = items.filter((item) => {
-    if (item.actorId && item.actorId === item.userId) return false;
-    const key = `${item.userId}:${item.kind}:${item.rowId ?? ""}:${item.commentId ?? ""}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const wanted = items.filter(
+    (item) => !item.actorId || item.actorId !== item.userId,
+  );
   if (wanted.length === 0) return 0;
   const tableIds = [
     ...new Set(wanted.flatMap((item) => (item.tableId ? [item.tableId] : []))),
@@ -121,18 +179,20 @@ export async function notify(
         .execute()
     : [];
   const byId = new Map(tableRows.map((table) => [table.id, table]));
-  const allowed: NotificationInput[] = [];
-  const withoutTable = wanted.filter((item) => !item.tableId);
-  allowed.push(...withoutTable);
+  const read = wanted.filter((item) => !item.tableId);
   for (const table of tableRows) {
     const forTable = wanted.filter((item) => item.tableId === table.id);
-    const readers = await readersOf(
-      deps.db,
-      table,
-      forTable.map((item) => item.userId),
-    );
-    allowed.push(...forTable.filter((item) => readers.has(item.userId)));
+    read.push(...(await readBy(deps.db, table, forTable)));
   }
+  // Once for one thing done, whatever told it: chosen after those kept
+  // from them, which would take the place of one they may read.
+  const seen = new Set<string>();
+  const allowed = read.filter((item) => {
+    const key = `${item.userId}:${item.kind}:${item.rowId ?? ""}:${item.commentId ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   if (allowed.length === 0) return 0;
 
   const deliverDeps: DeliverDeps = deps;
@@ -403,6 +463,7 @@ export async function handleAssignments(
       actorId: event.actorId ?? last.userId,
       tableId: event.tableId,
       rowId: event.rowId,
+      field: column.name,
       data: { column: column.label },
     })),
   );
