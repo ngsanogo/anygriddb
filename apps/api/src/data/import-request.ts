@@ -78,8 +78,8 @@ export type ImportRequest = {
    */
   onUnkeyed?: () => Promise<void>;
   /**
-   * An import that only adds rows to TableurDB's table, taken up after
-   * the lines it had done (ADR 0149).
+   * An import that only adds rows, taken up after the lines it had done
+   * (ADR 0149; into a client's table, ADR 0236).
    */
   resume?: ImportCheckpoint;
   /**
@@ -87,12 +87,24 @@ export type ImportRequest = {
    * TableurDB's table: what it says is exactly what was kept. It throws
    * once another run has the import's job, and the write goes back with
    * it (ADR 0168). A client's table is written elsewhere: there it is
-   * called before each batch.
+   * called before each batch or, with `committing`, after each write.
    */
   checkpoint?: (
     tx: AuditTx | Database,
     state: ImportCheckpoint,
   ) => Promise<void>;
+  /**
+   * An import that only adds rows to a client's table says, line by line,
+   * what it kept (ADR 0236): called in the client's transaction, before it
+   * commits, with the first line it writes, where the import stands once it
+   * has committed, and the writes whose trail tells whether it did. It
+   * throws as `checkpoint` does.
+   */
+  committing?: (writing: {
+    from: number;
+    lines: ImportCheckpoint;
+    writes: readonly string[];
+  }) => Promise<void>;
   /** Called after each batch with the lines read so far. */
   onProgress?: (done: number, total: number) => Promise<void>;
   /** Called once rows are committed, with how many so far. */

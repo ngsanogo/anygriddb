@@ -59,6 +59,7 @@ import { assertMayCopyRows, duplicateTable } from "./data/data-ops.js";
 import type { TableRow } from "./data/engine.js";
 import { importIntoTable } from "./data/import-commit.js";
 import { type ImportCheckpoint } from "./data/import-report.js";
+import { writesOutcome } from "./sources/writes.js";
 import {
   IMPORT_BATCH,
   type ImportSource,
@@ -222,25 +223,46 @@ const importErrorSchema = z.object({
   detail: z.string().optional(),
 });
 
+const importLinesSchema = z.object({
+  line: z.int().min(0),
+  inserted: z.int().min(0),
+  failed: z.int().min(0),
+  emptyFormulas: z.int().min(0),
+  errors: z.array(importErrorSchema),
+});
+
 /**
  * Where an import stands (ADR 0149): whether it can be taken up again,
- * the columns it made, and the lines done of one that only adds rows to
- * TableurDB's table.
+ * the columns it made, and the lines done of one that only adds rows.
+ * Into a client's table (ADR 0236), `writing` is the transaction about to
+ * commit there: where the import stands once it has, and the writes whose
+ * trail tells whether it did.
  */
 const importCheckpointSchema = z.object({
   resumable: z.boolean(),
   created: z.array(z.string()).optional(),
-  lines: z
+  lines: importLinesSchema.optional(),
+  writing: z
     .object({
-      line: z.int().min(0),
-      inserted: z.int().min(0),
-      failed: z.int().min(0),
-      emptyFormulas: z.int().min(0),
-      errors: z.array(importErrorSchema),
+      from: z.int().min(0),
+      lines: importLinesSchema,
+      writes: z.array(z.uuid()).min(1),
     })
     .optional(),
 });
 type ImportJobCheckpoint = z.infer<typeof importCheckpointSchema>;
+
+/** An import's note once its last transaction is settled, at `lines`. */
+function settledAt(
+  checkpoint: ImportJobCheckpoint,
+  lines: ImportCheckpoint | undefined,
+): ImportJobCheckpoint {
+  return {
+    resumable: checkpoint.resumable,
+    ...(checkpoint.created ? { created: checkpoint.created } : {}),
+    ...(lines ? { lines } : {}),
+  };
+}
 
 const runImport =
   (deps: RunnerDeps): JobRunner =>
@@ -259,17 +281,39 @@ const runImport =
         : importCheckpointSchema.safeParse(job.checkpoint);
     if (saved && !saved.success) throw new AppError("job_not_retryable");
     // By key, it is taken up from its start: each line finds its row,
-    // until a line with no key adds one. One that only adds rows says, in
-    // each batch, the lines it kept, but only in TableurDB's own database.
-    const keyed = importKeyed(input.mapping, input.upsertSource);
-    const byLine = !keyed && table.storage !== "external";
-    const resumable = (saved?.data.resumable ?? true) && (byLine || keyed);
+    // until a line with no key adds one. One that only adds rows says the
+    // lines it kept: in each batch's transaction in TableurDB's own
+    // database, around each one of a client's (ADR 0236).
+    const byLine = !importKeyed(input.mapping, input.upsertSource);
+    const resumable = saved?.data.resumable ?? true;
     let checkpoint: ImportJobCheckpoint = { ...saved?.data, resumable };
     const note = async (next: ImportJobCheckpoint, tx: AuditTx | Database) => {
       checkpoint = next;
       await noteRun(tx, job, checkpoint);
     };
     await note(checkpoint, deps.db);
+    // It stopped between a client's commit and the note of it: the trail
+    // of that transaction's writes says which lines are in. Nothing tells
+    // of one that stopped as it committed, and its author is told which
+    // lines to look for.
+    const { writing } = checkpoint;
+    if (writing) {
+      const outcome = await writesOutcome(deps.db, writing.writes);
+      if (outcome === "unknown") {
+        await note({ ...checkpoint, resumable: false }, deps.db);
+        throw new AppError(
+          "import_lines_unsure",
+          `${String(writing.from)}–${String(writing.lines.line)}`,
+        );
+      }
+      await note(
+        settledAt(
+          checkpoint,
+          outcome === "kept" ? writing.lines : checkpoint.lines,
+        ),
+        deps.db,
+      );
+    }
     // Taken up again, "drop the file again" would add its lines twice.
     const fileGone = async (error: unknown): Promise<never> => {
       if (
@@ -342,10 +386,22 @@ const runImport =
           ),
         onUnkeyed: () => note({ ...checkpoint, resumable: false }, deps.db),
         ...(byLine && checkpoint.lines ? { resume: checkpoint.lines } : {}),
-        // One by key, or into a client's table, notes no line: it only
-        // makes sure that this run still has the job.
+        // One by key notes no line: it only makes sure that this run
+        // still has the job.
         checkpoint: (tx, lines: ImportCheckpoint) =>
-          note(byLine ? { ...checkpoint, lines } : checkpoint, tx),
+          note(byLine ? settledAt(checkpoint, lines) : checkpoint, tx),
+        ...(byLine && table.storage === "external"
+          ? {
+              committing: ({ from, lines, writes }) =>
+                note(
+                  {
+                    ...checkpoint,
+                    writing: { from, lines, writes: [...writes] },
+                  },
+                  deps.db,
+                ),
+            }
+          : {}),
         ...(input.decimalMark ? { decimalMark: input.decimalMark } : {}),
         ...(input.dayOrder ? { dayOrder: input.dayOrder } : {}),
         ...(input.timeZone ? { timeZone: input.timeZone } : {}),

@@ -102,9 +102,9 @@ export async function importIntoTable(
   const known = keyName
     ? await rowsByKey(db, input, columns, keyName)
     : new Map<string, KnownRow>();
-  // Only an import that adds rows to TableurDB's table says, line by
-  // line, what it kept: one by key is taken up from its start.
-  const resume = keyName || external ? undefined : input.resume;
+  // Only an import that adds rows says, line by line, what it kept: one
+  // by key is taken up from its start.
+  const resume = keyName ? undefined : input.resume;
   const report = new ImportReport(resume);
   const write = external ? writeToClientTable : writeToTable;
   const keyColumn = keyName ? columns.importable.get(keyName) : undefined;

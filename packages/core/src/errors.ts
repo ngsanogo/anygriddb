@@ -382,6 +382,14 @@ export const ERRORS = {
     BAD,
     "The import's file is no longer kept: what it had added stays",
   ],
+  /**
+   * An import tried again that stopped as a client's database committed
+   * some of its lines, named in the detail: nothing tells whether it did.
+   */
+  import_lines_unsure: [
+    409,
+    "The import stopped as lines were written: they may be kept or not",
+  ],
   invalid_snapshot: [BAD, "Invalid snapshot"],
   unknown_snapshot: [BAD, "Unknown snapshot"],
   too_large_snapshot: [BAD, "Too large snapshot"],
