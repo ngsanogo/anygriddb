@@ -652,6 +652,9 @@ export {
   baseRoleEndInputSchema,
   instanceRoleEndInputSchema,
   startReviewInputSchema,
+  REVIEW_REPEATS,
+  type ReviewRepeat,
+  reviewRepeatInputSchema,
   type StartReviewInput,
   reviewIdInputSchema,
   reviewLinesInputSchema,
@@ -1280,6 +1283,11 @@ export {
   scimUserResource,
   type ScimUserState,
 } from "./scim";
+export {
+  attributeValueSchema,
+  claimValues,
+  signOnClaimSchema,
+} from "./sign-on-claims";
 
 export {
   PEOPLE_FILE_MAX,

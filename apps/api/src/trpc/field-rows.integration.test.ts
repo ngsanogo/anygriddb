@@ -84,6 +84,7 @@ describe("a field shown on some of a rule's rows", () => {
       key: "ward",
       label: "Ward",
       scimField: null,
+      claim: null,
     });
     await setAccountAttributes(db, ids.owner, {
       userId: ids.nina,

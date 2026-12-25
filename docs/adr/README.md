@@ -166,14 +166,14 @@ record, whose number and file never change.
 | [0129](0129-rows-leave-by-export.md)                               | Separate export permission for roles and API tokens                    | Accepted (amends 0127, 0128); superseded in part by 0131; amended by 0179               |
 | [0131](0131-attributions.md)                                       | Unified role assignments; delegated access                             | Accepted (supersedes 0126, 0127, 0128, 0129 in part); amended by 0144, 0155, 0179, 0211 |
 | [0134](0134-every-way-in-declares-what-it-asks.md)                 | Declared authorization on every entry point                            | Accepted (amends 0071, 0126)                                                            |
-| [0142](0142-a-persons-attributes-in-a-rule.md)                     | User attributes in row rules (ABAC)                                    | Accepted; amended by 0143, 0145                                                         |
+| [0142](0142-a-persons-attributes-in-a-rule.md)                     | User attributes in row rules (ABAC)                                    | Accepted; amended by 0143, 0145, 0234                                                   |
 | [0143](0143-a-change-of-someones-attributes-is-told.md)            | Notification and reason on user attribute changes                      | Accepted                                                                                |
 | [0144](0144-a-fields-access-holds-on-its-attributions-rows.md)     | Field permissions scoped to the rows of the granting role              | Accepted                                                                                |
 | [0145](0145-a-field-on-some-of-a-rules-rows.md)                    | Conditional field permissions within a row rule                        | Accepted                                                                                |
 | [0146](0146-a-role-given-until-a-date.md)                          | Role expiry dates                                                      | Accepted; amended by 0147                                                               |
 | [0147](0147-a-roles-end-from-administration.md)                    | Role expiry managed from Administration, administration roles included | Accepted                                                                                |
 | [0148](0148-a-notice-before-a-role-ends.md)                        | Notice before a role expires                                           | Accepted                                                                                |
-| [0150](0150-a-review-of-who-has-access.md)                         | Access reviews                                                         | Accepted                                                                                |
+| [0150](0150-a-review-of-who-has-access.md)                         | Access reviews                                                         | Accepted; amended by 0235                                                               |
 | [0151](0151-access-is-a-persons-decision.md)                       | Base access granted by people only, never by tokens                    | Accepted; amended by 0178                                                               |
 | [0179](0179-what-leaves-goes-through-the-roles-that-let-it-out.md) | Every export path restricted to roles with the export permission       | Accepted (amends 0099, 0129, 0131)                                                      |
 | [0198](0198-changing-a-shared-view-or-webhook.md)                  | Changing a linked view or a webhook requires the rights it exposes     | Accepted                                                                                |
@@ -181,6 +181,8 @@ record, whose number and file never change.
 | [0211](0211-a-member-may-open-some-views.md)                       | A table role may open only some shared views                           | Accepted (amends 0131); amended by 0215                                                 |
 | [0213](0213-a-workspace-is-run-from-its-screens.md)                | A workspace run, left and deleted from its screens                     | Accepted (amends 0209)                                                                  |
 | [0215](0215-a-view-that-limits-is-a-rule.md)                       | A view that limits a member is read and guarded as a rule              | Accepted (amends 0016, 0211)                                                            |
+| [0234](0234-a-persons-attributes-from-a-sign-in.md)                | User attributes taken from OIDC and SAML claims at sign-in             | Accepted (amends 0142)                                                                  |
+| [0235](0235-a-review-that-starts-again.md)                         | Access reviews that start again at an interval                         | Accepted (amends 0150)                                                                  |
 
 ## Authentication and accounts
 

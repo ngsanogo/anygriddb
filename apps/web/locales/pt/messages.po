@@ -1824,6 +1824,10 @@ msgstr "Um canal que falhou demasiadas vezes fica em pausa, para que nada se acu
 msgid "A channel's window"
 msgstr "A janela de um canal"
 
+#: components/admin/attributes-tab.tsx
+msgid "A claim at sign-in"
+msgstr "Uma claim no início de sessão"
+
 #: components/admin/limits-tab.tsx
 msgid "A client's row held while its status changes"
 msgstr "Uma linha de um cliente retida enquanto muda de estado"
@@ -4441,6 +4445,10 @@ msgstr "Por campo"
 msgid "By invitation to a base"
 msgstr "Por convite para uma base"
 
+#: components/admin/reviews-tab.tsx
+msgid "By itself, that long after this one starts: the same name, the same bases, as many days to answer. This one is closed then, if it is still open."
+msgstr "Por si só, esse tempo depois do início desta: o mesmo nome, as mesmas bases, os mesmos dias para responder. Esta é então encerrada, se ainda estiver aberta."
+
 #: components/table/view-tools.tsx
 msgid "By rules"
 msgstr "Por regras"
@@ -4928,6 +4936,14 @@ msgstr "Escolhida: {label}"
 msgid "Circular formula: it depends on itself"
 msgstr "Fórmula circular: depende de si própria"
 
+#: components/admin/attributes-tab.tsx
+msgid "Claim sent at sign-in for {name}"
+msgstr "Claim enviada no início de sessão para {name}"
+
+#: components/admin/attributes-tab.tsx
+msgid "Claim's name"
+msgstr "Nome da claim"
+
 #: components/settings/api-docs.tsx
 msgid "Claude Desktop, and other clients that start a program"
 msgstr "Claude Desktop e outros clientes que iniciam um programa"
@@ -5065,6 +5081,10 @@ msgstr "Encerrada em {day}"
 #: components/admin/review-page.tsx
 msgid "Closed on {day} by {by}. Nothing is answered after."
 msgstr "Encerrada em {day} por {by}. Depois disso, já não se responde a nada."
+
+#: components/admin/review-page.tsx
+msgid "Closed on {day}, when it started again. Nothing is answered after."
+msgstr "Encerrada em {day}, quando recomeçou. Depois disso nada é respondido."
 
 #: components/admin/identity-tab.tsx
 msgid "Closes every mail the instance writes, in the language of the mail: who sends it, how to reach them. Mail an automation or a webhook sends keeps the text its author wrote."
@@ -7009,6 +7029,10 @@ msgstr "Todos os links para uma vista ou um formulário deixam de abrir de imedi
 msgid "Every link to a view or a form stops opening at once. They open again when the policy below allows them."
 msgstr "Todos os links para uma vista ou um formulário deixam de abrir de imediato. Voltam a abrir quando a política abaixo os permitir."
 
+#: components/admin/review-repeat.tsx
+msgid "Every month"
+msgstr "Todos os meses"
+
 #: components/admin/emergency-section.tsx
 #: components/admin/sessions-tab.tsx
 msgid "Every other session ends now, administrators' too. Your own stays open. API tokens keep working."
@@ -7038,6 +7062,10 @@ msgstr "Todas as sessões desta conta terminam agora. A pessoa pode voltar a ini
 msgid "Every shared view"
 msgstr "Todas as vistas partilhadas"
 
+#: components/admin/review-repeat.tsx
+msgid "Every six months"
+msgstr "De seis em seis meses"
+
 #: components/fields/field-editor.tsx
 msgid "Every table needs a primary field. Choose another field to change it."
 msgstr "Todas as tabelas precisam de um campo principal. Escolha outro campo para o mudar."
@@ -7045,6 +7073,10 @@ msgstr "Todas as tabelas precisam de um campo principal. Escolha outro campo par
 #: components/grid/replace-dialog.tsx
 msgid "Every text field of this view"
 msgstr "Todos os campos de texto desta vista"
+
+#: components/admin/review-repeat.tsx
+msgid "Every three months"
+msgstr "De três em três meses"
 
 #: components/admin/emergency-section.tsx
 msgid "Every token of every account stops working now, yours too: scripts, integrations, and AI clients that use one are refused. They cannot be brought back."
@@ -7063,6 +7095,10 @@ msgstr "Todas as semanas"
 #: components/admin/security-tab.tsx
 msgid "Every write to a row, with its values before and after, and every change to a base's structure and roles. Kept for ever unless you choose otherwise: what is older is then deleted once a day, and the trail says so."
 msgstr "Todas as escritas numa linha, com os seus valores antes e depois, e todas as alterações à estrutura e aos papéis de uma base. Conservado sem limite, salvo escolha em contrário: o que for mais antigo é então eliminado uma vez por dia e o registo indica-o."
+
+#: components/admin/review-repeat.tsx
+msgid "Every year"
+msgstr "Todos os anos"
 
 #: components/admin/security-tab.tsx
 msgid "Everyone"
@@ -9274,6 +9310,10 @@ msgstr "Conservar os eventos durante"
 msgid "Keep restore points for"
 msgstr "Conservar os pontos de restauro durante"
 
+#: components/admin/attributes-tab.tsx
+msgid "Keep the claim"
+msgstr "Guardar a claim"
+
 #: components/settings/webhooks-panel.tsx
 msgid "Keep the HTTP header it has"
 msgstr "Manter o cabeçalho HTTP que tem"
@@ -10434,6 +10474,10 @@ msgstr "Nome ou e-mail"
 msgid "Name the base."
 msgstr "Dê um nome à base."
 
+#: components/admin/attributes-tab.tsx
+msgid "Name the claim your identity provider sends: no space, 200 characters at most."
+msgstr "Indique a claim que o seu fornecedor de identidade envia: sem espaços, 200 caracteres no máximo."
+
 #: components/fields/field-editor.tsx
 msgid "Name the field."
 msgstr "Dê um nome ao campo."
@@ -10489,6 +10533,10 @@ msgstr "nunca utilizado"
 #: components/admin/account-page.tsx
 msgid "Never used"
 msgstr "Nunca utilizado"
+
+#: components/admin/review-repeat.tsx
+msgid "Never: started by hand"
+msgstr "Nunca: iniciada à mão"
 
 #: components/views/calendar-feed.tsx
 msgid "New address"
@@ -11543,6 +11591,10 @@ msgstr "Mais antigos"
 msgid "On"
 msgstr "Ativo"
 
+#: components/admin/review-page.tsx
+msgid "On {again}, by itself: the same name, the same bases, as many days to answer. This one is closed then, if it is still open."
+msgstr "Em {again}, por si só: o mesmo nome, as mesmas bases, os mesmos dias para responder. Esta é então encerrada, se ainda estiver aberta."
+
 #: components/table/automations-page.tsx
 msgid "On a schedule"
 msgstr "Segundo um agendamento"
@@ -11849,6 +11901,10 @@ msgstr "Aberta até {day}"
 #: components/admin/review-page.tsx
 msgid "Open until {day}. Started on {started} by {by}."
 msgstr "Aberta até {day}. Iniciada em {started} por {by}."
+
+#: components/admin/review-page.tsx
+msgid "Open until {day}. Started on {started}, by itself."
+msgstr "Aberta até {day}. Iniciada em {started}, por si só."
 
 #: components/dashboards/view-widget.tsx
 msgid "Open view"
@@ -14609,6 +14665,10 @@ msgid "Sent by the identity provider as"
 msgstr "Enviado pelo fornecedor de identidade como"
 
 #: components/admin/account-attributes.tsx
+msgid "Sent by your identity provider at each sign-in, as {claim}"
+msgstr "Enviado pelo seu fornecedor de identidade em cada início de sessão, como {claim}"
+
+#: components/admin/account-attributes.tsx
 msgid "Sent by your identity provider, as {field}"
 msgstr "Enviado pelo seu fornecedor de identidade, como {field}"
 
@@ -15503,6 +15563,15 @@ msgstr "Campos iniciais"
 #: components/shell/new-base-page.tsx
 msgid "Starting point"
 msgstr "Ponto de partida"
+
+#: components/admin/review-page.tsx
+#: components/admin/reviews-tab.tsx
+msgid "Starts again"
+msgstr "Recomeça"
+
+#: components/admin/reviews-tab.tsx
+msgid "Starts again on {again}"
+msgstr "Recomeça em {again}"
 
 #: components/table/filter-builder.tsx
 msgid "starts with"
@@ -16994,6 +17063,14 @@ msgstr "O pedido foi interrompido antes da resposta. Tente de novo."
 msgid "The result of the first case equal to the value."
 msgstr "O resultado do primeiro caso igual ao valor."
 
+#: components/admin/review-page.tsx
+msgid "The review before"
+msgstr "A revisão anterior"
+
+#: components/admin/review-page.tsx
+msgid "The review that started again from it"
+msgstr "A revisão que recomeçou a partir desta"
+
 #: components/shell/notification-items.ts
 msgid "The role {role} of {name} lasts until {day}"
 msgstr "O papel {role} de {name} dura até {day}"
@@ -18097,6 +18174,10 @@ msgstr "Este ponto de restauro já não existe"
 #: components/shell/jobs-menu.tsx
 msgid "This result cannot be opened."
 msgstr "Não é possível abrir este resultado."
+
+#: lib/errors.ts
+msgid "This review has started again: set the pace on the latest one"
+msgstr "Esta revisão recomeçou: defina a cadência na mais recente"
 
 #: lib/errors.ts
 msgid "This review is closed: nothing is answered after"
@@ -19351,8 +19432,8 @@ msgid "What a role gives someone on a base or a table. The roles below come with
 msgstr "O que um papel dá a alguém numa base ou numa tabela. Os papéis abaixo vêm com todas as instâncias e nunca mudam. Crie outros a partir das mesmas permissões, ou duplique um, e atribua-os como estes, nas definições de uma base ou aqui."
 
 #: components/admin/attributes-tab.tsx
-msgid "What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider (SCIM) for an attribute bound to one of its fields."
-msgstr "O que uma regra de linhas pode designar como próprio de quem lê: um serviço, uma filial, um departamento. Quem não tiver valor não chega a nenhuma linha através de uma regra dessas. Os valores de cada conta são definidos na respetiva página ou enviados pelo seu fornecedor de identidade (SCIM), no caso de um atributo associado a um dos campos dele."
+msgid "What a row rule may name as the reader's own: a ward, a branch, a department. Someone without a value reaches no row by such a rule. Each account's values are set on its page, or sent by your identity provider: as it provisions accounts (SCIM), for an attribute bound to one of its fields, or each time it signs a person in (OpenID Connect, SAML), for one bound to a claim."
+msgstr "O que uma regra de linhas pode designar como próprio de quem lê: um serviço, uma filial, um departamento. Quem não tiver valor não chega a nenhuma linha através de uma regra dessas. Os valores de cada conta são definidos na respetiva página ou enviados pelo seu fornecedor de identidade: ao aprovisionar as contas (SCIM), no caso de um atributo associado a um dos campos dele, ou sempre que inicia a sessão de uma pessoa (OpenID Connect, SAML), no caso de um atributo associado a uma claim."
 
 #: components/admin/account-attributes.tsx
 msgid "What a row rule may name as this person's own. Without a value, such a rule gives them no row."

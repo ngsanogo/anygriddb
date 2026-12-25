@@ -248,11 +248,13 @@ describe("people, from Administration", () => {
         key: "ward",
         label: "Ward",
         scimField: null,
+        claim: null,
       });
       await admin.call().admin.attributes.create({
         key: "site",
         label: "Site",
         scimField: "division",
+        claim: null,
       });
       await admin.call().admin.attributes.setForAccount({
         userId: ids.rita,
@@ -264,8 +266,20 @@ describe("people, from Administration", () => {
       const listed = await admin.call().admin.attributes.list();
       expect(listed).toEqual({
         attributes: [
-          { key: "site", label: "Site", scimField: "division", holders: 0 },
-          { key: "ward", label: "Ward", scimField: null, holders: 1 },
+          {
+            key: "site",
+            label: "Site",
+            scimField: "division",
+            claim: null,
+            holders: 0,
+          },
+          {
+            key: "ward",
+            label: "Ward",
+            scimField: null,
+            claim: null,
+            holders: 1,
+          },
         ],
       });
       expect(await auditor.call().admin.attributes.list()).toEqual(listed);
@@ -276,15 +290,23 @@ describe("people, from Administration", () => {
         key: "ward",
         label: "Care unit",
         scimField: "department",
+        claim: null,
       });
       expect((await admin.call().admin.attributes.list()).attributes).toEqual([
         {
           key: "ward",
           label: "Care unit",
           scimField: "department",
+          claim: null,
           holders: 1,
         },
-        { key: "site", label: "Site", scimField: "division", holders: 0 },
+        {
+          key: "site",
+          label: "Site",
+          scimField: "division",
+          claim: null,
+          holders: 0,
+        },
       ]);
       expect(
         await admin.call().admin.attributes.ofAccount({ userId: ids.rita }),
@@ -308,6 +330,7 @@ describe("people, from Administration", () => {
             key: "site",
             label: "care unit",
             scimField: "division",
+            claim: null,
           }),
         ),
       ).toBe("attribute_exists");
@@ -317,6 +340,7 @@ describe("people, from Administration", () => {
             key: "site",
             label: "Site",
             scimField: "department",
+            claim: null,
           }),
         ),
       ).toBe("attribute_exists");
@@ -326,6 +350,7 @@ describe("people, from Administration", () => {
             key: "branch",
             label: "Branch",
             scimField: null,
+            claim: null,
           }),
         ),
       ).toBe("unknown_attribute");
@@ -335,6 +360,7 @@ describe("people, from Administration", () => {
             key: "Site!",
             label: "Site",
             scimField: null,
+            claim: null,
           }),
         ),
       ).toBe("BAD_REQUEST");
@@ -346,7 +372,41 @@ describe("people, from Administration", () => {
         key: "site",
         label: "Site",
         scimField: "division",
+        claim: null,
         holders: 0,
+      });
+    });
+
+    it("binds an attribute to a claim of the sign-in, and to one source at most", async () => {
+      const site = (scimField: "division" | null, claim: string | null) =>
+        admin.call().admin.attributes.update({
+          key: "site",
+          label: "Site",
+          scimField,
+          claim,
+        });
+      const SITE = "https://example.org/claims/site";
+      // Provisioned or said at sign-in, not both.
+      expect(await errorCode(site("division", SITE))).toBe("BAD_REQUEST");
+      for (const name of ["two words", "", "x".repeat(201)]) {
+        expect(await errorCode(site(null, name))).toBe("BAD_REQUEST");
+      }
+      await site(null, SITE);
+      const listed = async () =>
+        (await admin.call().admin.attributes.list()).attributes.find(
+          (attribute) => attribute.key === "site",
+        );
+      expect(await listed()).toEqual({
+        key: "site",
+        label: "Site",
+        scimField: null,
+        claim: SITE,
+        holders: 0,
+      });
+      await site("division", null);
+      expect(await listed()).toMatchObject({
+        scimField: "division",
+        claim: null,
       });
     });
 
@@ -358,6 +418,7 @@ describe("people, from Administration", () => {
               key: "site",
               label: "Campus",
               scimField: null,
+              claim: null,
             }),
           ),
         ).toBe("access_denied");

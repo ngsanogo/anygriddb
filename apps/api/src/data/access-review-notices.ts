@@ -15,6 +15,8 @@ import {
   administratorsToTell,
   managersToTell,
   REMINDER_LEAD_MS,
+  reviewsToStartAgain,
+  startReviewAgain,
 } from "./access-reviews.js";
 import { attributionsOf } from "./attributions.js";
 
@@ -77,13 +79,14 @@ async function tell(
 }
 
 /**
- * Tells of a review just started, all but whoever started it. A failure
- * to tell is logged, never thrown: the review is already started.
+ * Tells of a review just started, all but whoever started it: everyone,
+ * of one that started again by itself. A failure to tell is logged, never
+ * thrown: the review is already started.
  */
 export async function tellReviewStarted(
   deps: DeliverDeps,
   review: Told,
-  startedBy: string,
+  startedBy: string | null,
 ): Promise<number> {
   try {
     return await tell(deps, review, "started", startedBy);
@@ -119,4 +122,34 @@ export async function remindReviews(
     }
   }
   return due.length;
+}
+
+/**
+ * Starts again the reviews whose time has come (ADR 0235), each told as
+ * one started by hand is. One that cannot start (more roles than a review
+ * holds) is logged and leaves the others to start; the pass then fails, as
+ * for any of its steps, and asks again at its next turn.
+ * Returns how many started.
+ */
+export async function startReviewsAgain(
+  deps: DeliverDeps,
+  now: Date = new Date(),
+): Promise<number> {
+  let started = 0;
+  let failed = 0;
+  for (const reviewId of await reviewsToStartAgain(deps.db, now)) {
+    try {
+      const review = await startReviewAgain(deps.db, reviewId, now);
+      if (!review) continue;
+      started += 1;
+      await tellReviewStarted(deps, review, null);
+    } catch (error) {
+      deps.log(error, "access review not started again");
+      failed += 1;
+    }
+  }
+  if (failed > 0) {
+    throw new Error(`Access reviews not started again: ${String(failed)}`);
+  }
+  return started;
 }

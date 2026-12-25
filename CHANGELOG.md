@@ -8,6 +8,24 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **A person's attributes from their sign-in** (ADR 0234): an attribute of
+  Administration › People › Attributes can take its values from a claim the
+  identity provider sends when it signs someone in, through OpenID Connect (a
+  claim of the ID token) or SAML (an attribute of the assertion). A row rule
+  such as "Ward is the reader's ward" then follows people as the provider
+  moves them, without SCIM. The values are read at each sign-in: one the
+  provider no longer sends is taken away, and on an account the provider signs
+  in they are no longer set by hand (`409 attribute_provisioned`). An
+  attribute has one source, a claim or a field of SCIM.
+- **A review of who has access starts again by itself** (ADR 0235): "Starts
+  again", when a review is started and on its page, every month, three months,
+  six months or year. That long after its start the next one begins, with the
+  same name, the same bases and as many days to answer; whoever has roles to
+  answer is told, and the review before is closed if it was still open, each
+  role kept where it stood. The pace is changed or ended on the latest review.
+
 ### Changed
 
 - **An import that only adds rows to a client's table is tried again from

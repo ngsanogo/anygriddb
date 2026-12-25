@@ -729,15 +729,30 @@ export const instanceRoleEndInputSchema = z
  * last day, and what it covers: every base (`baseIds` null) or those
  * named, with the roles of Administration or without.
  */
+/**
+ * How often a review starts again, in months: each month, each quarter,
+ * twice a year, each year. Null for a review that is started by hand.
+ */
+export const REVIEW_REPEATS = [1, 3, 6, 12] as const;
+export type ReviewRepeat = (typeof REVIEW_REPEATS)[number];
+export const reviewRepeatSchema = z.literal(REVIEW_REPEATS).nullable();
+
 export const startReviewInputSchema = z
   .object({
     name: z.string().trim().min(1).max(200),
     dueAt: zonedInstantSchema,
     baseIds: z.array(z.uuid()).min(1).max(500).nullable(),
     administration: z.boolean(),
+    /** Starts again by itself, that many months after its start (ADR 0235). */
+    repeatMonths: reviewRepeatSchema.optional(),
   })
   .strict();
 export type StartReviewInput = z.infer<typeof startReviewInputSchema>;
+
+/** A review made to start again, at another pace, or no longer. */
+export const reviewRepeatInputSchema = z
+  .object({ reviewId: z.uuid(), repeatMonths: reviewRepeatSchema })
+  .strict();
 
 export const reviewIdInputSchema = z.object({ reviewId: z.uuid() }).strict();
 

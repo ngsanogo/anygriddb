@@ -5,6 +5,7 @@ import {
   samlAnnouncesOneFactor,
   samlDisplayName,
   samlRecipientHolds,
+  samlSaid,
   samlSessionEnd,
 } from "./saml-assertion.js";
 
@@ -357,5 +358,34 @@ describe("who a SAML provider says the person is", () => {
     ).toBeNull();
     expect(samlDisplayName({ givenName: "Ada", displayName: " " })).toBeNull();
     expect(samlDisplayName({})).toBeNull();
+  });
+});
+
+describe("what an assertion says under an attribute's name", () => {
+  const person = {
+    issuer: "https://idp.example.org",
+    nameID: "ada",
+    ward: "North",
+    attributes: { ward: "North", sites: ["Lyon", "Paris"] },
+  };
+
+  it("gives the attribute's value, one or several", () => {
+    expect(samlSaid(person, "ward")).toBe("North");
+    expect(samlSaid(person, "sites")).toEqual(["Lyon", "Paris"]);
+  });
+
+  it("gives nothing for what the assertion does not hold as an attribute", () => {
+    // What the library adds beside the attributes, and what every object answers for.
+    for (const name of [
+      "issuer",
+      "nameID",
+      "team",
+      "constructor",
+      "toString",
+    ]) {
+      expect(samlSaid(person, name)).toBeUndefined();
+    }
+    expect(samlSaid({ nameID: "ada" }, "ward")).toBeUndefined();
+    expect(samlSaid({ attributes: "ward" }, "length")).toBeUndefined();
   });
 });

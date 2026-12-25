@@ -220,6 +220,8 @@ export interface AccessReviews {
   id: Generated<string>;
   name: string;
   remindedAt: Timestamp | null;
+  repeatMonths: number | null;
+  repeatOf: string | null;
   startedAt: Generated<Timestamp>;
   startedBy: string | null;
 }
@@ -991,6 +993,7 @@ export interface PasswordResets {
 }
 
 export interface PersonAttributes {
+  claim: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: string | null;
   key: string;

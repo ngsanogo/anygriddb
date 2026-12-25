@@ -1,6 +1,6 @@
 # 0150 — A review of who has access
 
-- Status: Accepted
+- Status: Accepted; amended by 0235
 - Date: 2026-11-28
 - Relates to: 0071 (the auditor), 0073 (the proof), 0128 (who gives which
   role), 0131 (attributions), 0146 to 0148 (roles that end)

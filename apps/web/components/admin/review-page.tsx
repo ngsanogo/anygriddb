@@ -1,4 +1,10 @@
-import { Button, getLocalTimeZone, Loading, SkeletonRows } from "@tableurdb/ui";
+import {
+  Button,
+  getLocalTimeZone,
+  Label,
+  Loading,
+  SkeletonRows,
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Lock } from "lucide-react";
@@ -22,6 +28,8 @@ import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { useReviewProgress } from "./reviews-tab";
+import { RepeatChoice } from "./review-repeat";
+import { Link } from "@tanstack/react-router";
 import { BackLink } from "../shell/back-link";
 import { sayAndReport } from "../../lib/act";
 
@@ -80,11 +88,59 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
         title={data.name}
         description={
           data.closedAt
-            ? t`Closed on ${{ day: when.day(data.closedAt) }} by ${{ by: data.closedBy ?? "—" }}. Nothing is answered after.`
-            : t`Open until ${{ day: lastDay }}. Started on ${{ started: when.day(data.startedAt) }} by ${{ by: data.startedBy ?? "—" }}.`
+            ? data.closedBy === null && data.repeatedAs !== null
+              ? t`Closed on ${{ day: when.day(data.closedAt) }}, when it started again. Nothing is answered after.`
+              : t`Closed on ${{ day: when.day(data.closedAt) }} by ${{ by: data.closedBy ?? "—" }}. Nothing is answered after.`
+            : data.startedBy === null && data.repeatOf !== null
+              ? t`Open until ${{ day: lastDay }}. Started on ${{ started: when.day(data.startedAt) }}, by itself.`
+              : t`Open until ${{ day: lastDay }}. Started on ${{ started: when.day(data.startedAt) }} by ${{ by: data.startedBy ?? "—" }}.`
         }
       >
         <p>{progress(data)}</p>
+        {data.repeatOf === null && data.repeatedAs === null ? null : (
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            {data.repeatOf === null ? null : (
+              <Link
+                to="/admin/people/reviews/$reviewId"
+                params={{ reviewId: data.repeatOf }}
+                className="underline underline-offset-2"
+              >
+                {t`The review before`}
+              </Link>
+            )}
+            {data.repeatedAs === null ? null : (
+              <Link
+                to="/admin/people/reviews/$reviewId"
+                params={{ reviewId: data.repeatedAs }}
+                className="underline underline-offset-2"
+              >
+                {t`The review that started again from it`}
+              </Link>
+            )}
+          </p>
+        )}
+        {data.repeatedAs === null ? (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="review-repeat">{t`Starts again`}</Label>
+            <RepeatChoice
+              id="review-repeat"
+              className="w-56"
+              value={data.repeatMonths}
+              onChange={(months) =>
+                void trpc.admin.reviews.repeat
+                  .mutate({ reviewId, repeatMonths: months })
+                  .then(refresh, (cause: unknown) =>
+                    sayAndReport(cause, errorText),
+                  )
+              }
+            />
+            {data.startsAgainAt === null ? null : (
+              <p className="text-xs text-muted-foreground">
+                {t`On ${{ again: when.day(data.startsAgainAt) }}, by itself: the same name, the same bases, as many days to answer. This one is closed then, if it is still open.`}
+              </p>
+            )}
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <Button
             reads

@@ -31,8 +31,10 @@ function valuesOf(text: string): string[] {
  */
 export function AccountAttributes(props: {
   userId: string;
-  /** Provisioned by SCIM: the bound attributes are the provider's. */
+  /** Provisioned by SCIM: the attributes bound to its fields are the provider's. */
   managed: boolean;
+  /** Signed in by a provider that sends claims: those bound to one are its own. */
+  signedOn: boolean;
   canChange: boolean;
 }) {
   const { t } = useLingui();
@@ -101,7 +103,9 @@ export function AccountAttributes(props: {
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {attributes.map((attribute) => {
-          const provided = props.managed && attribute.scimField !== null;
+          const provided =
+            (props.managed && attribute.scimField !== null) ||
+            (props.signedOn && attribute.claim !== null);
           const id = `attribute-${attribute.key}`;
           return (
             <div key={attribute.key} className="flex flex-col gap-1">
@@ -113,6 +117,11 @@ export function AccountAttributes(props: {
                   {provided && attribute.scimField ? (
                     <span className="block text-xs text-muted-foreground">
                       {t`Sent by your identity provider, as ${{ field: scimLabel(attribute.scimField) }}`}
+                    </span>
+                  ) : null}
+                  {provided && attribute.claim !== null ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {t`Sent by your identity provider at each sign-in, as ${{ claim: attribute.claim }}`}
                     </span>
                   ) : null}
                 </p>

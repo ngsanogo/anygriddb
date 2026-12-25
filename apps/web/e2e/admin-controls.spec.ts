@@ -1095,6 +1095,37 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
         .getByText("0 accounts hold a value"),
     ).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
+    // Another, which the identity provider says at each sign-in (ADR 0234):
+    // the claim's name is asked with it, kept beside it, and changed there.
+    const site = `Site ${stamp}`;
+    const siteForm = page.locator("form", {
+      has: page.getByLabel("New attribute"),
+    });
+    await page.getByLabel("New attribute").fill(site);
+    await siteForm
+      .getByLabel("Sent by the identity provider as")
+      .selectOption({ label: "A claim at sign-in" });
+    await page.getByRole("button", { name: "Add the attribute" }).click();
+    await expect(
+      page.getByText("Name the claim your identity provider sends"),
+    ).toBeVisible();
+    await page.getByLabel("Claim's name").fill("site");
+    const siteMade = answered(page, "admin.attributes.create");
+    await page.getByRole("button", { name: "Add the attribute" }).click();
+    await siteMade;
+    const siteClaim = page.getByLabel(`Claim sent at sign-in for ${site}`);
+    await expect(siteClaim).toHaveValue("site");
+    const keepClaim = page
+      .getByRole("listitem")
+      .filter({ hasText: site })
+      .getByRole("button", { name: "Keep the claim" });
+    await expect(keepClaim).toBeDisabled();
+    await siteClaim.fill("https://example.org/claims/site");
+    const claimKept = answered(page, "admin.attributes.update");
+    await keepClaim.click();
+    await claimKept;
+    await expect(keepClaim).toBeDisabled();
+    expect(await accessibilityViolations(page)).toEqual([]);
     await page.goto(memberPage);
     await page.getByLabel(ward, { exact: true }).fill("north");
     await page.getByRole("button", { name: "Save the attributes" }).click();
@@ -2361,6 +2392,13 @@ test("an administrator starts an access review, and a base's owner removes a rol
   await starting
     .getByLabel("The roles of Administration too", { exact: false })
     .uncheck();
+  // Each quarter it starts again by itself (ADR 0235), and says how.
+  await starting
+    .getByLabel("Starts again")
+    .selectOption({ label: "Every three months" });
+  await expect(
+    starting.getByText("By itself, that long after this one starts"),
+  ).toBeVisible();
   expect(await accessibilityViolations(page)).toEqual([]);
   await starting.getByRole("button", { name: "Start the review" }).click();
   await proveItIsYou(page);
@@ -2370,6 +2408,10 @@ test("an administrator starts an access review, and a base's owner removes a rol
     page.getByRole("heading", { name: `Q4 ${stamp}` }),
   ).toBeVisible();
   await expect(page.getByText(memberEmail)).toBeVisible();
+  const pace = page.getByLabel("Starts again", { exact: true });
+  await expect(pace).toHaveValue("3");
+  const startsAgain = page.getByText(/^On .+, by itself: the same name/);
+  await expect(startsAgain).toBeVisible();
   // Their own role, the base's owner's, is someone else's to answer.
   await expect(
     page.getByText("Your own role: someone else reviews it"),
@@ -2428,6 +2470,13 @@ test("an administrator starts an access review, and a base's owner removes a rol
   await expect(page.getByText(/^Closed on .* by /)).toBeVisible();
   await expect(page.getByText(/^1 role not reviewed · /)).toBeVisible();
   expect(await accessibilityViolations(page)).toEqual([]);
+  // Closed, it would still start again: its pace is ended here.
+  await expect(startsAgain).toBeVisible();
+  const paced = answered(page, "admin.reviews.repeat");
+  await pace.selectOption({ label: "Never: started by hand" });
+  await paced;
+  await expect(pace).toHaveValue("");
+  await expect(startsAgain).toHaveCount(0);
   await theirs.close();
   expect(blocked).toEqual([]);
 });

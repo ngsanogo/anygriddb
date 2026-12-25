@@ -426,6 +426,20 @@ ORDER BY EXISTS (SELECT 1 FROM attributions a WHERE a.user_id = u.id
 
 Unlink in Administration, then end sessions.
 
+**Attributes from the sign-in** (ADR 0234). For a row rule that names a
+person's attribute (their ward, their department) without provisioning: add
+the attribute in Administration → People → Attributes, choose **A claim at
+sign-in**, and give the name the provider sends it under, an ID token's claim
+or an assertion's attribute (`department`,
+`https://example.org/claims/ward`). Each OIDC or SAML sign-in then sets the
+account's values to what the provider says: a text or a list of texts, twenty
+values of 200 characters at most. A claim the provider stops sending takes the
+value away, and such a rule then gives that person no row. Only a top-level
+claim of the ID token is read, never the UserInfo endpoint nor a path into an
+object: have the provider send the value under a name of its own. On an
+account the provider signs in, the value is no longer set by hand. An
+attribute has one source: a claim, or a field of SCIM ("Provisioning with SCIM").
+
 **Second factor.** Whoever holds a role of Administration always keeps an
 authenticator app or a passkey of their own, even with
 **Trust the identity provider's second factor** (ADR 0163). Others: provider `amr`/`acr`

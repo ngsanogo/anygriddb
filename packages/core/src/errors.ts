@@ -185,6 +185,8 @@ export const ERRORS = {
   review_too_large: [BAD, "Too many roles for one review"],
   /** Closed: nothing is answered after. */
   review_closed: [409, "The review is closed"],
+  /** Its repetition is the review's that started again from it. */
+  review_repeated: [409, "The review has started again"],
   /** Nobody answers for their own role. */
   review_own_role: [403, "Nobody reviews their own role"],
   /** The role changed or went since the review began: no answer. */
