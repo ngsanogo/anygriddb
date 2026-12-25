@@ -4,12 +4,17 @@
  * here; the engine does not put them on a step.
  */
 
+/** A row a loop was at, as its reader reads it: its title, or null once deleted. */
+type LoopRow = { tableId: string; id: string; title: string | null };
+
 export type RunStepShown = {
   type: string;
   ok: boolean;
   error?: string;
   /** What an import wrote and refused, as `importReport` reads it. */
   report?: Record<string, unknown>;
+  /** The loop's row the run stopped at. */
+  row?: LoopRow;
 };
 
 /** Steps the runs query returned, ignoring anything that is not a step. */
@@ -17,11 +22,12 @@ export function readRunSteps(steps: unknown): RunStepShown[] {
   if (!Array.isArray(steps)) return [];
   return steps.flatMap((step) => {
     if (!step || typeof step !== "object") return [];
-    const { type, ok, error, report } = step as {
+    const { type, ok, error, report, row } = step as {
       type?: unknown;
       ok?: unknown;
       error?: unknown;
       report?: unknown;
+      row?: unknown;
     };
     if (typeof type !== "string" || typeof ok !== "boolean") return [];
     return [
@@ -32,24 +38,50 @@ export function readRunSteps(steps: unknown): RunStepShown[] {
         ...(report && typeof report === "object"
           ? { report: report as Record<string, unknown> }
           : {}),
+        ...(row && typeof row === "object" ? { row: row as LoopRow } : {}),
       },
     ];
   });
 }
 
 /**
- * `1.update_record`, `2.branch:then`, `2[1].3.send_email`: the place in
- * the list, the action's kind, and what the kind recorded after a colon.
+ * `1.update_record`, `2.branch:then`, `2[4].3.send_email`: the place in
+ * the list, the action's kind, what the kind recorded after a colon, and
+ * for a loop's step the row it was at, the loop's place being `loop`.
  */
 export function stepPlaceAndKind(type: string): {
   place: string;
   kind: string;
   detail: string | undefined;
+  at?: { loop: string; row: number };
 } {
   const colon = type.indexOf(":");
   const body = colon === -1 ? type : type.slice(0, colon);
   const detail = colon === -1 ? undefined : type.slice(colon + 1);
   const dot = body.lastIndexOf(".");
   if (dot === -1) return { place: "", kind: body, detail };
-  return { place: body.slice(0, dot), kind: body.slice(dot + 1), detail };
+  const kind = body.slice(dot + 1);
+  const inLoop = /^([^[\]]+)\[(\d+)\](.*)$/.exec(body.slice(0, dot));
+  if (!inLoop) return { place: body.slice(0, dot), kind, detail };
+  const [, loop = "", row, rest = ""] = inLoop;
+  return {
+    place: `${loop}${rest}`,
+    kind,
+    detail,
+    at: { loop, row: Number(row) },
+  };
+}
+
+/** How many rows each loop of these steps took, by its place. */
+export function loopSizes(
+  steps: ReadonlyArray<{ type: string }>,
+): ReadonlyMap<string, number> {
+  return new Map(
+    steps.flatMap(({ type }) => {
+      const { place, kind, detail } = stepPlaceAndKind(type);
+      return kind === "for_each" && detail !== undefined
+        ? [[place, Number(detail)]]
+        : [];
+    }),
+  );
 }

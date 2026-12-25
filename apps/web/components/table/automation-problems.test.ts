@@ -2,6 +2,8 @@ import type { AutomationAction } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   automationProblems,
+  headerRefusal,
+  headersOfLines,
   isPostAddress,
   partControl,
   problemKey,
@@ -85,6 +87,91 @@ describe("automationProblems", () => {
       { at: "a3.each0", part: "message" },
       { at: "a4", part: "code" },
     ]);
+  });
+});
+
+describe("a mail's recipients", () => {
+  const lacks = (to: string) =>
+    automationProblems(
+      {
+        name: "Tell",
+        actions: [{ type: "send_email", to, subject: "x", body: "" }],
+      },
+      true,
+    ).map((problem) => problemKey(problem.at, problem.part));
+
+  it("are addresses, or what a row will put in", () => {
+    for (const to of [
+      "ada@example.org",
+      "ada@example.org, ben@example.org; {{email}}",
+      "{{name}}@example.org",
+      "{{file_url invoice}}",
+    ]) {
+      expect(lacks(to)).toEqual([]);
+    }
+  });
+
+  it("are said to lack one when a word among them is no address", () => {
+    for (const to of [" ", "ada", "ada@example.org, desk", "{{email}} desk"]) {
+      expect(lacks(to)).toEqual(["a0:to"]);
+    }
+  });
+});
+
+describe("the headers of a call", () => {
+  it("are kept by name, an empty line left out", () => {
+    expect(
+      headersOfLines([
+        [" X-Team ", "blue"],
+        ["", ""],
+        ["X-Key", ""],
+      ]),
+    ).toEqual({
+      headers: { "X-Team": "blue", "X-Key": "" },
+      keys: ["X-Team", undefined, "X-Key"],
+    });
+  });
+
+  it("lose none given twice or without a name, and each is refused where it stands", () => {
+    const { headers, keys } = headersOfLines([
+      ["X-Team", "blue"],
+      ["", "alone"],
+      ["X-Team", "red"],
+      ["Content-Type", "text/csv"],
+      ["x-team", "green"],
+      ["X Team", "grey"],
+    ]);
+    const names = Object.keys(headers);
+    expect(keys).toEqual(names);
+    expect(names.map((_, index) => headerRefusal(names, index))).toEqual([
+      null,
+      "name",
+      "twice",
+      "reserved",
+      "twice",
+      "name",
+    ]);
+    expect(
+      automationProblems(
+        {
+          name: "Call",
+          actions: [
+            { type: "delete_record" },
+            {
+              type: "call_webhook",
+              url: "https://hooks.example.org/",
+              headers,
+            },
+          ],
+        },
+        true,
+      ),
+    ).toEqual(
+      [1, 2, 3, 4, 5].map((line) => ({
+        at: `a1.h${String(line)}`,
+        part: "header",
+      })),
+    );
   });
 });
 

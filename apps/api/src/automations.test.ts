@@ -108,7 +108,7 @@ describe("saveAutomation", () => {
       [{ type: "call_webhook", url: "http://example.org/hook" }],
     ]) {
       await expect(save(actions)).rejects.toMatchObject({
-        code: "invalid_webhook",
+        code: "call_address_refused",
       });
     }
   });

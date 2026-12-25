@@ -515,6 +515,10 @@ export const ERRORS = {
   invalid_automation: [BAD, "Invalid automation"],
   /** A text of an automation puts in a name that nothing gives. */
   unknown_text_key: [BAD, "Unknown name in a text"],
+  /** An automation's call to an address that is not public HTTPS. */
+  call_address_refused: [BAD, "Only a public HTTPS address can be called"],
+  /** An automation's mail with no address, too many, or one that is none. */
+  mail_recipients: [BAD, "Recipients that are not email addresses"],
   /** A button pressed that no active automation answers. */
   button_unused: [BAD, "No automation answers this button"],
   /** An automation with a script, while the instance runs none (ADR 0099). */

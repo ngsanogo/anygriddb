@@ -176,20 +176,27 @@ from an address, take a branch, go through other rows, or run a script.
 Open the table, then **Rules**, then **Automations**. Name it, choose
 when it starts, and what it does. A text can take a field of the row as
 `{{amount}}`. Save it switched off to keep it without running it; switch
-it on when it is ready. **Try** reads the row and says, step by step, what
-would hold and what would fail: nothing is written, sent, or called.
-**Run now** runs it once, for real: it writes, sends, and calls.
+it on when it is ready. **Try**, beside **Save**, takes the automation as it
+is on screen, saved or not, and a row of the table. It says, step by step, what
+it would write, whom it would tell, where it would send or call, and what would
+fail: nothing is written, sent, or called. **Run now** runs it once, for real:
+it writes, sends, and calls.
 
 It may start when a row is created, changed, deleted, or first meets a
 filter; when a form is submitted; when a button on a row is clicked;
 when a row takes a step of its circuit; on a schedule; or when another
 program posts to its own secret address. A row that meets the filter
 already, when the automation is saved or switched on, does not start it:
-it starts when a row comes to meet it.
+it starts when a row comes to meet it. The secret address answers 202 to a
+JSON body, and 404 to what it cannot read, or to anything while the
+automation is switched off.
 
-Each run is listed under the automation: when, what started it, whether
-it succeeded, failed, or was skipped, who started it, and how each of its
-steps went. A failed run also tells its author. Runs are kept 30 days.
+The list says how each automation fares: when it ran or failed last, and
+when a schedule runs next. Each run is listed under the automation: when, on
+which row, what started it, whether it succeeded, failed, or was skipped, who
+started it, and how each of its steps went; one that stopped in the middle of
+other rows names the row it stopped at. A failed run also tells its author. Runs
+are kept 30 days.
 
 A secret belongs to one automation and to one host. Its value is never
 shown again after it is saved. A header of a call, or a script, writes

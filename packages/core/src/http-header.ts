@@ -22,9 +22,15 @@ export function isHeaderValue(value: string): boolean {
 const RESERVED_HEADERS =
   /^(host|content-length|content-type|connection|transfer-encoding|te|upgrade|expect|proxy-.*|webhook-(id|timestamp|signature)|x-tableurdb-.*)$/i;
 
+/** Why a call may not set a header of this name: it names none, or the instance sets it itself. */
+export function callHeaderRefusal(name: string): "name" | "reserved" | null {
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(name)) return "name";
+  return RESERVED_HEADERS.test(name) ? "reserved" : null;
+}
+
 /** Whether a webhook or an automation may set a header of this name. */
 export function isAllowedCallHeader(name: string): boolean {
-  return /^[A-Za-z0-9-]{1,64}$/.test(name) && !RESERVED_HEADERS.test(name);
+  return callHeaderRefusal(name) === null;
 }
 
 /** How many headers of its own one call may set. */

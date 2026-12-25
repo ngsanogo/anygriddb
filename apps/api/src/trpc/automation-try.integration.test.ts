@@ -11,7 +11,11 @@ import type { Env } from "../env.js";
 import { fakeSmtp } from "../mail.test-helpers.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
-import { browserFactory, enrollTotp } from "./caller.test-helpers.js";
+import {
+  browserFactory,
+  enrollTotp,
+  errorCode,
+} from "./caller.test-helpers.js";
 
 /** What an action posts: a trial must never call it. */
 const posts = vi.hoisted(() => vi.fn(() => Promise.resolve(200)));
@@ -29,6 +33,12 @@ vi.mock("../outbound/index.js", async (original) => {
   };
 });
 
+type Draft = Parameters<
+  ReturnType<
+    ReturnType<ReturnType<typeof browserFactory>>["call"]
+  >["automations"]["try"]
+>[0];
+
 const suffix = randomBytes(6).toString("hex");
 const PASSWORD = "correct horse battery staple";
 
@@ -39,6 +49,7 @@ describe("a trial of an automation", () => {
   let env: Env;
   let owner: ReturnType<ReturnType<typeof browserFactory>>;
   let baseId = "";
+  let serial = 0;
 
   beforeAll(async () => {
     const created = await createTestDatabase("automation_try");
@@ -85,11 +96,11 @@ describe("a trial of an automation", () => {
       tableId,
       values: { title: "Write the report", state: "open" },
     });
-    const { id } = await owner.call().automations.create({
+    const marking = {
       tableId,
       name: "Mark checked",
       enabled: false,
-      trigger: { type: "row_created" },
+      trigger: { type: "row_created" as const },
       actions: [
         { type: "update_record", values: { state: "checked" } },
         {
@@ -105,9 +116,11 @@ describe("a trial of an automation", () => {
           headers: { "X-Title": "{{title}}" },
         },
       ],
-    });
-    const trial = await owner.call().automations.try({ automationId: id });
-    expect(trial).toMatchObject({ status: "success", trial: true });
+    } satisfies Draft;
+    const { id } = await owner.call().automations.create(marking);
+    const tried = { ...marking, automationId: id };
+    const trial = await owner.call().automations.try(tried);
+    expect(trial).toMatchObject({ status: "success", more: 0 });
     expect(trial.steps.map((step) => step.type)).toEqual([
       "1.update_record",
       "2.send_email",
@@ -129,7 +142,7 @@ describe("a trial of an automation", () => {
       tableId,
       updates: [{ rowId, values: { title: "Łódź" } }],
     });
-    const refused = await owner.call().automations.try({ automationId: id });
+    const refused = await owner.call().automations.try(tried);
     expect(refused.status).toBe("failed");
     expect(refused.steps.map((step) => step.ok)).toEqual([true, true, false]);
     expect(refused.error).toContain("header");
@@ -213,16 +226,19 @@ describe("a trial of an automation", () => {
       .where("userId", "=", ownerId)
       .execute();
     posts.mockClear();
-    const { id } = await owner.call().automations.create({
+    const every = {
       tableId,
       name: "Every kind",
       enabled: false,
-      trigger: { type: "row_created" },
+      trigger: { type: "row_created" as const },
       actions: played as never,
-    });
-    const trial = await owner.call().automations.try({ automationId: id });
+    };
+    const { id } = await owner.call().automations.create(every);
+    const trial = await owner
+      .call()
+      .automations.try({ ...every, automationId: id });
     expect(trial.steps.filter((step) => !step.ok)).toEqual([]);
-    expect(trial).toMatchObject({ status: "success", trial: true });
+    expect(trial).toMatchObject({ status: "success", more: 0 });
     // Each kind was reached, those a branch and a loop hold included.
     expect(trial.steps.length).toBeGreaterThanOrEqual(played.length);
 
@@ -243,6 +259,352 @@ describe("a trial of an automation", () => {
     expect(
       (await owner.call().automations.runs({ automationId: id })).runs,
     ).toEqual([]);
+  });
+
+  /** A table of its own, holding these rows. */
+  async function orders(rows: Array<Record<string, string>>) {
+    serial += 1;
+    const { id: tableId } = await owner.call().catalog.createTable({
+      baseId,
+      name: `Orders ${String(serial)}`,
+      columns: [
+        { name: "title", label: "What", fieldType: "text" },
+        { name: "email", label: "Mail", fieldType: "text" },
+        { name: "paid", label: "Paid", fieldType: "boolean" },
+        { name: "due", label: "Due day", fieldType: "date" },
+      ],
+    });
+    if (rows.length > 0) await owner.call().rows.insertMany({ tableId, rows });
+    return tableId;
+  }
+  const trying = (
+    tableId: string,
+    actions: Draft["actions"],
+    more: Partial<Draft> = {},
+  ) =>
+    owner.call().automations.try({
+      tableId,
+      name: "On screen",
+      trigger: { type: "row_created" },
+      actions,
+      ...more,
+    });
+
+  it("says on which row, and what each step would have written, sent, called and told", async () => {
+    const { id: ownerId } = await db
+      .selectFrom("users")
+      .select("id")
+      .where("email", "=", `owner-${suffix}@example.org`)
+      .executeTakeFirstOrThrow();
+    const { id: outsider } = await db
+      .insertInto("users")
+      .values({
+        email: `outsider-${suffix}@example.org`,
+        displayName: "Otto Outsider",
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const tableId = await orders([
+      { title: "Two lamps", email: "ada@example.org" },
+    ]);
+    const other = await orders([]);
+    const trial = await trying(
+      tableId,
+      [
+        {
+          type: "update_record",
+          values: { paid: "true", due: "2027-03-01", email: "" },
+        },
+        {
+          type: "create_record",
+          tableId: other,
+          values: { title: "Copy of {{title}}" },
+        },
+        {
+          type: "send_email",
+          to: "{{email}}, desk@example.org",
+          subject: "About {{title}}",
+          body: "It is {{title}}.",
+        },
+        {
+          type: "call_webhook",
+          url: "https://hooks.example.org/in",
+          body: '{"what":"{{title}}"}',
+          headers: { Authorization: "Bearer {{secret.KEY}}" },
+        },
+        {
+          type: "send_slack",
+          url: "https://chat.example.org/services/channel-key",
+          message: "{{title}} & more",
+        },
+        {
+          type: "notify",
+          users: [ownerId, outsider],
+          message: "{{title}} came",
+        },
+      ],
+      {
+        secrets: [
+          { name: "KEY", host: "hooks.example.org", value: "made-up-key" },
+        ],
+      },
+    );
+    const { rows } = await owner.call().rows.read({ tableId, limit: 1 });
+    expect(trial).toMatchObject({
+      status: "success",
+      row: { id: rows[0]?.id, title: "Two lamps", meets: true },
+    });
+    expect(trial.steps.map((step) => step.would)).toEqual([
+      {
+        values: [
+          { field: "Mail", value: "" },
+          { field: "Paid", value: "Yes" },
+          { field: "Due day", value: "01/03/2027" },
+        ],
+      },
+      {
+        table: expect.stringContaining("Orders"),
+        values: [{ field: "What", value: "Copy of Two lamps" }],
+      },
+      {
+        to: ["ada@example.org", "desk@example.org"],
+        subject: "About Two lamps",
+        text: "It is Two lamps.",
+      },
+      {
+        address: "https://hooks.example.org/in",
+        headers: ["Authorization"],
+        text: '{"what":"Two lamps"}',
+      },
+      { address: "chat.example.org", text: "Two lamps & more" },
+      // Who does not read the table is not told, nor named here.
+      { to: ["Olive Owner"], text: "Two lamps came" },
+    ]);
+    const answer = JSON.stringify(trial);
+    for (const kept of ["made-up-key", "channel-key", "Bearer", "Otto"]) {
+      expect(answer).not.toContain(kept);
+    }
+  });
+
+  it("tries what is on screen, and saves nothing of it", async () => {
+    const tableId = await orders([{ title: "Lamp" }]);
+    const { id } = await owner.call().automations.create({
+      tableId,
+      name: "Kept",
+      enabled: false,
+      trigger: { type: "row_created" },
+      actions: [{ type: "update_record", values: { title: "Kept" } }],
+    });
+    const list = async () =>
+      (await owner.call().automations.list({ tableId })).automations;
+    const before = await list();
+    const changed = await trying(
+      tableId,
+      [{ type: "update_record", values: { title: "Changed" } }],
+      {
+        automationId: id,
+        name: "Changed",
+        secrets: [{ name: "KEY", host: "hooks.example.org", value: "made up" }],
+      },
+    );
+    expect(changed.steps[0]?.would?.values).toEqual([
+      { field: "What", value: "Changed" },
+    ]);
+    // Nor does one never saved become an automation.
+    expect((await trying(tableId, [{ type: "delete_record" }])).status).toBe(
+      "success",
+    );
+    expect(await list()).toEqual(before);
+  });
+
+  it("is held to what a save is held to", async () => {
+    const tableId = await orders([{ title: "Lamp" }]);
+    const refused = (actions: Draft["actions"], more: Partial<Draft> = {}) =>
+      errorCode(trying(tableId, actions, more));
+    expect(
+      await refused([{ type: "call_webhook", url: "https://10.0.0.8/in" }]),
+    ).toBe("call_address_refused");
+    const saved = (actions: Draft["actions"]) =>
+      errorCode(
+        owner.call().automations.create({
+          tableId,
+          name: "Saved",
+          trigger: { type: "row_created" },
+          actions,
+        }),
+      );
+    for (const actions of [
+      [{ type: "update_record", values: { absent: "x" } }],
+      [
+        {
+          type: "call_webhook",
+          url: "https://hooks.example.org/in",
+          headers: { "X-Key": "{{secret.NONE}}" },
+        },
+      ],
+      [{ type: "notify", users: [], columns: ["title"], message: "x" }],
+    ] satisfies Draft["actions"][]) {
+      const code = await refused(actions);
+      expect(code).toEqual(expect.any(String));
+      expect(code).toBe(await saved(actions));
+    }
+    // An automation is tried on its own table.
+    const elsewhere = await orders([]);
+    const { id: automationId } = await owner.call().automations.create({
+      tableId: elsewhere,
+      name: "Elsewhere",
+      trigger: { type: "row_created" },
+      actions: [{ type: "delete_record" }],
+    });
+    expect(await refused([{ type: "delete_record" }], { automationId })).toBe(
+      "no_row",
+    );
+  });
+
+  it("takes a row that meets the condition, says when none does, and that a table has none", async () => {
+    const mail: Draft["actions"] = [
+      { type: "send_email", to: "ada@example.org", subject: "x", body: "" },
+    ];
+    const meets = (value: string): Partial<Draft> => ({
+      trigger: {
+        type: "enters_filter",
+        filter: {
+          conjunction: "and",
+          conditions: [{ column: "title", op: "is", value }],
+        },
+      },
+    });
+    const tableId = await orders([{ title: "First" }, { title: "Second" }]);
+    expect((await trying(tableId, mail, meets("Second"))).row).toMatchObject({
+      title: "Second",
+      meets: true,
+    });
+    expect((await trying(tableId, mail, meets("Third"))).row).toMatchObject({
+      title: "First",
+      meets: false,
+    });
+    const empty = await orders([]);
+    expect(await trying(empty, mail)).toEqual({
+      status: "skipped",
+      error: "No row to try on",
+      row: null,
+      steps: [],
+      more: 0,
+    });
+    // What comes from outside the table needs no row of it.
+    expect(
+      await trying(empty, mail, { trigger: { type: "webhook" } }),
+    ).toMatchObject({ status: "success", row: null });
+  });
+
+  it("tries a deletion on a row still there, as if it had just gone", async () => {
+    const tableId = await orders([{ title: "Lamp" }]);
+    const trial = await trying(
+      tableId,
+      [
+        {
+          type: "send_email",
+          to: "ada@example.org",
+          subject: "{{title}} went",
+          body: "",
+        },
+      ],
+      { trigger: { type: "row_deleted" } },
+    );
+    expect(trial.row).toMatchObject({ title: "Lamp" });
+    expect(trial.steps[0]?.would).toMatchObject({ subject: "Lamp went" });
+  });
+
+  it("gives of a deletion what the history keeps of the row, and no formula", async () => {
+    const tableId = await orders([{ title: "Lamp" }]);
+    const { name: shout } = await owner.call().catalog.addColumn({
+      tableId,
+      label: "Shout",
+      fieldType: "formula",
+      formulaSource: "UPPER({title})",
+    });
+    const mail = (trigger: Draft["trigger"]) =>
+      trying(
+        tableId,
+        [
+          {
+            type: "send_email",
+            to: "ada@example.org",
+            subject: `{{title}}/{{${shout}}}`,
+            body: "",
+          },
+        ],
+        { trigger },
+      );
+    expect((await mail({ type: "row_created" })).steps[0]?.would).toMatchObject(
+      { subject: "Lamp/LAMP" },
+    );
+    const gone = await mail({ type: "row_deleted" });
+    expect(gone.steps[0]?.would).toMatchObject({ subject: "Lamp/" });
+    // As the deletion itself keeps it.
+    const rowId = gone.row?.id ?? "";
+    await owner.call().rows.deleteMany({ tableId, rowIds: [rowId] });
+    const { oldValue } = await db
+      .selectFrom("auditEvents")
+      .select("oldValue")
+      .where("recordId", "=", rowId)
+      .where("action", "=", "delete")
+      .executeTakeFirstOrThrow();
+    expect(oldValue).toHaveProperty("title", "Lamp");
+    expect(oldValue).not.toHaveProperty(shout);
+  });
+
+  it("shows what is no email address once the row's value is in it", async () => {
+    const tableId = await orders([{ title: "Lamp", email: "Ada" }]);
+    expect(
+      await trying(tableId, [
+        { type: "send_email", to: "{{email}}", subject: "x", body: "" },
+      ]),
+    ).toMatchObject({
+      status: "failed",
+      error: "Recipients that are not email addresses",
+      steps: [{ ok: false, would: { to: ["Ada"] } }],
+    });
+  });
+
+  it("tells a loop's rows by their titles, and is bounded in steps and in text", async () => {
+    const tableId = await orders([
+      ...Array.from({ length: 59 }, (_, index) => ({
+        title: `Row ${String(index + 1)}`,
+        email: "ada@example.org",
+      })),
+      { title: "Row 60", email: "nobody" },
+    ]);
+    const loop = (limit: number): Draft["actions"] => [
+      {
+        type: "for_each",
+        tableId,
+        limit,
+        actions: [
+          {
+            type: "send_email",
+            to: "{{email}}",
+            subject: "x",
+            body: "word ".repeat(700),
+          },
+        ],
+      },
+    ];
+    const held = await trying(tableId, loop(55));
+    expect(held.steps[1]).toMatchObject({
+      type: "1[1].1.send_email",
+      row: { tableId, title: "Row 1" },
+    });
+    expect(held.steps[1]?.would?.text).toHaveLength(2_001);
+    expect([held.steps.length, held.more]).toEqual([50, 6]);
+    // The step that fails is told wherever it stands.
+    const failed = await trying(tableId, loop(100));
+    expect(failed.steps.at(-1)).toMatchObject({
+      type: "1[60].1.send_email",
+      ok: false,
+      row: { title: "Row 60" },
+    });
+    expect([failed.steps.length, failed.more]).toEqual([51, 10]);
   });
 
   it.each([
@@ -270,19 +632,21 @@ describe("a trial of an automation", () => {
         name: `Notes ${what}`,
         columns: [{ name: "title", label: "Title", fieldType: "text" }],
       });
-      const { id: rowId } = await owner.call().rows.insert({
-        tableId,
-        values: { title: "Keep me" },
-      });
-      const { id: automationId } = await owner.call().automations.create({
+      await owner.call().rows.insert({ tableId, values: { title: "Keep me" } });
+      const scripted = {
         tableId,
         name: `A script's ${what}`,
         enabled: false,
         trigger: { type: "row_created" },
         actions: [{ type: "run_script", code }],
         secrets: [],
-      });
-      const trial = await owner.call().automations.try({ automationId, rowId });
+      } satisfies Draft;
+      const { id: automationId } = await owner
+        .call()
+        .automations.create(scripted);
+      const trial = await owner
+        .call()
+        .automations.try({ ...scripted, automationId });
       expect(trial.status).toBe("failed");
       expect(trial.error).toContain(refusal);
       const { rows } = await owner.call().rows.read({ tableId, limit: 10 });

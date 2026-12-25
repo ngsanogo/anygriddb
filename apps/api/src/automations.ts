@@ -59,6 +59,7 @@ import {
   secretNames,
   type AutomationParts,
   triggerRow,
+  type ReadSpec,
 } from "@tableurdb/core";
 import { granted } from "./access/declaration.js";
 import { enrichAttachments } from "./attachments.js";
@@ -87,12 +88,14 @@ import { loadTableCircuit } from "./data/status-circuits.js";
 import {
   listCollaborators,
   readPage,
+  rowTitle,
+  storedRow,
   writeColumns,
   type RowRecord,
 } from "./data/rows.js";
 import { sendMail, type SmtpConfig } from "./mail.js";
 import { type MessageStyle, messageValues, worded } from "./message-values.js";
-import { notify, type NotifyDeps } from "./notifications.js";
+import { notify, type NotifyDeps, readersOf } from "./notifications.js";
 import { withPulse } from "./notify/pulse.js";
 import { postOutbound, type requestOutbound } from "./outbound/index.js";
 import type { RowsFixed } from "./row-ceilings.js";
@@ -148,6 +151,8 @@ export type AutomationDeps = {
 
 const RUN_RETENTION_DAYS = ceilingOf("retention.automation_runs_days");
 const MAX_EMAIL_RECIPIENTS = ceilingOf("automation.email_recipients");
+const MAX_TRIAL_STEPS = ceilingOf("automation.trial_steps");
+const MAX_TRIAL_TEXT_CHARS = ceilingOf("automation.trial_text_chars");
 /**
  * The rows a condition may hold when its automation is saved and still
  * have each of them noted: as many as a copy reads whole.
@@ -158,7 +163,7 @@ const MAX_ROWS_INSIDE = MAX_COPY_ROWS;
 /* Records                                                             */
 /* ------------------------------------------------------------------ */
 
-function parseStored(row: AutomationRow): {
+function parseStored(row: Pick<AutomationRow, "trigger" | "actions">): {
   trigger: AutomationTrigger;
   actions: AutomationAction[];
 } | null {
@@ -502,8 +507,20 @@ export async function listAutomations(db: Database, tableId: string) {
   const rows = await db
     .selectFrom("automations as a")
     .leftJoin("users as u", "u.id", "a.createdBy")
+    // The first line of `automation_runs_automation_idx` for each.
+    .leftJoinLateral(
+      (eb) =>
+        eb
+          .selectFrom("automationRuns as r")
+          .select("r.status")
+          .whereRef("r.automationId", "=", "a.id")
+          .orderBy("r.startedAt", "desc")
+          .limit(1)
+          .as("last"),
+      (join) => join.onTrue(),
+    )
     .selectAll("a")
-    .select("u.displayName as createdByName")
+    .select(["u.displayName as createdByName", "last.status as lastRunStatus"])
     .where("a.tableId", "=", tableId)
     .orderBy("a.createdAt", "asc")
     .execute();
@@ -530,6 +547,8 @@ export async function listAutomations(db: Database, tableId: string) {
       createdBy,
       nextRunAt: automation.nextRunAt?.toISOString() ?? null,
       lastRunAt: automation.lastRunAt?.toISOString() ?? null,
+      /** How its last run ended; null once the history no longer holds it. */
+      lastRunStatus: automation.lastRunStatus,
       fieldsGone: gone.fields,
       scriptFields: gone.script,
     };
@@ -772,6 +791,15 @@ async function assertFollowable(action: ImportFileAction): Promise<void> {
   }
 }
 
+/** What a call's address says once it is not public HTTPS. */
+async function assertCallable(address: string): Promise<void> {
+  try {
+    await assertPublicHttps(address);
+  } catch (error) {
+    throw new AppError("call_address_refused", { cause: error });
+  }
+}
+
 async function assertPublicWebhookActions(
   actions: readonly AutomationAction[],
 ): Promise<void> {
@@ -786,7 +814,7 @@ async function assertPublicWebhookActions(
         step.type === "send_slack" ||
         step.type === "send_teams"
       ) {
-        await assertPublicHttps(step.url);
+        await assertCallable(step.url);
       }
     }
   }
@@ -826,23 +854,29 @@ function assertHeaderSecrets(
   }
 }
 
-export async function saveAutomation(
+type AutomationInput = {
+  id?: string | undefined;
+  tableId: string;
+  createdBy: string;
+  name: string;
+  enabled: boolean;
+  trigger: AutomationTrigger;
+  actions: AutomationAction[];
+  /** The secrets to keep; absent, those it has stay as they are. */
+  secrets?: AutomationSecretInput[] | undefined;
+  source?: string;
+};
+
+/**
+ * What the instance checks of an automation before it is kept, and what it
+ * would keep: the one saved until then, and the columns to write. A trial
+ * of what is on screen passes here too, and writes nothing.
+ */
+async function checkedAutomation(
   db: Database,
-  input: {
-    id?: string;
-    tableId: string;
-    createdBy: string;
-    name: string;
-    enabled: boolean;
-    trigger: AutomationTrigger;
-    actions: AutomationAction[];
-    /** The secrets to keep; absent, those it has stay as they are. */
-    secrets?: AutomationSecretInput[] | undefined;
-    source?: string;
-  },
-  /** Seals the secrets: needed only when `secrets` is given. */
-  key?: KeyRing,
-): Promise<{ id: string; webhookToken?: string }> {
+  input: AutomationInput,
+  key: KeyRing | undefined,
+) {
   // Same public-HTTPS check as table webhooks: refuse private targets at
   // save time, not only when the action runs.
   await assertPublicWebhookActions(input.actions);
@@ -853,8 +887,6 @@ export async function saveAutomation(
   ) {
     throw new AppError("scripts_disabled");
   }
-  // A webhook trigger keeps its address; a new one gets one, shown once.
-  const hook = input.trigger.type === "webhook";
   const current = input.id
     ? await db
         .selectFrom("automations")
@@ -880,6 +912,18 @@ export async function saveAutomation(
     nextRunAt: scheduleFor(input.trigger, input.enabled),
     updatedAt: new Date(),
   };
+  return { current, values };
+}
+
+export async function saveAutomation(
+  db: Database,
+  input: AutomationInput,
+  /** Seals the secrets: needed only when `secrets` is given. */
+  key?: KeyRing,
+): Promise<{ id: string; webhookToken?: string }> {
+  const { current, values } = await checkedAutomation(db, input, key);
+  // A webhook trigger keeps its address; a new one gets one, shown once.
+  const hook = input.trigger.type === "webhook";
   // Switched off, it notes nothing: it reads its condition when switched on.
   const inside =
     input.enabled && input.trigger.type === "enters_filter"
@@ -941,6 +985,24 @@ export async function saveAutomation(
   return {
     id: created.id,
     ...(created.token ? { webhookToken: created.token } : {}),
+  };
+}
+
+/** An automation as it is on screen, held to what a save holds it to, for a trial. */
+export async function unsavedAutomation(
+  db: Database,
+  input: AutomationInput,
+  key: KeyRing,
+): Promise<RunnableAutomation> {
+  const { current, values } = await checkedAutomation(db, input, key);
+  return {
+    id: current?.id ?? randomUUID(),
+    tableId: input.tableId,
+    createdBy: input.createdBy,
+    secrets: current?.secrets ?? [],
+    secretsCiphertext: current?.secretsCiphertext ?? null,
+    secretsNonce: current?.secretsNonce ?? null,
+    ...values,
   };
 }
 
@@ -1058,6 +1120,11 @@ export async function deleteAutomation(
   if (deleted.length === 0) throw new AppError("no_row");
 }
 
+/** A step's place and kind, without what is said after them (`1.notify:3`). */
+function kindOf(type: string): string {
+  return type.split(":", 1)[0] ?? type;
+}
+
 /**
  * A run's steps as told to someone who may not read its row: each one's
  * kind and whether it held, not what it said or its scripts wrote.
@@ -1065,7 +1132,8 @@ export async function deleteAutomation(
 export function stepsOutline(
   steps: readonly { type: string; ok: boolean }[] | null,
 ): { type: string; ok: boolean }[] | null {
-  return steps?.map(({ type, ok }) => ({ type, ok })) ?? null;
+  // What follows its kind tells of the row: the branch taken, whom it names.
+  return steps?.map(({ type, ok }) => ({ type: kindOf(type), ok })) ?? null;
 }
 
 /**
@@ -1081,7 +1149,9 @@ export function withoutScriptWords<
     ...run,
     steps:
       run.steps?.map((step) =>
-        isScript(step) ? { type: step.type, ok: step.ok } : step,
+        isScript(step)
+          ? { type: step.type, ok: step.ok, ...(step.row && { row: step.row }) }
+          : step,
       ) ?? null,
     // A run stops at the step that fails, and repeats its error.
     error: run.steps?.some((step) => isScript(step) && !step.ok)
@@ -1114,11 +1184,16 @@ export async function listRuns(
     .orderBy("r.startedAt", "desc")
     .limit(limit)
     .execute();
-  return rows.map((row) => ({
-    ...row,
-    startedAt: row.startedAt.toISOString(),
-    finishedAt: row.finishedAt?.toISOString() ?? null,
-  }));
+  return rows.map((row) => {
+    // As `logRun` keeps them.
+    const steps: Step[] | null = row.steps;
+    return {
+      ...row,
+      steps,
+      startedAt: row.startedAt.toISOString(),
+      finishedAt: row.finishedAt?.toISOString() ?? null,
+    };
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1297,7 +1372,25 @@ function coerceAll(
   return out;
 }
 
-type Step = {
+/** What a step would have done, had it not been a trial: said to whoever tries, and never kept. */
+export type Would = {
+  /** The people it would tell, by name, or the addresses its mail would go to. */
+  to?: string[];
+  subject?: string;
+  text?: string;
+  /** Each field it would write, by its label, and its value as the app shows it. */
+  values?: Array<{ field: string; value: string }>;
+  /** The table it would add a row to. */
+  table?: string;
+  /** Where it would call or post, and the headers it would set there: their names alone. */
+  address?: string;
+  headers?: string[];
+};
+
+/** A row a step was about: by its title too, for a trial, whose reader reads it. */
+type StepRow = { tableId: string; id: string; title?: string };
+
+export type Step = {
   type: string;
   ok: boolean;
   error?: string;
@@ -1305,6 +1398,9 @@ type Step = {
   log?: string[];
   /** What an import wrote and refused. */
   report?: FollowedReport;
+  /** The loop's row it stopped at, or, in a trial, was about. */
+  row?: StepRow;
+  would?: Would;
 };
 
 /** Short, displayable reason for a failed step. */
@@ -1353,6 +1449,10 @@ async function postFromAutomation(
     "user-agent": "TableurDB-Automation/1",
     "x-tableurdb-automation": automationId,
     ...extra,
+  }).catch((error: unknown) => {
+    throw error instanceof AppError && error.code === "invalid_outbound_target"
+      ? new AppError("call_address_refused", { cause: error })
+      : error;
   });
   if (status < 200 || status >= 300) throw new Error(`HTTP ${status}`);
 }
@@ -1394,6 +1494,20 @@ function filledCallHeaders(
   return filled;
 }
 
+/** What a run reads of its automation: one saved, or one on screen (`unsavedAutomation`). */
+type RunnableAutomation = Pick<
+  AutomationRow,
+  | "id"
+  | "tableId"
+  | "createdBy"
+  | "name"
+  | "trigger"
+  | "actions"
+  | "secrets"
+  | "secretsCiphertext"
+  | "secretsNonce"
+>;
+
 /** What a run is asked to do, and where it came from. */
 type RunRequest = {
   rowId?: string;
@@ -1415,17 +1529,20 @@ type RunRequest = {
   dropped?: boolean;
   /**
    * A trial: it reads and evaluates, and neither writes, sends, calls,
-   * nor keeps a run in the history.
+   * nor keeps a run in the history. It finds its row itself.
    */
   trial?: boolean;
 };
+
+/** The row a trial was on: `meets` is false when none meets its condition, and it took another. */
+type TriedRow = { id: string; title: string; meets: boolean };
 
 type RunStatus = "success" | "failed" | "skipped";
 
 /** What every action of one run reads and writes with. */
 type Run = {
   deps: AutomationDeps;
-  automation: AutomationRow;
+  automation: RunnableAutomation;
   request: RunRequest;
   actions: readonly AutomationAction[];
   /**
@@ -1441,6 +1558,8 @@ type Run = {
   out: boolean;
   /** The row it is about, as it is now: none for a deleted one. */
   row: RowRecord | null;
+  /** The row a trial found to be on. */
+  tried?: TriedRow;
   values: Record<string, string>;
   /** The names of its files, by field (`fileNames`). */
   files: Readonly<Record<string, string>>;
@@ -1469,6 +1588,16 @@ type Frame = {
   shown: Record<string, string>;
   /** Whom its row names, by field of people (`peopleNamed`). */
   named: PeopleNamed;
+  /** In a loop, the row it is at. */
+  at?: Required<StepRow>;
+};
+
+/** What a step says of itself, as it goes: kept when it fails halfway. */
+type Said = {
+  /** What its kind is followed by: how many it told. */
+  detail?: string;
+  log?: string[];
+  would?: Would;
 };
 
 /** The accounts a row names, by each field of people its reader reads. */
@@ -1517,36 +1646,48 @@ export async function runAutomation(
 }
 
 /**
- * Tries an automation without writing, sending, calling, or keeping a
- * run. A trigger that needs a row takes the latest one its runner reads
- * when none is named.
+ * Tries an automation without writing, sending, calling, or keeping a run,
+ * and says what each step would have done. `more` counts the steps passed
+ * over once `automation.trial_steps` are told: the one that failed is told
+ * wherever it stands.
  */
 export async function tryAutomation(
   deps: AutomationDeps,
-  automation: AutomationRow,
-  request: Omit<RunRequest, "trial" | "trigger">,
+  automation: RunnableAutomation,
+  request: Pick<RunRequest, "depth" | "triggeredBy" | "as">,
 ): Promise<{
   status: RunStatus;
   error?: string;
+  row: TriedRow | null;
   steps: Step[];
-  trial: true;
+  more: number;
 }> {
-  const rowId =
-    request.rowId ?? (await trialRowId(deps, automation, request.as));
   const done = await executeRun(deps, automation, {
     ...request,
-    ...(rowId ? { rowId } : {}),
     trigger: "manual",
     trial: true,
   });
-  return { ...done, trial: true };
+  const steps = done.steps.filter(
+    (step, index) => index < MAX_TRIAL_STEPS || !step.ok,
+  );
+  return {
+    ...done,
+    row: done.row ?? null,
+    steps,
+    more: done.steps.length - steps.length,
+  };
 }
 
 async function executeRun(
   deps: AutomationDeps,
-  automation: AutomationRow,
+  automation: RunnableAutomation,
   request: RunRequest,
-): Promise<{ status: RunStatus; error?: string; steps: Step[] }> {
+): Promise<{
+  status: RunStatus;
+  error?: string;
+  steps: Step[];
+  row?: TriedRow;
+}> {
   const opened = await openRun(deps, automation, request);
   const startedAt = opened.startedAt ?? request.startedAt;
   const finish = (status: RunStatus, steps: Step[], error?: string) =>
@@ -1555,6 +1696,9 @@ async function executeRun(
           status,
           steps,
           ...(error ? { error } : {}),
+          ...("run" in opened && opened.run.tried
+            ? { row: opened.run.tried }
+            : {}),
         })
       : logRun(deps, automation, request, startedAt, status, steps, error).then(
           (logged) => ({ ...logged, steps }),
@@ -1572,33 +1716,38 @@ async function executeRun(
   }
 }
 
-/** The latest row a trial can use, when the trigger is about a row. */
-async function trialRowId(
-  deps: AutomationDeps,
-  automation: AutomationRow,
-  as: string | undefined,
-): Promise<string | undefined> {
-  const parsed = parseStored(automation);
-  if (!parsed) return undefined;
-  if (triggerRow(parsed.trigger.type) !== "row") return undefined;
-  const creatorId = as ?? automation.createdBy;
-  if (!creatorId) return undefined;
-  const own = await creatorEngine(deps.db, creatorId, automation.tableId);
-  if (!own) return undefined;
-  const reading = await valuesEngine(deps.db, creatorId, own, false);
-  const page = await readPage(
-    deps.db,
-    reading,
-    { limit: 1, timeZone: "UTC", me: creatorId },
-    { total: false },
-  );
-  return page.rows[0]?.id;
+/**
+ * The row a trial is on: the table's first that would start it, or the
+ * first of all when none meets its condition now.
+ */
+async function rowToTry(
+  db: Database,
+  engine: EngineCatalog,
+  trigger: AutomationTrigger,
+  me: string,
+): Promise<{ row: RowRecord | null; meets: boolean }> {
+  const first = async (only: Pick<ReadSpec, "filter" | "filterCheck">) =>
+    (
+      await readPage(
+        db,
+        engine,
+        { ...only, limit: 1, timeZone: "UTC", me },
+        { total: false },
+      )
+    ).rows[0] ?? null;
+  if (trigger.type !== "enters_filter") {
+    return { row: await first({}), meets: true };
+  }
+  const inside = await first({ filter: trigger.filter, filterCheck: "rule" });
+  return inside
+    ? { row: inside, meets: true }
+    : { row: await first({}), meets: false };
 }
 
 /** Writes the run in the automation's history, and when it last ran. */
 async function logRun(
   deps: AutomationDeps,
-  automation: AutomationRow,
+  automation: RunnableAutomation,
   request: RunRequest,
   startedAt: Date | undefined,
   status: RunStatus,
@@ -1638,7 +1787,7 @@ const FAILURE_TOLD_MS = 24 * 60 * 60 * 1000;
  */
 async function tellFailure(
   deps: AutomationDeps,
-  automation: AutomationRow,
+  automation: RunnableAutomation,
   request: RunRequest,
   error: string | undefined,
 ): Promise<void> {
@@ -1669,7 +1818,7 @@ async function tellFailure(
 /** A notice to whoever made the automation, about the automation itself. */
 async function tellAuthor(
   deps: AutomationDeps,
-  automation: AutomationRow,
+  automation: RunnableAutomation,
   data: Record<string, string>,
 ): Promise<void> {
   if (!automation.createdBy) return;
@@ -1702,7 +1851,7 @@ async function tellAuthor(
  */
 async function openRun(
   deps: AutomationDeps,
-  automation: AutomationRow,
+  automation: RunnableAutomation,
   request: RunRequest,
 ): Promise<
   { startedAt?: Date } & (
@@ -1752,7 +1901,23 @@ async function openRun(
   const readEngine = await valuesEngine(deps.db, creatorId, own, out);
   const noRow = { startedAt, refused: "skipped", error: "No row" } as const;
   let row: RowRecord | null = null;
-  if (request.rowId && !request.deleted) {
+  let tried: TriedRow | undefined;
+  const about = triggerRow(parsed.trigger.type);
+  if (request.trial && about !== "none") {
+    const found = await rowToTry(
+      deps.db,
+      readEngine,
+      parsed.trigger,
+      creatorId,
+    );
+    row = found.row;
+    if (!row) return { ...noRow, error: "No row to try on" };
+    tried = {
+      id: row.id,
+      title: rowTitle(readEngine, row),
+      meets: found.meets,
+    };
+  } else if (request.rowId && !request.deleted) {
     const page = await readPage(
       deps.db,
       readEngine,
@@ -1762,19 +1927,24 @@ async function openRun(
     row = page.rows[0] ?? null;
     if (!row) return noRow;
   }
+  // A trial of a deletion takes a row still there as one just gone.
+  const asGone = tried && about === "gone" ? row : null;
+  if (asGone) row = null;
   // A row rule is held to the table's rows, and this one has left it:
   // nothing says whether its author could read it.
-  if (request.deleted && readEngine.access?.rowFilter(own.table.id)) {
-    return noRow;
-  }
+  const deleted = request.deleted !== undefined || asGone !== null;
+  if (deleted && readEngine.access?.rowFilter(own.table.id)) return noRow;
   const collaborators = await listCollaborators(deps.db, own.table.baseId);
   const people = new Map(
     collaborators.map((person) => [person.id, person.displayName]),
   );
   const [files] = await fileNames(deps.db, readEngine, row ? [row] : []);
-  const before = request.deleted
-    ? await deletedRow(deps.db, readEngine, request.deleted.auditId)
-    : {};
+  const before = asGone
+    ? await deletedRow(deps.db, readEngine, { triedId: asGone.id })
+    : request.deleted
+      ? await deletedRow(deps.db, readEngine, request.deleted)
+      : {};
+  const rowId = tried?.id ?? request.rowId ?? "";
   const values = {
     ...templateValues(
       readEngine,
@@ -1783,14 +1953,11 @@ async function openRun(
       fieldsHolding(readEngine, "people"),
       {
         table: own.table.name,
-        recordUrl: rowAddress(deps.webOrigin, own.table, request.rowId ?? ""),
+        recordUrl: rowAddress(deps.webOrigin, own.table, rowId),
       },
     ),
-    ...(request.deleted
-      ? {
-          record_id: request.rowId ?? "",
-          ...deletedValues(readEngine, before),
-        }
+    ...(deleted
+      ? { record_id: rowId, ...deletedValues(readEngine, before) }
       : {}),
     ...(request.extra ?? {}),
   };
@@ -1820,6 +1987,7 @@ async function openRun(
       readEngine,
       out,
       row,
+      ...(tried ? { tried } : {}),
       values,
       files: files ?? {},
       shown,
@@ -1969,6 +2137,11 @@ async function runForEach(
         ...files[place],
       },
       named: peopleNamed(reading, item),
+      at: {
+        tableId: scope.table.id,
+        id: item.id,
+        title: rowTitle(reading, item),
+      },
     };
     const failed = await runSteps(
       run,
@@ -2005,7 +2178,9 @@ async function runImportFile(
         ? { waiting: run.request.triggeredBy ?? run.creatorId }
         : {}),
     });
-    const said = report ? { report } : {};
+    const said = report
+      ? { report }
+      : { would: { address: clipped(action.url) } };
     // Some lines refused are said beside the others; all of them is a
     // failure, which its author is told of.
     if (!report || !allRefused(report)) {
@@ -2032,65 +2207,88 @@ async function runSteps(
   first = 0,
 ): Promise<string | null> {
   for (const [index, action] of list.entries()) {
-    const type = `${path}${String(first + index + 1)}.${action.type}`;
+    const kind = `${path}${String(first + index + 1)}.${action.type}`;
+    const said: Said = {};
+    const step = (ok: boolean, rest: Partial<Step>): Step => ({
+      type: said.detail === undefined ? kind : `${kind}:${said.detail}`,
+      ok,
+      ...rest,
+      ...(said.log?.length ? { log: said.log } : {}),
+      ...(said.would ? { would: said.would } : {}),
+    });
+    const { at } = frame;
     try {
-      const lines = await runStep(run, action, frame);
-      run.steps.push({
-        type,
-        ok: true,
-        ...(lines?.length ? { log: lines } : {}),
-      });
-    } catch (error) {
-      const message = stepError(error);
-      run.steps.push({
-        type,
-        ok: false,
-        error: message,
-        ...(error instanceof ScriptFailure && error.logs.length > 0
-          ? { log: [...error.logs] }
-          : {}),
-      });
-      return message;
+      await runStep(run, action, frame, said);
+      run.steps.push(step(true, run.request.trial && at ? { row: at } : {}));
+    } catch (cause) {
+      const error = stepError(cause);
+      // Kept by its id alone: whoever reads the history may not read it.
+      const row = at && {
+        row: run.request.trial ? at : { tableId: at.tableId, id: at.id },
+      };
+      run.steps.push(step(false, { error, ...row }));
+      return error;
     }
   }
   return null;
 }
 
-/**
- * One action that holds no other; throws what fails. A script answers
- * what it logged.
- */
+/** One action that holds no other: throws what fails, and says the rest in `said`. */
 async function runStep(
   run: Run,
   action: AutomationStep,
   frame: Frame,
-): Promise<string[] | undefined> {
+  said: Said,
+): Promise<void> {
   switch (action.type) {
     case "run_script":
-      return runScriptStep(run, action, frame);
+      return runScriptStep(run, action, frame, said);
     case "update_record":
-      await updateRecordStep(run, action, frame);
-      return undefined;
+      return updateRecordStep(run, action, frame, said);
     case "create_record":
-      await createRecordStep(run, action, frame);
-      return undefined;
+      return createRecordStep(run, action, frame, said);
     case "send_email":
-      await sendEmailStep(run, action, frame);
-      return undefined;
+      return sendEmailStep(run, action, frame, said);
     case "call_webhook":
-      await callWebhookStep(run, action, frame);
-      return undefined;
+      return callWebhookStep(run, action, frame, said);
     case "send_slack":
     case "send_teams":
-      await sendChatStep(run, action, frame);
-      return undefined;
+      return sendChatStep(run, action, frame, said);
     case "notify":
-      await notifyStep(run, action, frame);
-      return undefined;
+      return notifyStep(run, action, frame, said);
     case "delete_record":
-      await deleteRecordStep(run, frame);
-      return undefined;
+      return deleteRecordStep(run, frame);
   }
+}
+
+/** A text as a trial shows it: cut where nobody reads on. */
+function clipped(text: string): string {
+  return text.length > MAX_TRIAL_TEXT_CHARS
+    ? `${text.slice(0, MAX_TRIAL_TEXT_CHARS)}…`
+    : text;
+}
+
+/** What a trial says of cells it does not write: each by its field's label, as the app shows it. */
+function wouldWrite(
+  run: Run,
+  engine: EngineCatalog,
+  written: Readonly<Record<string, string>>,
+  cells: Readonly<Record<string, CellValue>>,
+  frame: Frame,
+): Would["values"] {
+  const shown = messageValues(engine, cells, run.people, run.style);
+  const files = fieldsHolding(engine, "files");
+  return engine.table.columns
+    .filter((column) => Object.hasOwn(cells, column.name))
+    .map(({ name, label }) => ({
+      field: label,
+      value: clipped(
+        // A cell of files holds their keys: the row they come from names them.
+        files.has(name)
+          ? message(written[name] ?? "", frame)
+          : (shown[name] ?? ""),
+      ),
+    }));
 }
 
 type StepOf<Type extends AutomationStep["type"]> = Extract<
@@ -2109,7 +2307,8 @@ async function runScriptStep(
   run: Run,
   action: StepOf<"run_script">,
   frame: Frame,
-): Promise<string[]> {
+  said: Said,
+): Promise<void> {
   const { deps, automation } = run;
   // An administrator may have turned scripts off since it was saved.
   if (!(await readGateSettings(deps.db)).automationScripts) {
@@ -2146,12 +2345,15 @@ async function runScriptStep(
       },
     ),
     (error) => scriptRefusal(deps, error),
-  );
+  ).catch((error: unknown) => {
+    if (error instanceof ScriptFailure) said.log = [...error.logs];
+    throw error;
+  });
+  said.log = [...result.logs];
   // What it returned is there for the actions after it.
   const output = scriptTemplateValues(result.output);
   Object.assign(frame.values, output);
   Object.assign(frame.shown, output);
-  return result.logs;
 }
 
 /** A script, counted by how it ended; one that was cut short is logged. */
@@ -2187,6 +2389,7 @@ async function updateRecordStep(
   run: Run,
   action: StepOf<"update_record">,
   frame: Frame,
+  said: Said,
 ): Promise<void> {
   if (!frame.row) throw new AppError("no_row");
   const cells = coerceAll(
@@ -2195,8 +2398,14 @@ async function updateRecordStep(
     frame.values,
     run.resolveUser,
   );
+  if (run.request.trial) {
+    const { engine } = frame.scope;
+    said.would = {
+      values: wouldWrite(run, engine, action.values, cells, frame),
+    };
+    return;
+  }
   // Every automation write is audited with the automation's name.
-  if (run.request.trial) return;
   await updateRows(
     run.rowDeps,
     frame.scope,
@@ -2210,6 +2419,7 @@ async function createRecordStep(
   run: Run,
   action: StepOf<"create_record">,
   frame: Frame,
+  said: Said,
 ): Promise<void> {
   const target = await creatorEngine(
     run.deps.db,
@@ -2225,7 +2435,13 @@ async function createRecordStep(
     frame.values,
     run.resolveUser,
   );
-  if (run.request.trial) return;
+  if (run.request.trial) {
+    said.would = {
+      table: target.table.name,
+      values: wouldWrite(run, target.engine, action.values, cells, frame),
+    };
+    return;
+  }
   await createRows(run.rowDeps, target, [{ values: cells }], run.origin);
 }
 
@@ -2234,17 +2450,29 @@ async function sendEmailStep(
   run: Run,
   action: StepOf<"send_email">,
   frame: Frame,
+  said: Said,
 ): Promise<void> {
   const recipients = renderTemplate(action.to, frame.values)
     .split(/[,;\s]+/)
     .map((item) => item.trim())
     .filter(Boolean);
+  const subject = message(action.subject, frame)
+    .replace(/[\r\n]+/g, " ")
+    .slice(0, 200);
+  const text = message(action.body, frame);
+  if (run.request.trial) {
+    said.would = {
+      to: recipients.slice(0, MAX_EMAIL_RECIPIENTS).map(clipped),
+      subject,
+      text: clipped(text),
+    };
+  }
   if (
     recipients.length === 0 ||
     recipients.length > MAX_EMAIL_RECIPIENTS ||
     recipients.some((item) => !isEmail(item))
   ) {
-    throw new AppError("invalid_value", "to");
+    throw new AppError("mail_recipients");
   }
   if (run.request.trial) return;
   const { sender } = await readMailVoice(run.deps.db);
@@ -2253,10 +2481,8 @@ async function sendEmailStep(
     { sender, signature: null },
     {
       to: recipients.join(", "),
-      subject: message(action.subject, frame)
-        .replace(/[\r\n]+/g, " ")
-        .slice(0, 200),
-      text: message(action.body, frame),
+      subject,
+      text,
       unmarked: true,
     },
   );
@@ -2267,6 +2493,7 @@ async function callWebhookStep(
   run: Run,
   action: StepOf<"call_webhook">,
   frame: Frame,
+  said: Said,
 ): Promise<void> {
   const { automation } = run;
   const body =
@@ -2281,8 +2508,12 @@ async function callWebhookStep(
   // value cannot go in a header.
   const headers = filledCallHeaders(run, action, frame);
   if (run.request.trial) {
-    await assertPublicHttps(action.url);
-    return;
+    said.would = {
+      address: action.url,
+      headers: Object.keys(headers),
+      text: clipped(body),
+    };
+    return assertCallable(action.url);
   }
   await postFromAutomation(
     automation.id,
@@ -2307,7 +2538,19 @@ async function sendChatStep(
   run: Run,
   action: StepOf<"send_slack" | "send_teams">,
   frame: Frame,
+  said: Said,
 ): Promise<void> {
+  if (run.request.trial) {
+    said.would = {
+      // What follows the host is the channel's own key.
+      address: callHost(action.url) ?? "",
+      ...(action.type === "send_teams" && action.title
+        ? { subject: clipped(message(action.title, frame)) }
+        : {}),
+      text: clipped(message(action.message, frame)),
+    };
+    return assertCallable(action.url);
+  }
   const body =
     action.type === "send_slack"
       ? writeSlackMessage(message(action.message, frame, slackEscaped))
@@ -2315,10 +2558,6 @@ async function sendChatStep(
           message(action.message, frame, teamsEscaped),
           action.title ? message(action.title, frame, teamsEscaped) : undefined,
         );
-  if (run.request.trial) {
-    await assertPublicHttps(action.url);
-    return;
-  }
   await postFromAutomation(run.automation.id, action.url, body, true);
 }
 
@@ -2327,6 +2566,7 @@ async function notifyStep(
   run: Run,
   action: StepOf<"notify">,
   frame: Frame,
+  said: Said,
 ): Promise<void> {
   const { deps, automation } = run;
   const notifyDeps: NotifyDeps = {
@@ -2347,8 +2587,15 @@ async function notifyStep(
   if (told.length > MAX_NOTIFIED_PEOPLE) {
     throw new AppError("too_many_notified");
   }
-  if (run.request.trial) return;
-  await notify(
+  const text = message(action.message, frame).slice(0, 300);
+  if (run.request.trial) {
+    said.would = { to: await namesTold(deps.db, frame, told), text };
+  }
+  // The row it reads names no one, and the step no account of its own.
+  if (told.length === 0) said.detail = "unnamed";
+  if (run.request.trial || told.length === 0) return;
+  // How many, never who could not be told: it would say what they may read.
+  const count = await notify(
     notifyDeps,
     told.map((userId) => ({
       userId,
@@ -2359,10 +2606,29 @@ async function notifyStep(
       data: {
         automationId: automation.id,
         name: automation.name,
-        message: message(action.message, frame).slice(0, 300),
+        message: text,
       },
     })),
   );
+  said.detail = String(count);
+}
+
+/** The people a trial's notification would reach, by name: those who read its table. */
+async function namesTold(
+  db: Database,
+  { scope }: Frame,
+  userIds: readonly string[],
+): Promise<string[]> {
+  const readers = await readersOf(db, scope.table, userIds);
+  if (readers.size === 0) return [];
+  const people = await db
+    .selectFrom("users")
+    .select("displayName")
+    .where("id", "in", [...readers])
+    .where("disabledAt", "is", null)
+    .orderBy("displayName")
+    .execute();
+  return people.map((person) => person.displayName);
 }
 
 /** The row the step is about: the triggering one, or a loop's. */
@@ -2374,34 +2640,46 @@ async function deleteRecordStep(run: Run, frame: Frame): Promise<void> {
 
 /**
  * A deleted row as the trail kept it (`old_value`), by field: a row of
- * TableurDB's own tables. A client's row gives none. The trail holds every
- * field: one hidden from the engine's reader, or shown to them on some rows
- * only (ADR 0144), gives nothing.
+ * TableurDB's own tables; or, for a trial, a row still there as the trail
+ * would keep it. A client's row gives none. The trail holds every field:
+ * one hidden from the engine's reader, or shown to them on some rows only
+ * (ADR 0144), gives nothing.
  */
 async function deletedRow(
   db: Database,
   engine: EngineCatalog,
+  of: { auditId?: string } | { triedId: string },
+): Promise<Record<string, unknown>> {
+  const { access, table } = engine;
+  if (table.external) return {};
+  const before =
+    "triedId" in of
+      ? await storedRow(db, table.physicalName, of.triedId)
+      : await keptByTrail(db, of.auditId);
+  return Object.fromEntries(
+    table.columns.flatMap(({ name }) =>
+      !Object.hasOwn(before, name) ||
+      access?.hidden(table.id, name) ||
+      access?.shownOn?.(table.id, name)
+        ? []
+        : [[name, ownValue(before, name)]],
+    ),
+  );
+}
+
+/** The row an event of the trail deleted, whole. */
+async function keptByTrail(
+  db: Database,
   auditId: string | undefined,
 ): Promise<Record<string, unknown>> {
-  if (!auditId || engine.table.external) return {};
+  if (!auditId) return {};
   const entry = await db
     .selectFrom("auditEvents")
     .select("oldValue")
     .where("id", "=", auditId)
     .executeTakeFirst();
   const old = entry?.oldValue;
-  if (!old || typeof old !== "object") return {};
-  const before = old as Record<string, unknown>;
-  const { access } = engine;
-  return Object.fromEntries(
-    engine.table.columns.flatMap(({ name }) =>
-      !Object.hasOwn(before, name) ||
-      access?.hidden(engine.table.id, name) ||
-      access?.shownOn?.(engine.table.id, name)
-        ? []
-        : [[name, ownValue(before, name)]],
-    ),
-  );
+  return old && typeof old === "object" ? (old as Record<string, unknown>) : {};
 }
 
 /** The values of a deleted row (`deletedRow`), as text. */

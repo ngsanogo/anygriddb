@@ -534,6 +534,11 @@ msgstr "{0, plural, one {# more line is not shown.} other {# more lines are not 
 msgid "{0, plural, one {# more series is not shown.} other {# more series are not shown.}}"
 msgstr "{0, plural, one {# more series is not shown.} other {# more series are not shown.}}"
 
+#. placeholder {0}: trial.more
+#: components/table/automation-trial.tsx
+msgid "{0, plural, one {# more step would succeed, not listed here.} other {# more steps would succeed, not listed here.}}"
+msgstr "{0, plural, one {# more step would succeed, not listed here.} other {# more steps would succeed, not listed here.}}"
+
 #. placeholder {0}: workspace.otherBases
 #: components/shell/workspace-page.tsx
 msgid "{0, plural, one {# other base here is not open to you.} other {# other bases here are not open to you.}}"
@@ -553,6 +558,11 @@ msgstr "{0, plural, one {# pasted value was refused: its cell was left as it was
 #: lib/snapshot-report.ts
 msgid "{0, plural, one {# person without access to the base, left out of Collaborator fields} other {# people without access to the base, left out of Collaborator fields}}"
 msgstr "{0, plural, one {# person without access to the base, left out of Collaborator fields} other {# people without access to the base, left out of Collaborator fields}}"
+
+#. placeholder {0}: Number(detail)
+#: components/table/automation-runs.tsx
+msgid "{0, plural, one {# person} other {# people}}"
+msgstr "{0, plural, one {# person} other {# people}}"
 
 #. placeholder {0}: gaps.length
 #. placeholder {0}: items.length
@@ -617,7 +627,7 @@ msgstr "{0, plural, one {# row, file available for 24 h} other {# rows, file ava
 #: components/public/public-view.tsx
 #: components/settings/restore-points.tsx
 #: components/shell/new-base-page.tsx
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
 #: components/table/view-print.tsx
 #: components/views/list-view.tsx
 msgid "{0, plural, one {# row} other {# rows}}"
@@ -1818,7 +1828,7 @@ msgstr "A batch of a file's rows"
 msgid "A blank value."
 msgstr "A blank value."
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "A button is clicked"
 msgstr "A button is clicked"
 
@@ -1842,7 +1852,7 @@ msgstr "A call out of the instance"
 msgid "A call to a public HTTPS address, made by the instance: 10 calls a script, 1 MiB an answer. It answers status, ok, headers.get(name), text(), and json()."
 msgstr "A call to a public HTTPS address, made by the instance: 10 calls a script, 1 MiB an answer. It answers status, ok, headers.get(name), text(), and json()."
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "A call to its address (incoming webhook)"
 msgstr "A call to its address (incoming webhook)"
 
@@ -2065,7 +2075,7 @@ msgstr "A first sign-in then makes an account, or reaches the one with the same 
 msgid "A folder already has this name"
 msgstr "A folder already has this name"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "A form is submitted"
 msgstr "A form is submitted"
 
@@ -2104,6 +2114,10 @@ msgstr "A group's alone ({role})"
 #: lib/errors.ts
 msgid "A header of a call cannot carry this value: line breaks and some characters are not allowed there"
 msgstr "A header of a call cannot carry this value: line breaks and some characters are not allowed there"
+
+#: components/table/header-words.ts
+msgid "A header's name holds only letters without accents, digits and dashes, such as X-Team."
+msgstr "A header's name holds only letters without accents, digits and dashes, such as X-Team."
 
 #: components/fields/formula-docs.ts
 msgid "A JSON document's value at a path, such as $.client.name or $.lines[0]."
@@ -2334,19 +2348,19 @@ msgstr "A row cannot be placed next to itself"
 msgid "A row holds too much text or too many links for a base file or a restore point (4 MiB at most)"
 msgstr "A row holds too much text or too many links for a base file or a restore point (4 MiB at most)"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "A row is created"
 msgstr "A row is created"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "A row is deleted"
 msgstr "A row is deleted"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "A row is updated"
 msgstr "A row is updated"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "A row meets a condition"
 msgstr "A row meets a condition"
 
@@ -2358,7 +2372,7 @@ msgstr "A row outside this selection cannot be linked; links already in place st
 msgid "A row read gives the key of each of its files, which reads the file."
 msgstr "A row read gives the key of each of its files, which reads the file."
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "A row takes a step of its circuit"
 msgstr "A row takes a step of its circuit"
 
@@ -2634,6 +2648,10 @@ msgstr "A text puts in {detail}, which nothing gives. Use the names listed under
 #: lib/errors.ts
 msgid "A text puts in a name that nothing gives"
 msgstr "A text puts in a name that nothing gives"
+
+#: components/admin/limits-tab.tsx
+msgid "A text the trial of an automation shows"
+msgstr "A text the trial of an automation shows"
 
 #: components/views/timeline-view.tsx
 msgid "A timeline needs a date field that the client's database holds."
@@ -3291,6 +3309,7 @@ msgstr "Adding rows is not allowed on this table: an administrator can enable it
 #: components/admin/sign-in-trail.tsx
 #: components/admin/sources-tab.tsx
 #: components/history/earlier.tsx
+#: components/table/automation-trial.tsx
 msgid "Address"
 msgstr "Address"
 
@@ -3699,6 +3718,10 @@ msgstr "An authenticator's code"
 msgid "An automation"
 msgstr "An automation"
 
+#: lib/errors.ts
+msgid "An automation calls public HTTPS addresses only: this one is on a private network, or its name leads nowhere."
+msgstr "An automation calls public HTTPS addresses only: this one is on a private network, or its name leads nowhere."
+
 #: components/table/automations-page.tsx
 msgid "An automation does something when a row is added, changed or deleted, on a schedule, or when a webhook calls it."
 msgstr "An automation does something when a row is added, changed or deleted, on a schedule, or when a webhook calls it."
@@ -4033,6 +4056,10 @@ msgstr "At least {minLength} characters, and not a common password. Changing it 
 #: components/settings/second-factor.tsx
 msgid "At least one passkey is registered."
 msgstr "At least one passkey is registered."
+
+#: components/table/automations-page.tsx
+msgid "at minute"
+msgstr "at minute"
 
 #: components/table/automations-page.tsx
 msgid "at most"
@@ -4504,7 +4531,7 @@ msgid "Button text"
 msgstr "Button text"
 
 #: components/admin/sign-in-trail.tsx
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
 msgid "By"
 msgstr "By"
 
@@ -4558,7 +4585,7 @@ msgstr "Calendar address"
 msgid "Calendar feed"
 msgstr "Calendar feed"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "Call a URL"
 msgstr "Call a URL"
 
@@ -5523,10 +5550,10 @@ msgstr "Copied on {date}"
 #: components/grid/use-held-edit.ts
 #: components/record/row-not-shown.tsx
 #: components/settings/account-settings.tsx
-#: components/settings/api-docs.tsx
 #: components/settings/base-links.tsx
 #: components/settings/base-settings.tsx
 #: components/settings/second-factor.tsx
+#: components/shell/code-sample.tsx
 #: components/table/share-dialog.tsx
 #: components/table/use-row-writes.ts
 #: lib/give-back.ts
@@ -5725,7 +5752,7 @@ msgstr "Create a base first: exposed tables show there."
 msgid "Create a link"
 msgstr "Create a link"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "Create a row"
 msgstr "Create a row"
 
@@ -5932,7 +5959,7 @@ msgstr "Database size"
 #: components/auth/auth-frame.tsx
 #: components/fields/field-meta.tsx
 #: components/settings/webhooks-panel.tsx
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
 #: components/table/filter-builder.tsx
 #: components/views/calendar-view.tsx
 msgid "Date"
@@ -6133,7 +6160,7 @@ msgstr "Delete permanently"
 
 #: components/grid/grid-menu.tsx
 #: components/record/record-panel.tsx
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "Delete row"
 msgstr "Delete row"
 
@@ -6278,6 +6305,10 @@ msgstr "deleted on {date} by {name}"
 #: components/shell/trash-dialog.tsx
 msgid "Deleted permanently"
 msgstr "Deleted permanently"
+
+#: components/table/row-link.tsx
+msgid "Deleted row"
+msgstr "Deleted row"
 
 #: components/table/row-trash-dialog.tsx
 msgid "Deleted rows come back as drafts, with their original number."
@@ -6816,6 +6847,7 @@ msgstr "Embedded view"
 
 #: components/fields/field-editor.tsx
 #: components/record/row-proposals.tsx
+#: components/table/automation-trial.tsx
 msgid "empty"
 msgstr "empty"
 
@@ -7174,6 +7206,10 @@ msgstr "Every shared view"
 msgid "Every six months"
 msgstr "Every six months"
 
+#: components/table/automation-trial.tsx
+msgid "Every step would succeed."
+msgstr "Every step would succeed."
+
 #: components/fields/field-editor.tsx
 msgid "Every table needs a primary field. Choose another field to change it."
 msgstr "Every table needs a primary field. Choose another field to change it."
@@ -7403,13 +7439,18 @@ msgstr "Extra tall"
 #: components/admin/notify-channels.tsx
 #: components/admin/notify-common.tsx
 #: components/admin/support-tab.tsx
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
+#: components/table/automation-trial.tsx
 msgid "Failed"
 msgstr "Failed"
 
 #: components/settings/webhooks-panel.tsx
 msgid "Failed ({error})"
 msgstr "Failed ({error})"
+
+#: components/table/automations-page.tsx
+msgid "Failed {date}"
+msgstr "Failed {date}"
 
 #: components/admin/auth-labels.ts
 msgid "Failed attempts before locking"
@@ -7863,7 +7904,7 @@ msgstr "For an upgrade or a restore. Turning it on signs everyone else out; thei
 msgid "For each one:"
 msgstr "For each one:"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "For each row of…"
 msgstr "For each row of…"
 
@@ -8605,6 +8646,10 @@ msgstr "How to check a call"
 msgid "HTTP header"
 msgstr "HTTP header"
 
+#: components/table/automation-trial.tsx
+msgid "HTTP headers (their names)"
+msgstr "HTTP headers (their names)"
+
 #: components/admin/notify-common.tsx
 msgid "HTTPS only. Example: https://hooks.example.com/tableurdb"
 msgstr "HTTPS only. Example: https://hooks.example.com/tableurdb"
@@ -8653,7 +8698,7 @@ msgstr "If the row matches"
 msgid "If the row matches:"
 msgstr "If the row matches:"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "If… then… otherwise…"
 msgstr "If… then… otherwise…"
 
@@ -8682,7 +8727,7 @@ msgstr "Import {name}"
 msgid "Import a file"
 msgstr "Import a file"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "Import a file from an address"
 msgstr "Import a file from an address"
 
@@ -9173,6 +9218,10 @@ msgstr "Issuer URL: a whole address, such as https://id.example.org"
 msgid "It also changes fields you do not see: someone who sees them all answers it."
 msgstr "It also changes fields you do not see: someone who sees them all answers it."
 
+#: components/table/automations-page.tsx
+msgid "It answers 202 to a JSON body, and the run is then queued. It answers 404 to anything it cannot read, and to everything while the automation is switched off."
+msgstr "It answers 202 to a JSON body, and the run is then queued. It answers 404 to anything it cannot read, and to everything while the automation is switched off."
+
 #: components/shell/about-dialog.tsx
 msgid "It comes with no warranty, to the extent the law allows."
 msgstr "It comes with no warranty, to the extent the law allows."
@@ -9253,6 +9302,10 @@ msgstr "It stops working now, for whoever holds it. What it reaches stays as it 
 #: components/table/automations-page.tsx
 msgid "It was deleted, or it belongs to another table."
 msgstr "It was deleted, or it belongs to another table."
+
+#: components/table/automation-trial.tsx
+msgid "It would stop at the step that fails."
+msgstr "It would stop at the step that fails."
 
 #: components/admin/token-list.tsx
 msgid "It's copied"
@@ -9612,10 +9665,6 @@ msgstr "Last read on {date}."
 #: components/admin/webhooks-tab.tsx
 msgid "Last run"
 msgstr "Last run"
-
-#: components/table/automations-page.tsx
-msgid "last run {date}"
-msgstr "last run {date}"
 
 #: components/admin/account-page.tsx
 msgid "last seen {date}"
@@ -10282,6 +10331,7 @@ msgstr "Mention in a comment"
 
 #: components/admin/logs-tab.tsx
 #: components/admin/support-tab.tsx
+#: components/table/automation-trial.tsx
 #: components/table/automations-page.tsx
 msgid "Message"
 msgstr "Message"
@@ -10879,6 +10929,10 @@ msgstr "Next period"
 msgid "Next row"
 msgstr "Next row"
 
+#: components/table/automations-page.tsx
+msgid "Next run {date}"
+msgstr "Next run {date}"
+
 #: components/table/filter-builder.tsx
 msgid "next week"
 msgstr "next week"
@@ -11026,6 +11080,10 @@ msgstr "No base yet. Give them a role on one below."
 #: components/shell/workspace-page.tsx
 msgid "No bases yet."
 msgstr "No bases yet."
+
+#: components/table/automation-trial.tsx
+msgid "No call was received: the values its body would give are empty."
+msgstr "No call was received: the values its body would give are empty."
 
 #: components/settings/second-factor.tsx
 msgid "No camera at hand? Type this key in the app instead."
@@ -11306,6 +11364,10 @@ msgstr "No row matches this search."
 msgid "No row matches this view's filters or search."
 msgstr "No row matches this view's filters or search."
 
+#: components/table/automation-trial.tsx
+msgid "No row meets the condition now, so it was tried on this one:"
+msgstr "No row meets the condition now, so it was tried on this one:"
+
 #: components/dashboards/chart-view.tsx
 #: components/dashboards/pivot-view.tsx
 msgid "No row to count."
@@ -11338,7 +11400,7 @@ msgstr "No rule names it."
 msgid "No running tasks"
 msgstr "No running tasks"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
 msgid "No runs yet."
 msgstr "No runs yet."
 
@@ -11450,6 +11512,11 @@ msgstr "No webhook yet. A base's owner adds one in the base's settings, under We
 msgid "No write yet."
 msgstr "No write yet."
 
+#: components/table/automation-runs.tsx
+#: components/table/automation-trial.tsx
+msgid "nobody"
+msgstr "nobody"
+
 #: components/admin/admin-overview.tsx
 msgid "Nobody can manage them: every owner's account is disabled, or there is none."
 msgstr "Nobody can manage them: every owner's account is disabled, or there is none."
@@ -11465,6 +11532,10 @@ msgstr "Nobody is in it yet."
 #: components/admin/github-section.tsx
 msgid "Nobody signs in with GitHub any more. The accounts and their open sessions stay."
 msgstr "Nobody signs in with GitHub any more. The accounts and their open sessions stay."
+
+#: components/table/automation-runs.tsx
+msgid "nobody: the row names no one"
+msgstr "nobody: the row names no one"
 
 #: components/admin/health-tab.tsx
 msgid "Node.js, up for"
@@ -11711,7 +11782,7 @@ msgstr "Notifications"
 msgid "Notifications, {count} unread"
 msgstr "Notifications, {count} unread"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "Notify collaborators"
 msgstr "Notify collaborators"
 
@@ -11792,7 +11863,7 @@ msgstr "On"
 msgid "On {again}, by itself: the same name, the same bases, as many days to answer. This one is closed then, if it is still open."
 msgstr "On {again}, by itself: the same name, the same bases, as many days to answer. This one is closed then, if it is still open."
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "On a schedule"
 msgstr "On a schedule"
 
@@ -11853,6 +11924,10 @@ msgstr "On this instance, whoever has this address is an administrator: only an 
 msgid "On this phone? Open it in your authenticator app."
 msgstr "On this phone? Open it in your authenticator app."
 
+#: components/table/automation-trial.tsx
+msgid "On this row:"
+msgstr "On this row:"
+
 #: components/shell/command-palette.tsx
 msgid "On this screen"
 msgstr "On this screen"
@@ -11872,6 +11947,10 @@ msgstr "One line of text"
 #: components/admin/people-file-dialog.tsx
 msgid "One line per person, at most {PEOPLE_FILE_MAX}. Each gets a link by email to choose their password, valid a week. Nobody becomes an administrator this way."
 msgstr "One line per person, at most {PEOPLE_FILE_MAX}. Each gets a link by email to choose their password, valid a week. Nobody becomes an administrator this way."
+
+#: components/table/automations-page.tsx
+msgid "One of these is not an email address."
+msgstr "One of these is not an email address."
 
 #: components/dashboards/widget-form.tsx
 msgid "One on another"
@@ -12249,7 +12328,7 @@ msgstr "Others see this name in comments, history, and signatures."
 msgid "Others wait after these: they show once these are answered."
 msgstr "Others wait after these: they show once these are answered."
 
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
 msgid "otherwise"
 msgstr "otherwise"
 
@@ -12951,6 +13030,10 @@ msgstr "Queued events"
 msgid "Radio buttons"
 msgstr "Radio buttons"
 
+#: components/table/automations-page.tsx
+msgid "Ran {date}"
+msgstr "Ran {date}"
+
 #: lib/aggregate-labels.ts
 msgid "Range (days)"
 msgstr "Range (days)"
@@ -13114,6 +13197,7 @@ msgstr "Recent writes"
 
 #: components/admin/notify-common.tsx
 #: components/admin/support-tab.tsx
+#: components/table/automation-trial.tsx
 #: components/table/automations-page.tsx
 msgid "Recipients"
 msgstr "Recipients"
@@ -13628,6 +13712,7 @@ msgstr "Reports leaving at once for the error store"
 msgid "Request"
 msgstr "Request"
 
+#: components/table/automation-trial.tsx
 #: components/table/automations-page.tsx
 msgid "Request body"
 msgstr "Request body"
@@ -13770,7 +13855,7 @@ msgid "Restoring the base as it was on {date}…"
 msgstr "Restoring the base as it was on {date}…"
 
 #: components/settings/webhooks-panel.tsx
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
 #: components/table/import-page.tsx
 #: components/table/import-report.tsx
 msgid "Result"
@@ -14030,6 +14115,8 @@ msgid "Rounds toward zero, cutting the decimals."
 msgstr "Rounds toward zero, cutting the decimals."
 
 #: components/fields/formula-docs.ts
+#: components/settings/webhooks-panel.tsx
+#: components/table/automation-runs.tsx
 #: components/table/import-report.tsx
 msgid "Row"
 msgstr "Row"
@@ -14046,6 +14133,14 @@ msgstr "Row {line}, {field}. {problem}"
 #: components/record/record-panel.tsx
 msgid "Row {number}"
 msgstr "Row {number}"
+
+#: components/table/automation-runs.tsx
+msgid "row {row}"
+msgstr "row {row}"
+
+#: components/table/automation-runs.tsx
+msgid "row {row} of {total}"
+msgstr "row {row} of {total}"
 
 #: components/grid/grid-clipboard.ts
 msgid "Row {row}, “{value}”: {reason}"
@@ -14317,7 +14412,7 @@ msgstr "Rules"
 msgid "Run {label}"
 msgstr "Run {label}"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "Run a script"
 msgstr "Run a script"
 
@@ -14325,7 +14420,7 @@ msgstr "Run a script"
 msgid "Run an automation"
 msgstr "Run an automation"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "Run by hand"
 msgstr "Run by hand"
 
@@ -14341,6 +14436,7 @@ msgstr "Run now: {name}"
 msgid "Running"
 msgstr "Running"
 
+#: components/table/automation-runs.tsx
 #: components/table/automations-page.tsx
 msgid "Runs"
 msgstr "Runs"
@@ -14820,7 +14916,7 @@ msgstr "Send a test"
 msgid "Send again"
 msgstr "Send again"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "Send an email"
 msgstr "Send an email"
 
@@ -14863,11 +14959,11 @@ msgstr "Send the link"
 msgid "Send to {recipientCount, plural, one {# account} other {# accounts}}?"
 msgstr "Send to {recipientCount, plural, one {# account} other {# accounts}}?"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "Send to Slack"
 msgstr "Send to Slack"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "Send to Teams"
 msgstr "Send to Teams"
 
@@ -15568,9 +15664,13 @@ msgstr "Skip for now"
 msgid "Skip to the content"
 msgstr "Skip to the content"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
 msgid "Skipped"
 msgstr "Skipped"
+
+#: components/table/automations-page.tsx
+msgid "Skipped {date}"
+msgstr "Skipped {date}"
 
 #: components/admin/health-tab.tsx
 msgid "Slow"
@@ -15905,9 +16005,17 @@ msgstr "Steps of the import"
 msgid "Steps of the new base"
 msgstr "Steps of the new base"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-trial.tsx
+msgid "Steps of the trial"
+msgstr "Steps of the trial"
+
+#: components/table/automation-runs.tsx
 msgid "Steps of this run"
 msgstr "Steps of this run"
+
+#: components/admin/limits-tab.tsx
+msgid "Steps the trial of an automation tells"
+msgstr "Steps the trial of an automation tells"
 
 #: components/shell/notices.tsx
 msgid "Stop"
@@ -15980,6 +16088,7 @@ msgid "Style"
 msgstr "Style"
 
 #: components/admin/support-tab.tsx
+#: components/table/automation-trial.tsx
 #: components/table/automations-page.tsx
 msgid "Subject"
 msgstr "Subject"
@@ -16031,7 +16140,7 @@ msgstr "Subscribe to this calendar"
 
 #: components/admin/backups-section.tsx
 #: components/admin/notify-common.tsx
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
 msgid "Succeeded"
 msgstr "Succeeded"
 
@@ -16162,6 +16271,7 @@ msgstr "table"
 #: components/dashboards/widget-form.tsx
 #: components/settings/api-docs.tsx
 #: components/shell/trash-dialog.tsx
+#: components/table/automation-trial.tsx
 #: components/table/automations-page.tsx
 msgid "Table"
 msgstr "Table"
@@ -16559,6 +16669,10 @@ msgstr "The application can no longer get new tokens. Tokens it already holds st
 #: components/table/automations-page.tsx
 msgid "The automation acts with your access; every write is recorded in the audit trail."
 msgstr "The automation acts with your access; every write is recorded in the audit trail."
+
+#: components/table/automation-trial.tsx
+msgid "The automation has changed since this trial."
+msgstr "The automation has changed since this trial."
 
 #: components/table/automations-page.tsx
 msgid "The automation open"
@@ -17076,6 +17190,10 @@ msgstr "The instance no longer holds the key that sealed this secret. Its admini
 msgid "The instance sends no email yet: set it up under Connections."
 msgstr "The instance sends no email yet: set it up under Connections."
 
+#: components/table/header-words.ts
+msgid "The instance sets this header itself: remove it, or give another name."
+msgstr "The instance sets this header itself: remove it, or give another name."
+
 #: components/admin/alerts-section.tsx
 msgid "The instance's certificate expires on {when}."
 msgstr "The instance's certificate expires on {when}."
@@ -17353,6 +17471,10 @@ msgstr "The reason for acting as someone"
 msgid "The reason given with a change"
 msgstr "The reason given with a change"
 
+#: lib/errors.ts
+msgid "The recipients must be 1 to 10 email addresses, separated by commas: they are empty, too many, or one is not an email address."
+msgstr "The recipients must be 1 to 10 email addresses, separated by commas: they are empty, too many, or one is not an email address."
+
 #: components/admin/integrations-tab.tsx
 msgid "The relay's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted. Verification stays on."
 msgstr "The relay's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted. Verification stays on."
@@ -17425,6 +17547,10 @@ msgstr "The row has disappeared from the client's database."
 msgid "The row is added in the client's database, which checks the values. A field left empty takes the database's default."
 msgstr "The row is added in the client's database, which checks the values. A field left empty takes the database's default."
 
+#: components/table/automation-trial.tsx
+msgid "The row is still there: it was tried as if just deleted."
+msgstr "The row is still there: it was tried as if just deleted."
+
 #: lib/errors.ts
 msgid "The row names more people than one action notifies"
 msgstr "The row names more people than one action notifies"
@@ -17480,6 +17606,10 @@ msgstr "The rows that match a filter"
 #: components/table/row-trash-dialog.tsx
 msgid "The rows you deleted come back as drafts, with their original number. Rows others deleted are not listed here."
 msgstr "The rows you deleted come back as drafts, with their original number. Rows others deleted are not listed here."
+
+#: components/table/automation-runs.tsx
+msgid "The run stopped at this row:"
+msgstr "The run stopped at this row:"
 
 #: components/admin/integrations-tab.tsx
 msgid "The same events, as syslog over TLS, to a collector of your network."
@@ -17694,10 +17824,6 @@ msgstr "The trash and restore points are set in Settings, the sign-in trail in S
 msgid "The trash is empty."
 msgstr "The trash is empty."
 
-#: components/table/automations-page.tsx
-msgid "The trial ran"
-msgstr "The trial ran"
-
 #: components/fields/formula-docs.ts
 msgid "The true value."
 msgstr "The true value."
@@ -17820,7 +17946,7 @@ msgstr "Their whole sign-in trail"
 msgid "Theme"
 msgstr "Theme"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
 msgid "then"
 msgstr "then"
 
@@ -18075,6 +18201,11 @@ msgstr "This base is not available."
 msgid "This base keeps as many restore points as it may: delete one to make another"
 msgstr "This base keeps as many restore points as it may: delete one to make another"
 
+#. placeholder {0}: "{{body_name}}"
+#: components/table/automations-page.tsx
+msgid "This call gives the name Ana to the automation, as {0}."
+msgstr "This call gives the name Ana to the automation, as {0}."
+
 #: lib/errors.ts
 msgid "This cannot be done to this account"
 msgstr "This cannot be done to this account"
@@ -18291,6 +18422,10 @@ msgstr "This form took answers until {when}. It is closed."
 msgid "This group is kept by the identity provider"
 msgstr "This group is kept by the identity provider"
 
+#: components/table/header-words.ts
+msgid "This header is already given above: keep one of the two."
+msgstr "This header is already given above: keep one of the two."
+
 #: lib/errors.ts
 msgid "This host is not allowed: the operator must allow it"
 msgstr "This host is not allowed: the operator must allow it"
@@ -18362,6 +18497,10 @@ msgstr "This invitation was sent to another address. Sign out, then sign in as {
 #: components/admin/backups-section.tsx
 msgid "This is not a whole age public key: one starts with age1 and is 62 characters long."
 msgstr "This is not a whole age public key: one starts with age1 and is 62 characters long."
+
+#: components/settings/webhooks-panel.tsx
+msgid "This is not an email address."
+msgstr "This is not an email address."
 
 #: components/settings/password-form.tsx
 msgid "This is not your current password."
@@ -18645,6 +18784,10 @@ msgstr "This table has no primary key: only formulas, lookups, rollups, and butt
 msgid "This table has no primary key: TableurDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit."
 msgstr "This table has no primary key: TableurDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit."
 
+#: lib/known-text.ts
+msgid "This table has no row to try on"
+msgstr "This table has no row to try on"
+
 #: lib/errors.ts
 msgid "This table has over a million rows: read it live rather than from a copy"
 msgstr "This table has over a million rows: read it live rather than from a copy"
@@ -18866,6 +19009,7 @@ msgstr "Timeouts"
 
 #: components/dashboards/widget-form.tsx
 #: components/history/earlier.tsx
+#: components/table/automation-trial.tsx
 #: components/table/automations-page.tsx
 msgid "Title"
 msgstr "Title"
@@ -19108,9 +19252,13 @@ msgstr "Trash of {name}"
 msgid "Trash purge"
 msgstr "Trash purge"
 
-#: components/table/automations-page.tsx
-msgid "Trial of {name}"
-msgstr "Trial of {name}"
+#: components/table/automation-trial.tsx
+msgid "Trial"
+msgstr "Trial"
+
+#: components/table/automation-trial.tsx
+msgid "Trial: nothing was written, sent, or called"
+msgstr "Trial: nothing was written, sent, or called"
 
 #: components/admin/limits-tab.tsx
 msgid "tries"
@@ -19129,7 +19277,7 @@ msgid "Tries at a second factor"
 msgstr "Tries at a second factor"
 
 #: components/history/earlier.tsx
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
 msgid "Trigger"
 msgstr "Trigger"
 
@@ -19209,10 +19357,6 @@ msgstr "Try another name, or a word from a row you can read."
 #: components/settings/api-docs.tsx
 msgid "Try it"
 msgstr "Try it"
-
-#: components/table/automations-page.tsx
-msgid "Try: {name}"
-msgstr "Try: {name}"
 
 #: components/table/automations-page.tsx
 msgid "Tuesday"
@@ -19512,7 +19656,7 @@ msgstr "update"
 msgid "Update rows (PATCH)"
 msgstr "Update rows (PATCH)"
 
-#: components/table/automations-page.tsx
+#: components/table/automation-labels.ts
 msgid "Update the row"
 msgstr "Update the row"
 
@@ -19881,7 +20025,7 @@ msgstr "What is used is counted over this minute and the one before."
 msgid "What it gave then is no longer on the trail."
 msgstr "What it gave then is no longer on the trail."
 
-#: components/table/automations-page.tsx
+#: components/table/automation-runs.tsx
 msgid "What its scripts logged"
 msgstr "What its scripts logged"
 

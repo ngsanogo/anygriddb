@@ -39,6 +39,7 @@ const KNOWN: Record<string, MessageDescriptor> = {
   "Mail is not configured": msg`Mail is not configured`,
   "Sealed with a lost key": msg`The instance no longer holds the key that sealed its secret: give it again`,
   "Webhook disabled": msg`Webhook disabled after too many failures`,
+  "No row to try on": msg`This table has no row to try on`,
   "Loop limit": msg`Stopped: automation loop`,
   "Rate limit": msg`Stopped: too many runs a minute`,
   // The wait is set in Administration, an hour to a week; a run keeps no

@@ -428,6 +428,15 @@ export const updateAutomationInputSchema = z
   .object({ automationId: z.uuid(), ...automationShape })
   .superRefine(checkShape);
 
+/** An automation to try as it is on screen: a saved one with its changes, or one not saved yet. */
+export const tryAutomationInputSchema = z
+  .object({
+    tableId: z.uuid(),
+    automationId: z.uuid().optional(),
+    ...automationShape,
+  })
+  .superRefine(checkShape);
+
 /**
  * Replaces `{{key}}` with the matching value, as plain text. Nothing is
  * evaluated: an unknown key becomes an empty string.

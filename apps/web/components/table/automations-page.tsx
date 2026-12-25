@@ -19,8 +19,6 @@ import {
   type FilterGroup,
   type ImportFileAction,
 } from "@tableurdb/core";
-import { sortRows } from "../../lib/sort-rows";
-import { useColumnSort } from "../sort-header";
 import {
   Button,
   Checkbox,
@@ -32,7 +30,6 @@ import {
   Select,
   SkeletonRows,
   Spinner,
-  TableScroll,
   Textarea,
   Tooltip,
 } from "@tableurdb/ui";
@@ -65,6 +62,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Earlier } from "../history/earlier";
 import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
+import { CodeSample } from "../shell/code-sample";
 import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { EmptyState } from "../shell/notebook-page";
@@ -75,67 +73,33 @@ import { useLocale, useWhen } from "../../lib/i18n";
 import { useSubmitGuard } from "../../lib/submit-guard";
 import {
   automationProblems,
+  headerRefusal,
+  headersOfLines,
   partControl,
   problemKey,
   type AutomationPart,
   type SecretDraft,
 } from "./automation-problems";
-import {
-  ImportRefusals,
-  importNotes,
-  importReport,
-  importSentence,
-} from "./import-report";
 import { circuitWord } from "../record/circuit-labels";
-import { readRunSteps, stepPlaceAndKind } from "./run-steps";
+import {
+  ACTIONS,
+  type ActionType,
+  STEPS,
+  type StepType,
+  TRIGGERS,
+  type TriggerType,
+  useLabels,
+} from "./automation-labels";
+import { RunsList } from "./automation-runs";
+import { type Trial, TrialResult } from "./automation-trial";
+import { useHeaderWords } from "./header-words";
+import { atMinute } from "./schedule-time";
 
 // CodeMirror and the JavaScript grammar load with the first script.
 const ScriptCodeEditor = lazy(() => import("./script-code-editor"));
 
 type Automation = RouterOutputs["automations"]["list"]["automations"][number];
-type TriggerType = AutomationTrigger["type"];
-type ActionType = AutomationAction["type"];
-type StepType = AutomationStep["type"];
 
-/**
- * The kinds a list offers, in this order: a kind the server takes and this
- * list lacks does not compile.
- */
-function offered<Kind extends string>(kinds: Record<Kind, true>): Kind[] {
-  return Object.keys(kinds) as Kind[];
-}
-
-const TRIGGERS = offered<TriggerType>({
-  row_created: true,
-  row_updated: true,
-  row_deleted: true,
-  enters_filter: true,
-  step_taken: true,
-  form_submitted: true,
-  schedule: true,
-  button: true,
-  webhook: true,
-});
-/** What a branch or a loop holds: actions that hold no other. */
-const STEPS = offered<StepType>({
-  update_record: true,
-  delete_record: true,
-  create_record: true,
-  send_email: true,
-  call_webhook: true,
-  send_slack: true,
-  send_teams: true,
-  notify: true,
-  run_script: true,
-});
-const ACTIONS: ActionType[] = [
-  ...STEPS,
-  ...offered<Exclude<ActionType, StepType>>({
-    import_file: true,
-    branch: true,
-    for_each: true,
-  }),
-];
 /** What a new script starts as: its row's id, handed to the actions after it. */
 const FIRST_SCRIPT = `const row = input.record;
 console.log("Run for", row ? row.id : "no row");
@@ -169,12 +133,14 @@ function usePart(at: string, part: AutomationPart) {
 /** What a part still needs, under its control. */
 function PartMissing(props: {
   at: string;
-  part: Exclude<AutomationPart, "condition">;
+  part: Exclude<AutomationPart, "condition" | "header">;
+  /** What is wrong with what is there, when something is. */
+  wrong?: string | undefined;
 }) {
   const { t } = useLingui();
   const { id, missing } = usePart(props.at, props.part);
   if (!missing) return null;
-  const text: Record<Exclude<AutomationPart, "condition">, string> = {
+  const text: Record<typeof props.part, string> = {
     name: t`Give the automation a name.`,
     values: t`Choose a field to fill.`,
     to: t`Give at least one recipient.`,
@@ -194,7 +160,7 @@ function PartMissing(props: {
   };
   return (
     <p id={`${id}-problem`} className="text-xs text-danger">
-      {text[props.part]}
+      {props.wrong ?? text[props.part]}
     </p>
   );
 }
@@ -246,44 +212,6 @@ function useScriptsOn(): boolean {
   const api = useTRPC();
   const instance = useQuery(api.auth.instance.queryOptions());
   return instance.data ? instance.data.automationScripts : true;
-}
-
-function useLabels() {
-  const { t } = useLingui();
-  const trigger = (type: TriggerType) =>
-    ({
-      row_created: t`A row is created`,
-      row_updated: t`A row is updated`,
-      enters_filter: t`A row meets a condition`,
-      step_taken: t`A row takes a step of its circuit`,
-      form_submitted: t`A form is submitted`,
-      schedule: t`On a schedule`,
-      button: t`A button is clicked`,
-      row_deleted: t`A row is deleted`,
-      webhook: t`A call to its address (incoming webhook)`,
-    })[type];
-  const action = (type: ActionType) =>
-    ({
-      update_record: t`Update the row`,
-      delete_record: t`Delete row`,
-      create_record: t`Create a row`,
-      send_email: t`Send an email`,
-      call_webhook: t`Call a URL`,
-      send_slack: t`Send to Slack`,
-      send_teams: t`Send to Teams`,
-      notify: t`Notify collaborators`,
-      run_script: t`Run a script`,
-      import_file: t`Import a file from an address`,
-      branch: t`If… then… otherwise…`,
-      for_each: t`For each row of…`,
-    })[type];
-  /** What started a run: its trigger, or the person who ran it by hand. */
-  const started = (by: string) => {
-    if (by === "manual") return t`Run by hand`;
-    const known = TRIGGERS.find((type) => type === by);
-    return known ? trigger(known) : by;
-  };
-  return { trigger, action, started };
 }
 
 function writable(columns: readonly CatalogColumn[]) {
@@ -754,7 +682,15 @@ function ActionEditor(props: {
               props.onChange({ ...action, to: event.target.value })
             }
           />
-          <PartMissing at={at} part="to" />
+          <PartMissing
+            at={at}
+            part="to"
+            wrong={
+              action.to.trim()
+                ? t`One of these is not an email address.`
+                : undefined
+            }
+          />
           <Input
             aria-label={t`Subject`}
             {...subject.props}
@@ -802,6 +738,7 @@ function ActionEditor(props: {
             }
           />
           <CallHeaders
+            at={at}
             headers={action.headers}
             onChange={(headers) =>
               props.onChange({
@@ -1277,58 +1214,40 @@ function hasCall(actions: readonly AutomationAction[]): boolean {
 
 /** Headers of a call: a name, and a value that may name a secret. */
 function CallHeaders(props: {
+  at: string;
   headers: Record<string, string> | undefined;
   onChange: (headers: Record<string, string> | undefined) => void;
 }) {
   const { t } = useLingui();
+  const words = useHeaderWords();
   const [rows, setRows] = useState<Array<[string, string]>>(() =>
     Object.entries(props.headers ?? {}),
   );
   const write = (next: Array<[string, string]>) => {
     setRows(next);
-    const headers = Object.fromEntries(
-      next.filter(([name]) => name.trim() !== ""),
-    );
+    const { headers } = headersOfLines(next);
     props.onChange(Object.keys(headers).length === 0 ? undefined : headers);
   };
+  const { headers, keys } = headersOfLines(rows);
+  const names = Object.keys(headers);
   return (
     <div className="flex flex-col gap-1">
-      {rows.map(([name, value], index) => (
-        <div key={index} className="flex items-center gap-1">
-          <Input
-            aria-label={t`HTTP header`}
-            className="h-8 w-36 text-xs"
-            value={name}
-            onChange={(event) => {
-              write(
-                rows.map((row, at) =>
-                  at === index ? [event.target.value, row[1]] : row,
-                ),
-              );
-            }}
+      {rows.map((row, index) => {
+        const place = names.indexOf(keys[index] ?? "");
+        const refused = place < 0 ? null : headerRefusal(names, place);
+        return (
+          <HeaderLine
+            key={index}
+            at={`${props.at}.h${String(place)}`}
+            line={row}
+            why={refused ? words[refused] : undefined}
+            onChange={(line) =>
+              write(rows.map((kept, at) => (at === index ? line : kept)))
+            }
+            onRemove={() => write(rows.filter((_, at) => at !== index))}
           />
-          <Input
-            aria-label={t`Header value`}
-            className="h-8 min-w-0 flex-1 text-xs"
-            value={value}
-            onChange={(event) => {
-              write(
-                rows.map((row, at) =>
-                  at === index ? [row[0], event.target.value] : row,
-                ),
-              );
-            }}
-          />
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={t`Remove`}
-            onClick={() => write(rows.filter((_, at) => at !== index))}
-          >
-            <X className="h-3.5 w-3.5" aria-hidden />
-          </Button>
-        </div>
-      ))}
+        );
+      })}
       {rows.length < MAX_CALL_HEADERS ? (
         <Button
           size="xs"
@@ -1339,6 +1258,51 @@ function CallHeaders(props: {
           <Plus className="h-3.5 w-3.5" aria-hidden />
           {t`Add a header`}
         </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** One header of a call, and, once a save was refused, why its name is. */
+function HeaderLine(props: {
+  at: string;
+  line: [string, string];
+  why: string | undefined;
+  onChange: (line: [string, string]) => void;
+  onRemove: () => void;
+}) {
+  const { t } = useLingui();
+  const part = usePart(props.at, "header");
+  const [name, value] = props.line;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1">
+        <Input
+          {...part.props}
+          aria-label={t`HTTP header`}
+          className="h-8 w-36 text-xs"
+          value={name}
+          onChange={(event) => props.onChange([event.target.value, value])}
+        />
+        <Input
+          aria-label={t`Header value`}
+          className="h-8 min-w-0 flex-1 text-xs"
+          value={value}
+          onChange={(event) => props.onChange([name, event.target.value])}
+        />
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={t`Remove`}
+          onClick={props.onRemove}
+        >
+          <X className="h-3.5 w-3.5" aria-hidden />
+        </Button>
+      </div>
+      {part.missing ? (
+        <p id={`${part.id}-problem`} className="text-xs text-danger">
+          {props.why}
+        </p>
       ) : null}
     </div>
   );
@@ -1399,6 +1363,16 @@ function SecretsEditor(props: {
   );
 }
 
+/** What an automation's own address answers to whoever calls it. */
+function AddressAnswers() {
+  const { t } = useLingui();
+  return (
+    <p>
+      {t`It answers 202 to a JSON body, and the run is then queued. It answers 404 to anything it cannot read, and to everything while the automation is switched off.`}
+    </p>
+  );
+}
+
 function TriggerEditor(props: {
   trigger: AutomationTrigger;
   onChange: (trigger: AutomationTrigger) => void;
@@ -1434,9 +1408,12 @@ function TriggerEditor(props: {
       );
     case "webhook":
       return (
-        <p className="text-xs text-muted-foreground">
-          {t`A secret address is created when you save. A JSON POST (64 KiB at most) triggers it; each field of the body becomes a variable, listed below.`}
-        </p>
+        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <p>
+            {t`A secret address is created when you save. A JSON POST (64 KiB at most) triggers it; each field of the body becomes a variable, listed below.`}
+          </p>
+          <AddressAnswers />
+        </div>
       );
     case "row_updated":
       return (
@@ -1588,15 +1565,34 @@ function TriggerEditor(props: {
               ))}
             </Select>
           ) : null}
-          <Input
-            aria-label={t`Time`}
-            type="time"
-            className="h-8 w-28 text-xs"
-            value={trigger.at}
-            onChange={(event) =>
-              props.onChange({ ...trigger, at: event.target.value })
-            }
-          />
+          {trigger.every === "hour" ? (
+            <label className="flex items-center gap-1">
+              {t`at minute`}
+              <Input
+                type="number"
+                className="h-8 w-20 text-xs"
+                min={0}
+                max={59}
+                value={Number(trigger.at.slice(3))}
+                onChange={(event) =>
+                  props.onChange({
+                    ...trigger,
+                    at: atMinute(trigger.at, Number(event.target.value)),
+                  })
+                }
+              />
+            </label>
+          ) : (
+            <Input
+              aria-label={t`Time`}
+              type="time"
+              className="h-8 w-28 text-xs"
+              value={trigger.at}
+              onChange={(event) =>
+                props.onChange({ ...trigger, at: event.target.value })
+              }
+            />
+          )}
           <span className="text-muted-foreground">{trigger.timeZone}</span>
         </div>
       );
@@ -1629,6 +1625,39 @@ function TriggerEditor(props: {
         </Select>
       );
   }
+}
+
+/** How an automation fares: how its last run ended, and when a schedule runs next. */
+function Health({ automation }: { automation: Automation }) {
+  const { t } = useLingui();
+  const when = useWhen();
+  const { enabled, lastRunAt, lastRunStatus, nextRunAt } = automation;
+  const failed = lastRunStatus === "failed";
+  const said = [
+    ...(lastRunAt
+      ? [
+          failed
+            ? t`Failed ${{ date: when.instant(lastRunAt) }}`
+            : lastRunStatus === "skipped"
+              ? t`Skipped ${{ date: when.instant(lastRunAt) }}`
+              : t`Ran ${{ date: when.instant(lastRunAt) }}`,
+        ]
+      : []),
+    ...(enabled && nextRunAt
+      ? [t`Next run ${{ date: when.instant(nextRunAt) }}`]
+      : []),
+  ];
+  return said.map((line) => (
+    <p
+      key={line}
+      className={cn(
+        "text-xs",
+        failed && line === said[0] ? "text-danger" : "text-muted-foreground",
+      )}
+    >
+      {line}
+    </p>
+  ));
 }
 
 /** Why an automation does not run while a field it names is gone. */
@@ -1682,8 +1711,15 @@ function AutomationEditor(props: {
       kept: true,
     })),
   );
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"save" | "try" | null>(null);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  /** The last trial, of the draft it took, and how many there were. */
+  const [trial, setTrial] = useState<{
+    result: Trial;
+    draft: string;
+    trigger: TriggerType;
+    count: number;
+  } | null>(null);
   /** A webhook's new address: shown once, here, with what it was saved as. */
   const [address, setAddress] = useState<{
     url: string;
@@ -1698,9 +1734,9 @@ function AutomationEditor(props: {
   );
   const rowless = triggerRow(trigger.type) !== "row";
   const scripts = useScriptsOn();
-  // Once a save was refused here, each part still missing says so; what
+  // Once a save or a trial was refused here, each part still missing says so; what
   // the trigger just chosen rules out, at once.
-  const [tried, setTried] = useState(false);
+  const [refused, setRefused] = useState(false);
   const found = automationProblems(
     { name, trigger, actions, secrets },
     scripts,
@@ -1709,38 +1745,61 @@ function AutomationEditor(props: {
     found
       .filter(
         (problem) =>
-          tried || problem.part === "row" || problem.part === "clock",
+          refused || problem.part === "row" || problem.part === "clock",
       )
       .map((problem) => problemKey(problem.at, problem.part)),
   );
 
-  function trySave() {
+  const onScreen = () => ({
+    name: name.trim(),
+    enabled: props.initial?.enabled ?? true,
+    trigger,
+    actions,
+    secrets: secrets.map((secret) => ({
+      name: secret.name.trim(),
+      host: secret.host.trim(),
+      ...(secret.value ? { value: secret.value } : {}),
+    })),
+  });
+
+  /** Sends what is on screen, once it lacks nothing. */
+  function send(to: (body: ReturnType<typeof onScreen>) => Promise<void>) {
     // What the server would refuse without saying which part: said here,
     // under that part, which takes the keyboard.
     const first = found[0];
     if (first) {
-      setTried(true);
+      setRefused(true);
       document.getElementById(partControl(first.at, first.part))?.focus();
       return;
     }
-    void save();
+    refusal.clear();
+    void to(onScreen());
   }
 
-  async function save() {
-    refusal.clear();
-    setBusy(true);
+  async function tryIt(body: ReturnType<typeof onScreen>) {
+    setBusy("try");
     try {
-      const body = {
-        name: name.trim(),
-        enabled: props.initial?.enabled ?? true,
-        trigger,
-        actions,
-        secrets: secrets.map((secret) => ({
-          name: secret.name.trim(),
-          host: secret.host.trim(),
-          ...(secret.value ? { value: secret.value } : {}),
-        })),
-      };
+      const result = await trpc.automations.try.mutate({
+        tableId: table.table.id,
+        automationId: props.initial?.id,
+        ...body,
+      });
+      setTrial((last) => ({
+        result,
+        draft,
+        trigger: trigger.type,
+        count: (last?.count ?? 0) + 1,
+      }));
+    } catch (cause) {
+      refusal.say(cause);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function save(body: ReturnType<typeof onScreen>) {
+    setBusy("save");
+    try {
       const saved = props.initial
         ? await trpc.automations.update.mutate({
             automationId: props.initial.id,
@@ -1761,7 +1820,7 @@ function AutomationEditor(props: {
     } catch (cause) {
       refusal.say(cause);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -1797,6 +1856,13 @@ function AutomationEditor(props: {
             <Copy className="h-4 w-4" aria-hidden />
           </Button>
         </div>
+        <AddressAnswers />
+        <CodeSample
+          text={`curl -X POST -H "Content-Type: application/json" \\\n  "${address.url}" \\\n  -d '{"name":"Ana"}'`}
+        />
+        <p className="text-muted-foreground">
+          {t`This call gives the name Ana to the automation, as ${"{{body_name}}"}.`}
+        </p>
         <div className="flex justify-end">
           <Button
             onClick={() => {
@@ -1954,7 +2020,7 @@ function AutomationEditor(props: {
         <Refusal text={refusal.text} />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <SaveState
-            status={busy ? "saving" : savedAt ? "saved" : "idle"}
+            status={busy === "save" ? "saving" : savedAt ? "saved" : "idle"}
             savedAt={savedAt}
           />
           <Button
@@ -1967,10 +2033,32 @@ function AutomationEditor(props: {
           >
             {t`Cancel`}
           </Button>
-          <Button onClick={trySave} disabled={busy}>
-            {busy ? <Spinner /> : null}
+          <Button
+            variant="outline"
+            onClick={() => send(tryIt)}
+            disabled={busy !== null}
+          >
+            {busy === "try" ? (
+              <Spinner />
+            ) : (
+              <FlaskConical className="h-4 w-4" aria-hidden />
+            )}
+            {t`Try`}
+          </Button>
+          <Button onClick={() => send(save)} disabled={busy !== null}>
+            {busy === "save" ? <Spinner /> : null}
             {t`Save`}
           </Button>
+        </div>
+        <div role="status">
+          {trial ? (
+            <TrialResult
+              key={trial.count}
+              trial={trial.result}
+              trigger={trial.trigger}
+              changed={trial.draft !== draft}
+            />
+          ) : null}
         </div>
         {props.initial && props.earlier ? (
           <Earlier
@@ -2008,174 +2096,6 @@ function NameField(props: { name: string; onChange: (name: string) => void }) {
   );
 }
 
-function RunsList({ automationId }: { automationId: string }) {
-  const { t } = useLingui();
-  const when = useWhen();
-  const labels = useLabels();
-  const errorText = useErrorText();
-  const api = useTRPC();
-  const runs = useQuery(
-    api.automations.runs.queryOptions({ automationId, limit: 50 }),
-  );
-  const columns = useColumnSort<"date" | "trigger" | "result" | "by">();
-  const rows = sortRows(
-    runs.data?.runs ?? [],
-    columns.sort,
-    (run, key) => {
-      if (key === "date") return run.startedAt;
-      if (key === "trigger") return labels.started(run.trigger);
-      if (key === "result") return run.status;
-      return run.triggeredBy;
-    },
-    (run) => run.id,
-  );
-  const status = (value: string) =>
-    value === "success"
-      ? t`Succeeded`
-      : value === "failed"
-        ? t`Failed`
-        : t`Skipped`;
-  return (
-    <TableScroll label={t`Runs`} both>
-      {runs.isLoading ? (
-        <Loading>
-          <SkeletonRows />
-        </Loading>
-      ) : null}
-      {runs.isError && !runs.data ? (
-        <LoadFailed error={runs.error} part />
-      ) : null}
-      {runs.data && runs.data.runs.length > 0 ? (
-        <table className="w-full text-xs">
-          <thead className="sticky top-0 bg-muted text-left">
-            <tr>
-              {columns.header("date", t`Date`, "px-2 py-1")}
-              {columns.header("trigger", t`Trigger`, "px-2 py-1")}
-              {columns.header("result", t`Result`, "px-2 py-1")}
-              {columns.header("by", t`By`, "px-2 py-1")}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((run) => (
-              <tr key={run.id} className="border-t border-border">
-                <td className="px-2 py-1 whitespace-nowrap">
-                  {when.instant(run.startedAt)}
-                </td>
-                <td className="px-2 py-1">{labels.started(run.trigger)}</td>
-                <td className="px-2 py-1">
-                  {status(run.status)}
-                  {run.error ? ` · ${errorText(run.error)}` : ""}
-                  <RunSteps
-                    steps={run.steps}
-                    action={labels.action}
-                    errorText={errorText}
-                  />
-                  <ScriptLog steps={run.steps} />
-                </td>
-                <td className="px-2 py-1">{run.triggeredBy ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
-      {runs.data?.runs.length === 0 ? (
-        <p className="p-3 text-sm text-muted-foreground">{t`No runs yet.`}</p>
-      ) : null}
-    </TableScroll>
-  );
-}
-
-/** Each action of a run: its name, whether it held, and why it failed. */
-function RunSteps(props: {
-  steps: unknown;
-  action: (type: ActionType) => string;
-  errorText: (cause: unknown) => string;
-}) {
-  const { t } = useLingui();
-  const shown = readRunSteps(props.steps);
-  if (shown.length === 0) return null;
-  const known = (kind: string): kind is ActionType =>
-    kind === "update_record" ||
-    kind === "delete_record" ||
-    kind === "create_record" ||
-    kind === "send_email" ||
-    kind === "call_webhook" ||
-    kind === "send_slack" ||
-    kind === "send_teams" ||
-    kind === "notify" ||
-    kind === "run_script" ||
-    kind === "import_file" ||
-    kind === "branch" ||
-    kind === "for_each";
-  const named = (type: string) => {
-    const { place, kind, detail } = stepPlaceAndKind(type);
-    const label = known(kind) ? props.action(kind) : kind;
-    const extra =
-      kind === "branch" && detail === "then"
-        ? t`then`
-        : kind === "branch" && detail === "otherwise"
-          ? t`otherwise`
-          : kind === "for_each" && detail !== undefined
-            ? plural(Number(detail), {
-                one: "# row",
-                other: "# rows",
-              })
-            : undefined;
-    const title = extra ? `${label} · ${extra}` : label;
-    return place ? `${place}. ${title}` : title;
-  };
-  return (
-    <ol
-      aria-label={t`Steps of this run`}
-      className="mt-1 space-y-0.5 text-muted-foreground"
-    >
-      {shown.map((step, index) => (
-        <li key={`${step.type}:${String(index)}`}>
-          {named(step.type)}
-          {" · "}
-          {step.ok ? t`Succeeded` : t`Failed`}
-          {step.error ? ` · ${props.errorText(step.error)}` : ""}
-          {step.report ? <ImportedLines report={step.report} /> : null}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** What an import of a run did, as an import made by hand says it. */
-function ImportedLines(props: { report: Record<string, unknown> }) {
-  const done = importReport(props.report);
-  return (
-    <>
-      <p>{[importSentence(done), ...importNotes(done)].join(" ")}</p>
-      <ImportRefusals result={done} />
-    </>
-  );
-}
-
-/** What a run's scripts wrote with `console.log`, folded under its result. */
-function ScriptLog({ steps }: { steps: unknown }) {
-  const { t } = useLingui();
-  const lines = (Array.isArray(steps) ? steps : []).flatMap((step: unknown) => {
-    const log =
-      step && typeof step === "object" && "log" in step ? step.log : undefined;
-    return Array.isArray(log)
-      ? log.filter((line): line is string => typeof line === "string")
-      : [];
-  });
-  if (lines.length === 0) return null;
-  return (
-    <details className="mt-1">
-      <summary className="cursor-pointer text-muted-foreground">
-        {t`What its scripts logged`}
-      </summary>
-      <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap font-mono text-xs">
-        {lines.join("\n")}
-      </pre>
-    </details>
-  );
-}
-
 /**
  * A table's automations, as a page under the table's address: the list on
  * the left, the automation open on the right with its own address (its
@@ -2189,7 +2109,6 @@ export function AutomationsPage(props: {
   runs: boolean;
 }) {
   const { t } = useLingui();
-  const when = useWhen();
   const errorText = useErrorText();
   const refusal = useRefusal();
   const api = useTRPC();
@@ -2209,12 +2128,6 @@ export function AutomationsPage(props: {
   // ran, and a second click would send its mail and its calls again.
   const runs = useSubmitGuard();
   const [runningId, setRunningId] = useState<string | null>(null);
-  const [trial, setTrial] = useState<{
-    name: string;
-    status: string;
-    error?: string;
-    steps: unknown;
-  } | null>(null);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: options.queryKey });
   const at = (automationId?: string, runs = false) =>
@@ -2339,25 +2252,6 @@ export function AutomationsPage(props: {
           <Plus className="h-4 w-4" aria-hidden />
           {t`New automation`}
         </Button>
-        {trial ? (
-          <div className="px-2 text-xs text-muted-foreground" role="status">
-            <p>
-              {t`Trial of ${{ name: trial.name }}`}:{" "}
-              {trial.status === "success"
-                ? t`Succeeded`
-                : trial.status === "failed"
-                  ? t`Failed`
-                  : t`Skipped`}
-              {trial.error ? ` · ${errorText(trial.error)}` : ""}
-            </p>
-            <RunSteps
-              steps={trial.steps}
-              action={labels.action}
-              errorText={errorText}
-            />
-            <ScriptLog steps={trial.steps} />
-          </div>
-        ) : null}
         {list.isLoading ? (
           <Loading>
             <SkeletonRows rows={3} columns={1} />
@@ -2399,55 +2293,12 @@ export function AutomationsPage(props: {
                   >
                     {automation.name}
                   </Link>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {labels.trigger(automation.trigger.type)} →{" "}
-                    {automation.actions
-                      .map((action) => labels.action(action.type))
-                      .join(", ")}
-                    {automation.lastRunAt
-                      ? ` · ${t`last run ${{ date: when.instant(automation.lastRunAt) }}`}`
-                      : ""}
+                  <Health automation={automation} />
+                  <p className="text-xs text-muted-foreground">
+                    {labels.trigger(automation.trigger.type)}
                   </p>
                   <FieldsGoneNotice automation={automation} />
                 </div>
-                <Tooltip content={t`Try`}>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7"
-                    aria-label={t`Try: ${{ name: automation.name }}`}
-                    disabled={runs.busy}
-                    onClick={() =>
-                      void runs.guard(async () => {
-                        setRunningId(automation.id);
-                        await act(async () => {
-                          const result = await trpc.automations.try.mutate({
-                            automationId: automation.id,
-                          });
-                          setTrial({
-                            name: automation.name,
-                            status: result.status,
-                            steps: result.steps,
-                            ...(result.error ? { error: result.error } : {}),
-                          });
-                          if (result.status === "success")
-                            toast.success(t`The trial ran`);
-                          else
-                            refusal.show(
-                              t`Failed: ${{ error: result.error ? errorText(result.error) : "—" }}`,
-                            );
-                        });
-                        setRunningId(null);
-                      })
-                    }
-                  >
-                    {runs.busy && runningId === automation.id ? (
-                      <Spinner />
-                    ) : (
-                      <FlaskConical className="h-4 w-4" aria-hidden />
-                    )}
-                  </Button>
-                </Tooltip>
                 {/* Run by hand: what waits for no row. */}
                 {triggerRow(automation.trigger.type) === "none" ? (
                   <Tooltip content={t`Run now`}>

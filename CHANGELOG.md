@@ -113,6 +113,33 @@ first.
   starts it when it comes to meet the condition. Switched off, an automation
   no longer remembers a row that left meanwhile, which could not start it
   when it came back.
+- A trial of an automation said that its steps held, and neither on which row
+  nor what they would have done; it tried what was saved, not what was on
+  screen, and on an empty table it failed with "No row". **Try** now stands
+  beside **Save**, takes the automation as it is on screen, one never saved
+  included, and names the row it took. Step by step, it shows the people and
+  the text of a notification, the addresses, subject and text of a mail, the
+  fields and values of a row, the address, body and headers' names of a call:
+  nothing is written, sent, or called, and a header's value and a secret are
+  never shown. A table without a row says so.
+- The list of automations said what each one does and nothing of how it
+  fares. Under its name it says when it ran or failed last, and when a
+  schedule runs next. A schedule of every hour asks for its minute, no longer
+  for a time of day.
+- An automation's runs and a webhook's deliveries did not say on which row.
+  Both name it, with a link, to whoever may read it, and say when it was
+  deleted since. A run that stopped in the middle of other rows says which of
+  them it stopped at ("row 4 of 5"), and a notification how many people it
+  told, or that the row names no one.
+- An automation's refusals named a path ("Invalid input: actions.0.headers")
+  or something else ("Invalid webhook" for a call's address). A header the
+  instance sets itself, a name that is not a header's, two headers of one
+  name, which kept only the last, and a recipient that is not an email
+  address are each said under their line before saving. A call to an address
+  that is not public HTTPS says so.
+- An automation's own address did not say what it answers: 202 to a JSON
+  body, 404 to what it cannot read or while the automation is switched off.
+  It is said beside the address, with a call to copy.
 - A row's list of proposed changes read its latest hundred, answered or not:
   past them, one that still waited was counted on the row and could not be
   answered. Those that wait are always listed.

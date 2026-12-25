@@ -3,6 +3,8 @@ import {
   type AutomationAction,
   type AutomationTrigger,
   createAutomationInputSchema,
+  effectiveTableRole,
+  tryAutomationInputSchema,
   updateAutomationInputSchema,
   importsFile,
   trashesGoneRows,
@@ -20,6 +22,7 @@ import {
   pressButton,
   runAutomation,
   tryAutomation,
+  unsavedAutomation,
   renewAutomationWebhook,
   saveAutomation,
   writtenTables,
@@ -27,13 +30,16 @@ import {
   stepsOutline,
   withoutScriptWords,
   type AutomationDeps,
+  type Step,
 } from "../automations.js";
 import type { Context } from "./context.js";
 import {
   authorize,
   guardTable,
   handle,
+  type LoggedRow,
   rowsTheyRead,
+  type TableAccess,
   tableAccess,
 } from "./guard.js";
 import { asking, t } from "./init.js";
@@ -48,6 +54,7 @@ import { liveColumn, liveView } from "../data/live.js";
 import { assertRowsInScope } from "../data/rows.js";
 import { resolveSmtp } from "../integrations/smtp.js";
 import { logFault } from "../http.js";
+import { findLiveTable } from "../services/rows.js";
 
 async function automationDeps(ctx: Context): Promise<AutomationDeps> {
   const { config: smtp } = await resolveSmtp(ctx.db, ctx.env);
@@ -151,21 +158,43 @@ const BY_HAND = {
     "data.export",
   ],
 } as const;
-const byHandInput = z.object({
-  automationId: z.uuid(),
-  rowId: z.uuid().optional(),
+
+/** What says a run started by hand, or a trial, is as whoever starts it. */
+const asThemselves = (userId: string) => ({
+  depth: 0,
+  triggeredBy: userId,
+  as: userId,
 });
 
-/** The automation someone starts by hand, and what says it runs as them. */
-async function runByHand(ctx: Context, automationId: string) {
-  const { user } = await automationAccess(ctx, automationId);
-  const automation = await ctx.db
-    .selectFrom("automations")
-    .selectAll()
-    .where("id", "=", automationId)
-    .executeTakeFirst();
-  if (!automation) throw new AppError("no_row");
-  return { automation, as: { depth: 0, triggeredBy: user.id, as: user.id } };
+/**
+ * The loops' rows these runs stopped at, that their reader reads: of the
+ * automation's own table, and of others of its base.
+ */
+async function loopRowsTheyRead(
+  ctx: Context,
+  access: TableAccess,
+  runs: ReadonlyArray<{ steps: readonly Pick<Step, "row">[] | null }>,
+): Promise<(row: Step["row"]) => LoggedRow | undefined> {
+  const byTable = new Map<string, string[]>();
+  for (const { row } of runs.flatMap((run) => run.steps ?? [])) {
+    if (!row) continue;
+    byTable.set(row.tableId, [...(byTable.get(row.tableId) ?? []), row.id]);
+  }
+  const read = new Map<string, ReadonlyMap<string, LoggedRow>>();
+  for (const [tableId, rowIds] of byTable) {
+    const table =
+      tableId === access.table.id
+        ? access.table
+        : await findLiveTable(ctx.db, tableId);
+    if (table?.baseId !== access.table.baseId) continue;
+    const role = effectiveTableRole(access.bindings, table.id, table.baseId);
+    if (!role) continue;
+    read.set(
+      tableId,
+      await rowsTheyRead(ctx, { ...access, table, role }, rowIds),
+    );
+  }
+  return (row) => (row ? read.get(row.tableId)?.get(row.id) : undefined);
 }
 
 export const automationsRouter = t.router({
@@ -285,7 +314,7 @@ export const automationsRouter = t.router({
         return { ok: true as const };
       }),
     ),
-  runs: asking({ asks: ["automations.manage"] })
+  runs: asking({ asks: ["automations.manage"], filters: ["rows.read"] })
     .input(
       z.object({
         automationId: z.uuid(),
@@ -306,23 +335,36 @@ export const automationsRouter = t.router({
           access,
           runs.map((run) => run.rowId),
         );
+        const readInLoop = await loopRowsTheyRead(ctx, access, runs);
         return {
           // A run on a row their rule keeps from them: when, how it was
           // started and whether it held, not which row nor what its
           // scripts wrote of it. On any other, what its scripts wrote is
           // for whoever reads all they may have read, or started it now.
-          runs: runs.map(({ starterId, ...run }) => {
-            if (run.rowId !== null && !read.has(run.rowId)) {
+          runs: runs.map(({ starterId, rowId, ...run }) => {
+            const row = rowId === null ? null : (read.get(rowId) ?? null);
+            if (rowId !== null && row === null) {
               return {
                 ...run,
-                rowId: null,
+                row,
                 steps: stepsOutline(run.steps),
                 error: null,
               };
             }
             const theirs =
               run.trigger === "manual" && starterId === access.user.id;
-            return whole || theirs ? run : withoutScriptWords(run);
+            const told = whole || theirs ? run : withoutScriptWords(run);
+            return {
+              ...told,
+              row,
+              steps:
+                told.steps?.map(({ row: at, ...step }) => {
+                  const found = readInLoop(at);
+                  return found && at
+                    ? { ...step, row: { ...found, tableId: at.tableId } }
+                    : step;
+                }) ?? null,
+            };
           }),
         };
       }),
@@ -334,30 +376,47 @@ export const automationsRouter = t.router({
    * script reads the rows it makes and lists, and may delete some.
    */
   runNow: asking(BY_HAND)
-    .input(byHandInput)
+    .input(z.object({ automationId: z.uuid(), rowId: z.uuid().optional() }))
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { automation, as } = await runByHand(ctx, input.automationId);
+        const { user } = await automationAccess(ctx, input.automationId);
+        const automation = await ctx.db
+          .selectFrom("automations")
+          .selectAll()
+          .where("id", "=", input.automationId)
+          .executeTakeFirst();
+        if (!automation) throw new AppError("no_row");
         return runAutomation(await automationDeps(ctx), automation, {
           rowId: input.rowId,
           trigger: "manual",
-          ...as,
+          ...asThemselves(user.id),
         });
       }),
     ),
   /**
-   * Tries an automation without writing, sending, calling, or keeping a
-   * run: the same rights as `runNow`, and a row when the trigger needs one.
+   * Tries an automation as it is on screen, saved or not, without writing,
+   * sending, calling, or keeping a run: it is held to what a save holds it
+   * to, asks what `runNow` asks, and reads only what whoever tries it reads.
    */
   try: asking(BY_HAND)
-    .input(byHandInput)
+    .input(tryAutomationInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { automation, as } = await runByHand(ctx, input.automationId);
-        return tryAutomation(await automationDeps(ctx), automation, {
-          rowId: input.rowId,
-          ...as,
-        });
+        const { user, table } = input.automationId
+          ? await automationAccess(ctx, input.automationId)
+          : await guardTable(ctx, input.tableId, "automations.manage");
+        if (table.id !== input.tableId) throw new AppError("no_row");
+        await assertSaving(ctx, table, input, user.id);
+        const { automationId: id, ...shown } = input;
+        return tryAutomation(
+          await automationDeps(ctx),
+          await unsavedAutomation(
+            ctx.db,
+            { ...shown, id, createdBy: user.id },
+            ctx.env.AUTH_ENCRYPTION_KEY,
+          ),
+          asThemselves(user.id),
+        );
       }),
     ),
   /**

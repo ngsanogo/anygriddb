@@ -9,10 +9,8 @@ import {
   assertProposalValues,
   canKeepValue,
   ceilingOf,
-  cellText,
   type EngineCatalog,
   type EngineColumn,
-  ownValue,
   type ProposalValues,
   proposalValuesSchema,
 } from "@tableurdb/core";
@@ -27,7 +25,12 @@ import {
   type WaitingProposal,
   waitingProposals,
 } from "../data/row-proposals.js";
-import { fieldsHiddenOnRow, readByIds, visibleFields } from "../data/rows.js";
+import {
+  fieldsHiddenOnRow,
+  readByIds,
+  rowTitles,
+  visibleFields,
+} from "../data/rows.js";
 import type { NotificationInput } from "../notifications.js";
 import { proposalAudience } from "./proposal-audience.js";
 import { type RowScope, type RowServiceDeps, updateRows } from "./rows.js";
@@ -87,9 +90,6 @@ export async function proposalsWaiting(
   engine: EngineCatalog,
 ): Promise<{ proposals: ListedProposal[]; more: boolean }> {
   const fields = proposalFieldsShown(engine);
-  // Each row by its primary field, which the read engine gives empty to a
-  // reader who is not shown it: the row is then named by its identifier.
-  const named = engine.table.primaryColumn;
   const found: ListedProposal[] = [];
   let after: string | undefined;
   for (let part = 0; part < WAITING_PARTS; part += 1) {
@@ -98,16 +98,7 @@ export async function proposalsWaiting(
       limit: MAX_PROPOSALS_LISTED,
     });
     const rows = [...new Set(read.map((proposal) => proposal.rowId))];
-    const there = new Map(
-      rows.length > 0
-        ? (await readByIds(db, engine, rows, "UTC", named ? [named] : [])).map(
-            (row) => [
-              row.id,
-              (named ? cellText(ownValue(row, named)) : "") || row.id,
-            ],
-          )
-        : [],
-    );
+    const there = await rowTitles(db, engine, rows);
     for (const proposal of read) {
       const label = there.get(proposal.rowId);
       if (label !== undefined) found.push({ ...proposal, label });
