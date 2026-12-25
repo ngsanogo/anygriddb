@@ -1,4 +1,4 @@
-import { cellText } from "@tableurdb/core";
+import { cellText, type FieldType } from "@tableurdb/core";
 
 import {
   Button,
@@ -76,10 +76,10 @@ export type ViewProps = {
     back: RowPlace | null,
   ) => Promise<void>;
   /**
-   * Opens the field editor to add a field this view needs. Unset when the
-   * person cannot change the table's schema.
+   * Opens the field editor to add a field this view needs, on the type it
+   * needs. Unset when the person cannot change the table's schema.
    */
-  onOpenFieldEditor?: () => void;
+  onOpenFieldEditor?: (fieldType: FieldType) => void;
 };
 
 /**

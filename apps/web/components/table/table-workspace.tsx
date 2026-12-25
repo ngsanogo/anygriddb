@@ -1,4 +1,4 @@
-import { cellFormatter, stackField } from "@tableurdb/core";
+import { cellFormatter, type FieldType, stackField } from "@tableurdb/core";
 import { Button, Loading, Skeleton, SkeletonRows } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -510,7 +510,10 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     ...(read.counts ? { counts: read.counts } : {}),
     ...(read.dayQuery ? { dayQuery: read.dayQuery } : {}),
     ...(rights.manage && !external
-      ? { onOpenFieldEditor: () => editField({ mode: "create" }) }
+      ? {
+          onOpenFieldEditor: (fieldType: FieldType) =>
+            editField({ mode: "create", fieldType }),
+        }
       : {}),
   };
   const openRow = record.row;

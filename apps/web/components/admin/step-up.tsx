@@ -18,21 +18,8 @@ import { toast } from "sonner";
 import { reasonOf } from "../../lib/errors";
 import { setProofAsker } from "../../lib/proof";
 import { trpc } from "../../lib/trpc";
-import { Refusal, useRefusal } from "../shell/dialogs";
+import { backToDialog, Refusal, useRefusal } from "../shell/dialogs";
 import { stepUpFields, type StepUpNeed } from "./step-up-model";
-
-/**
- * The keyboard goes back to the dialog the proof was asked over. The
- * button that had it waits for the answer, disabled, and cannot take it:
- * left on the page, Escape no longer closed that dialog.
- */
-function backToDialog(): void {
-  setTimeout(() => {
-    if (document.activeElement !== document.body) return;
-    const open = document.querySelectorAll<HTMLElement>('[role="dialog"]');
-    open[open.length - 1]?.focus();
-  }, 50);
-}
 
 /** What the server answers of a proof, or null once it took it. */
 async function sendProof(proof: {

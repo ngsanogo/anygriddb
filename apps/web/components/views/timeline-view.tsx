@@ -100,7 +100,9 @@ export function TimelineView(
     ) : (
       <ViewSetupPrompt
         title={t`Add a date field to show the timeline.`}
-        onAddField={props.onOpenFieldEditor}
+        onAddField={
+          props.onOpenFieldEditor && (() => props.onOpenFieldEditor?.("date"))
+        }
       />
     );
   }

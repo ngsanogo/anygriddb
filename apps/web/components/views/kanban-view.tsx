@@ -336,7 +336,10 @@ export function KanbanView(props: ViewProps) {
     ) : (
       <ViewSetupPrompt
         title={t`Add a single select field to arrange cards in columns.`}
-        onAddField={props.onOpenFieldEditor}
+        onAddField={
+          props.onOpenFieldEditor &&
+          (() => props.onOpenFieldEditor?.("single_select"))
+        }
       />
     );
   }

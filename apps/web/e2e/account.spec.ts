@@ -28,10 +28,27 @@ test("a person deletes their own account with their password and a code", async 
   await signUp(page, { email, name: `Leaving ${stamp}`, password });
 
   await openAccountSettings(page);
+  // A confirmation that is refused keeps the keyboard: its button takes it
+  // back, and Escape still closes the dialog.
+  const remove = page.getByRole("button", { name: "Delete", exact: true });
+  await page
+    .getByRole("textbox", { name: "Password", exact: true })
+    .fill("not-the-password");
+  await remove.click();
+  const confirming = page.getByRole("dialog");
+  const confirm = confirming.getByRole("button", {
+    name: "Delete",
+    exact: true,
+  });
+  await confirm.click();
+  await expect(confirming.getByRole("alert")).toBeVisible();
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(confirming).toBeHidden();
+
   const secret = await enableTotp(page);
 
   // The password alone is no longer enough.
-  const remove = page.getByRole("button", { name: "Delete", exact: true });
   await page
     .getByRole("textbox", { name: "Password", exact: true })
     .fill(password);

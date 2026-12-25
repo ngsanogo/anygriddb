@@ -346,7 +346,9 @@ export function CalendarView(
     ) : (
       <ViewSetupPrompt
         title={t`Add a date field to show the calendar.`}
-        onAddField={props.onOpenFieldEditor}
+        onAddField={
+          props.onOpenFieldEditor && (() => props.onOpenFieldEditor?.("date"))
+        }
       />
     );
   }
