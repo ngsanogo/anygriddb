@@ -1969,6 +1969,10 @@ msgstr "Um campo das linhas ligadas"
 msgid "A field this view filters on no longer takes what the filter compares: the view shows no rows until its filter is corrected."
 msgstr "Um campo pelo qual esta vista filtra já não aceita o que o filtro compara: a vista não mostra nenhuma linha até o seu filtro ser corrigido."
 
+#: components/dashboards/widget-fault-note.tsx
+msgid "A field this widget reads was deleted. Restore it from the table's trash, or edit the widget to read another."
+msgstr "Um campo que este widget lê foi eliminado. Restaure-o a partir do lixo da tabela ou edite o widget para que leia outro."
+
 #: components/admin/limits-tab.tsx
 msgid "A field's name an import makes"
 msgstr "O nome de um campo criado por uma importação"
@@ -17524,6 +17528,10 @@ msgstr "A tabela é lida a partir da sua cópia: já não pode ser alterada no T
 msgid "The table now follows this address. Its automations show each reading, and let you change or stop it."
 msgstr "A tabela acompanha agora este endereço. As suas automatizações mostram cada leitura, e permitem alterá-la ou pará-la."
 
+#: components/dashboards/widget-fault-note.tsx
+msgid "The table this widget reads was deleted. Restore it from the base's trash, or edit the widget."
+msgstr "A tabela que este widget lê foi eliminada. Restaure-a a partir do lixo da base ou edite o widget."
+
 #: components/shell/sidebar.tsx
 msgid "The table, its views, and the links to it go to the base's trash for {days} days."
 msgstr "A tabela, as suas vistas e os links que lhe dão acesso vão para o lixo da base durante {days} dias."
@@ -17621,6 +17629,18 @@ msgstr "Os valores que os textos podem usar, por chave."
 #: components/table/view-tabs.tsx
 msgid "The view goes to the base's trash for {days} days. The data is not touched."
 msgstr "A vista vai para o lixo da base durante {days} dias. Os dados não são tocados."
+
+#: components/dashboards/widget-form.tsx
+msgid "The view this widget read is no longer one a widget can read: it was deleted, or is someone's own. Saved, the widget reads what is chosen here."
+msgstr "A vista que este widget lia já não é uma das que um widget pode ler: foi eliminada ou é pessoal. Depois de guardado, o widget lê o que está escolhido aqui."
+
+#: components/dashboards/widget-fault-note.tsx
+msgid "The view this widget reads filters by a field that is gone. Correct the view's filter, or edit the widget."
+msgstr "A vista que este widget lê filtra por um campo que já não existe. Corrija o filtro da vista ou edite o widget."
+
+#: components/dashboards/widget-fault-note.tsx
+msgid "The view this widget reads was deleted. Restore it from the base's trash, or edit the widget to read another."
+msgstr "A vista que este widget lê foi eliminada. Restaure-a a partir do lixo da base ou edite o widget para que leia outra."
 
 #: components/public/public-view.tsx
 msgid "The view's order"
@@ -18644,6 +18664,10 @@ msgstr "Este webhook escreve agora para outro anfitrião: introduza de novo o ca
 #: components/table/filter-builder.tsx
 msgid "this week"
 msgstr "esta semana"
+
+#: components/dashboards/widget-fault-note.tsx
+msgid "This widget reads a personal view, which only its owner sees. Edit the widget to read a view everyone has."
+msgstr "Este widget lê uma vista pessoal, que só a pessoa a quem pertence vê. Edite o widget para que leia uma vista que todos tenham."
 
 #: lib/errors.ts
 msgid "This workbook has too many sheets"

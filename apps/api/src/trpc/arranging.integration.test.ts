@@ -347,4 +347,39 @@ describe("orders and places the API takes", () => {
     // the view were there, and the page then asked for its rows.
     expect(await errorCode(data(shown.id))).toBe("unknown_view");
   });
+
+  it("refuses a widget on a personal view, which no other reader of the dashboard has", async () => {
+    const own = await owner.call().catalog.createView({
+      tableId,
+      name: "My own",
+      viewType: "grid",
+      personal: true,
+    });
+    const everyones = await owner.call().catalog.createView({
+      tableId,
+      name: "Everyone's",
+      viewType: "grid",
+    });
+    const dashboard = await owner
+      .call()
+      .dashboards.create({ baseId, name: "Of a personal view" });
+    const widget = (viewId: string, kind: "view_embed" | "metric") =>
+      owner.call().dashboards.upsertWidget({
+        dashboardId: dashboard.id,
+        title: "Its rows",
+        kind,
+        config:
+          kind === "metric"
+            ? { tableId, viewId, column: "amount", fn: "sum" }
+            : { tableId, viewId },
+      });
+    expect(await errorCode(widget(own.id, "view_embed"))).toBe("invalid_view");
+    expect(await errorCode(widget(own.id, "metric"))).toBe("invalid_view");
+    expect(await errorCode(widget(everyones.id, "view_embed"))).toBe("ok");
+    expect(await errorCode(widget(everyones.id, "metric"))).toBe("ok");
+    expect(
+      (await owner.call().dashboards.get({ dashboardId: dashboard.id }))
+        .widgets,
+    ).toHaveLength(2);
+  });
 });

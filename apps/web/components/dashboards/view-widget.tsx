@@ -11,7 +11,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useErrorText } from "../../lib/errors";
+import { reasonOf, useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { cellDisplay, formatNumber } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
@@ -22,7 +22,8 @@ import { useTRPC } from "../../lib/trpc";
 import type { Collaborator, RowItem } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
 import { orderColumns, visibleColumns } from "../table/column-layout";
-import { rowsLeftOut, WIDGET_ROWS } from "./widget-view";
+import { WidgetFaultNote } from "./widget-fault-note";
+import { rowsLeftOut, WIDGET_ROWS, widgetFault } from "./widget-view";
 
 const NO_PEOPLE: ReadonlyMap<string, Collaborator> = new Map();
 
@@ -119,6 +120,10 @@ export function ViewWidget(props: {
     );
   }
   if (unreadable(read)) {
+    // The view is gone, or someone's own: the widget's own read answered
+    // as if it were there, and the rows' read says so.
+    const fault = widgetFault(reasonOf(read.error).code);
+    if (fault) return <WidgetFaultNote fault={fault} />;
     return (
       <div className="flex h-full flex-col items-start justify-center gap-2">
         <p className="text-sm text-danger">{errorText(read.error)}</p>

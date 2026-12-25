@@ -1049,11 +1049,29 @@ describe("snapshots with files and people", () => {
       fn: "count_all",
     });
     await widget("Large rows", "view_embed", 6, { viewId: large.id });
-    await widget("My total", "metric", 9, {
-      viewId: mine.id,
+    // A widget on a personal view, as versions up to 0.35.2 let one be
+    // saved: placed on a view everyone has, then written by hand.
+    const own = await widget("My total", "metric", 9, {
+      viewId: large.id,
       column: "amount",
       fn: "sum",
     });
+    await expect(
+      widget("Refused", "metric", 12, {
+        viewId: mine.id,
+        column: "amount",
+        fn: "sum",
+      }),
+    ).rejects.toMatchObject({ code: "invalid_view" });
+    await withAudit(db, { userId: owner }, (tx) =>
+      tx
+        .updateTable("dashboardWidgets")
+        .set({
+          config: { tableId, viewId: mine.id, column: "amount", fn: "sum" },
+        })
+        .where("id", "=", own.id)
+        .execute(),
+    );
 
     /** A base's dashboards as a reader finds them, ids apart. */
     const boardsOf = async (ofBase: string) => {

@@ -5,15 +5,18 @@ import {
   embeddedViewId,
   fieldKept,
   fieldShown,
+  filterViewId,
   groupChoices,
   lastValueText,
   measurableFields,
   measureAddsUp,
   measuredColumn,
   measureShown,
-  settingLabel,
   orderingFields,
   rowsLeftOut,
+  settingLabel,
+  widgetFault,
+  widgetViews,
 } from "./widget-view";
 
 const VIEWS = [{ id: "grid" }, { id: "kanban" }];
@@ -285,5 +288,53 @@ describe("categoriesAsked", () => {
     expect(settingLabel(tables, config, "columnsBy")).toBeUndefined();
     expect(settingLabel(tables, config, "seriesBy")).toBeUndefined();
     expect(settingLabel(undefined, config, "rowsBy")).toBeUndefined();
+  });
+});
+
+describe("the views a widget may read", () => {
+  const view = (id: string, more = {}) => ({
+    id,
+    personal: false,
+    viewType: "grid",
+    ...more,
+  });
+
+  it("are those everyone has and that draw rows: no personal view, no form", () => {
+    const views = [
+      view("grid"),
+      view("mine", { personal: true }),
+      view("form", { viewType: "form" }),
+      view("board", { viewType: "kanban" }),
+    ];
+    expect(widgetViews(views).map((item) => item.id)).toEqual([
+      "grid",
+      "board",
+    ]);
+  });
+
+  it("shows as a figure's filter the view chosen, or the whole table once it is gone", () => {
+    const views = [{ id: "grid" }];
+    expect(filterViewId(views, "grid")).toBe("grid");
+    expect(filterViewId(views, "")).toBe("");
+    expect(filterViewId(views, "deleted")).toBe("");
+    // Not read yet: what was chosen stands, and is not saved away.
+    expect(filterViewId(null, "deleted")).toBe("deleted");
+  });
+});
+
+describe("a widget whose read is refused", () => {
+  it("says what is gone when trying again would answer the same", () => {
+    expect(widgetFault("unknown_view")).toBe("view");
+    expect(widgetFault("invalid_view")).toBe("personal");
+    expect(widgetFault("unknown_table")).toBe("table");
+    expect(widgetFault("unknown_column")).toBe("field");
+    expect(widgetFault("invalid_filter")).toBe("filter");
+  });
+
+  it("is tried again for anything else, a code named like an object's own included", () => {
+    expect(widgetFault("internal_error")).toBeNull();
+    expect(widgetFault("request_rejected")).toBeNull();
+    expect(widgetFault("constructor")).toBeNull();
+    expect(widgetFault(undefined)).toBeNull();
   });
 });

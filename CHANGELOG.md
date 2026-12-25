@@ -94,6 +94,21 @@ first.
   names, {z}, {x} and {y}, are written again, in every language.
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
+- A dashboard's widget could be placed on a personal view, which only its
+  owner has: it was drawn for its author and said "Invalid view" to every
+  other reader. The widget form lists the views everyone has, and the server
+  refuses a widget saved on a personal one. A widget placed on one before is
+  still drawn for its owner, and tells the others what to do.
+- The widget form offered a form as the view to show or to filter by, which
+  draws no row: the widget showed the whole table. Forms are no longer
+  listed.
+- A widget whose view, table or field was deleted showed "View not found"
+  and a "Try again" that could only answer the same. It says what is gone
+  and where to restore it, or to edit the widget; its form says that the
+  view it read is gone and saves what its list shows.
+- The example extension (`integrations/extensions/row-cards`) drew an
+  option changed in its widget only once the rows were sent again: it draws
+  the rows it holds when its options change.
 - A chart or a pivot table grouped by a formula, a lookup or a rollup that
   gives dates offered no week, month, quarter or year, and wrote each day as
   the database gives it: the server grouped such a field by a period already,
