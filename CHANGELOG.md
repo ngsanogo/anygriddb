@@ -17,6 +17,11 @@ first.
 
 ### Fixed
 
+- A department, a division, an organization or a cost centre that SCIM sent
+  with more than 80 characters was cut to 80, and the account's attribute
+  held that beginning, which a rule of rows then compared. It is kept whole
+  up to 200 characters, and one longer says nothing, as a claim of a sign-in
+  already did: a value is never cut, since its beginning may be another's.
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
 

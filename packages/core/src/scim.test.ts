@@ -510,6 +510,24 @@ describe("SCIM's enterprise extension (ADR 0142)", () => {
   const ENTERPRISE =
     "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User";
 
+  it("keeps a long department whole, and says nothing of one an account could not hold", () => {
+    const read = (department: unknown) =>
+      parseScimUser({
+        userName: "ada@corp.example",
+        emails: [{ value: "ada@corp.example" }],
+        [ENTERPRISE]: { department },
+      }).enterprise.department;
+    // Two departments alike for eighty characters are not the same one.
+    const long = `${"Ward of the north wing, second floor, ".repeat(3)}beds 1 to 20`;
+    expect(long.length).toBeGreaterThan(80);
+    expect(read(long)).toBe(long);
+    expect(read("a".repeat(200))).toHaveLength(200);
+    expect(read("a".repeat(201))).toBeNull();
+    // On one line, as before.
+    expect(read(" Ward\n 3\u202E ")).toBe("Ward 3");
+    expect(read(3)).toBeNull();
+  });
+
   it("reads a user's department and division, and none where the body says none", () => {
     const user = parseScimUser({
       userName: "ada@corp.example",
