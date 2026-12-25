@@ -220,6 +220,8 @@ export interface AccessReviews {
   id: Generated<string>;
   name: string;
   remindedAt: Timestamp | null;
+  repeatMonths: number | null;
+  repeatOf: string | null;
   startedAt: Generated<Timestamp>;
   startedBy: string | null;
 }

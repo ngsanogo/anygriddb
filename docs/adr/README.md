@@ -173,7 +173,7 @@ record, whose number and file never change.
 | [0146](0146-a-role-given-until-a-date.md)                          | Role expiry dates                                                      | Accepted; amended by 0147                                                               |
 | [0147](0147-a-roles-end-from-administration.md)                    | Role expiry managed from Administration, administration roles included | Accepted                                                                                |
 | [0148](0148-a-notice-before-a-role-ends.md)                        | Notice before a role expires                                           | Accepted                                                                                |
-| [0150](0150-a-review-of-who-has-access.md)                         | Access reviews                                                         | Accepted                                                                                |
+| [0150](0150-a-review-of-who-has-access.md)                         | Access reviews                                                         | Accepted; amended by 0235                                                               |
 | [0151](0151-access-is-a-persons-decision.md)                       | Base access granted by people only, never by tokens                    | Accepted; amended by 0178                                                               |
 | [0179](0179-what-leaves-goes-through-the-roles-that-let-it-out.md) | Every export path restricted to roles with the export permission       | Accepted (amends 0099, 0129, 0131)                                                      |
 | [0198](0198-changing-a-shared-view-or-webhook.md)                  | Changing a linked view or a webhook requires the rights it exposes     | Accepted                                                                                |
@@ -182,6 +182,7 @@ record, whose number and file never change.
 | [0213](0213-a-workspace-is-run-from-its-screens.md)                | A workspace run, left and deleted from its screens                     | Accepted (amends 0209)                                                                  |
 | [0215](0215-a-view-that-limits-is-a-rule.md)                       | A view that limits a member is read and guarded as a rule              | Accepted (amends 0016, 0211)                                                            |
 | [0234](0234-a-persons-attributes-from-a-sign-in.md)                | User attributes taken from OIDC and SAML claims at sign-in             | Accepted (amends 0142)                                                                  |
+| [0235](0235-a-review-that-starts-again.md)                         | Access reviews that start again at an interval                         | Accepted (amends 0150)                                                                  |
 
 ## Authentication and accounts
 

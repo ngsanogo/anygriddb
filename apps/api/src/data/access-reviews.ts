@@ -2,7 +2,8 @@
  * A review of who has access (ADR 0150): an administrator starts it, and
  * its lines are the roles held then, copied with what names them. Whoever
  * could change a role keeps it or removes it; the review keeps who
- * answered each line and when, the evidence an auditor asks for.
+ * answered each line and when, the evidence an auditor asks for. One may
+ * start again by itself, some months after its start (ADR 0235).
  */
 import {
   AppError,
@@ -16,6 +17,7 @@ import {
   mayGive,
   type MadeRole,
   type ReviewLinesInput,
+  type ReviewRepeat,
   type Role,
   roleFor,
   roleGrants,
@@ -212,88 +214,153 @@ export function mayAnswerAsManager(
 /* Starting and closing                                                */
 /* ------------------------------------------------------------------ */
 
+/** What a review covers and until when, however it starts. */
+type Opening = {
+  name: string;
+  /**
+   * The bases covered, already known to be live; null for every base. None
+   * at all for a review that starts again after its bases went, when it
+   * also covers Administration: those roles alone.
+   */
+  baseIds: string[] | null;
+  administration: boolean;
+  dueAt: Date;
+  /** Who starts it; nobody for one that starts again by itself. */
+  startedBy: string | null;
+  repeatMonths: number | null;
+  /** The review it starts again from. */
+  repeatOf: string | null;
+};
+
 /**
- * Starts a review: its lines are the roles in what it covers that give
+ * Writes a review and its lines: the roles in what it covers that give
  * something now (ADR 0150, 2), copied in one statement. A review with no
- * role to review, or with more than one review copies, is refused, and
- * nothing is kept of it.
+ * role to review, or with more than one review copies, is refused.
+ */
+async function openReview(
+  tx: Database,
+  opening: Opening,
+  now: Date,
+): Promise<{ id: string; lines: number }> {
+  const { baseIds } = opening;
+  const review = await tx
+    .insertInto("accessReviews")
+    .values({
+      name: opening.name,
+      baseIds: baseIds ? sqlArray(baseIds, "uuid") : null,
+      administration: opening.administration,
+      dueAt: opening.dueAt,
+      startedAt: now,
+      startedBy: opening.startedBy,
+      repeatMonths: opening.repeatMonths,
+      repeatOf: opening.repeatOf,
+      // Its last day so near that the start's notice is the reminder.
+      remindedAt:
+        opening.dueAt.getTime() - now.getTime() <= REMINDER_LEAD_MS
+          ? now
+          : null,
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const covered = baseIds
+    ? sql`and b.id = any(${sqlArray(baseIds, "uuid")})`
+    : sql``;
+  // The lines come in the order of their bases and tables, roles of
+  // Administration last: `place` is that order, and paging follows it.
+  const copied = await sql`
+    insert into access_review_lines (
+      review_id, place, attribution_id, scope, base_id, base_name, table_id,
+      table_name, user_id, group_id, group_name, role, made_role_id,
+      made_role_name, instance_role, ends_at
+    )
+    select ${review.id}::uuid,
+      row_number() over (
+        order by b.name nulls last, t.name nulls first, a.scope,
+          a.instance_role, a.id
+      ),
+      a.id, a.scope::text, b.id, b.name, t.id,
+      t.name, a.user_id, a.group_id, g.display_name, a.role::text,
+      a.made_role_id, m.name, a.instance_role, a.ends_at
+    from attributions a
+    left join data_tables t on a.scope = 'table' and t.id = a.scope_id
+    left join bases b on b.id = case a.scope
+      when 'table' then t.base_id when 'base' then a.scope_id end
+    left join groups g on g.id = a.group_id
+    left join made_roles m on m.id = a.made_role_id
+    where (a.ends_at is null or a.ends_at > now())
+      and a.user_id is distinct from ${ERASED_USER_ID}::uuid
+      and (
+        (a.scope in ('base', 'table') and b.id is not null
+          and b.deleted_at is null
+          and (a.scope = 'base' or t.deleted_at is null) ${covered})
+        or (${opening.administration} and a.scope = 'instance'
+          and a.instance_role <> 'administrator')
+      )
+  `.execute(tx);
+  const lines = Number(copied.numAffectedRows ?? 0n);
+  if (lines === 0) throw new AppError("review_empty");
+  if (lines > ceilingOf("review.lines")) {
+    throw new AppError("review_too_large");
+  }
+  return { id: review.id, lines };
+}
+
+/** The bases of a list that are live now. */
+async function liveBases(tx: Database, baseIds: string[]) {
+  const found = await tx
+    .selectFrom("bases")
+    .select("id")
+    .where("id", "in", baseIds)
+    .where("deletedAt", "is", null)
+    .execute();
+  return found.map((base) => base.id);
+}
+
+/**
+ * Starts a review, in an administrator's name. One that names a base
+ * which is not there, or that would hold no line, is refused, and nothing
+ * is kept of it.
  */
 export async function startReview(
   db: Database,
   actorId: string,
   input: StartReviewInput,
 ): Promise<{ id: string; lines: number }> {
+  const now = new Date();
   const dueAt = new Date(input.dueAt);
-  if (dueAt.getTime() <= Date.now()) throw new AppError("end_in_past");
+  if (dueAt.getTime() <= now.getTime()) throw new AppError("end_in_past");
   const baseIds = input.baseIds ? [...new Set(input.baseIds)] : null;
   return db.transaction().execute(async (tx) => {
-    if (baseIds) {
-      const found = await tx
-        .selectFrom("bases")
-        .select("id")
-        .where("id", "in", baseIds)
-        .where("deletedAt", "is", null)
-        .execute();
-      if (found.length !== baseIds.length) {
-        throw new AppError("unknown_base");
-      }
+    if (baseIds && (await liveBases(tx, baseIds)).length !== baseIds.length) {
+      throw new AppError("unknown_base");
     }
-    const review = await tx
-      .insertInto("accessReviews")
-      .values({
+    return openReview(
+      tx,
+      {
         name: input.name,
-        baseIds: baseIds ? sqlArray(baseIds, "uuid") : null,
+        baseIds,
         administration: input.administration,
         dueAt,
         startedBy: actorId,
-        // Its last day so near that the start's notice is the reminder.
-        remindedAt:
-          dueAt.getTime() - Date.now() <= REMINDER_LEAD_MS ? new Date() : null,
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    const covered = baseIds
-      ? sql`and b.id = any(${sqlArray(baseIds, "uuid")})`
-      : sql``;
-    // The lines come in the order of their bases and tables, roles of
-    // Administration last: `place` is that order, and paging follows it.
-    const copied = await sql`
-      insert into access_review_lines (
-        review_id, place, attribution_id, scope, base_id, base_name, table_id,
-        table_name, user_id, group_id, group_name, role, made_role_id,
-        made_role_name, instance_role, ends_at
-      )
-      select ${review.id}::uuid,
-        row_number() over (
-          order by b.name nulls last, t.name nulls first, a.scope,
-            a.instance_role, a.id
-        ),
-        a.id, a.scope::text, b.id, b.name, t.id,
-        t.name, a.user_id, a.group_id, g.display_name, a.role::text,
-        a.made_role_id, m.name, a.instance_role, a.ends_at
-      from attributions a
-      left join data_tables t on a.scope = 'table' and t.id = a.scope_id
-      left join bases b on b.id = case a.scope
-        when 'table' then t.base_id when 'base' then a.scope_id end
-      left join groups g on g.id = a.group_id
-      left join made_roles m on m.id = a.made_role_id
-      where (a.ends_at is null or a.ends_at > now())
-        and a.user_id is distinct from ${ERASED_USER_ID}::uuid
-        and (
-          (a.scope in ('base', 'table') and b.id is not null
-            and b.deleted_at is null
-            and (a.scope = 'base' or t.deleted_at is null) ${covered})
-          or (${input.administration} and a.scope = 'instance'
-            and a.instance_role <> 'administrator')
-        )
-    `.execute(tx);
-    const lines = Number(copied.numAffectedRows ?? 0n);
-    if (lines === 0) throw new AppError("review_empty");
-    if (lines > ceilingOf("review.lines")) {
-      throw new AppError("review_too_large");
-    }
-    return { id: review.id, lines };
+        repeatMonths: input.repeatMonths ?? null,
+        repeatOf: null,
+      },
+      now,
+    );
   });
+}
+
+/** Notes where each role of a review stands, as its close keeps it. */
+async function keepWhereRolesStand(tx: Database, reviewId: string) {
+  await sql`
+    update access_review_lines as l
+    set now_at_close = (
+      select ${roleLiveSql}
+      from (select 1) as one
+      left join attributions a on a.id = l.attribution_id
+    )
+    where l.review_id = ${reviewId}::uuid
+  `.execute(tx);
 }
 
 /**
@@ -314,15 +381,7 @@ export async function closeReview(
       .where("closedAt", "is", null)
       .executeTakeFirst();
     if (done.numUpdatedRows === 0n) return false;
-    await sql`
-      update access_review_lines as l
-      set now_at_close = (
-        select ${roleLiveSql}
-        from (select 1) as one
-        left join attributions a on a.id = l.attribution_id
-      )
-      where l.review_id = ${reviewId}::uuid
-    `.execute(tx);
+    await keepWhereRolesStand(tx, reviewId);
     return true;
   });
   if (closed) return;
@@ -332,6 +391,150 @@ export async function closeReview(
     .where("id", "=", reviewId)
     .executeTakeFirst();
   throw new AppError(found ? "review_closed" : "no_row");
+}
+
+/* ------------------------------------------------------------------ */
+/* Starting again                                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Sets how often a review starts again, or that it no longer does (ADR
+ * 0235). The pace is the latest review's of those that followed one
+ * another: one that has started again is refused (`review_repeated`).
+ */
+export async function setReviewRepeat(
+  db: Database,
+  reviewId: string,
+  repeatMonths: ReviewRepeat | null,
+): Promise<void> {
+  const set = await db
+    .updateTable("accessReviews as r")
+    .set({ repeatMonths })
+    .where("r.id", "=", reviewId)
+    .where(notStartedAgain)
+    .executeTakeFirst();
+  if (set.numUpdatedRows > 0n) return;
+  const found = await db
+    .selectFrom("accessReviews")
+    .select("id")
+    .where("id", "=", reviewId)
+    .executeTakeFirst();
+  throw new AppError(found ? "review_repeated" : "no_row");
+}
+
+/** No review has started again from `r`. */
+const notStartedAgain = sql<boolean>`not exists (
+  select 1 from access_reviews n where n.repeat_of = r.id
+)`;
+
+/** A review just started again, for those to tell. */
+export type StartedAgain = { id: string; name: string; dueAt: Date };
+
+/**
+ * The reviews whose time to start again has come: so many months after
+ * their start, by the calendar, and none started from them yet.
+ */
+export async function reviewsToStartAgain(
+  db: Database,
+  now: Date,
+): Promise<string[]> {
+  const due = await db
+    .selectFrom("accessReviews as r")
+    .select("r.id")
+    .where("r.repeatMonths", "is not", null)
+    .where(
+      sql<boolean>`r.started_at + make_interval(months => r.repeat_months) <= ${now}`,
+    )
+    .where(notStartedAgain)
+    .orderBy("r.startedAt")
+    .limit(100)
+    .execute();
+  return due.map((review) => review.id);
+}
+
+/**
+ * Starts a review again (ADR 0235): the same name, the same bases that are
+ * still there, as many days to answer, the same pace, in nobody's name.
+ * The review before, when it is still open, is closed first, its roles
+ * kept where they stand: nobody answers one role in two reviews. Returns
+ * nothing when there is nothing to start: another pass did, the pace was
+ * taken away meanwhile, or no role is left to review, which is asked again
+ * at the next pass. A review whose every base is gone, and that covers
+ * nothing else, no longer repeats.
+ */
+export async function startReviewAgain(
+  db: Database,
+  reviewId: string,
+  now: Date,
+): Promise<StartedAgain | null> {
+  try {
+    return await startAgain(db, reviewId, now);
+  } catch (error) {
+    // Nothing is kept of a review with no line: the pass asks again.
+    if (error instanceof AppError && error.code === "review_empty") return null;
+    throw error;
+  }
+}
+
+function startAgain(
+  db: Database,
+  reviewId: string,
+  now: Date,
+): Promise<StartedAgain | null> {
+  return db.transaction().execute(async (tx) => {
+    // Locked: two passes at once start one review.
+    const before = await tx
+      .selectFrom("accessReviews as r")
+      .select([
+        "r.name",
+        "r.baseIds",
+        "r.administration",
+        "r.startedAt",
+        "r.dueAt",
+        "r.closedAt",
+        "r.repeatMonths",
+      ])
+      .where("r.id", "=", reviewId)
+      .where("r.repeatMonths", "is not", null)
+      .where(notStartedAgain)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!before) return null;
+    const baseIds = before.baseIds ? await liveBases(tx, before.baseIds) : null;
+    if (baseIds?.length === 0 && !before.administration) {
+      await tx
+        .updateTable("accessReviews")
+        .set({ repeatMonths: null })
+        .where("id", "=", reviewId)
+        .execute();
+      return null;
+    }
+    const dueAt = new Date(
+      now.getTime() + (before.dueAt.getTime() - before.startedAt.getTime()),
+    );
+    if (before.closedAt === null) {
+      await tx
+        .updateTable("accessReviews")
+        .set({ closedAt: now, closedBy: null })
+        .where("id", "=", reviewId)
+        .execute();
+      await keepWhereRolesStand(tx, reviewId);
+    }
+    const started = await openReview(
+      tx,
+      {
+        name: before.name,
+        baseIds,
+        administration: before.administration,
+        dueAt,
+        startedBy: null,
+        repeatMonths: before.repeatMonths,
+        repeatOf: reviewId,
+      },
+      now,
+    );
+    return { id: started.id, name: before.name, dueAt };
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -351,6 +554,16 @@ function reviewsQuery(db: Pick<Database, "selectFrom">) {
       "r.startedAt",
       "r.closedAt",
       "r.administration",
+      "r.repeatMonths",
+      "r.repeatOf",
+      sql<
+        string | null
+      >`(select n.id from access_reviews n where n.repeat_of = r.id)`.as(
+        "repeatedAs",
+      ),
+      sql<Date | null>`r.started_at + make_interval(months => r.repeat_months)`.as(
+        "repeatsAt",
+      ),
       sql<number | null>`cardinality(r.base_ids)`.as("bases"),
       "s.displayName as startedByName",
       "c.displayName as closedByName",
@@ -384,6 +597,14 @@ function reviewOut(row: ReviewRow) {
     bases: row.bases,
     startedBy: row.startedByName,
     closedBy: row.closedByName,
+    /** Every so many months it starts again; null for one that does not. */
+    repeatMonths: row.repeatMonths,
+    /** The review it started again from, and the one that did from it. */
+    repeatOf: row.repeatOf,
+    repeatedAs: row.repeatedAs,
+    /** When it starts again, while none has started from it. */
+    startsAgainAt:
+      row.repeatedAs === null ? (row.repeatsAt?.toISOString() ?? null) : null,
     lines: row.lines,
     kept: row.kept,
     removed: row.removed,

@@ -761,6 +761,7 @@ refusal role_not_given 404
 refusal review_empty 400
 refusal review_too_large 400
 refusal review_closed 409
+refusal review_repeated 409
 refusal review_own_role 403
 refusal review_line_changed 409
 refusal rule_needs_table_role 400

@@ -149,6 +149,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   review_empty: msg`Nothing in what you chose holds a role to review`,
   review_too_large: msg`Too many roles for one review: choose fewer bases`,
   review_closed: msg`This review is closed: nothing is answered after`,
+  review_repeated: msg`This review has started again: set the pace on the latest one`,
   review_own_role: msg`Your own role is reviewed by someone else`,
   review_line_changed: msg`This role changed or went since the review began: there is nothing to answer`,
   rule_binds_no_manager: msg`Whoever manages this table sets its rules: no rule narrows them`,

@@ -19,6 +19,12 @@ first.
   provider no longer sends is taken away, and on an account the provider signs
   in they are no longer set by hand (`409 attribute_provisioned`). An
   attribute has one source, a claim or a field of SCIM.
+- **A review of who has access starts again by itself** (ADR 0235): "Starts
+  again", when a review is started and on its page, every month, three months,
+  six months or year. That long after its start the next one begins, with the
+  same name, the same bases and as many days to answer; whoever has roles to
+  answer is told, and the review before is closed if it was still open, each
+  role kept where it stood. The pace is changed or ended on the latest review.
 
 ## 0.35.1 - 2026-12-25
 

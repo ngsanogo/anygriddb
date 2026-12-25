@@ -80,7 +80,10 @@ import { purgeLocks } from "../realtime/locks.js";
 import { withPulse } from "../notify/pulse.js";
 import { endRoles } from "../data/role-ends.js";
 import { tellRoleEnds } from "../data/role-end-notices.js";
-import { remindReviews } from "../data/access-review-notices.js";
+import {
+  remindReviews,
+  startReviewsAgain,
+} from "../data/access-review-notices.js";
 import { sweepOrphanFiles } from "../files/sweep.js";
 import {
   accountWelcomePayloadSchema,
@@ -503,6 +506,11 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
             "end of roles": () => endRoles(deps.db),
             "notice of roles that end": async () =>
               tellRoleEnds(await notifyDeps()),
+            // Reviews of who has access that start again by themselves
+            // (ADR 0235), before the reminders: one that starts so near its
+            // last day is told once.
+            "access reviews that start again": async () =>
+              startReviewsAgain(await notifyDeps()),
             // Reviews of who has access whose last day comes within three
             // days (ADR 0150), told again once.
             "reminder of access reviews": async () =>
