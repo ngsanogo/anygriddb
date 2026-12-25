@@ -183,7 +183,9 @@ would hold and what would fail: nothing is written, sent, or called.
 It may start when a row is created, changed, deleted, or first meets a
 filter; when a form is submitted; when a button on a row is clicked;
 when a row takes a step of its circuit; on a schedule; or when another
-program posts to its own secret address.
+program posts to its own secret address. A row that meets the filter
+already, when the automation is saved or switched on, does not start it:
+it starts when a row comes to meet it.
 
 Each run is listed under the automation: when, what started it, whether
 it succeeded, failed, or was skipped, who started it, and how each of its
