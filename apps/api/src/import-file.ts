@@ -158,7 +158,7 @@ export function detectImportFormat(filename: string): ImportFormat {
  * Why a file is not imported, as a person can act on it. `invalid_import`
  * is for what is left: a file cut short, or one no reader makes out.
  */
-export const FILE_REFUSALS = [
+const FILE_REFUSALS = [
   "invalid_import",
   "import_too_large",
   "import_format_unknown",

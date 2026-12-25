@@ -31,7 +31,7 @@ export function halves<Item>(part: readonly Item[]): Array<readonly Item[]> {
   return [part.slice(0, middle), part.slice(middle)];
 }
 
-export function rowByRow<Item>(part: readonly Item[]): Array<readonly Item[]> {
+function rowByRow<Item>(part: readonly Item[]): Array<readonly Item[]> {
   return part.map((item) => [item]);
 }
 

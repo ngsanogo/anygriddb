@@ -33,7 +33,7 @@ export function groupedTables<T extends HeldTable>(
 }
 
 /** How many tables a base's line on the home or a workspace lists. */
-export const TABLES_ON_A_LINE = 8;
+const TABLES_ON_A_LINE = 8;
 
 /**
  * The first tables of a grouped list, folders kept, and how many were

@@ -26,7 +26,7 @@ type Asked = {
 type Added = { rowId: string; asked: Asked; until: number };
 
 /** The cell a new row is filled from: its first field one can type in. */
-export function firstCellToFill(columns: readonly CatalogColumn[]): number {
+function firstCellToFill(columns: readonly CatalogColumn[]): number {
   return Math.max(0, columns.findIndex(isEditableColumn));
 }
 

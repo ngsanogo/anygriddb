@@ -22,7 +22,7 @@ import { mailFailedCounted } from "../observability.js";
 import { addJobs, TASKS, type SqlExecutor } from "../queue/jobs.js";
 import { readAccountVoice } from "../settings.js";
 
-export const personMailPayloadSchema = z.object({
+const personMailPayloadSchema = z.object({
   /** The mail's own name, the same at each try (`sendMail`). */
   id: z.uuid(),
   /** Whose mail it is: the address is read when it is sent. */
@@ -73,7 +73,7 @@ export type PersonMailDeps = {
  * later, unless the relay refused the mail for good or this was the last
  * try: such a mail is counted, logged and dropped, its text not kept.
  */
-export async function deliverPersonMail(
+async function deliverPersonMail(
   deps: PersonMailDeps,
   payload: PersonMailPayload,
   tries: { last: boolean },

@@ -59,7 +59,7 @@ const ENDS_SEARCH = new Set(["request_closed", "reads_busy"]);
 
 const LABEL_CHARS = 160;
 
-export type FindHit = {
+type FindHit = {
   tableId: string;
   tableName: string;
   baseId: string;
