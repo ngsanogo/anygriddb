@@ -106,6 +106,7 @@
   "admin.reviews.get": ["administrator", "auditor"],
   "admin.reviews.lines": ["administrator", "auditor"],
   "admin.reviews.list": ["administrator", "auditor"],
+  "admin.reviews.repeat": ["administrator"],
   "admin.reviews.start": ["administrator"],
   "admin.revokeAllTokens": ["administrator"],
   "admin.revokeTokens": ["administrator", "support", "account_manager"],

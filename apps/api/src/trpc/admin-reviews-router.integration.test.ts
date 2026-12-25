@@ -371,6 +371,53 @@ describe("a review of who has access, from Administration", () => {
     ]);
   });
 
+  it("is made to start again, or no longer, by whoever gives access alone", async () => {
+    const repeat = (page: typeof admin, repeatMonths: 3 | null) =>
+      page.call().admin.reviews.repeat({ reviewId, repeatMonths });
+    for (const page of [auditor, manager, support, owner]) {
+      expect(await errorCode(repeat(page, 3))).toBe("access_denied");
+    }
+    const read = () => admin.call().admin.reviews.get({ reviewId });
+    expect(await read()).toMatchObject({
+      repeatMonths: null,
+      startsAgainAt: null,
+    });
+    await repeat(admin, 3);
+    const set = await read();
+    expect(set).toMatchObject({ repeatMonths: 3, repeatedAs: null });
+    // A quarter after its start, by the calendar.
+    const starts = new Date(set.startedAt);
+    starts.setUTCMonth(starts.getUTCMonth() + 3);
+    expect(
+      Math.abs(new Date(set.startsAgainAt ?? 0).getTime() - starts.getTime()),
+    ).toBeLessThan(4 * 86_400_000);
+    // The auditor reads it, as the rest of the review.
+    expect(await auditor.call().admin.reviews.get({ reviewId })).toMatchObject({
+      repeatMonths: 3,
+    });
+    expect(
+      await errorCode(
+        admin.call().admin.reviews.repeat({
+          reviewId,
+          // @ts-expect-error a pace the reviews do not keep
+          repeatMonths: 2,
+        }),
+      ),
+    ).toBe("BAD_REQUEST");
+    expect(
+      await errorCode(
+        admin
+          .call()
+          .admin.reviews.repeat({ reviewId: NOWHERE, repeatMonths: 3 }),
+      ),
+    ).toBe("no_row");
+    await repeat(admin, null);
+    expect(await read()).toMatchObject({
+      repeatMonths: null,
+      startsAgainAt: null,
+    });
+  });
+
   it("is closed by whoever gives access alone", async () => {
     for (const page of [auditor, manager, owner]) {
       expect(

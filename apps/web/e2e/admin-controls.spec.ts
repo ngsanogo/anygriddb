@@ -2392,6 +2392,13 @@ test("an administrator starts an access review, and a base's owner removes a rol
   await starting
     .getByLabel("The roles of Administration too", { exact: false })
     .uncheck();
+  // Each quarter it starts again by itself (ADR 0235), and says how.
+  await starting
+    .getByLabel("Starts again")
+    .selectOption({ label: "Every three months" });
+  await expect(
+    starting.getByText("By itself, that long after this one starts"),
+  ).toBeVisible();
   expect(await accessibilityViolations(page)).toEqual([]);
   await starting.getByRole("button", { name: "Start the review" }).click();
   await proveItIsYou(page);
@@ -2401,6 +2408,10 @@ test("an administrator starts an access review, and a base's owner removes a rol
     page.getByRole("heading", { name: `Q4 ${stamp}` }),
   ).toBeVisible();
   await expect(page.getByText(memberEmail)).toBeVisible();
+  const pace = page.getByLabel("Starts again", { exact: true });
+  await expect(pace).toHaveValue("3");
+  const startsAgain = page.getByText(/^On .+, by itself: the same name/);
+  await expect(startsAgain).toBeVisible();
   // Their own role, the base's owner's, is someone else's to answer.
   await expect(
     page.getByText("Your own role: someone else reviews it"),
@@ -2459,6 +2470,13 @@ test("an administrator starts an access review, and a base's owner removes a rol
   await expect(page.getByText(/^Closed on .* by /)).toBeVisible();
   await expect(page.getByText(/^1 role not reviewed · /)).toBeVisible();
   expect(await accessibilityViolations(page)).toEqual([]);
+  // Closed, it would still start again: its pace is ended here.
+  await expect(startsAgain).toBeVisible();
+  const paced = answered(page, "admin.reviews.repeat");
+  await pace.selectOption({ label: "Never: started by hand" });
+  await paced;
+  await expect(pace).toHaveValue("");
+  await expect(startsAgain).toHaveCount(0);
   await theirs.close();
   expect(blocked).toEqual([]);
 });

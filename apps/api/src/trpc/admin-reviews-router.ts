@@ -7,6 +7,7 @@ import {
   answerReviewLineInputSchema,
   reviewIdInputSchema,
   reviewLinesInputSchema,
+  reviewRepeatInputSchema,
   startReviewInputSchema,
 } from "@tableurdb/core";
 import { tellReviewStarted } from "../data/access-review-notices.js";
@@ -18,6 +19,7 @@ import {
   readLines,
   readReview,
   reviewCsv,
+  setReviewRepeat,
   startReview,
 } from "../data/access-reviews.js";
 import { recordExport } from "../data/export-audit.js";
@@ -108,6 +110,27 @@ export const reviewsAdminRouter = t.router({
         ctx.req.log.info(
           { actor: admin.id, review: input.reviewId },
           "access review closed",
+        );
+        return { ok: true as const };
+      }),
+    ),
+  /**
+   * How often a review starts again by itself, or that it no longer does
+   * (ADR 0235): the latest review's of those that followed one another.
+   */
+  repeat: asking({ asks: ["access.grant"] })
+    .input(reviewRepeatInputSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const admin = await requireInstance(ctx);
+        await setReviewRepeat(ctx.db, input.reviewId, input.repeatMonths);
+        ctx.req.log.info(
+          {
+            actor: admin.id,
+            review: input.reviewId,
+            months: input.repeatMonths,
+          },
+          "access review repetition set",
         );
         return { ok: true as const };
       }),

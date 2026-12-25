@@ -8,6 +8,7 @@
 import { randomBytes } from "node:crypto";
 import { AppError } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setInstanceAttribution } from "../auth/instance-roles.js";
 import { keyRing } from "../auth/key-ring.js";
@@ -15,7 +16,11 @@ import { fakeSmtp, mailText } from "../mail.test-helpers.js";
 import { queuedMail } from "../notify/person-mail.test-helpers.js";
 import { createLocalGroup, setGroupRole } from "../scim/groups.js";
 import { createTestDatabase } from "../test-database.js";
-import { remindReviews, tellReviewStarted } from "./access-review-notices.js";
+import {
+  remindReviews,
+  startReviewsAgain,
+  tellReviewStarted,
+} from "./access-review-notices.js";
 import {
   answerLine,
   closeReview,
@@ -24,9 +29,13 @@ import {
   mayAnswerAsManager,
   readLines,
   readManagedReview,
+  readReview,
   reviewCsv,
   reviewsToAnswer,
+  reviewsToStartAgain,
+  setReviewRepeat,
   startReview,
+  startReviewAgain,
 } from "./access-reviews.js";
 import { attributionsOfOne } from "./attributions.js";
 import { withAudit } from "./audit-context.js";
@@ -555,5 +564,268 @@ describe("a review of who has access", () => {
         role: "viewer",
       }),
     );
+  });
+});
+
+describe("a review that starts again by itself", () => {
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  const ids = { owner: "", nina: "", ada: "", audrey: "" };
+  const bases = { ward: "", lab: "", gone: "" };
+  const deps = () => ({
+    db,
+    bus: { publish: async () => undefined },
+    // No mail set up: the app alone tells.
+    smtp: {},
+    webOrigin: "https://grid.example.org/",
+    log: () => undefined,
+    keys: keyRing(randomBytes(32)),
+  });
+  /** When a review starts again: so many months after its start. */
+  const due = async (reviewId: string, months: number) =>
+    (
+      await sql<{ at: Date }>`
+        select started_at + make_interval(months => ${months}) as at
+        from access_reviews where id = ${reviewId}::uuid
+      `.execute(db)
+    ).rows[0]?.at ?? new Date(Number.NaN);
+  const row = (reviewId: string) =>
+    db
+      .selectFrom("accessReviews")
+      .selectAll()
+      .where("id", "=", reviewId)
+      .executeTakeFirstOrThrow();
+  const next = (reviewId: string) =>
+    db
+      .selectFrom("accessReviews")
+      .selectAll()
+      .where("repeatOf", "=", reviewId)
+      .executeTakeFirst();
+  const linesOf = (reviewId: string) =>
+    db
+      .selectFrom("accessReviewLines")
+      .select(["scope", "baseId", "userId", "nowAtClose"])
+      .where("reviewId", "=", reviewId)
+      .orderBy("place")
+      .execute();
+  const start = (
+    baseIds: string[] | null,
+    repeatMonths: 1 | 3 | null,
+    administration = false,
+  ) =>
+    startReview(db, ids.ada, {
+      name: "Quarterly",
+      dueAt: inDays(10),
+      baseIds,
+      administration,
+      repeatMonths,
+    });
+  const audits = (held: boolean) =>
+    withAudit(db, { userId: ids.ada, source: "test" }, (tx) =>
+      setInstanceAttribution(tx, {
+        userId: ids.audrey,
+        role: "auditor",
+        held,
+        givenBy: ids.ada,
+      }),
+    );
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("access_reviews_again");
+    db = created.db;
+    close = created.close;
+    for (const name of Object.keys(ids) as Array<keyof typeof ids>) {
+      ids[name] = (
+        await db
+          .insertInto("users")
+          .values({
+            email: `again-${name}-${suffix}@example.org`,
+            displayName: name,
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
+    }
+    for (const name of Object.keys(bases) as Array<keyof typeof bases>) {
+      bases[name] = (await insertBase(db, ids.owner, { name })).id;
+      await setMemberRole(db, ids.owner, {
+        baseId: bases[name],
+        userId: ids.nina,
+        role: "viewer",
+      });
+    }
+    await withAudit(db, { userId: ids.ada, source: "test" }, (tx) =>
+      setInstanceAttribution(tx, {
+        userId: ids.ada,
+        role: "administrator",
+        held: true,
+      }),
+    );
+  }, 120_000);
+
+  afterAll(async () => {
+    await close?.();
+  });
+
+  it("starts so many months after its start, once, and closes the one before", async () => {
+    const first = await start(null, 3);
+    const at = await due(first.id, 3);
+    expect(await reviewsToStartAgain(db, new Date())).toEqual([]);
+    expect(await reviewsToStartAgain(db, new Date(at.getTime() - DAY))).toEqual(
+      [],
+    );
+    expect(await startReviewsAgain(deps(), new Date(at.getTime() - DAY))).toBe(
+      0,
+    );
+    expect(await next(first.id)).toBeUndefined();
+
+    expect(await startReviewsAgain(deps(), at)).toBe(1);
+    const before = await row(first.id);
+    const again = await next(first.id);
+    // The same review, in nobody's name, with as long to answer.
+    expect(again).toMatchObject({
+      name: "Quarterly",
+      baseIds: null,
+      administration: false,
+      startedBy: null,
+      startedAt: at,
+      repeatMonths: 3,
+      closedAt: null,
+    });
+    expect(
+      (again?.dueAt.getTime() ?? 0) - (again?.startedAt.getTime() ?? 0),
+    ).toBe(before.dueAt.getTime() - before.startedAt.getTime());
+    expect(await linesOf(again?.id ?? "")).toHaveLength(first.lines);
+    // The one before is closed by nobody, its roles kept where they stood.
+    expect(before).toMatchObject({ closedAt: at, closedBy: null });
+    expect(
+      new Set((await linesOf(first.id)).map((line) => line.nowAtClose)),
+    ).toEqual(new Set(["same"]));
+    expect(await readReview(db, first.id)).toMatchObject({
+      repeatMonths: 3,
+      repeatedAs: again?.id,
+      startsAgainAt: null,
+    });
+    expect(await readReview(db, again?.id ?? "")).toMatchObject({
+      repeatOf: first.id,
+      repeatedAs: null,
+      startsAgainAt: (await due(again?.id ?? "", 3)).toISOString(),
+    });
+
+    // Asked again, at once or by another pass: nothing more starts.
+    expect(await reviewsToStartAgain(db, at)).toEqual([]);
+    expect(await startReviewsAgain(deps(), at)).toBe(0);
+    expect(await startReviewAgain(db, first.id, at)).toBeNull();
+    expect(
+      await db
+        .selectFrom("accessReviews")
+        .select("id")
+        .where("repeatOf", "=", first.id)
+        .execute(),
+    ).toHaveLength(1);
+
+    // Whoever has lines to answer is told, as for one started by hand.
+    const told = await db
+      .selectFrom("notifications")
+      .select(["userId", "data"])
+      .where("kind", "=", "access_review")
+      .execute();
+    const toldOfIt = told.filter(
+      (notice) => (notice.data as { reviewId?: string }).reviewId === again?.id,
+    );
+    // Nobody started it: the administrator who set it is told as the others.
+    expect(new Set(toldOfIt.map((notice) => notice.userId))).toEqual(
+      new Set([ids.owner, ids.ada]),
+    );
+    expect(toldOfIt).toMatchObject([
+      { data: { when: "started" } },
+      { data: { when: "started" } },
+    ]);
+    await setReviewRepeat(db, again?.id ?? "", null);
+  });
+
+  it("leaves a closed review closed as it was, and starts from it all the same", async () => {
+    const first = await start([bases.ward], 1);
+    await closeReview(db, ids.ada, first.id);
+    const closed = await row(first.id);
+    const at = await due(first.id, 1);
+    expect(await startReviewAgain(db, first.id, at)).toMatchObject({
+      name: "Quarterly",
+    });
+    expect(await row(first.id)).toMatchObject({
+      closedAt: closed.closedAt,
+      closedBy: ids.ada,
+    });
+    await setReviewRepeat(db, (await next(first.id))?.id ?? "", null);
+  });
+
+  it("sets the pace on the latest review alone", async () => {
+    const first = await start([bases.ward], 1);
+    await startReviewAgain(db, first.id, await due(first.id, 1));
+    const again = (await next(first.id))?.id ?? "";
+    expect(await code(setReviewRepeat(db, first.id, 3))).toBe(
+      "review_repeated",
+    );
+    expect(await code(setReviewRepeat(db, ids.ada, 3))).toBe("no_row");
+    await setReviewRepeat(db, again, 3);
+    expect((await row(again)).repeatMonths).toBe(3);
+    expect((await row(first.id)).repeatMonths).toBe(1);
+    // No longer: nothing starts from it, however late.
+    await setReviewRepeat(db, again, null);
+    const late = await due(again, 12);
+    expect(await reviewsToStartAgain(db, late)).not.toContain(again);
+    expect(await startReviewAgain(db, again, late)).toBeNull();
+    expect(await next(again)).toBeUndefined();
+  });
+
+  it("covers the bases still there, and stops once none is left", async () => {
+    const first = await start([bases.ward, bases.gone], 1);
+    const only = await start([bases.gone], 1);
+    await trashBase(db, ids.owner, bases.gone);
+    await startReviewAgain(db, first.id, await due(first.id, 1));
+    const again = await next(first.id);
+    expect(again?.baseIds).toEqual([bases.ward]);
+    expect(
+      new Set((await linesOf(again?.id ?? "")).map((line) => line.baseId)),
+    ).toEqual(new Set([bases.ward]));
+    await setReviewRepeat(db, again?.id ?? "", null);
+
+    // Nothing left of what it covered: it stays as it is and repeats no more.
+    expect(
+      await startReviewAgain(db, only.id, await due(only.id, 1)),
+    ).toBeNull();
+    expect(await next(only.id)).toBeUndefined();
+    expect(await row(only.id)).toMatchObject({
+      repeatMonths: null,
+      closedAt: null,
+    });
+  });
+
+  it("keeps to the roles of Administration when its bases went, and waits while there is none", async () => {
+    await audits(true);
+    const first = await start([bases.lab], 1, true);
+    await trashBase(db, ids.owner, bases.lab);
+    await audits(false);
+    const at = await due(first.id, 1);
+    // No role to review now: nothing is kept, the one before stays open.
+    const reviews = async () =>
+      (await db.selectFrom("accessReviews").select("id").execute()).length;
+    const count = await reviews();
+    expect(await startReviewAgain(db, first.id, at)).toBeNull();
+    expect(await reviews()).toBe(count);
+    expect(await row(first.id)).toMatchObject({
+      repeatMonths: 1,
+      closedAt: null,
+    });
+    expect(await reviewsToStartAgain(db, at)).toContain(first.id);
+
+    await audits(true);
+    expect(await startReviewAgain(db, first.id, at)).not.toBeNull();
+    const again = await next(first.id);
+    expect(again?.baseIds).toEqual([]);
+    expect(await linesOf(again?.id ?? "")).toMatchObject([
+      { scope: "instance", baseId: null, userId: ids.audrey },
+    ]);
+    expect((await row(first.id)).closedAt).toEqual(at);
   });
 });

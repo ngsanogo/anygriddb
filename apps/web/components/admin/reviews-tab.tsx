@@ -33,6 +33,8 @@ import { Refusal, useAction } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { BaseName, useBaseChoices, type BaseChoice } from "./base-choices";
+import { RepeatChoice } from "./review-repeat";
+import type { ReviewRepeat } from "@tableurdb/core";
 
 type Review = RouterOutputs["admin"]["reviews"]["list"]["reviews"][number];
 
@@ -119,6 +121,9 @@ export function ReviewsTab() {
                       : t`Open until ${{ day }}`}
                     {" · "}
                     {progress(review)}
+                    {review.startsAgainAt
+                      ? ` · ${t`Starts again on ${{ again: when.day(review.startsAgainAt) }}`}`
+                      : null}
                   </p>
                 </li>
               );
@@ -145,6 +150,7 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
   const [every, setEvery] = useState(true);
   const [chosen, setChosen] = useState<BaseChoice[]>([]);
   const [administration, setAdministration] = useState(true);
+  const [repeatMonths, setRepeatMonths] = useState<ReviewRepeat | null>(null);
   const [typed, setTyped] = useState("");
   const bases = useBaseChoices(typed, !every);
   const needs = useNeeds();
@@ -187,6 +193,7 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
         dueAt: endAfter(day, zone),
         baseIds: every ? null : chosen.map((base) => base.id),
         administration,
+        repeatMonths,
       });
       await queryClient.invalidateQueries({
         queryKey: api.admin.reviews.list.queryKey(),
@@ -208,7 +215,12 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
       >
         {/* Looking for a base among them all is no choice made yet. */}
         <DialogDraft
-          changed={day !== null || chosen.length > 0 || !administration}
+          changed={
+            day !== null ||
+            chosen.length > 0 ||
+            !administration ||
+            repeatMonths !== null
+          }
         />
         <div className="flex flex-col gap-3">
           <form
@@ -328,6 +340,20 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
             />
             {t`The roles of Administration too: support, auditors, account and source managers`}
           </label>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="review-repeat">{t`Starts again`}</Label>
+            <RepeatChoice
+              id="review-repeat"
+              className="w-56"
+              value={repeatMonths}
+              onChange={setRepeatMonths}
+            />
+            {repeatMonths === null ? null : (
+              <p className="text-xs text-muted-foreground">
+                {t`By itself, that long after this one starts: the same name, the same bases, as many days to answer. This one is closed then, if it is still open.`}
+              </p>
+            )}
+          </div>
         </div>
         <Refusal text={needs.said ?? refusal} />
         <DialogFooter>
