@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EVENT_COLUMNS, madeNames } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
@@ -316,5 +317,89 @@ describe("an import committed", () => {
       },
     });
     expect(await titles(shelf)).toEqual([["Emma", "474"]]);
+  });
+
+  /** A calendar of one event, staged as its preview leaves it. */
+  async function stagedCalendar(): Promise<string> {
+    serial += 1;
+    const path = join(folder, `team-${String(serial)}.ics`);
+    const text = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:fair",
+      "SUMMARY:Fair",
+      "DTSTART:20270104T090000Z",
+      "DTEND:20270105T170000Z",
+      "END:VEVENT",
+      "END:VCALENDAR",
+      "",
+    ].join("\r\n");
+    await writeFile(path, text);
+    return stageImport(db, files, {
+      userId: ids.owner ?? "",
+      filename: "team.ics",
+      path,
+      size: Buffer.byteLength(text),
+      shape: {
+        format: "ics",
+        headers: EVENT_COLUMNS.map((column) => madeNames("en").event[column]),
+        headerLine: 1,
+        total: 1,
+        until: "2027-12-31",
+      },
+    });
+  }
+
+  const viewsOf = async (inTable: string) =>
+    (await owner.call().catalog.views({ tableId: inTable })).views;
+
+  it("opens a table made from a calendar on a calendar too", async () => {
+    const committed = await owner.call().rows.importCommit({
+      importId: await stagedCalendar(),
+      target: { kind: "new", baseId, name: "Team" },
+      mapping: [
+        { source: 0, create: { label: "What", fieldType: "text" } },
+        { source: 2, create: { label: "Until", fieldType: "datetime" } },
+        { source: 1, create: { label: "From", fieldType: "datetime" } },
+      ],
+    });
+    const views = await viewsOf(committed.tableId);
+    expect(views.map((view) => [view.name, view.viewType])).toEqual([
+      ["Grid", "grid"],
+      ["Calendar", "calendar"],
+    ]);
+    const [, calendar] = views;
+    await work(committed.jobId);
+    const { rows } = await owner.call().rows.read({
+      tableId: committed.tableId,
+      limit: 10,
+    });
+    const { startColumn = "", endColumn = "" } = calendar?.config ?? {};
+    expect(
+      [startColumn, endColumn].map((name) =>
+        new Date(String(rows[0]?.[name])).toISOString(),
+      ),
+    ).toEqual(["2027-01-04T09:00:00.000Z", "2027-01-05T17:00:00.000Z"]);
+  });
+
+  it("leaves a table of another file, or without a start, to its grid", async () => {
+    const books = await owner.call().rows.importCommit({
+      importId: await staged("owner"),
+      target: { kind: "new", baseId, name: "Dated books" },
+      mapping: [
+        { source: 0, create: { label: "Title", fieldType: "text" } },
+        { source: 1, create: { label: "Pages", fieldType: "date" } },
+      ],
+    });
+    const untimed = await owner.call().rows.importCommit({
+      importId: await stagedCalendar(),
+      target: { kind: "new", baseId, name: "Titles" },
+      mapping: [{ source: 0, create: { label: "What", fieldType: "text" } }],
+    });
+    for (const { tableId: made } of [books, untimed]) {
+      expect((await viewsOf(made)).map((view) => view.viewType)).toEqual([
+        "grid",
+      ]);
+    }
   });
 });

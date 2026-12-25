@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { missingOptions, newTableColumns } from "./import-options.js";
+import {
+  eventView,
+  missingOptions,
+  newTableColumns,
+} from "./import-options.js";
 
 describe("missingOptions", () => {
   it("adds unknown values once, ignoring case", () => {
@@ -51,5 +55,34 @@ describe("newTableColumns", () => {
     expect(columns[0]?.config).toEqual({
       options: [{ name: "Option", color: "gray" }],
     });
+  });
+});
+
+describe("eventView", () => {
+  const column = (source: number, fieldType: "date" | "datetime" | "text") => ({
+    source,
+    create: { label: `Column ${String(source)}`, fieldType },
+  });
+
+  it("runs from the field events start in to the one they end in", () => {
+    expect(
+      eventView(
+        [column(2, "datetime"), column(0, "text"), column(1, "datetime")],
+        ["fin", "titre", "debut"],
+      ),
+    ).toEqual({ startColumn: "debut", endColumn: "fin" });
+    expect(eventView([column(1, "date")], ["day"])).toEqual({
+      startColumn: "day",
+    });
+    expect(
+      eventView([column(1, "date"), column(2, "text")], ["day", "end"]),
+    ).toEqual({ startColumn: "day" });
+  });
+
+  it("is none without a start kept as a date", () => {
+    expect(eventView([column(2, "date")], ["end"])).toBeUndefined();
+    expect(
+      eventView([column(1, "text"), column(2, "date")], ["start", "end"]),
+    ).toBeUndefined();
   });
 });

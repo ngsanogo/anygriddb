@@ -4,6 +4,7 @@ import {
   initialChoices,
   initialKey,
   leftOut,
+  wholeDayZone,
   writableColumns,
 } from "./import-choices";
 
@@ -91,5 +92,40 @@ describe("the column an import starts matched on", () => {
     expect(initialKey({ format: "csv", headers }, choices("identifier"))).toBe(
       "",
     );
+  });
+});
+
+describe("the zone a calendar's whole days are kept in", () => {
+  const reader = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const starting = (target: string, fieldType: string) => [
+    { target: "new", label: "Title", fieldType: "text" },
+    { target, label: "Start", fieldType },
+  ];
+  const into = [
+    field("day", "date", { config: {} }),
+    field("at", "datetime", { config: {} }),
+    field("there", "datetime", {
+      config: { date: { timeZone: "Pacific/Auckland" } },
+    }),
+  ];
+  const ics = { format: "ics" };
+
+  it("is the reader's, or the field's own", () => {
+    expect(wholeDayZone(ics, starting("new", "datetime"), [])).toBe(reader);
+    expect(wholeDayZone(ics, starting("at", "datetime"), into)).toBe(reader);
+    expect(wholeDayZone(ics, starting("there", "datetime"), into)).toBe(
+      "Pacific/Auckland",
+    );
+  });
+
+  it("is not said where a day stays a day, nor of another file", () => {
+    expect(wholeDayZone(ics, starting("new", "date"), [])).toBeUndefined();
+    expect(
+      wholeDayZone(ics, starting("day", "datetime"), into),
+    ).toBeUndefined();
+    expect(wholeDayZone(ics, starting("", "datetime"), into)).toBeUndefined();
+    expect(
+      wholeDayZone({ format: "csv" }, starting("new", "datetime"), []),
+    ).toBeUndefined();
   });
 });

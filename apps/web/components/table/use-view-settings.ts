@@ -77,5 +77,9 @@ export function useViewSettings(input: {
     [view, editable, queryClient, api, tableId, errorText, queueSave],
   );
 
-  return { config, local, editable, patch };
+  /** What the page shows of a view beyond what is stored, by its id. */
+  const localOf = (viewId: string): ViewPatch =>
+    ownValue(locals, viewId) ?? NOTHING;
+
+  return { config, local, localOf, editable, patch };
 }

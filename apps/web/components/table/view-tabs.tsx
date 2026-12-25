@@ -60,6 +60,8 @@ export function ViewTabs(props: {
   userCanEditView: (view: ViewItem) => boolean;
   onChanged: () => Promise<unknown>;
   onCreated: (view: ViewItem) => void;
+  /** Copies a view as the page shows it, and opens the copy. */
+  onDuplicate: (viewId: string) => void;
   className?: string;
 }) {
   const { t } = useLingui();
@@ -255,16 +257,7 @@ export function ViewTabs(props: {
                       </DropdownMenuItem>
                     </>
                   ) : null}
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      void run(async () => {
-                        const copy = await trpc.catalog.duplicateView.mutate({
-                          viewId: view.id,
-                        });
-                        props.onCreated(copy);
-                      })
-                    }
-                  >
+                  <DropdownMenuItem onSelect={() => props.onDuplicate(view.id)}>
                     <Copy className="h-4 w-4" aria-hidden />
                     {t`Duplicate`}
                   </DropdownMenuItem>

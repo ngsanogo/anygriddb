@@ -1,10 +1,6 @@
+import { EVENT_COLUMNS } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
-import {
-  calendarRows,
-  datesUntil,
-  EVENT_COLUMNS,
-  type EventRow,
-} from "./calendar-file.js";
+import { calendarRows, datesUntil, type EventRow } from "./calendar-file.js";
 
 const UNTIL = "2027-06-30";
 

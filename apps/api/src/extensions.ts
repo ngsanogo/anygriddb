@@ -183,10 +183,11 @@ export async function readExtensions(
  * is drawn by the instance's own pages only.
  *
  * This keeps a page from acting as its reader; it does not seal it. A
- * script can still open a peer connection, or have a name looked up: the
- * policy asks that the first be refused (`webrtc 'block'`), and no browser
- * tried here (Chromium, Firefox, WebKit) does. An extension is code its
- * operator read before installing it, and the guide says so.
+ * script can still open a peer connection, or have a name looked up. A
+ * directive exists for the first (`webrtc`), which no browser tried here
+ * (Chromium, Firefox, WebKit) knows: each only wrote in its console that it
+ * did not. An extension is code its operator read before installing it, and
+ * the guide says so.
  *
  * A page without an origin does not match `'self'` in every browser, so
  * the instance's address is named as well.
@@ -206,7 +207,6 @@ export function extensionPolicy(publicUrl: string): string {
     "form-action 'none'",
     "base-uri 'none'",
     "object-src 'none'",
-    "webrtc 'block'",
     `frame-ancestors ${own}`,
   ].join("; ");
 }

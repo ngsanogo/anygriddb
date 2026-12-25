@@ -92,6 +92,13 @@ export function Weekdays() {
   );
 }
 
+/** The hour before a row's title, for a row that has one. */
+function Hour({ time }: { time: string }) {
+  if (!time) return null;
+  // The space is read out, where a margin would join hour and title.
+  return <span className="font-medium tabular-nums">{`${time} `}</span>;
+}
+
 /**
  * A row on one of its days: what it shows, then, for a row of several
  * days, which of them this is.
@@ -139,10 +146,7 @@ export function EventChip({
         format,
       )}
     >
-      {time ? (
-        // The space is read out, where a margin would join hour and title.
-        <span className="font-medium tabular-nums">{`${time} `}</span>
-      ) : null}
+      <Hour time={time} />
       {label}
     </button>
   );
@@ -372,6 +376,7 @@ export function DayRowNames<Row extends Readonly<Record<string, unknown>>>({
   dayName,
   rows,
   title,
+  timeOf,
   onOpen,
   before,
   after,
@@ -379,6 +384,8 @@ export function DayRowNames<Row extends Readonly<Record<string, unknown>>>({
   dayName: string;
   rows: readonly Row[];
   title: (row: Row) => string;
+  /** The hour a row starts at on that day, as its chip writes it. */
+  timeOf: (row: Row) => string;
   onOpen: (row: Row) => void;
   before?: ReactNode;
   after?: ReactNode;
@@ -397,6 +404,7 @@ export function DayRowNames<Row extends Readonly<Record<string, unknown>>>({
               className="w-full truncate rounded px-2 py-1 text-left text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
               onClick={() => onOpen(row)}
             >
+              <Hour time={timeOf(row)} />
               {title(row)}
             </button>
           </li>
