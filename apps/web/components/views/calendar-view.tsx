@@ -61,6 +61,9 @@ function DayRows(props: {
   query: RowsQuery;
   dayName: string;
   title: (row: RowItem) => string;
+  timeOf: (row: RowItem) => string;
+  /** The rows in the order the day draws them. */
+  inOrder: (rows: readonly RowItem[]) => readonly RowItem[];
   onOpened: () => void;
 }) {
   const { t } = useLingui();
@@ -75,7 +78,7 @@ function DayRows(props: {
       limit: DAY_ROWS,
     }),
   );
-  const rows = read.data?.rows ?? [];
+  const rows = props.inOrder(read.data?.rows ?? []);
   const all = read.data?.total ?? rows.length;
   const shown = formatNumber(rows.length, locale);
   const total = formatNumber(all, locale);
@@ -84,6 +87,7 @@ function DayRows(props: {
       dayName={props.dayName}
       rows={rows}
       title={props.title}
+      timeOf={props.timeOf}
       onOpen={(row) => {
         props.onOpened();
         table.openRecord(row.id);
@@ -125,6 +129,9 @@ function MoreRows(props: {
   query: RowsQuery | undefined;
   dayName: string;
   title: (row: RowItem) => string;
+  timeOf: (row: RowItem) => string;
+  /** The rows in the order the day draws them. */
+  inOrder: (rows: readonly RowItem[]) => readonly RowItem[];
 }) {
   const query = props.query;
   return (
@@ -136,6 +143,8 @@ function MoreRows(props: {
               query={query}
               dayName={props.dayName}
               title={props.title}
+              timeOf={props.timeOf}
+              inOrder={props.inOrder}
               onOpened={close}
             />
           )
@@ -207,6 +216,7 @@ function ChosenRows(props: {
   query: RowsQuery | undefined;
   title: (row: RowItem) => string;
   timeOf: (row: RowItem, day: string) => string;
+  inOrder: (rows: readonly RowItem[]) => readonly RowItem[];
   partOf: (row: RowItem, day: string) => DayPart | undefined;
   titleFormat: (row: RowItem) => string;
   movable: (row: RowItem) => boolean;
@@ -243,6 +253,8 @@ function ChosenRows(props: {
         query={props.query}
         dayName={props.name}
         title={props.title}
+        timeOf={(row) => props.timeOf(row, props.day)}
+        inOrder={props.inOrder}
       />
       {props.onCreate ? (
         <Button
@@ -374,10 +386,9 @@ export function CalendarView(
   const days = calendarDays(month);
   const byDay = rowsByDay(props.rows, startDay, endDay, calendarWeeks(month));
   const ordered = (props.config.sort?.length ?? 0) > 0;
-  const rowsOf = (day: string) => {
-    const read = byDay.get(day) ?? [];
-    return ordered ? read : inDayOrder(read, startDay, endDay);
-  };
+  const inOrder = (read: readonly RowItem[]) =>
+    ordered ? read : inDayOrder(read, startDay, endDay);
+  const rowsOf = (day: string) => inOrder(byDay.get(day) ?? []);
   const partOf = (row: RowItem, day: string) =>
     partOn(daysOf(row, startDay, endDay), day);
   const todayKey = isoDay(new Date());
@@ -519,6 +530,8 @@ export function CalendarView(
                 query={props.dayQuery?.(key)}
                 dayName={dayName.format(date)}
                 title={title}
+                timeOf={(row) => timeOf(row, key)}
+                inOrder={inOrder}
               />
             </Day>
           );
@@ -538,6 +551,7 @@ export function CalendarView(
           query={props.dayQuery?.(tabStop)}
           title={title}
           timeOf={timeOf}
+          inOrder={inOrder}
           partOf={partOf}
           titleFormat={titleFormat}
           movable={movable}

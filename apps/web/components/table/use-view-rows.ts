@@ -237,12 +237,13 @@ export function useViewRows(input: {
   });
 
   // The rows of one day, as the view reads its weeks: its filter, its
-  // search, its order.
+  // search, its order; without one, as the day goes, so that a day of more
+  // rows than its list reads gives the first of them.
   const dayQuery = useMemo(
     () =>
       calendarStart
-        ? (day: string) =>
-            rowsQuery({
+        ? (day: string) => ({
+            ...rowsQuery({
               viewId: view?.id,
               search,
               config,
@@ -251,7 +252,13 @@ export function useViewRows(input: {
                 from: day,
                 to: day,
               }),
-            })
+            }),
+            ...(config.sort?.length
+              ? {}
+              : {
+                  sort: [{ column: calendarStart, direction: "asc" as const }],
+                }),
+          })
         : undefined,
     [calendarStart, calendarEnd, view?.id, search, config, local],
   );

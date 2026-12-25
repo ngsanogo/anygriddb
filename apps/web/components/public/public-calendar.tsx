@@ -213,6 +213,7 @@ export function PublicCalendar({
                     dayName={name}
                     rows={held}
                     title={title}
+                    timeOf={(row) => timeOf(row, key)}
                     onOpen={(row) => {
                       close();
                       setOpened(row);

@@ -1,4 +1,5 @@
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -23,12 +24,18 @@ import {
 } from "lucide-react";
 import { ToolButton } from "./view-tools";
 
+export type LocalSettingsProps = {
+  locked: boolean;
+  /** Keeps what they changed in a copy of the view; unset with nothing to. */
+  onKeep: (() => void) | undefined;
+};
+
 /**
- * That the reader's settings of this view stay in this browser, where they
- * may not change the view itself: a mark of the bar, its reason a click
- * away, rather than a band over the rows.
+ * That what the reader sets on this view is theirs alone and does not last,
+ * where they may not change the view itself: a mark of the bar, its reason
+ * and the way to keep it a click away, rather than a band over the rows.
  */
-export function LocalSettings(props: { locked: boolean }) {
+export function LocalSettings(props: LocalSettingsProps) {
   const { t } = useLingui();
   return (
     <Popover>
@@ -45,9 +52,18 @@ export function LocalSettings(props: { locked: boolean }) {
         aria-label={t`Local settings`}
         className="max-w-xs text-sm"
       >
-        {props.locked
-          ? t`Locked view: your settings stay local.`
-          : t`Your view settings stay local.`}
+        <div className="flex flex-col items-start gap-3">
+          <p>
+            {props.locked
+              ? t`This view is locked: the sort, the filters and the fields you choose here are shown to you alone, until you leave the table.`
+              : t`This view is not yours to change: the sort, the filters and the fields you choose here are shown to you alone, until you leave the table.`}
+          </p>
+          {props.onKeep ? (
+            <Button size="sm" variant="outline" onClick={props.onKeep}>
+              {t`Keep them in a copy of the view`}
+            </Button>
+          ) : null}
+        </div>
       </PopoverContent>
     </Popover>
   );

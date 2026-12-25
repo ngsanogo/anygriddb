@@ -25,6 +25,10 @@ import {
   ArrowUp,
   BarChart3,
   Blocks,
+  ChevronsDownUp,
+  ChevronsLeftRight,
+  ChevronsRightLeft,
+  ChevronsUpDown,
   Grid3x3,
   Hash,
   History,
@@ -45,10 +49,13 @@ import { grants } from "../../lib/types";
 import { PromptDialog } from "../shell/dialogs";
 import { Earlier } from "../history/earlier";
 import {
+  canResize,
   moveWidget,
   placeWidget,
   readingOrder,
+  resizeWidget,
   WIDGET_PLACE,
+  type WidgetStep,
   widgetCell,
 } from "./widget-layout";
 import { ExtensionWidget } from "./extension-widget";
@@ -77,6 +84,7 @@ import { reasonOf, useErrorText } from "../../lib/errors";
 import { unreadable } from "../../lib/failed-reads";
 import { formatAggregate, formatInstant } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
+import { useNarrowScreen } from "../../lib/narrow-screen";
 import { useCatalogChanges, useTableChanges } from "../../lib/realtime";
 import { usePageTab } from "../../lib/page-tab";
 import { sayAndReport } from "../../lib/act";
@@ -174,6 +182,8 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
     ]);
   }
   const [renaming, setRenaming] = useState(false);
+  /** The last size given to a widget, for a screen reader. */
+  const [resized, setResized] = useState("");
   const undo = useUndo({ keepFailed: true });
   const [history] = useState(() => new DashboardHistory(undo));
   const undoLast = undo.undo;
@@ -335,8 +345,20 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
     }
   }
 
-  async function commitLayout(layout: readonly WidgetModel[]) {
-    await history.move(widgets.map(placeOf), layout.map(placeOf), t`Move`);
+  async function commitLayout(layout: readonly WidgetModel[], label: string) {
+    await history.move(widgets.map(placeOf), layout.map(placeOf), label);
+  }
+
+  /** One step of a widget's size, said once it is kept: nothing else says it. */
+  async function resize(widget: WidgetModel, step: WidgetStep) {
+    const layout = resizeWidget(widgets, widget.id, step);
+    const sized = layout?.find((item) => item.id === widget.id);
+    if (!layout || !sized) return;
+    await commitLayout(layout, t`Resize`);
+    const name = widget.title;
+    const columns = String(sized.w);
+    const rows = String(sized.h);
+    setResized(t`${name}: ${columns} columns of 12 wide, ${rows} rows tall`);
   }
 
   async function saveWidget(draft: WidgetDraft) {
@@ -428,6 +450,9 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
           <p className="text-sm font-medium" role="status">
             {t`Editing`}
           </p>
+          <p className="sr-only" role="status">
+            {resized}
+          </p>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <UndoRedo
               canUndo={undo.canUndo}
@@ -478,15 +503,16 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
               onMove={(by) => {
                 const layout = moveWidget(widgets, widget.id, by);
                 if (!layout) return;
-                void run(() => commitLayout(layout));
+                void run(() => commitLayout(layout, t`Move`));
               }}
+              onResize={(step) => void run(() => resize(widget, step))}
               onEdit={() => setForm({ mode: "edit", widget })}
               onReverted={() => void reread(widget.id)}
               onDelete={() => void run(() => removeWidget(widget))}
               onDropWidget={(draggedId) => {
                 const layout = placeWidget(widgets, draggedId, index);
                 if (!layout) return;
-                void run(() => commitLayout(layout));
+                void run(() => commitLayout(layout, t`Move`));
               }}
             />
           ))}
@@ -604,6 +630,38 @@ function UndoRedo(props: {
   );
 }
 
+/** A widget's size, a step at a time, within what a widget may be. */
+function WidgetSizes({
+  widget,
+  onResize,
+}: {
+  widget: WidgetModel;
+  onResize: (step: WidgetStep) => void;
+}) {
+  const { t } = useLingui();
+  const steps = [
+    { side: "w", by: 1, label: t`Wider`, Icon: ChevronsLeftRight },
+    { side: "w", by: -1, label: t`Narrower`, Icon: ChevronsRightLeft },
+    { side: "h", by: 1, label: t`Taller`, Icon: ChevronsUpDown },
+    { side: "h", by: -1, label: t`Shorter`, Icon: ChevronsDownUp },
+  ] as const;
+  return (
+    <>
+      <DropdownMenuSeparator />
+      {steps.map(({ side, by, label, Icon }) => (
+        <DropdownMenuItem
+          key={label}
+          disabled={!canResize(widget, { side, by })}
+          onSelect={() => onResize({ side, by })}
+        >
+          <Icon className="h-4 w-4" aria-hidden />
+          {label}
+        </DropdownMenuItem>
+      ))}
+    </>
+  );
+}
+
 function WidgetCard(props: {
   baseId: string;
   dashboardId: string;
@@ -612,6 +670,7 @@ function WidgetCard(props: {
   first: boolean;
   last: boolean;
   onMove: (by: -1 | 1) => void;
+  onResize: (step: WidgetStep) => void;
   onEdit: () => void;
   /** An earlier version was put back from the trail (ADR 0089). */
   onReverted: () => void;
@@ -623,6 +682,9 @@ function WidgetCard(props: {
   const errorText = useErrorText();
   const api = useTRPC();
   const [earlier, setEarlier] = useState(false);
+  // On a phone widgets go one under another, across the whole page: a
+  // size chosen there would be one nobody sees.
+  const phone = useNarrowScreen();
   const { locale } = useLocale();
   const catalog = useCatalog();
   // A sum or a mean is written as its field is: euros stay euros.
@@ -743,6 +805,12 @@ function WidgetCard(props: {
                   <ArrowDown className="h-4 w-4" aria-hidden />
                   {t`Move later`}
                 </DropdownMenuItem>
+                {phone ? null : (
+                  <WidgetSizes
+                    widget={props.widget}
+                    onResize={props.onResize}
+                  />
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem danger onSelect={props.onDelete}>
                   <Trash2 className="h-4 w-4" aria-hidden />

@@ -327,6 +327,7 @@ export {
   isLocale,
   type Locale,
 } from "./locales";
+export { EVENT_COLUMNS, type EventColumn } from "./event-columns";
 export {
   acceptedLocale,
   madeNames,
@@ -1209,6 +1210,7 @@ export {
   type MetricFn,
   type UpsertWidgetInput,
   WIDGET_ROW_MAX,
+  WIDGET_SIDE,
   WIDGET_SIZES,
 } from "./dashboards";
 

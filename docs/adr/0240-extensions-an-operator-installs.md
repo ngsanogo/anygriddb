@@ -45,8 +45,8 @@ type makes a browser run code: a member chooses among what is there.
   refused there.
 - **The frame keeps an extension from acting as its reader; it is not a
   seal.** A browser leaves a script ways no policy governs: a peer
-  connection (the policy asks that it be refused, and none of the three
-  browsers tried does), a name looked up. A script written to send out the
+  connection (a directive exists to refuse it, and none of the three
+  browsers tried knows it), a name looked up. A script written to send out the
   rows it was given could. That is why an extension is its operator's
   code, read before it is installed, and why nothing a member or an
   administrator does from a screen installs one.

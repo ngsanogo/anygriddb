@@ -819,6 +819,7 @@ test.describe("a file of more rows than one batch", () => {
       "UID:weekly",
       "SUMMARY:Standup",
       "DTSTART:20270104T090000Z",
+      "DTEND:20270104T093000Z",
       "RRULE:FREQ=WEEKLY;COUNT=6",
     ];
     await page.goto(page.url().replace(/\/t\/.*$/, "/import"));
@@ -826,12 +827,26 @@ test.describe("a file of more rows than one batch", () => {
     await main.locator('input[type="file"]').setInputFiles(calendar(weekly));
     await expect(main.getByText("team.ics: 6 rows found.")).toBeVisible();
     await main.getByRole("button", { name: "See the preview" }).click();
+    await expect(
+      main.getByText(/^Events of whole days are kept at midnight, .+: .+\.$/),
+    ).toBeVisible();
     await main.getByRole("button", { name: /^Import 6 rows/ }).click();
     await expect(
       main.getByText("6 rows added, 0 updated, 0 rejected."),
     ).toBeVisible({ timeout: 30_000 });
     await main.getByRole("button", { name: "Open the table" }).click();
     const titles = page.locator('[role="gridcell"][data-column="title"]');
+    await expect(titles).toHaveCount(6);
+    // The table opens on its rows, a calendar of them beside.
+    const views = page.getByRole("navigation", { name: "Views" });
+    await views.getByRole("link", { name: "Calendar" }).click();
+    await expect(page.getByRole("combobox", { name: "Date" })).toHaveValue(
+      "start",
+    );
+    await expect(page.getByRole("combobox", { name: "End" })).toHaveValue(
+      "end",
+    );
+    await views.getByRole("link", { name: "Grid" }).click();
     await expect(titles).toHaveCount(6);
 
     // The second date moves: its row follows it, none is added.

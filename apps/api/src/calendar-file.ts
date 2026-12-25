@@ -8,30 +8,14 @@
 import {
   AppError,
   ceilingOf,
+  EVENT_COLUMNS,
+  type EventColumn,
   isIsoDate,
   type InferredField,
   isTimeZone,
-  type MadeNames,
   readInstantText,
 } from "@tableurdb/core";
 import ICAL from "ical.js";
-
-/** The columns every calendar has, in order, whatever its events say. */
-export const EVENT_COLUMNS = [
-  "title",
-  "start",
-  "end",
-  "allDay",
-  "location",
-  "description",
-  "status",
-  "organizer",
-  "attendees",
-  "categories",
-  "link",
-  "identifier",
-] as const satisfies ReadonlyArray<keyof MadeNames["event"]>;
-type EventColumn = (typeof EVENT_COLUMNS)[number];
 
 /**
  * What a column is, where the format says so: a title that comes back each
