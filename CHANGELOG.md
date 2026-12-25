@@ -40,6 +40,21 @@ first.
 
 ### Fixed
 
+- Whoever may propose a change and not write a row found no way to do it
+  where they looked: a cell's menu and the row panel's "More actions" now
+  offer "Propose a change…", which opens the form; made from there, the
+  panel shows it waiting.
+- A row opened on its proposals (the grid's mark, the list of proposed
+  changes) selected the tab and showed the row's first fields: the tabs sit
+  under every field. The panel brings them to its top. A notice of a
+  proposal, in the bell and by mail, opened the row on its comments: it
+  opens it on its proposals (`?row=…&on=proposals`).
+- A proposal on a row locked or signed since had no button and no word for
+  who writes the row: it waited in the table's list until its author took
+  it back. It can be declined, and says why it cannot be accepted yet.
+- The mail and the digest told a proposer "A change is proposed in …" when
+  theirs had been accepted or declined. They say which, in the five
+  languages.
 - `scripts/restore.sh` took `RESTORE_START_SECONDS` with a zero in front
   (`090`, `0600`) as a number. The shell reads such a value as octal: `0600`
   waited 384 seconds, and `090`, which is no number to it, ended the wait

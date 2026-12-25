@@ -12716,6 +12716,11 @@ msgstr "Proponer"
 msgid "Propose a change"
 msgstr "Proponer un cambio"
 
+#: components/grid/grid-menu.tsx
+#: components/record/record-panel.tsx
+msgid "Propose a change…"
+msgstr "Proponer un cambio…"
+
 #: components/record/proposals-waiting-dialog.tsx
 #: components/table/view-actions.tsx
 #: components/table/view-toolbar.tsx
@@ -17315,6 +17320,10 @@ msgstr "También los roles de Administración: soporte, auditores, gestores de c
 #: components/table/automations-page.tsx
 msgid "The row can still be restored from the deleted rows; the history keeps the automation's name."
 msgstr "La fila todavía se puede restaurar desde las filas eliminadas; el historial conserva el nombre de la automatización."
+
+#: components/record/row-proposals.tsx
+msgid "The row does not take this change in the state it is in: decline it, or accept it once the row can change again."
+msgstr "En su estado actual, la fila no admite este cambio: rechácelo, o acéptelo cuando la fila pueda volver a cambiar."
 
 #: components/record/take-step.tsx
 msgid "The row goes back to a writable state and can be changed again."

@@ -258,8 +258,20 @@ export async function deliverPersonNotices(
     >[1];
     mails.push({
       userId: notice.userId,
-      subject: notificationMailSubject(voice, kind, tableName),
-      text: notificationMailBody(voice, kind, tableName, notice.link, unsub),
+      subject: notificationMailSubject(
+        voice,
+        kind,
+        tableName,
+        notice.data?.state,
+      ),
+      text: notificationMailBody(
+        voice,
+        kind,
+        tableName,
+        notice.link,
+        unsub,
+        notice.data?.state,
+      ),
     });
   }
   await queuePersonMail(deps.db, mails);

@@ -91,6 +91,8 @@ type TableWorkspaceProps = {
   viewId?: string;
   /** A record to open in the side panel, from a link or a notification. */
   rowId?: string;
+  /** The tab of its panel the address asks that row on. */
+  rowTab?: "proposals" | undefined;
 };
 
 /**
@@ -103,7 +105,13 @@ type TableWorkspaceProps = {
  * what it computes from one render to the next, the value the rows and
  * the cells read from its context among them.
  */
-function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
+function OpenTable({
+  baseId,
+  tableId,
+  viewId,
+  rowId,
+  rowTab,
+}: TableWorkspaceProps) {
   const { t } = useLingui();
   const { locale } = useLocale();
   const navigate = useNavigate();
@@ -184,10 +192,10 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
       void navigate({
         to: "/b/$baseId/t/$tableId/{-$viewId}",
         params: { baseId: baseId, tableId: tableId, viewId: activeView.id },
-        search: { row: rowId },
+        search: { row: rowId, ...(rowTab ? { on: rowTab } : {}) },
         replace: true,
       });
-  }, [viewId, activeView, navigate, baseId, tableId, rowId]);
+  }, [viewId, activeView, navigate, baseId, tableId, rowId, rowTab]);
 
   // The view: its settings, its fields in its order, and its rows.
   const settings = useViewSettings({ tableId, view: activeView, role });
@@ -258,10 +266,26 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   // A row asked for on one of its tabs: by a mark of the grid, or the list
   // of the changes proposed to the table's rows.
   const [panelAsk, setPanelAsk] = useState<PanelAsk | null>(null);
-  const openRecord = (rowId: string, on?: "proposals") => {
-    setPanelAsk(on ? { rowId, tab: on } : null);
+  const openRecord = (rowId: string, on?: "proposals" | "propose") => {
+    setPanelAsk(
+      on
+        ? {
+            rowId,
+            tab: "proposals",
+            ...(on === "propose" ? { propose: true as const } : {}),
+          }
+        : null,
+    );
     record.open(rowId);
   };
+  // A notice or a mail names the row and its tab in the address: asked
+  // once for each address, as a mark of the grid asks.
+  const addressAsks = rowId && rowTab ? `${rowTab} ${rowId}` : null;
+  const [addressAsked, setAddressAsked] = useState<string | null>(null);
+  if (addressAsks !== addressAsked) {
+    setAddressAsked(addressAsks);
+    if (rowId && rowTab) setPanelAsk({ rowId, tab: rowTab });
+  }
   const rowsById =
     record.row && !loadedById.has(record.row.id)
       ? new Map([...loadedById, [record.row.id, record.row]])

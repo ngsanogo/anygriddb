@@ -17,6 +17,20 @@ describe("a digest's lines", () => {
     expect(line).not.toContain("mention ");
   });
 
+  it("say an answered proposal as an answer, not as a proposal to answer", () => {
+    const line = (state?: string) =>
+      digestLine(EN, {
+        event: "proposal",
+        payload: { table: "Sales", ...(state ? { state } : {}) },
+        createdAt: AT,
+      });
+    expect(line("declined")).toContain(
+      'The change you proposed in "Sales" was declined',
+    );
+    expect(line("accepted")).toContain("was accepted");
+    expect(line()).toContain('A change is proposed in "Sales"');
+  });
+
   it("keep a security notice's own subject", () => {
     expect(
       digestLine(EN, {

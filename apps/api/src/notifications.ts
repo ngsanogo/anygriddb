@@ -65,6 +65,31 @@ async function readersOf(
 }
 
 /**
+ * Where a notice's mail leads: its row, opened on its proposals for a
+ * proposal made or answered (the panel showed its comments, and the change
+ * under every field); a failed automation's own page; the table otherwise.
+ */
+export function noticeLink(
+  origin: string,
+  table: { id: string; baseId: string },
+  item: Pick<NotificationInput, "kind" | "rowId" | "data">,
+): string {
+  const automation =
+    item.kind === "automation_failed" ? item.data?.automationId : undefined;
+  if (item.rowId && !automation) {
+    return rowAddress(
+      origin,
+      table,
+      item.rowId,
+      item.kind === "proposal" ? "proposals" : undefined,
+    );
+  }
+  return `${origin}/b/${table.baseId}/t/${table.id}${
+    automation ? `/automations/${automation}` : ""
+  }`;
+}
+
+/**
  * Stores notifications, tells each recipient's open tabs, and emails those
  * who asked for it. Nobody is notified of their own action, and a row
  * notification only reaches people who can read the table. Preferences
@@ -114,15 +139,7 @@ export async function notify(
     deliverDeps,
     allowed.map((item) => {
       const table = item.tableId ? byId.get(item.tableId) : undefined;
-      const automation =
-        item.kind === "automation_failed" ? item.data?.automationId : undefined;
-      const link =
-        table &&
-        (item.rowId && !automation
-          ? rowAddress(deps.webOrigin, table, item.rowId)
-          : `${deps.webOrigin}/b/${table.baseId}/t/${table.id}${
-              automation ? `/automations/${automation}` : ""
-            }`);
+      const link = table && noticeLink(deps.webOrigin, table, item);
       return {
         userId: item.userId,
         event: item.kind,

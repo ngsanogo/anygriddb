@@ -9,6 +9,7 @@ import {
   Copy,
   CopyPlus,
   Expand,
+  GitPullRequestArrow,
   LayoutTemplate,
   Link as LinkIcon,
   ListOrdered,
@@ -19,6 +20,7 @@ import { rowLink } from "../../lib/address-search";
 import { useCopy } from "../../lib/clipboard";
 import { placeBetween, type RowPlace } from "../../lib/row-place";
 import type { RowItem } from "../../lib/types";
+import { proposesOnly } from "../record/row-proposal-model";
 import { useTable } from "../table/table-context";
 import { isFixed } from "./grid-rows";
 import { type GridSelection, useSelectionState } from "./selection";
@@ -82,6 +84,13 @@ export function GridMenuItems(props: {
         >
           <LinkIcon className="h-4 w-4" aria-hidden />
           {t`Copy row link`}
+        </ContextMenuItem>
+      ) : null}
+      {row && proposesOnly(table.role, table.table) ? (
+        // Who may not write a cell finds here how to ask for its change.
+        <ContextMenuItem onSelect={() => table.openRecord(row.id, "propose")}>
+          <GitPullRequestArrow className="h-4 w-4" aria-hidden />
+          {t`Propose a change…`}
         </ContextMenuItem>
       ) : null}
       {row && (onInsertBeside || onMove) ? <ContextMenuSeparator /> : null}

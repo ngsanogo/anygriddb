@@ -88,6 +88,47 @@ describe("notificationSubject", () => {
   });
 });
 
+describe("a proposal's notice, by what it says of the proposal", () => {
+  it("tells its proposer that theirs was accepted or declined", () => {
+    expect(notificationSubject(EN, "proposal", TABLE, "accepted")).toBe(
+      `The change you proposed in "${TABLE}" was accepted`,
+    );
+    expect(notificationSubject(EN, "proposal", TABLE, "declined")).toBe(
+      `The change you proposed in "${TABLE}" was declined`,
+    );
+    expect(notificationSubject(FR, "proposal", TABLE, "declined")).toContain(
+      "a été refusée",
+    );
+    const link = "https://grid.example.org/b/1/t/2?row=3&on=proposals";
+    expect(
+      notificationMailBody(EN, "proposal", TABLE, link, undefined, "accepted"),
+    ).toMatch(/^The change you proposed in .* was accepted\.\n\nhttps:/);
+    // Every language says an answer in other words than a proposal made.
+    for (const locale of LOCALES) {
+      const voice = mailVoice(INSTANCE_DEFAULTS, locale);
+      const made = notificationSubject(voice, "proposal", TABLE);
+      const texts = [
+        made,
+        notificationSubject(voice, "proposal", TABLE, "accepted"),
+        notificationSubject(voice, "proposal", TABLE, "declined"),
+      ];
+      expect(new Set(texts).size).toBe(3);
+    }
+  });
+
+  it("keeps the words of a proposal made for one, and a state for no other notice", () => {
+    const made = notificationSubject(EN, "proposal", TABLE);
+    expect(made).toBe(`A change is proposed in "${TABLE}"`);
+    expect(notificationSubject(EN, "proposal", TABLE, "made")).toBe(made);
+    expect(notificationSubject(EN, "proposal", TABLE, "constructor")).toBe(
+      made,
+    );
+    expect(notificationSubject(EN, "mention", TABLE, "accepted")).toBe(
+      notificationSubject(EN, "mention", TABLE),
+    );
+  });
+});
+
 describe("notificationMailSubject", () => {
   it("prefixes the product name", () => {
     expect(notificationMailSubject(EN, "reply", TABLE)).toBe(
@@ -623,6 +664,10 @@ function everyMail(voice: MailVoice): string[] {
     ...BELL_KINDS.flatMap((kind) => [
       notificationMailSubject(voice, kind, "Sales"),
       notificationMailBody(voice, kind, "Sales", link, `${link}/stop`),
+    ]),
+    ...["accepted", "declined"].flatMap((state) => [
+      notificationMailSubject(voice, "proposal", "Sales", state),
+      notificationMailBody(voice, "proposal", "Sales", link, undefined, state),
     ]),
     invitationMailSubject(voice, "Sales"),
     invitationMailBody(voice, { inviterName: "Ada", link, expiresAt: at }),
