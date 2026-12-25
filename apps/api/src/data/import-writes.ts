@@ -206,8 +206,10 @@ export async function writeToTable(
  * Writes a batch to a client's table (ADR 0028), through the compared,
  * recorded write path, `CLIENT_BATCH` rows a transaction. A part refused
  * for one of its rows is written again row by row: each attempt leaves its
- * trace in the rows' trail. Returns the id of each row added, or undefined
- * where it was refused.
+ * trace in the rows' trail. One that only adds rows notes where it stands
+ * around each transaction (`committing`, then `checkpoint`), since no note
+ * is written in the client's own (ADR 0236). Returns the id of each row
+ * added, or undefined where it was refused.
  */
 export async function writeToClientTable(
   db: Database,
@@ -217,7 +219,12 @@ export async function writeToClientTable(
   lastLine: number,
   report: ImportReport,
 ): Promise<Array<string | undefined>> {
-  await input.checkpoint?.(db, report.stateAt(lastLine, report.inserted));
+  const { committing } = input;
+  // By key, or with nothing to note, it only makes sure before each batch
+  // that this run still has the job.
+  if (!committing) {
+    await input.checkpoint?.(db, report.stateAt(lastLine, report.inserted));
+  }
   const context = (more: number): ExternalWriteContext => ({
     userId: input.userId,
     table: input.table,
@@ -234,17 +241,52 @@ export async function writeToClientTable(
       part,
       rowByRow,
       async (items) => {
+        // As in TableurDB's table: the batch's last row ends the batch, a
+        // part before it ends at its own last line.
+        const end = items.at(-1);
+        const line = !end || end === rows.inserts.at(-1) ? lastLine : end.line;
+        // The note's own failure stops the import as it is: inside the
+        // client's transaction it would be read as the client's refusal,
+        // and one of a row leaves the others to be written.
+        const note: { failure?: unknown } = {};
         const made = await insertExternalRows(
           db,
-          context(items.length),
+          {
+            ...context(items.length),
+            ...(committing
+              ? {
+                  committing: (writes: readonly string[]) =>
+                    committing({
+                      from: items[0]?.line ?? line,
+                      lines: report.stateAt(
+                        line,
+                        report.inserted + items.length,
+                      ),
+                      writes,
+                    }).catch((error: unknown) => {
+                      note.failure = error;
+                      throw error;
+                    }),
+                }
+              : {}),
+          },
           items.map((item) => item.values),
-        );
+        ).catch((error: unknown) => {
+          throw "failure" in note ? note.failure : error;
+        });
         countWritten(input, report, { inserted: made.length });
+        if (committing) {
+          await input.checkpoint?.(db, report.stateAt(line, report.inserted));
+        }
         return made;
       },
       report,
     );
     ids.push(...written);
+  }
+  // The lines after the last row added, or a batch that added none.
+  if (committing) {
+    await input.checkpoint?.(db, report.stateAt(lastLine, report.inserted));
   }
   for (const part of chunks(rows.updates, CLIENT_BATCH)) {
     await writeKeepingRest(

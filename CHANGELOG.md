@@ -26,6 +26,17 @@ first.
   answer is told, and the review before is closed if it was still open, each
   role kept where it stood. The pace is changed or ended on the latest review.
 
+### Changed
+
+- **An import that only adds rows to a client's table is tried again from
+  the tasks menu too** (ADR 0236), and goes on after the lines it kept,
+  writing no row twice: a restart of the instance, a failure or a cancel no
+  longer leaves its author to find which lines of the file are in. One case
+  is still not tried again: an import that stopped at the very moment the
+  client's database committed some of its lines. It says which lines of the
+  file (`import_lines_unsure`), to look for in the table before importing
+  the rest.
+
 ## 0.35.1 - 2026-12-25
 
 **Nothing to do by hand before upgrading from 0.35.0.** One migration adds an

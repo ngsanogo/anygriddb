@@ -90,6 +90,13 @@ export type ExternalWriteContext = {
    * per row: each batch brings its count up to date.
    */
   summary?: SummaryEvent;
+  /**
+   * Called in the client's transaction once its rows are added, just
+   * before it commits, with the writes the trail holds for them: what the
+   * caller notes then, it can settle later by `writesOutcome` (ADR 0236).
+   * A refusal here takes the rows back.
+   */
+  committing?: (writeIds: readonly string[]) => Promise<void>;
 };
 
 type ExternalUpdate = {
@@ -387,6 +394,30 @@ async function recordIntents(
 }
 
 type Step = "applied" | "confirmed" | "abandoned" | "unverified";
+
+/**
+ * What became of writes made in one transaction of the client's database,
+ * as their trail says: `kept` once one of them is applied, `undone` once
+ * one is abandoned, and `unknown` while nothing says, which is the case of
+ * a transaction that stopped as it committed.
+ */
+export async function writesOutcome(
+  db: Database,
+  writeIds: readonly string[],
+): Promise<"kept" | "undone" | "unknown"> {
+  const steps = new Set<string>();
+  for (const chunk of chunks(writeIds, CHUNK)) {
+    const rows = await db
+      .selectFrom("externalWriteSteps")
+      .select("step")
+      .distinct()
+      .where("writeId", "in", chunk)
+      .execute();
+    for (const row of rows) steps.add(row.step);
+  }
+  if (steps.has("applied") || steps.has("confirmed")) return "kept";
+  return steps.has("abandoned") ? "undone" : "unknown";
+}
 
 /** Records steps; a step already recorded stays as it was. */
 async function recordSteps(
@@ -944,6 +975,7 @@ export async function insertExternalRows(
         })),
         read,
       );
+      await context.committing?.(planned.map((intent) => intent.id));
       return { ids, read, marks };
     },
   );

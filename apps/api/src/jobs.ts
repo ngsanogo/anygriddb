@@ -893,9 +893,9 @@ export function jobMakesBase(job: Pick<JobRow, "kind">): boolean {
 /**
  * Whether its author may put this job back on the queue. An import may,
  * once its runner noted that it can be taken up again (ADR 0149): one by
- * key from its start, one that only adds rows to TableurDB's table after
- * the lines it had kept. One into a client's table that only adds rows,
- * or one from before, may have written rows it cannot tell.
+ * key from its start, one that only adds rows after the lines it had
+ * kept. One that stopped as a client's database committed (ADR 0236), or
+ * one from before, may have written rows it cannot tell.
  */
 export function jobCanRetry(
   job: Pick<JobRow, "kind" | "status"> & Partial<Pick<JobRow, "checkpoint">>,

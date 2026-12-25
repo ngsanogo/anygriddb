@@ -861,6 +861,7 @@ refusal import_too_many_sheets 400
 refusal invalid_mapping 400
 refusal unknown_import 400
 refusal import_file_gone 400
+refusal import_lines_unsure 409
 refusal invalid_snapshot 400
 refusal unknown_snapshot 400
 refusal too_large_snapshot 400
