@@ -11,7 +11,7 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
-import { CopyField } from "./copy-field";
+import { CopyField } from "../shell/copy-field";
 import { TokenList } from "./token-list";
 import { sayAndReport } from "../../lib/act";
 

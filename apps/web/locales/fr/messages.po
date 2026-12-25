@@ -1645,6 +1645,10 @@ msgstr "10 fois"
 msgid "10 years"
 msgstr "10 ans"
 
+#: components/settings/api-docs.tsx
+msgid "100 rows per call. X-Reason header for fields that require a reason."
+msgstr "100 lignes par appel. En-tête X-Reason pour les champs qui exigent un motif."
+
 #: components/admin/alerts-section.tsx
 msgid "12 hours"
 msgstr "12 heures"
@@ -2005,6 +2009,10 @@ msgstr "Un fichier dans une cellule"
 msgid "A file is imported on a schedule, or when the automation's address is called: choose one of these triggers, or another action."
 msgstr "Un fichier est importé à heures fixes, ou quand l’adresse de l’automatisation est appelée : choisissez un de ces déclencheurs, ou une autre action."
 
+#: components/settings/api-docs.tsx
+msgid "A file is sent first. The answer gives its key, which a write puts in a field of files. A row read gives the key of each of its files."
+msgstr "Un fichier s’envoie d’abord. La réponse donne sa clé, qu’une écriture place dans un champ de fichiers. Une ligne lue donne la clé de chacun de ses fichiers."
+
 #: components/record/record-panel.tsx
 msgid "a file no longer kept"
 msgstr "un fichier qui n’est plus conservé"
@@ -2333,6 +2341,10 @@ msgstr "Une ligne remplit une condition"
 #: components/fields/link-selection.tsx
 msgid "A row outside this selection cannot be linked; links already in place stay."
 msgstr "Une ligne hors de cette sélection ne peut pas être liée ; les liens déjà en place restent."
+
+#: components/settings/api-docs.tsx
+msgid "A row read gives the key of each of its files, which reads the file."
+msgstr "Une ligne lue donne la clé de chacun de ses fichiers, qui permet de lire le fichier."
 
 #: components/table/automations-page.tsx
 msgid "A row takes a step of its circuit"
@@ -5595,6 +5607,10 @@ msgstr "Copier l’URL de redirection"
 msgid "Copy the SCIM address"
 msgstr "Copier l’adresse SCIM"
 
+#: components/settings/webhooks-panel.tsx
+msgid "Copy the secret"
+msgstr "Copier le secret"
+
 #: components/grid/grid-tips.tsx
 msgid "Copy the selection, to paste it into any spreadsheet."
 msgstr "Copier la sélection, pour la coller dans n’importe quel tableur."
@@ -5731,10 +5747,6 @@ msgstr "Créer mon compte"
 #: components/dashboards/dashboard-list.tsx
 msgid "Create one to put metrics and charts on this base."
 msgstr "Créez-en un pour y placer métriques et graphiques."
-
-#: components/settings/api-docs.tsx
-msgid "Create or update"
-msgstr "Créer ou modifier"
 
 #: components/settings/api-console.tsx
 msgid "Create or update rows by a key (POST)"
@@ -6465,6 +6477,7 @@ msgstr "Domaines : {domains}. Les invitations déjà envoyées à d’autres ad
 #: components/admin/accounts-tab.tsx
 #: components/admin/oauth-clients-tab.tsx
 #: components/admin/support-tab.tsx
+#: components/settings/webhooks-panel.tsx
 #: components/shell/new-table-dialog.tsx
 #: components/table/automations-page.tsx
 msgid "Done"
@@ -7593,6 +7606,7 @@ msgstr "Fichier trop volumineux : un classeur fait 64 Mo au plus."
 #: components/admin/bases-tab.tsx
 #: components/admin/health-tab.tsx
 #: components/admin/settings-tab.tsx
+#: components/settings/api-docs.tsx
 msgid "Files"
 msgstr "Fichiers"
 
@@ -8440,6 +8454,10 @@ msgstr "Bonjour {name}"
 msgid "Hello {name}. First, protect your account."
 msgstr "Bonjour {name}. D’abord, protégez votre compte."
 
+#: components/settings/webhooks-panel.tsx
+msgid "Here is the secret this webhook's calls are signed with. Copy it now: it will not be shown again."
+msgstr "Voici le secret qui signe les appels de ce webhook. Copiez-le maintenant : il ne sera plus affiché."
+
 #: components/table/automations-page.tsx
 msgid "Here is this webhook's address. Copy it now: it will not be shown again."
 msgstr "Voici l’adresse de ce webhook. Copiez-la maintenant : elle ne sera plus affichée."
@@ -9239,6 +9257,10 @@ msgstr "éléments"
 #: components/admin/limits-tab.tsx
 msgid "Items of a list in a cell"
 msgstr "Éléments d’une liste dans une cellule"
+
+#: components/settings/webhooks-panel.tsx
+msgid "Its calls are signed with a secret, shown once."
+msgstr "Ses appels sont signés avec un secret, affiché une seule fois."
 
 #: components/settings/webhooks-panel.tsx
 msgid "Its condition names a field that was deleted or changed: it sends nothing until it is set again."
@@ -10078,6 +10100,10 @@ msgstr "maintenance, inscription, annonce, langue, fichiers, extensions, cartes"
 msgid "Make {name} an administrator?"
 msgstr "Faire de {name} un administrateur ?"
 
+#: components/settings/webhooks-panel.tsx
+msgid "Make a new secret for “{name}”?"
+msgstr "Créer un nouveau secret pour « {name} » ?"
+
 #: components/settings/base-links.tsx
 msgid "Make a read-only link"
 msgstr "Créer un lien en lecture seule"
@@ -10753,6 +10779,10 @@ msgstr "Nouvelle ligne"
 #: components/table/row-templates.tsx
 msgid "New row template"
 msgstr "Nouveau modèle de ligne"
+
+#: components/settings/webhooks-panel.tsx
+msgid "New secret"
+msgstr "Nouveau secret"
 
 #: components/table/circuit-editor.tsx
 msgid "New state"
@@ -12374,10 +12404,6 @@ msgstr "Collez le certificat du fournisseur d’identité"
 msgid "Pasted data"
 msgstr "Données collées"
 
-#: components/settings/api-docs.tsx
-msgid "PATCH takes the same shape with an id per row; DELETE takes ?records=id1,id2. 100 rows per call. X-Reason header for fields that require a reason."
-msgstr "PATCH prend la même forme avec un id par ligne ; DELETE prend ?records=id1,id2. 100 lignes par appel. En-tête X-Reason pour les champs qui exigent un motif."
-
 #: components/fields/field-settings.tsx
 msgid "Pattern"
 msgstr "Modèle"
@@ -12554,6 +12580,10 @@ msgstr "Tableau croisé"
 #: components/views/map-view.tsx
 msgid "Place"
 msgstr "Lieu"
+
+#: components/settings/api-console.tsx
+msgid "Place (empty: the place of now)"
+msgstr "Repère (vide : celui de maintenant)"
 
 #: components/admin/limits-tab.tsx
 msgid "Places a map shows"
@@ -14609,6 +14639,10 @@ msgstr "Doubles facteurs retirés pour {name}"
 msgid "seconds"
 msgstr "secondes"
 
+#: components/settings/webhooks-panel.tsx
+msgid "Secret copied"
+msgstr "Secret copié"
+
 #: components/table/automations-page.tsx
 msgid "Secret name"
 msgstr "Nom du secret"
@@ -15407,12 +15441,9 @@ msgstr "Connexion, codes et liens"
 
 #: components/admin/integrations-tab.tsx
 #: components/admin/notify-common.tsx
+#: components/settings/webhooks-panel.tsx
 msgid "Signing secret"
 msgstr "Secret de signature"
-
-#: components/settings/webhooks-panel.tsx
-msgid "Signing secret, shown once:"
-msgstr "Secret de signature, affiché une fois :"
 
 #: components/admin/account-page.tsx
 msgid "Signs in"
@@ -17453,6 +17484,10 @@ msgstr "Scripts d’une exécution ensemble"
 #: components/fields/formula-docs.ts
 msgid "The seconds."
 msgstr "Les secondes."
+
+#: components/settings/webhooks-panel.tsx
+msgid "The secret it has signs nothing more, at once: whoever checks its calls refuses them until they are given the new one."
+msgstr "Son secret actuel ne signe plus rien, aussitôt : qui vérifie ses appels les refuse tant que le nouveau ne lui a pas été donné."
 
 #: lib/errors.ts
 msgid "The server could not be reached. Check your connection, then try again."
@@ -19705,6 +19740,8 @@ msgstr "Webhook, table {table}"
 #: components/admin/support-tab.tsx
 #: components/admin/webhooks-tab.tsx
 #: components/settings/base-settings.tsx
+#: components/table/view-actions.tsx
+#: components/table/view-toolbar.tsx
 msgid "Webhooks"
 msgstr "Webhooks"
 
@@ -19767,6 +19804,10 @@ msgstr "Ce dont les administrateurs sont prévenus : ici, sur la première page
 #: components/admin/security-tab.tsx
 msgid "What an automation may run on this instance besides its own actions."
 msgstr "Ce qu’une automatisation peut exécuter sur cette instance en plus de ses propres actions."
+
+#: components/settings/api-console.tsx
+msgid "What changed since a place (GET)"
+msgstr "Ce qui a changé depuis un repère (GET)"
 
 #: lib/errors.ts
 msgid "What changed since can no longer be told: start again from the whole table"
@@ -20202,6 +20243,10 @@ msgstr "Écrivez un nombre, ou laissez vide."
 msgid "Write an instant with its zone, as 2026-01-01T00:00:00Z, or leave it empty."
 msgstr "Écrivez un instant avec son fuseau, comme 2026-01-01T00:00:00Z, ou laissez vide."
 
+#: components/settings/api-docs.tsx
+msgid "Write rows"
+msgstr "Écrire des lignes"
+
 #: components/fields/field-formula-settings.tsx
 msgid "Write the formula."
 msgstr "Écrivez la formule."
@@ -20351,6 +20396,10 @@ msgstr "Vous ne gérez plus ses membres ni ses équipes. Seul un autre propriét
 #: components/admin/admin-shell.tsx
 msgid "You read Administration as an auditor: every page is open to you, and nothing in it can be changed. What you export is written to the change trail under your name."
 msgstr "Vous lisez l’Administration en tant qu’auditeur : toutes les pages vous sont ouvertes, et rien ne peut y être modifié. Ce que vous exportez est inscrit au journal des modifications sous votre nom."
+
+#: components/settings/api-docs.tsx
+msgid "You write no row of this table, and a token has your rights: it reads it only."
+msgstr "Vous n’écrivez aucune ligne de cette table, et un jeton a vos droits : il ne fait que la lire."
 
 #: components/settings/person-event-labels.ts
 msgid "Your account linked to an identity provider"

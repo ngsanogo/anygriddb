@@ -4,6 +4,23 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useDrawnTogether } from "../../lib/drawn-together";
 
 /**
+ * Whether the first reads of the page's parts all came, or were waited for
+ * long enough (`useDrawnTogether`). They start once the parts are mounted,
+ * after this render: until then nothing is on its way yet, and the page
+ * would pass for read at once.
+ */
+export function usePartsRead(): boolean {
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStarted(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const reading =
+    useIsFetching({ predicate: (query) => query.state.data === undefined }) > 0;
+  return useDrawnTogether(!started || reading);
+}
+
+/**
  * A page made of sections that each read on their own, shown once they all
  * came: each arrival pushed the sections under it down while the page was
  * read. The sections are laid out at once, unseen, so that their reads
@@ -21,16 +38,7 @@ export function DrawnTogether({
   /** What stands for the page while it waits: ruled sections by default. */
   shape?: ReactNode;
 }) {
-  // The sections' reads start once they are mounted, after this render:
-  // until then, nothing is on its way yet and the page would draw at once.
-  const [started, setStarted] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setStarted(true), 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-  const reading =
-    useIsFetching({ predicate: (query) => query.state.data === undefined }) > 0;
-  const drawn = useDrawnTogether(!started || reading);
+  const drawn = usePartsRead();
   return (
     <div className="relative flex flex-col">
       <div className={cn("flex flex-col", !drawn && "invisible")}>

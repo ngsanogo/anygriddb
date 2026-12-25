@@ -27,7 +27,7 @@ import { typedOver } from "../shell/leave-guard-model";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
-import { CopyField } from "./copy-field";
+import { CopyField } from "../shell/copy-field";
 import { GithubSection } from "./github-section";
 import { needsTenant, OIDC_PRESETS, TENANT_PLACEHOLDER } from "./oidc-presets";
 import { ProviderStep, useSourceLabel } from "./provider-parts";

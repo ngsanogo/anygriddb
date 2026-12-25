@@ -94,16 +94,19 @@ function* schemaFacts(
   }
 }
 
-/** A JSON body's facts, of a request or of an answer. */
-function bodyFacts(document: Document, body: unknown, at: string) {
-  const { content } = follow(document, body);
-  const json = isObject(content) ? content["application/json"] : undefined;
-  return isObject(json) ? [...schemaFacts(document, json.schema, at)] : [];
+/** A body's facts, of a request (JSON, or a file's form) or of an answer. */
+function bodyFacts(document: Document, told: unknown, at: string) {
+  const { content } = follow(document, told);
+  if (!isObject(content)) return [];
+  const body = content["application/json"] ?? content["multipart/form-data"];
+  return isObject(body) ? [...schemaFacts(document, body.schema, at)] : [];
 }
 
 function documentFacts(document: Document, api: string): string[] {
   return Object.entries(document.paths).flatMap(([path, operations]) =>
+    // Beside its operations, a path may name a server of its own.
     Object.entries(operations).flatMap(([method, operation]) => {
+      if (method === "servers") return [];
       const at = `${api} ${method.toUpperCase()} ${path}`;
       const parameters = (operation.parameters ?? []) as unknown[];
       const responses = operation.responses as Record<string, unknown>;
@@ -140,10 +143,25 @@ const column = {
   isUnique: true,
 };
 
-/** The API's document for a base that holds one table. */
+const files = {
+  ...column,
+  name: "f_files",
+  label: "Files",
+  fieldType: "attachment",
+  kind: "files",
+  isUnique: false,
+};
+
+/** The API's document for a base that holds one table, files among its fields. */
 const REST = buildOpenApi(
   { id: "{base}", name: "Base" },
-  [{ id: "{table}", name: "Table", columns: [column as never] }],
+  [
+    {
+      id: "{table}",
+      name: "Table",
+      columns: [column as never, files as never],
+    },
+  ],
   "https://grid.example.org",
 ) as unknown as Document;
 

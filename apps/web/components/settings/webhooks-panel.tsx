@@ -15,7 +15,7 @@ import {
 } from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, Pencil, Plus, Send, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ import { countConditions, FilterBuilder } from "../table/filter-builder";
 import { Earlier } from "../history/earlier";
 import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
+import { CopyField } from "../shell/copy-field";
 import { LoadFailed } from "../shell/load-failed";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -215,6 +216,42 @@ async function sendWebhook(
   return draft.kind === "http" ? created.secret : "";
 }
 
+/** What a webhook's calls are signed with, shown once: made, or made anew. */
+function SigningSecret(props: { secret: string; onDone: () => void }) {
+  const { t } = useLingui();
+  const id = useId();
+  return (
+    <section
+      aria-label={t`Signing secret`}
+      className="flex flex-col gap-2 rounded-md border border-primary/40 bg-primary/5 p-3"
+    >
+      <p>
+        {t`Here is the secret this webhook's calls are signed with. Copy it now: it will not be shown again.`}{" "}
+        <a
+          className={textLink()}
+          href={WEBHOOKS_GUIDE_URL}
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          {t`How to check a call`}
+        </a>
+      </p>
+      <CopyField
+        id={id}
+        label={t`Signing secret`}
+        value={props.secret}
+        copyLabel={t`Copy the secret`}
+        copied={t`Secret copied`}
+      />
+      <div className="flex justify-end">
+        <Button size="sm" onClick={props.onDone}>
+          {t`Done`}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 /** A new webhook, or one to change: its channel then stays what it is. */
 function WebhookForm(props: {
   tableId: string;
@@ -224,6 +261,8 @@ function WebhookForm(props: {
   /** With the secret a new one's calls are signed with; none by email. */
   onSaved: (secret: string) => void;
   onCancel: () => void;
+  /** Asks for another secret: for a webhook that signs its calls. */
+  onRenew?: (() => void) | undefined;
 }) {
   const { t } = useLingui();
   const eventLabel = useEventLabel();
@@ -436,6 +475,14 @@ function WebhookForm(props: {
           />
         </div>
       ) : null}
+      {props.onRenew ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>{t`Its calls are signed with a secret, shown once.`}</span>
+          <Button size="xs" variant="outline" onClick={props.onRenew}>
+            {t`New secret`}
+          </Button>
+        </div>
+      ) : null}
       <Refusal text={needs.said ?? refusal.text} className="mt-0" />
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={busy}>
@@ -466,7 +513,10 @@ export function WebhooksPanel(props: {
   );
   // Those that name a field hidden from the reader: counted, never shown.
   const withheld = hooks.data?.withheld ?? 0;
-  const [secret, setSecret] = useState("");
+  // A secret just made, under the webhook it signs for, or, for a new one,
+  // where its form was.
+  const [made, setMade] = useState<{ secret: string; hook: string | null }>();
+  const [renewing, setRenewing] = useState<{ id: string; label: string }>();
   const [journal, setJournal] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [openEarlier, setOpenEarlier] = useState<string | null>(null);
@@ -646,6 +696,12 @@ export function WebhooksPanel(props: {
                 })}
               </p>
             ) : null}
+            {made?.hook === hook.id ? (
+              <SigningSecret
+                secret={made.secret}
+                onDone={() => setMade(undefined)}
+              />
+            ) : null}
             {editing === hook.id ? (
               <WebhookForm
                 tableId={props.tableId}
@@ -657,6 +713,15 @@ export function WebhooksPanel(props: {
                   void refresh();
                 }}
                 onCancel={() => setEditing(null)}
+                onRenew={
+                  hook.kind === "http"
+                    ? () =>
+                        setRenewing({
+                          id: hook.id,
+                          label: hook.name || hook.target,
+                        })
+                    : undefined
+                }
               />
             ) : null}
             {openEarlier === hook.id && hooks.data?.earlier ? (
@@ -678,14 +743,17 @@ export function WebhooksPanel(props: {
           </li>
         ))}
       </ul>
+      {made && made.hook === null ? (
+        <SigningSecret secret={made.secret} onDone={() => setMade(undefined)} />
+      ) : null}
       {adding ? (
         <WebhookForm
           tableId={props.tableId}
           hook={null}
           columns={props.columns}
           people={props.people}
-          onSaved={(value) => {
-            setSecret(value);
+          onSaved={(secret) => {
+            setMade(secret ? { secret, hook: null } : undefined);
             setAdding(false);
             void refresh();
           }}
@@ -699,23 +767,26 @@ export function WebhooksPanel(props: {
           </Button>
         </div>
       )}
-      {secret ? (
-        <p className="text-xs">
-          {t`Signing secret, shown once:`} <code>{secret}</code>{" "}
-          <a
-            className={textLink()}
-            href={WEBHOOKS_GUIDE_URL}
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            {t`How to check a call`}
-          </a>
-        </p>
-      ) : null}
       {journal ? (
         <DeliveriesDialog
           webhookId={journal}
           onClose={() => setJournal(null)}
+        />
+      ) : null}
+      {renewing ? (
+        <ConfirmDialog
+          open
+          danger
+          onOpenChange={(open) => !open && setRenewing(undefined)}
+          title={t`Make a new secret for “${{ name: renewing.label }}”?`}
+          description={t`The secret it has signs nothing more, at once: whoever checks its calls refuses them until they are given the new one.`}
+          confirmLabel={t`New secret`}
+          onConfirm={async () => {
+            const { secret } = await trpc.catalog.renewWebhookSecret.mutate({
+              webhookId: renewing.id,
+            });
+            setMade({ secret, hook: renewing.id });
+          }}
         />
       ) : null}
       {removing ? (

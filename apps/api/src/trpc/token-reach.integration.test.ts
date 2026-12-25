@@ -381,6 +381,7 @@ describe("what a token reaches", () => {
       const refused = [
         () => bearer.catalog.createWebhook(hook),
         () => bearer.catalog.updateWebhook({ webhookId, includeValues: true }),
+        () => bearer.catalog.renewWebhookSecret({ webhookId }),
         () => bearer.catalog.webhooks({ tableId: tableA }),
         () => bearer.automations.create(inbound),
         () =>

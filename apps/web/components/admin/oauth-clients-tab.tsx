@@ -22,7 +22,7 @@ import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { adminCell, AdminTableHead } from "./admin-list";
-import { CopyField } from "./copy-field";
+import { CopyField } from "../shell/copy-field";
 import { sayAndReport } from "../../lib/act";
 
 /**

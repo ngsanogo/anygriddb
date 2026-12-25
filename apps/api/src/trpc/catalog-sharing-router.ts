@@ -34,6 +34,7 @@ import {
   deleteWebhook,
   listWebhooks,
   deliveryWebhookId,
+  renewWebhookSecret,
   listDeliveries,
   testWebhook,
   updateWebhook,
@@ -331,6 +332,30 @@ export const catalogSharingProcedures = {
           input,
         );
         return { ok: true as const };
+      }),
+    ),
+  /** Another secret to sign its calls with, shown once: the last one stops. */
+  renewWebhookSecret: asking({ asks: ["data.export", "webhooks.manage"] })
+    .input(webhookIdInputSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const { user, role } = await tableAccess(
+          ctx,
+          await authorize(ctx),
+          await webhookTableId(ctx.db, input.webhookId),
+          "webhooks.manage",
+          "no_row",
+        );
+        await webhookSeenBy(ctx.db, user.id, input.webhookId);
+        assertGrants(role, "data.export");
+        return {
+          secret: await renewWebhookSecret(
+            ctx.db,
+            ctx.env.AUTH_ENCRYPTION_KEY,
+            user.id,
+            input.webhookId,
+          ),
+        };
       }),
     ),
   testWebhook: asking({ asks: ["data.export", "webhooks.manage"] })

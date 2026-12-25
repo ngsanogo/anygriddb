@@ -149,6 +149,24 @@ describe("a table's webhooks", () => {
     });
   });
 
+  it("gives another secret to nobody who may not manage the table's webhooks, and a stranger is told no such webhook exists", async () => {
+    const { id: webhookId } = await owner.call().catalog.createWebhook({
+      tableId,
+      kind: "http",
+      target: "https://1.1.1.1/hook",
+      events: ["insert"],
+    });
+    const renew = (who: TestBrowser, id: string) =>
+      who.call().catalog.renewWebhookSecret({ webhookId: id });
+    expect(await errorCode(renew(world.viewer, webhookId))).toBe(
+      "access_denied",
+    );
+    for (const id of [webhookId, NOWHERE]) {
+      expect(await errorCode(renew(stranger, id))).toBe("no_row");
+    }
+    expect((await renew(owner, webhookId)).secret).toMatch(/^whsec_/);
+  });
+
   describe("its deliveries", () => {
     it("are listed newest first, as many as asked", async () => {
       const { id } = await hook();

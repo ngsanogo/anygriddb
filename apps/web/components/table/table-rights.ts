@@ -22,6 +22,14 @@ export function canEditView(
 }
 
 /**
+ * Whether a person manages the webhooks of a base's tables. One sends their
+ * rows out of the instance: it asks the export too.
+ */
+export function managesWebhooks(role: Grant | null | undefined): boolean {
+  return grants(role, "webhooks.manage") && grants(role, "data.export");
+}
+
+/**
  * What a person may do on a table's page, from their role and the table.
  * A client's table is read where it lives, and written only as an
  * administrator enabled it: editing, adding and deleting apart. A field

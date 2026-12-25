@@ -162,6 +162,20 @@ export const API_ERROR = {
   },
 };
 
+/** A file, as its sending answers it and as a read of its row gives it. */
+const FILE_KEY: Schema = {
+  ...TEXT,
+  description: "What a write names the file by",
+};
+const FILE: Record<string, Schema> = {
+  filename: TEXT,
+  mime: TEXT,
+  size: { type: "integer", description: "Bytes" },
+  width: { type: ["integer", "null"], description: "An image's, in pixels" },
+  height: { type: ["integer", "null"] },
+  thumb: { ...FLAG, description: "Whether it has a thumbnail" },
+};
+
 /** The refusals the operations share, each told once. */
 const RESPONSES: Record<string, Schema> = {
   InvalidRequest: { description: "Invalid request", ...json(ref("ApiError")) },
@@ -221,16 +235,7 @@ const REASON: Schema = {
 /** What describes the bases and their tables, and what records share. */
 const SCHEMAS: Record<string, Schema> = {
   ApiError: API_ERROR,
-  Attachment: answer({
-    key: { ...TEXT, description: "What a write names the file by" },
-    label: TEXT,
-    filename: TEXT,
-    mime: TEXT,
-    size: { type: "integer", description: "Bytes" },
-    width: { type: ["integer", "null"], description: "An image's, in pixels" },
-    height: { type: ["integer", "null"] },
-    thumb: { ...FLAG, description: "Whether it has a thumbnail" },
-  }),
+  Attachment: answer({ key: FILE_KEY, label: TEXT, ...FILE }),
   Base: answer({
     id: UUID,
     name: TEXT,
@@ -838,6 +843,135 @@ function basePaths(base: { id: string; name: string }): Record<string, Schema> {
   };
 }
 
+const FILE_TAG = "Files of records";
+
+/**
+ * The routes of the files that records hold, the application's own, which a
+ * token calls too: they stand beside the API's address, not under it. Told
+ * where a table the token reads holds files, and the sending where a field
+ * of them is the caller's to write.
+ */
+function filePaths(
+  tables: readonly DescribedTable[],
+  serverUrl: string,
+): Record<string, Schema> {
+  const holds = (table: DescribedTable, written: boolean) =>
+    table.columns.some(
+      (column) =>
+        column.fieldType === "attachment" &&
+        (!written || takesWrites(column, table.writes ?? EVERY_WRITE)),
+    );
+  const filled = tables.filter((table) => holds(table, true));
+  const servers = [{ url: serverUrl }];
+  const tags = [FILE_TAG];
+  const refusals = {
+    "401": response("Unauthenticated"),
+    "429": response("RateLimited"),
+    "431": response("TooLong"),
+  };
+  const refused = (description: string) => ({
+    description,
+    ...json(ref("ApiError")),
+  });
+  return {
+    ...(filled.length > 0
+      ? {
+          "/api/attachments": {
+            servers,
+            post: {
+              operationId: "sendFile",
+              summary: "Send a file, to be put in a record",
+              description:
+                "Keeps one file and answers its key. A write then puts the key in a field of files of a record of that table; a file no record holds is removed after a while.",
+              tags,
+              parameters: [
+                {
+                  name: "tableId",
+                  in: "query",
+                  required: true,
+                  schema: UUID,
+                  description: `The table whose record will hold the file: ${filled
+                    .map((table) => `${table.id} (${table.name})`)
+                    .join(", ")}`,
+                },
+              ],
+              requestBody: {
+                required: true,
+                content: {
+                  "multipart/form-data": {
+                    schema: {
+                      type: "object",
+                      required: ["file"],
+                      properties: {
+                        file: {
+                          type: "string",
+                          format: "binary",
+                          description: "One file, under its own name",
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              responses: {
+                "200": {
+                  description: "The file as it is kept",
+                  ...json(ref("SentFile")),
+                },
+                "400": refused(
+                  "No file, or a type the instance does not take (`attachment_type_refused`)",
+                ),
+                "403": response("Forbidden"),
+                "413": refused(
+                  "An empty file, or one larger than the instance takes",
+                ),
+                "503": refused(
+                  "Too many files are being sent: try again after the seconds `Retry-After` says",
+                ),
+                ...refusals,
+              },
+            },
+          },
+        }
+      : {}),
+    ...(tables.some((table) => holds(table, false))
+      ? {
+          "/api/attachments/{key}": {
+            servers,
+            get: {
+              operationId: "getFile",
+              summary: "Read a file of a record",
+              tags,
+              parameters: [
+                {
+                  name: "key",
+                  in: "path",
+                  required: true,
+                  schema: TEXT,
+                  description:
+                    "The file's `key`, as a read of its record gives it",
+                },
+              ],
+              responses: {
+                "200": {
+                  description:
+                    "The file's bytes, its type and its name in the headers",
+                  content: {
+                    "application/octet-stream": {
+                      schema: { type: "string", format: "binary" },
+                    },
+                  },
+                },
+                "404": refused("No such file in a record the token reads"),
+                ...refusals,
+              },
+            },
+          },
+        }
+      : {}),
+  };
+}
+
 /**
  * The API's document for one base (ADR 0205), written to be read by people
  * and by the generators that write a program's client from it.
@@ -861,6 +995,12 @@ export function buildOpenApi(
       tableSchemas(table, name, naming),
     );
     Object.assign(paths, tablePaths(table, name, naming));
+  }
+  const files = filePaths(tables, serverUrl);
+  if (Object.keys(files).length > 0) {
+    tags.push({ name: FILE_TAG, description: "The files that records hold" });
+    Object.assign(schemas, { SentFile: answer({ key: FILE_KEY, ...FILE }) });
+    Object.assign(paths, files);
   }
   return {
     openapi: "3.1.0",

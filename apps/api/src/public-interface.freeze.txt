@@ -60,6 +60,16 @@ rest GET /tables/{table}/records gives.records[].lastModifiedTime: string date-t
 rest GET /tables/{table}/records gives.records[].status: string
 rest GET /tables/{table}/records gives.records[].fields: object
 rest GET /tables/{table}/records gives.records[].fields.f_title?: string
+rest GET /tables/{table}/records gives.records[].fields.f_files?: array
+rest GET /tables/{table}/records gives.records[].fields.f_files?[]: object
+rest GET /tables/{table}/records gives.records[].fields.f_files?[].key: string
+rest GET /tables/{table}/records gives.records[].fields.f_files?[].label: string
+rest GET /tables/{table}/records gives.records[].fields.f_files?[].filename: string
+rest GET /tables/{table}/records gives.records[].fields.f_files?[].mime: string
+rest GET /tables/{table}/records gives.records[].fields.f_files?[].size: integer
+rest GET /tables/{table}/records gives.records[].fields.f_files?[].width: integer|null
+rest GET /tables/{table}/records gives.records[].fields.f_files?[].height: integer|null
+rest GET /tables/{table}/records gives.records[].fields.f_files?[].thumb: boolean
 rest GET /tables/{table}/records gives.total: integer
 rest GET /tables/{table}/records gives.totalEstimated: boolean
 rest GET /tables/{table}/records gives.offset: integer
@@ -77,6 +87,8 @@ rest POST /tables/{table}/records takes.records: array
 rest POST /tables/{table}/records takes.records[]: object
 rest POST /tables/{table}/records takes.records[].fields: object
 rest POST /tables/{table}/records takes.records[].fields.f_title?: string|null
+rest POST /tables/{table}/records takes.records[].fields.f_files?: array|null
+rest POST /tables/{table}/records takes.records[].fields.f_files?[]: string
 rest POST /tables/{table}/records takes.typecast?: boolean
 rest POST /tables/{table}/records takes.fieldKey?: string
 rest POST /tables/{table}/records takes.fieldKey? = name
@@ -100,8 +112,12 @@ rest PATCH /tables/{table}/records takes.records[]: object
 rest PATCH /tables/{table}/records takes.records[].id: string uuid
 rest PATCH /tables/{table}/records takes.records[].fields: object
 rest PATCH /tables/{table}/records takes.records[].fields.f_title?: string|null
+rest PATCH /tables/{table}/records takes.records[].fields.f_files?: array|null
+rest PATCH /tables/{table}/records takes.records[].fields.f_files?[]: string
 rest PATCH /tables/{table}/records takes.records[].expected?: object
 rest PATCH /tables/{table}/records takes.records[].expected?.f_title?: string|null
+rest PATCH /tables/{table}/records takes.records[].expected?.f_files?: array|null
+rest PATCH /tables/{table}/records takes.records[].expected?.f_files?[]: string
 rest PATCH /tables/{table}/records takes.typecast?: boolean
 rest PATCH /tables/{table}/records takes.fieldKey?: string
 rest PATCH /tables/{table}/records takes.fieldKey? = name
@@ -140,6 +156,8 @@ rest POST /tables/{table}/records/by-key takes.records: array
 rest POST /tables/{table}/records/by-key takes.records[]: object
 rest POST /tables/{table}/records/by-key takes.records[].fields: object
 rest POST /tables/{table}/records/by-key takes.records[].fields.f_title?: string|null
+rest POST /tables/{table}/records/by-key takes.records[].fields.f_files?: array|null
+rest POST /tables/{table}/records/by-key takes.records[].fields.f_files?[]: string
 rest POST /tables/{table}/records/by-key takes.typecast?: boolean
 rest POST /tables/{table}/records/by-key takes.fieldKey?: string
 rest POST /tables/{table}/records/by-key takes.fieldKey? = name
@@ -172,6 +190,16 @@ rest GET /tables/{table}/changes gives.records[].lastModifiedTime: string date-t
 rest GET /tables/{table}/changes gives.records[].status: string
 rest GET /tables/{table}/changes gives.records[].fields: object
 rest GET /tables/{table}/changes gives.records[].fields.f_title?: string
+rest GET /tables/{table}/changes gives.records[].fields.f_files?: array
+rest GET /tables/{table}/changes gives.records[].fields.f_files?[]: object
+rest GET /tables/{table}/changes gives.records[].fields.f_files?[].key: string
+rest GET /tables/{table}/changes gives.records[].fields.f_files?[].label: string
+rest GET /tables/{table}/changes gives.records[].fields.f_files?[].filename: string
+rest GET /tables/{table}/changes gives.records[].fields.f_files?[].mime: string
+rest GET /tables/{table}/changes gives.records[].fields.f_files?[].size: integer
+rest GET /tables/{table}/changes gives.records[].fields.f_files?[].width: integer|null
+rest GET /tables/{table}/changes gives.records[].fields.f_files?[].height: integer|null
+rest GET /tables/{table}/changes gives.records[].fields.f_files?[].thumb: boolean
 rest GET /tables/{table}/changes gives.gone: array
 rest GET /tables/{table}/changes gives.gone[]: string uuid
 rest GET /tables/{table}/changes gives.next: string
@@ -196,6 +224,16 @@ rest GET /tables/{table}/records/{recordId} gives.lastModifiedTime: string date-
 rest GET /tables/{table}/records/{recordId} gives.status: string
 rest GET /tables/{table}/records/{recordId} gives.fields: object
 rest GET /tables/{table}/records/{recordId} gives.fields.f_title?: string
+rest GET /tables/{table}/records/{recordId} gives.fields.f_files?: array
+rest GET /tables/{table}/records/{recordId} gives.fields.f_files?[]: object
+rest GET /tables/{table}/records/{recordId} gives.fields.f_files?[].key: string
+rest GET /tables/{table}/records/{recordId} gives.fields.f_files?[].label: string
+rest GET /tables/{table}/records/{recordId} gives.fields.f_files?[].filename: string
+rest GET /tables/{table}/records/{recordId} gives.fields.f_files?[].mime: string
+rest GET /tables/{table}/records/{recordId} gives.fields.f_files?[].size: integer
+rest GET /tables/{table}/records/{recordId} gives.fields.f_files?[].width: integer|null
+rest GET /tables/{table}/records/{recordId} gives.fields.f_files?[].height: integer|null
+rest GET /tables/{table}/records/{recordId} gives.fields.f_files?[].thumb: boolean
 rest GET /tables/{table}/records/{recordId} answers 400
 rest GET /tables/{table}/records/{recordId} answers 401
 rest GET /tables/{table}/records/{recordId} answers 403
@@ -224,6 +262,31 @@ rest POST /tables/{table}/records/{recordId}/transition answers 404
 rest POST /tables/{table}/records/{recordId}/transition answers 409
 rest POST /tables/{table}/records/{recordId}/transition answers 429
 rest POST /tables/{table}/records/{recordId}/transition answers 431
+rest POST /api/attachments query tableId: string uuid
+rest POST /api/attachments takes: object
+rest POST /api/attachments takes.file: string binary
+rest POST /api/attachments answers 200
+rest POST /api/attachments gives: object
+rest POST /api/attachments gives.key: string
+rest POST /api/attachments gives.filename: string
+rest POST /api/attachments gives.mime: string
+rest POST /api/attachments gives.size: integer
+rest POST /api/attachments gives.width: integer|null
+rest POST /api/attachments gives.height: integer|null
+rest POST /api/attachments gives.thumb: boolean
+rest POST /api/attachments answers 400
+rest POST /api/attachments answers 401
+rest POST /api/attachments answers 403
+rest POST /api/attachments answers 413
+rest POST /api/attachments answers 429
+rest POST /api/attachments answers 431
+rest POST /api/attachments answers 503
+rest GET /api/attachments/{key} path key: string
+rest GET /api/attachments/{key} answers 200
+rest GET /api/attachments/{key} answers 401
+rest GET /api/attachments/{key} answers 404
+rest GET /api/attachments/{key} answers 429
+rest GET /api/attachments/{key} answers 431
 administration GET /accounts query search?: string
 administration GET /accounts query status?: string
 administration GET /accounts query status? = active

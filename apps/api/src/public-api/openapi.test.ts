@@ -422,6 +422,57 @@ describe("buildOpenApi", () => {
     expect(Object.keys(client.paths)).not.toContain(`/tables/${ID}/changes`);
   });
 
+  it("tells how a file is sent and read, where a table holds files", () => {
+    const files = column({
+      name: "scan",
+      label: "Scan",
+      fieldType: "attachment",
+      kind: "files",
+    });
+    const seen = column({
+      name: "scan",
+      label: "Scan",
+      fieldType: "attachment",
+      kind: "files",
+      access: "read",
+      insertable: false,
+    });
+    const paths = (tables: Parameters<typeof build>[0]) =>
+      build(tables).paths as Record<
+        string,
+        Record<string, Record<string, unknown>>
+      >;
+    const of = (tables: Parameters<typeof build>[0]) =>
+      Object.keys(paths(tables)).filter((path) => path.startsWith("/api/"));
+    const deals = { id: ID, name: "Deals", columns: [files] };
+    const other = { id: OTHER, name: "Notes", columns };
+    expect(of([deals, other])).toEqual([
+      "/api/attachments",
+      "/api/attachments/{key}",
+    ]);
+    // Beside the API's own address, which is the document's.
+    const sending = paths([deals, other])["/api/attachments"] ?? {};
+    expect(sending.servers).toEqual([{ url: "https://grid.example.org" }]);
+    const [table] = sending.post?.parameters as Array<{ description: string }>;
+    expect(table?.description).toContain(`${ID} (Deals)`);
+    expect(table?.description).not.toContain(OTHER);
+    expect(sending.post?.responses).toMatchObject({
+      "200": {
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/SentFile" },
+          },
+        },
+      },
+    });
+    // Read only, a field's files are read; without one, nothing is told.
+    expect(of([{ ...deals, columns: [seen] }])).toEqual([
+      "/api/attachments/{key}",
+    ]);
+    expect(of([other])).toEqual([]);
+    expect(schemaOf(build([other]), "SentFile")).toBeUndefined();
+  });
+
   it("says that any request may be too long for the server to read", () => {
     const document = build([{ id: ID, name: "Deals", columns }]);
     const operations = Object.entries(document.paths).flatMap(

@@ -8,20 +8,32 @@ import { Button, Input, Label, Select, Textarea } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { RuledSection } from "../shell/notebook-page";
-
-type ApiMethod = "list" | "get" | "create" | "update" | "save" | "delete";
+import {
+  apiBody,
+  type ApiMethod,
+  apiMethods,
+  type ApiOffers,
+} from "./api-offers";
 
 /** The request a method makes on a table: verb, path with its query, body. */
 export function apiRequest(
   tableId: string,
   method: ApiMethod,
-  input: { query: string; recordId: string; body: string },
+  input: { query: string; recordId: string; since: string; body: string },
 ): { verb: string; path: string; body?: string } {
   const records = `/api/v1/tables/${tableId}/records`;
   const query = input.query.trim().replace(/^\?/, "");
   switch (method) {
     case "list":
       return { verb: "GET", path: query ? `${records}?${query}` : records };
+    case "changes": {
+      const changes = `/api/v1/tables/${tableId}/changes`;
+      const since = input.since.trim();
+      return {
+        verb: "GET",
+        path: since ? `${changes}?since=${encodeURIComponent(since)}` : changes,
+      };
+    }
     case "get":
       return {
         verb: "GET",
@@ -45,23 +57,28 @@ type Answer = { status: number; ms: number; text: string };
 
 export function ApiConsole(props: {
   tableId: string;
-  /** A record to start a write from: the table's writable fields. */
-  sample: Record<string, unknown>;
+  /** What the table takes from the reader: nothing else is tried. */
+  offers: ApiOffers;
+  /** What a text field's example says, in the reader's language. */
+  text: string;
 }) {
   const { t } = useLingui();
   const [method, setMethod] = useState<ApiMethod>("list");
   const [query, setQuery] = useState("limit=10");
   const [recordId, setRecordId] = useState("");
-  const [body, setBody] = useState(() =>
-    JSON.stringify(
-      { records: [{ fields: props.sample }], typecast: true },
-      null,
-      2,
-    ),
-  );
+  const [since, setSince] = useState("");
+  // Each write starts from a body of its own, and keeps what is typed there.
+  const [bodies, setBodies] = useState(() => {
+    const start = (write: "create" | "update" | "save") =>
+      JSON.stringify(apiBody(write, props.offers, props.text), null, 2);
+    return {
+      create: start("create"),
+      update: start("update"),
+      save: start("save"),
+    };
+  });
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [busy, setBusy] = useState(false);
-  const request = apiRequest(props.tableId, method, { query, recordId, body });
   const bodyLabel = {
     create: t`Body`,
     update: t`Body (an id per row)`,
@@ -69,6 +86,21 @@ export function ApiConsole(props: {
   };
   const written =
     method in bodyLabel ? (method as keyof typeof bodyLabel) : null;
+  const request = apiRequest(props.tableId, method, {
+    query,
+    recordId,
+    since,
+    body: written ? bodies[written] : "",
+  });
+  const methodLabel: Record<ApiMethod, string> = {
+    list: t`List rows (GET)`,
+    get: t`Read a row (GET)`,
+    changes: t`What changed since a place (GET)`,
+    create: t`Create rows (POST)`,
+    update: t`Update rows (PATCH)`,
+    save: t`Create or update rows by a key (POST)`,
+    delete: t`Delete rows (DELETE)`,
+  };
 
   async function send() {
     setBusy(true);
@@ -116,12 +148,11 @@ export function ApiConsole(props: {
             value={method}
             onChange={(event) => setMethod(event.target.value as ApiMethod)}
           >
-            <option value="list">{t`List rows (GET)`}</option>
-            <option value="get">{t`Read a row (GET)`}</option>
-            <option value="create">{t`Create rows (POST)`}</option>
-            <option value="update">{t`Update rows (PATCH)`}</option>
-            <option value="save">{t`Create or update rows by a key (POST)`}</option>
-            <option value="delete">{t`Delete rows (DELETE)`}</option>
+            {apiMethods(props.offers).map((offered) => (
+              <option key={offered} value={offered}>
+                {methodLabel[offered]}
+              </option>
+            ))}
           </Select>
         </div>
         {method === "list" ? (
@@ -133,6 +164,19 @@ export function ApiConsole(props: {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="limit=10&sort=-name&search=acme"
+            />
+          </div>
+        ) : null}
+        {method === "changes" ? (
+          <div className="flex min-w-64 flex-1 flex-col gap-1">
+            <Label htmlFor="api-since">
+              {t`Place (empty: the place of now)`}
+            </Label>
+            <Input
+              id="api-since"
+              className="font-mono text-xs"
+              value={since}
+              onChange={(event) => setSince(event.target.value)}
             />
           </div>
         ) : null}
@@ -165,8 +209,10 @@ export function ApiConsole(props: {
           <Textarea
             id="api-body"
             className="min-h-32 font-mono text-xs"
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
+            value={bodies[written]}
+            onChange={(event) =>
+              setBodies((kept) => ({ ...kept, [written]: event.target.value }))
+            }
           />
         </div>
       ) : null}

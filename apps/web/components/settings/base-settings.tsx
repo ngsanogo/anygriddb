@@ -42,6 +42,8 @@ import { endWhereGiven, RoleEnd } from "./role-end";
 import { useRoleLabel } from "./role-label";
 import { TableRulesPanel } from "./table-rules-panel";
 import { WebhooksPanel } from "./webhooks-panel";
+import { managesWebhooks } from "../table/table-rights";
+import { Arrival } from "../shell/arrival";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { sayAndReport, useAct } from "../../lib/act";
@@ -425,7 +427,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
           ))}
         </RuledSection>
       ) : null}
-      {may("webhooks.manage") && may("data.export") ? (
+      {managesWebhooks(base.role) ? (
         <RuledSection
           title={t`Webhooks`}
           description={t`A signed HTTPS call (Standard Webhooks) or an email, on every write.`}
@@ -439,14 +441,16 @@ export function BaseSettings({ baseId }: { baseId: string }) {
             </p>
           ) : (
             base.tables.map((table) => (
-              <div key={table.id} className="flex flex-col gap-2">
-                <h3 className={partHeading()}>{table.name}</h3>
-                <WebhooksPanel
-                  tableId={table.id}
-                  columns={table.columns}
-                  people={people}
-                />
-              </div>
+              <Arrival key={table.id} id={`webhooks-${table.id}`}>
+                <div className="flex flex-col gap-2">
+                  <h3 className={partHeading()}>{table.name}</h3>
+                  <WebhooksPanel
+                    tableId={table.id}
+                    columns={table.columns}
+                    people={people}
+                  />
+                </div>
+              </Arrival>
             ))
           )}
         </RuledSection>
