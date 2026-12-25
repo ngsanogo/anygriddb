@@ -1209,6 +1209,29 @@ export {
 } from "./dashboards";
 
 export {
+  EXTENSION_FILE,
+  EXTENSION_FILE_BYTES,
+  EXTENSION_ID,
+  EXTENSION_MANIFEST,
+  EXTENSION_OPTION_CHARS,
+  EXTENSION_PROTOCOL,
+  EXTENSION_ROWS,
+  EXTENSIONS_PATH,
+  MAX_EXTENSIONS,
+  extensionFilePath,
+  extensionFileType,
+  extensionManifestSchema,
+  extensionRequestSchema,
+  type ExtensionField,
+  type ExtensionManifest,
+  type ExtensionMessage,
+  type ExtensionReads,
+  type ExtensionRequest,
+  type ExtensionRow,
+  type InstalledExtension,
+} from "./extensions";
+
+export {
   purgeCutoff,
   purgeDate,
   purgeTrashInputSchema,

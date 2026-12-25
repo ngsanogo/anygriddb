@@ -1,4 +1,8 @@
-import { DEFAULT_HISTOGRAM_BINS, MAX_CHART_CATEGORIES } from "@tableurdb/core";
+import {
+  DEFAULT_HISTOGRAM_BINS,
+  type InstalledExtension,
+  MAX_CHART_CATEGORIES,
+} from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn } from "../../lib/types";
 import {
@@ -34,6 +38,28 @@ const COLUMNS = [
   of("due", "date", "date"),
 ];
 const VIEWS = [{ id: "grid" }, { id: "kanban" }];
+
+const extension = (
+  id: string,
+  more: Partial<InstalledExtension> = {},
+): InstalledExtension => ({
+  id,
+  name: `The ${id}`,
+  version: "1.0.0",
+  entry: "index.html",
+  reads: "rows",
+  options: [],
+  ...more,
+});
+const EXTENSIONS = [
+  extension("gauge", {
+    options: [
+      { key: "unit", label: "Unit" },
+      { key: "goal", label: "Goal" },
+    ],
+  }),
+  extension("map", { options: [{ key: "zoom", label: "Zoom" }] }),
+];
 
 /** A new widget on the table, then what was chosen. */
 function chose(change: Partial<WidgetChoice>): WidgetChoice {
@@ -137,6 +163,8 @@ describe("the form opened on a widget", () => {
       sideBySide: true,
       period: "week",
       columnsPeriod: "year",
+      extensionId: "",
+      options: {},
     });
   });
 
@@ -170,8 +198,47 @@ describe("the form opened on a widget", () => {
     });
   });
 
+  it("reads back the extension a widget draws and the texts it was given", () => {
+    expect(
+      choiceOf(
+        {
+          title: "Gauge",
+          kind: "extension",
+          config: {
+            extensionId: "gauge",
+            tableId: "t2",
+            viewId: "kanban",
+            options: { unit: "kg", goal: 5, constructor: "odd" },
+          },
+        },
+        "t1",
+      ),
+    ).toMatchObject({
+      kind: "extension",
+      extensionId: "gauge",
+      tableId: "t2",
+      viewId: "kanban",
+      // A text is kept, whatever its name; what is no text is not.
+      options: { unit: "kg", constructor: "odd" },
+    });
+    for (const options of [undefined, null, "unit", 3]) {
+      expect(
+        choiceOf(
+          { title: "Odd", kind: "extension", config: { options } },
+          "t1",
+        ),
+      ).toMatchObject({ extensionId: "", options: {} });
+    }
+  });
+
   it("knows the kinds of widget it draws", () => {
-    for (const kind of ["metric", "chart", "pivot", "view_embed"]) {
+    for (const kind of [
+      "metric",
+      "chart",
+      "pivot",
+      "view_embed",
+      "extension",
+    ]) {
       expect(isWidgetKind(kind)).toBe(true);
     }
     expect(isWidgetKind("radar")).toBe(false);
@@ -233,6 +300,30 @@ describe("what the form's lists show", () => {
     expect(titled({ kind: "view_embed", viewId: "kanban" })).toBe(
       "Orders · View kanban",
     );
+    const drawn = chose({ kind: "extension", extensionId: "map" });
+    const names = {
+      table: "Orders",
+      columns: COLUMNS,
+      views: [],
+      measure: "",
+      by: () => "",
+    };
+    expect(
+      suggestedTitle(
+        drawn,
+        shownChoices(drawn, COLUMNS, VIEWS, EXTENSIONS),
+        names,
+      ),
+    ).toBe("The map · Orders");
+    // One the instance lacks is named as the widget names it; a new
+    // widget on an instance that holds none, by its table alone.
+    expect(
+      suggestedTitle(drawn, shownChoices(drawn, COLUMNS, VIEWS), names),
+    ).toBe("map · Orders");
+    const fresh = chose({ kind: "extension" });
+    expect(
+      suggestedTitle(fresh, shownChoices(fresh, COLUMNS, VIEWS), names),
+    ).toBe("Orders");
   });
 
   it("offers no order for a histogram, nor for a pie", () => {
@@ -401,6 +492,91 @@ describe("the settings a widget is saved with", () => {
       tableId: "t1",
       viewId: "grid",
     });
+  });
+});
+
+describe("an extension's widget", () => {
+  const shownOf = (change: Partial<WidgetChoice>, extensions = EXTENSIONS) => {
+    const choice = chose({ kind: "extension", ...change });
+    const shown = shownChoices(choice, COLUMNS, VIEWS, extensions);
+    return { choice, shown };
+  };
+  const savedOf = (change: Partial<WidgetChoice>, extensions = EXTENSIONS) => {
+    const { choice, shown } = shownOf(change, extensions);
+    return widgetConfig(choice, shown, COLUMNS);
+  };
+
+  it("shows the extension chosen, and the first for a new widget", () => {
+    expect(shownOf({ extensionId: "map" }).shown).toMatchObject({
+      extension: { id: "map" },
+      extensionGone: null,
+    });
+    expect(shownOf({}).shown).toMatchObject({
+      extension: { id: "gauge" },
+      extensionGone: null,
+    });
+    expect(shownOf({}, []).shown).toMatchObject({
+      extension: undefined,
+      extensionGone: null,
+    });
+  });
+
+  it("keeps the extension a widget draws when this instance lacks it", () => {
+    const gone = { extensionId: "gone", options: { unit: "kg", zoom: "4" } };
+    // Not the first of the list in its place: the widget would be given
+    // to another extension, and its rows with it.
+    expect(shownOf(gone).shown).toMatchObject({
+      extension: undefined,
+      extensionGone: "gone",
+    });
+    expect(shownOf(gone, []).shown.extensionGone).toBe("gone");
+    expect(savedOf({ ...gone, viewId: "kanban" })).toEqual({
+      extensionId: "gone",
+      tableId: "t1",
+      viewId: "kanban",
+      options: { unit: "kg", zoom: "4" },
+    });
+    const { choice, shown } = shownOf(gone, []);
+    expect(widgetSavable(choice, shown)).toBe(true);
+  });
+
+  it("saves the extension and the view its lists show", () => {
+    expect(savedOf({})).toEqual({
+      extensionId: "gauge",
+      tableId: "t1",
+      viewId: "grid",
+      options: {},
+    });
+    expect(savedOf({ extensionId: "map", viewId: "kanban" })).toEqual({
+      extensionId: "map",
+      tableId: "t1",
+      viewId: "kanban",
+      options: {},
+    });
+  });
+
+  it("saves the texts typed for the options of the extension shown, and no other", () => {
+    expect(
+      savedOf({
+        extensionId: "gauge",
+        // `zoom` was typed while the other extension was chosen.
+        options: { unit: "  kg ", goal: "   ", zoom: "4", constructor: "x" },
+      }).options,
+    ).toEqual({ unit: "kg" });
+    const inherited = extension("odd", {
+      options: [{ key: "constructor", label: "Odd" }],
+    });
+    // An option named as something every object answers for is not typed.
+    expect(savedOf({ extensionId: "odd" }, [inherited]).options).toEqual({});
+  });
+
+  it("is saved only on an instance that holds an extension", () => {
+    const savable = (extensions: InstalledExtension[]) => {
+      const { choice, shown } = shownOf({}, extensions);
+      return widgetSavable(choice, shown);
+    };
+    expect(savable(EXTENSIONS)).toBe(true);
+    expect(savable([])).toBe(false);
   });
 });
 

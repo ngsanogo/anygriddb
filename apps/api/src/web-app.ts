@@ -55,6 +55,10 @@ const DOCUMENT_DIRECTIVES = [
   "img-src 'self' blob: data:",
   "font-src 'self'",
   "connect-src 'self'",
+  // A frame the page draws shows the instance's own files and goes nowhere
+  // else: an extension's page that leads itself to another site, with what
+  // it was given in the address, is refused there (ADR 0240).
+  "frame-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",

@@ -24,6 +24,7 @@ import {
   ArrowLeft,
   ArrowUp,
   BarChart3,
+  Blocks,
   Grid3x3,
   Hash,
   History,
@@ -50,6 +51,7 @@ import {
   WIDGET_PLACE,
   widgetCell,
 } from "./widget-layout";
+import { ExtensionWidget } from "./extension-widget";
 import { ViewWidget } from "./view-widget";
 import { WidgetForm } from "./widget-form";
 import {
@@ -97,6 +99,7 @@ function WidgetKindIcon({ kind }: { kind: string }) {
   if (kind === "pivot") return <Grid3x3 className={className} aria-hidden />;
   if (kind === "view_embed")
     return <Table2 className={className} aria-hidden />;
+  if (kind === "extension") return <Blocks className={className} aria-hidden />;
   return <BarChart3 className={className} aria-hidden />;
 }
 
@@ -642,7 +645,7 @@ function WidgetCard(props: {
   // A figure and a chart follow their table: once its rows change, they
   // are read again. A view's widget reads its own rows, and follows them.
   useTableChanges(
-    props.widget.kind === "view_embed"
+    props.widget.kind === "view_embed" || props.widget.kind === "extension"
       ? undefined
       : configString(props.widget.config, "tableId") || undefined,
     () => void data.refetch(),
@@ -789,6 +792,17 @@ function WidgetCard(props: {
               tableId={shown.tableId}
               viewId={shown.viewId}
               title={name}
+            />
+          ) : shown?.kind === "extension" ? (
+            <ExtensionWidget
+              baseId={props.baseId}
+              tableId={shown.tableId}
+              viewId={shown.viewId}
+              title={name}
+              extension={shown.extension}
+              extensionId={shown.extensionId}
+              options={shown.options}
+              arranging={props.editing}
             />
           ) : (
             <div className="flex h-full flex-col items-start justify-center gap-2">

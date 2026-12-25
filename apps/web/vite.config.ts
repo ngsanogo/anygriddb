@@ -99,6 +99,8 @@ export default defineConfig({
       // Secret addresses PUBLIC_URL hands out: calendar feeds, webhooks.
       "/ical": forward,
       "/hooks": forward,
+      // The pages of the operator's extensions, which a dashboard frames.
+      "/extensions": forward,
       "/ws": { ...forward, ws: true },
     },
   },

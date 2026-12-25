@@ -210,7 +210,7 @@ export default tseslint.config(
   {
     // The automation tool that loads these nodes reads CommonJS, and takes
     // a credential as a class whose constructor sets its fields.
-    files: ["integrations/**/*.js"],
+    files: ["integrations/n8n/**/*.js"],
     languageOptions: {
       sourceType: "commonjs",
       globals: { ...NODE_GLOBALS, ...COMMONJS_GLOBALS },
@@ -218,6 +218,23 @@ export default tseslint.config(
     rules: {
       "@typescript-eslint/no-require-imports": "off",
       "@typescript-eslint/no-extraneous-class": "off",
+    },
+  },
+  {
+    // An extension's page is a script of a browser's frame that has no
+    // origin: it has the page and its window, and nothing of a server nor
+    // of the network.
+    files: ["integrations/extensions/**/*.js"],
+    languageOptions: {
+      sourceType: "script",
+      globals: {
+        ...Object.fromEntries(
+          Object.keys(NODE_GLOBALS).map((name) => [name, "off"]),
+        ),
+        MessageChannel: "readonly",
+        document: "readonly",
+        window: "readonly",
+      },
     },
   },
   {

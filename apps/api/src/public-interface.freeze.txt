@@ -711,6 +711,7 @@ refusal unknown_workspace 400
 refusal workspace_has_bases 409
 refusal workspace_keeps_owner 400
 refusal unknown_widget 400
+refusal unknown_extension 400
 refusal unknown_share 400
 refusal form_closed 403
 refusal share_locked 429
@@ -1234,6 +1235,7 @@ compose.managed.yml services app
 compose.managed.yml volumes files_data
 compose.managed.yml volumes tls_data
 compose.ca.yml services app
+compose.extensions.yml services app
 compose.proxy.yml services app
 compose.s3.yml services certs
 compose.s3.yml services rustfs

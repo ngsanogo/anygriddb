@@ -105,6 +105,10 @@ export default defineConfig({
         TLS_DIR: process.env.TLS_DIR ?? "./data/tls-journeys",
         PUBLIC_URL: appUrl,
         PORT: port,
+        // The example extension of the repository, for the dashboard's
+        // journey (ADR 0240).
+        EXTENSIONS_DIR:
+          process.env.EXTENSIONS_DIR ?? "../../integrations/extensions",
         // The sources journey reads a database on the same server, which
         // has no certificate: for this test server only.
         TABLEURDB_SOURCES_ALLOWED_HOSTS: "127.0.0.1,localhost",

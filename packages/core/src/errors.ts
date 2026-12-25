@@ -121,6 +121,7 @@ export const ERRORS = {
   workspace_has_bases: [409, "Workspace has bases"],
   workspace_keeps_owner: [BAD, "Workspace keeps an owner"],
   unknown_widget: [BAD, "Unknown widget"],
+  unknown_extension: [BAD, "Unknown extension"],
   unknown_share: [BAD, "Unknown share"],
   /** A form's public link, before or after the time it takes answers. */
   form_closed: [403, "The form takes no answers at this time"],

@@ -133,15 +133,16 @@ the scripts.
 COMPOSE_FILE=compose.yml:compose.proxy.yml
 ```
 
-| File                  | What it adds                                                                     |
-| --------------------- | -------------------------------------------------------------------------------- |
-| `compose.proxy.yml`   | The port on this machine alone, for a [reverse proxy](#behind-a-reverse-proxy)   |
-| `compose.tls.yml`     | [Your own certificate](#your-own-certificate)                                    |
-| `compose.ca.yml`      | [Authorities of your own](#authorities-of-your-own), for servers it calls        |
-| `compose.s3.yml`      | An object store for the [files](#where-files-are-kept)                           |
-| `compose.secrets.yml` | The [secrets in files](#secrets-from-files), through `scripts/compose.sh`        |
-| `compose.managed.yml` | In place of `compose.yml`: [a PostgreSQL of your own](#a-postgresql-of-your-own) |
-| A file of your own    | What you change: an update replaces the files above, and leaves yours            |
+| File                     | What it adds                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `compose.proxy.yml`      | The port on this machine alone, for a [reverse proxy](#behind-a-reverse-proxy)   |
+| `compose.tls.yml`        | [Your own certificate](#your-own-certificate)                                    |
+| `compose.ca.yml`         | [Authorities of your own](#authorities-of-your-own), for servers it calls        |
+| `compose.extensions.yml` | [Extensions of your own](#extensions-of-your-own), which a dashboard draws       |
+| `compose.s3.yml`         | An object store for the [files](#where-files-are-kept)                           |
+| `compose.secrets.yml`    | The [secrets in files](#secrets-from-files), through `scripts/compose.sh`        |
+| `compose.managed.yml`    | In place of `compose.yml`: [a PostgreSQL of your own](#a-postgresql-of-your-own) |
+| A file of your own       | What you change: an update replaces the files above, and leaves yours            |
 
 0.32.0 is the first version of TableurDB, and the earliest this guide
 installs.
@@ -303,16 +304,17 @@ machine answers on 443. What you change in a unit goes in a drop-in
 
 The rest of this guide is written for Compose. Here:
 
-| In this guide                                 | Without a container                                     |
-| --------------------------------------------- | ------------------------------------------------------- |
-| `docker/.env`                                 | `/etc/tableurdb/env`, under the same names              |
-| `docker compose up -d`, `docker compose stop` | `systemctl start tableurdb`, `systemctl stop tableurdb` |
-| `docker compose exec app tableurdb …`         | `sudo -u tableurdb_app tableurdb …`                     |
-| `docker compose logs app`, `… logs prepare`   | `journalctl -u tableurdb`, `-u tableurdb-prepare`       |
-| The volumes `files_data` and `tls_data`       | `/var/lib/tableurdb/files` and `/var/lib/tableurdb/tls` |
-| A file of the stack (`own-tls/`, `own-ca/`)   | A file `tableurdb_app` reads, named in the settings     |
-| `TABLEURDB_ACCEPT_UPGRADE` in `.env`          | In `/etc/tableurdb/owner.env`                           |
-| `docker compose run --rm indexes`             | `sudo -u tableurdb tableurdb database indexes`          |
+| In this guide                                 | Without a container                                       |
+| --------------------------------------------- | --------------------------------------------------------- |
+| `docker/.env`                                 | `/etc/tableurdb/env`, under the same names                |
+| `docker compose up -d`, `docker compose stop` | `systemctl start tableurdb`, `systemctl stop tableurdb`   |
+| `docker compose exec app tableurdb …`         | `sudo -u tableurdb_app tableurdb …`                       |
+| `docker compose logs app`, `… logs prepare`   | `journalctl -u tableurdb`, `-u tableurdb-prepare`         |
+| The volumes `files_data` and `tls_data`       | `/var/lib/tableurdb/files` and `/var/lib/tableurdb/tls`   |
+| A file of the stack (`own-tls/`, `own-ca/`)   | A file `tableurdb_app` reads, named in the settings       |
+| The folder `extensions` of the stack          | A folder `tableurdb_app` reads, named by `EXTENSIONS_DIR` |
+| `TABLEURDB_ACCEPT_UPGRADE` in `.env`          | In `/etc/tableurdb/owner.env`                             |
+| `docker compose run --rm indexes`             | `sudo -u tableurdb tableurdb database indexes`            |
 
 **To update**, back up first, then, the service stopped while the new
 version is built:
@@ -745,6 +747,28 @@ cannot be read, or one named without its server, stops the start and says so.
 A notification channel or a heartbeat has no such setting:
 `NODE_EXTRA_CA_CERTS=/own-ca/company.pem` trusts the authority for every call
 the instance makes.
+
+### Extensions of your own
+
+A dashboard can draw a page of your own, in a closed frame, given the rows
+of a view as its reader may read them
+([`docs/integrations/extensions.md`](integrations/extensions.md), ADR 0240).
+Each is a folder you put on the machine:
+
+```sh
+mkdir -p extensions && cp -R row-cards extensions/   # in tableurdb/docker
+chmod -R a+rX extensions
+# .env
+COMPOSE_FILE=compose.yml:compose.extensions.yml
+```
+
+An extension is code run in the browser of whoever looks at the dashboard,
+in front of the rows it is given: install one you have read. The folders
+are read when the instance starts, and Administration's Health lists them,
+with each one left out and why. The instance serves their files to anyone
+who asks, as it does its own: an extension holds no secret. With
+several API processes, each one reads the folder: give them the same. The
+backups do not hold it.
 
 ### Address people open (`PUBLIC_URL`)
 

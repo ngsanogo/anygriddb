@@ -1,0 +1,16 @@
+# Extensions of your own: pages a dashboard draws in a closed frame, each
+# in its folder under the folder extensions beside this file, readable by
+# the user 1000. Then, in .env, this file after the others:
+#
+#   COMPOSE_FILE=compose.yml:compose.extensions.yml
+#
+# The folders are read when the instance starts: restart it after adding or
+# removing one. A file changed in place is served at once
+# (docs/integrations/extensions.md).
+
+services:
+  app:
+    environment:
+      EXTENSIONS_DIR: /extensions
+    volumes:
+      - ./extensions:/extensions:ro,z

@@ -59,6 +59,18 @@ describe("the web app", () => {
     }
   });
 
+  it("lets a frame of the page show the instance's files, and go nowhere else", () => {
+    for (const policy of [
+      DOCUMENT_POLICY,
+      documentPolicy({
+        embedOrigins: ["https://intranet.example.org"],
+        tileOrigin: "https://tiles.example.org",
+      }),
+    ]) {
+      expect(policy.split("; ")).toContain("frame-src 'self'");
+    }
+  });
+
   it("serves the page with its policy on every app path", async () => {
     const app = await server(await build());
     for (const url of ["/", "/b/1/t/2", "/settings?welcome=true", "/login"]) {

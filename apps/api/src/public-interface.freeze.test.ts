@@ -355,6 +355,7 @@ const COMPOSE_FILES = [
   "compose.yml",
   "compose.managed.yml",
   "compose.ca.yml",
+  "compose.extensions.yml",
   "compose.proxy.yml",
   "compose.s3.yml",
   "compose.secrets.yml",

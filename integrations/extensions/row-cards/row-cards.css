@@ -1,0 +1,77 @@
+:root {
+  color-scheme: light;
+  --ink: #1b1f2a;
+  --faint: #5a6172;
+  --line: #d5d9e2;
+  --mark: #1f3fae;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e8eaf0;
+  --faint: #a4abbb;
+  --line: #3a4052;
+  --mark: #9db2ff;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: transparent;
+}
+
+#note {
+  margin: 0 0 8px;
+  color: var(--faint);
+}
+
+#note:empty {
+  display: none;
+}
+
+#rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#rows button {
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+#rows button:hover {
+  border-color: var(--mark);
+}
+
+#rows button:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: 1px;
+}
+
+.name {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: block;
+  margin-top: 4px;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
