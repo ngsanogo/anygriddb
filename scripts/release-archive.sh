@@ -50,7 +50,7 @@ for file in compose.yml compose.managed.yml; do
     exit 1
   fi
 done
-cp "$root"/docker/{compose.ca.yml,compose.proxy.yml,compose.s3.yml,compose.secrets.yml,compose.tls.yml,.env.example} \
+cp "$root"/docker/{compose.ca.yml,compose.extensions.yml,compose.proxy.yml,compose.s3.yml,compose.secrets.yml,compose.tls.yml,.env.example} \
   "$install/docker/"
 # The scripts an operator runs, and those these read.
 cp "$root"/scripts/{backup,restore,install,compose}.sh \

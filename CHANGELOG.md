@@ -15,6 +15,16 @@ first.
   and Data › Proposed changes lists the table's, the oldest first, each
   opening its row where it is answered. One migration, an index.
 
+- **Extensions an operator installs** (ADR 0240): a folder of your own
+  pages, named by `EXTENSIONS_DIR` (with Compose, the folder `extensions`
+  and `compose.extensions.yml`), each drawn on a dashboard as a widget of
+  its own kind. Its page runs in a frame that has no origin: no session, no
+  storage, no connection out. It is given the rows of the widget's view as
+  the person looking may read them, and may ask that one be opened. It reads
+  only. `docs/integrations/extensions.md` says how to write one, and
+  `integrations/extensions/row-cards` is one to start from. One migration,
+  quick: the kind of widget.
+
 ### Fixed
 
 - The count of proposed changes on a row's tab took in those whose every

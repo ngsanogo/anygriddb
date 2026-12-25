@@ -36,6 +36,8 @@ export type Env = {
   TLS_KEY_FILE?: string;
   /** Where the instance's own authority and certificate are kept. */
   TLS_DIR: string;
+  /** The folder of the operator's extensions (ADR 0240), when there is one. */
+  EXTENSIONS_DIR?: string;
   /**
    * Extra names and addresses on the certificate only (SANs). Never the
    * WebAuthn RP ID (ADR 0029).
@@ -691,6 +693,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
       ? { TLS_CERT_FILE: certFile, TLS_KEY_FILE: keyFile }
       : {}),
     TLS_DIR: source.TLS_DIR || "./data/tls",
+    ...(source.EXTENSIONS_DIR ? { EXTENSIONS_DIR: source.EXTENSIONS_DIR } : {}),
     TLS_NAMES: names(source, "TLS_NAMES"),
     ...readFileSettings(source),
     ATTACHMENT_MAX_BYTES: source.ATTACHMENT_MAX_BYTES

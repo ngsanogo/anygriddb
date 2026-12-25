@@ -29,6 +29,20 @@ type StoreTroubleKind = NonNullable<
   RouterOutputs["admin"]["health"]["checks"]["storage"]["trouble"]
 >;
 
+type ExtensionsHeld = RouterOutputs["admin"]["health"]["extensions"];
+
+/** Why a folder of the operator's is not an extension. */
+const EXTENSION_REFUSED: Record<
+  ExtensionsHeld["refused"][number]["reason"],
+  MessageDescriptor
+> = {
+  name: msg`its folder’s name must be lowercase letters, digits and hyphens`,
+  manifest_missing: msg`it has no extension.json`,
+  manifest_refused: msg`its extension.json does not describe an extension`,
+  entry_missing: msg`the page it names is missing`,
+  too_many: msg`the instance already holds as many as it takes`,
+};
+
 type ReleaseStatusView = {
   current: string;
   latest: string;
@@ -200,6 +214,9 @@ export function HealthTab() {
         onDays={setLoadDays}
       />
       <TlsCard />
+      {data?.extensions.folder ? (
+        <ExtensionsSection held={data.extensions} />
+      ) : null}
       {data ? (
         <dl className="grid grid-cols-[16rem_1fr] gap-y-1 text-sm">
           <dt className="text-muted-foreground">{t`Version`}</dt>
@@ -649,6 +666,61 @@ function TlsCard() {
           {t`PUBLIC_URL is an IP address: HTTPS and TOTP work; passkeys need a DNS hostname (or localhost) in PUBLIC_URL that people open. Put the IP in TLS_NAMES if it must stay on the certificate.`}
         </p>
       )}
+    </RuledSection>
+  );
+}
+
+/**
+ * The extensions read from the operator's folder when the instance
+ * started, and the folders left out, each with its reason.
+ */
+function ExtensionsSection({ held }: { held: ExtensionsHeld }) {
+  const { t } = useLingui();
+  return (
+    <RuledSection title={t`Extensions`} className="text-sm">
+      {held.unread ? (
+        <p role="status" className="text-danger">
+          {t`The folder EXTENSIONS_DIR names cannot be read: no extension is installed. Check that it exists where the instance runs, then restart the instance.`}
+        </p>
+      ) : held.installed.length === 0 ? (
+        <p className="text-muted-foreground">
+          {t`The folder of extensions holds none. A folder added there is read when the instance starts.`}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {held.installed.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-baseline gap-x-2">
+              <span>{item.name}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {item.version}
+              </span>
+              <code className="font-mono text-xs text-muted-foreground">
+                {item.id}
+              </code>
+            </li>
+          ))}
+        </ul>
+      )}
+      {held.refused.length > 0 ? (
+        <div className="mt-2">
+          <p>{t`Folders left out:`}</p>
+          <ul className="flex flex-col gap-1">
+            {held.refused.map((item) => (
+              <li
+                key={item.folder}
+                className="flex flex-wrap items-baseline gap-x-2"
+              >
+                <code className="font-mono text-xs wrap-anywhere">
+                  {item.folder}
+                </code>
+                <span className="text-muted-foreground">
+                  {t(EXTENSION_REFUSED[item.reason])}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </RuledSection>
   );
 }

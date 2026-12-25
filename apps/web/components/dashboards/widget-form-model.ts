@@ -8,7 +8,9 @@
 import {
   canGroupBy,
   DEFAULT_HISTOGRAM_BINS,
+  type InstalledExtension,
   MAX_CHART_CATEGORIES,
+  ownValue,
 } from "@tableurdb/core";
 import type { CatalogColumn } from "../../lib/types";
 import { groupsDates } from "./span-label";
@@ -24,7 +26,13 @@ import {
   orderingFields,
 } from "./widget-view";
 
-const WIDGET_KINDS = ["metric", "chart", "pivot", "view_embed"] as const;
+const WIDGET_KINDS = [
+  "metric",
+  "chart",
+  "pivot",
+  "view_embed",
+  "extension",
+] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 export function isWidgetKind(value: string): value is WidgetKind {
@@ -89,7 +97,22 @@ export type WidgetChoice = {
   sideBySide: boolean;
   period: string;
   columnsPeriod: string;
+  /** The extension drawn, by the name of its folder. */
+  extensionId: string;
+  /** What was typed for each of an extension's options, by its name. */
+  options: Record<string, string>;
 };
+
+/** A widget's options as kept: the texts, by their names. */
+function optionsOf(config: Record<string, unknown>): Record<string, string> {
+  const kept = config.options;
+  if (typeof kept !== "object" || kept === null) return {};
+  return Object.fromEntries(
+    Object.entries(kept).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
+  );
+}
 
 /**
  * The form opened on a widget, or on a new one of the table given. A
@@ -127,6 +150,8 @@ export function choiceOf(
       configString(config, "rowsPeriod") ||
       "day",
     columnsPeriod: configString(config, "columnsPeriod") || "day",
+    extensionId: configString(config, "extensionId"),
+    options: optionsOf(config),
   };
 }
 
@@ -143,7 +168,12 @@ export function shownChoices(
   choice: WidgetChoice,
   columns: readonly CatalogColumn[],
   views: ReadonlyArray<{ id: string }>,
+  extensions: readonly InstalledExtension[] = [],
 ) {
+  // The list of extensions has no empty choice: it shows the one chosen
+  // when this instance holds it, its first otherwise.
+  const extension =
+    extensions.find((item) => item.id === choice.extensionId) ?? extensions[0];
   const measure = measureShown(choice.kind, choice.fn);
   const measurable = measurableFields(columns, measure);
   const ordering = orderingFields(columns);
@@ -201,6 +231,8 @@ export function shownChoices(
     /** Series that add up stand one on another, or side by side. */
     stackable: ordered && Boolean(series) && measureAddsUp(measure),
     embedded: embeddedViewId(views, choice.viewId),
+    /** The extension the list shows; none on an instance that holds none. */
+    extension,
   };
 }
 
@@ -231,6 +263,9 @@ export function suggestedTitle(
     const view = names.views.find((item) => item.id === shown.embedded);
     return beside(names.table, view?.name ?? "");
   }
+  if (choice.kind === "extension") {
+    return beside(shown.extension?.name ?? "", names.table);
+  }
   if (choice.kind === "chart" && choice.chartType === "histogram") {
     return beside(names.table, labelOf(shown.binField));
   }
@@ -248,6 +283,7 @@ export function widgetSavable(
   shown: WidgetShown,
 ): boolean {
   if (choice.kind === "view_embed") return true;
+  if (choice.kind === "extension") return shown.extension !== undefined;
   if (choice.kind === "chart" && choice.chartType === "histogram") {
     return shown.binnable.length > 0;
   }
@@ -317,5 +353,19 @@ export function widgetConfig(
       };
     case "view_embed":
       return { tableId, viewId: shown.embedded };
+    case "extension":
+      return {
+        extensionId: shown.extension?.id ?? "",
+        tableId,
+        viewId: shown.embedded,
+        // The options the extension shown asks for, those typed: what was
+        // typed for another extension's stays in the form and is not saved.
+        options: Object.fromEntries(
+          (shown.extension?.options ?? []).flatMap(({ key }) => {
+            const typed = ownValue(choice.options, key)?.trim();
+            return typed ? [[key, typed]] : [];
+          }),
+        ),
+      };
   }
 }

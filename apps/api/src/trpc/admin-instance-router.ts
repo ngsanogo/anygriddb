@@ -209,7 +209,27 @@ export const adminInstanceProcedures = {
   health: asking({ asks: ["instance.operate"] }).query(({ ctx }) =>
     handle(ctx, async () => {
       await requireInstance(ctx);
-      return instanceHealth({ db: ctx.db, bus: ctx.bus, files: ctx.files });
+      const health = await instanceHealth({
+        db: ctx.db,
+        bus: ctx.bus,
+        files: ctx.files,
+      });
+      // The operator's extensions as read at the start (ADR 0240), and the
+      // folders left out with their reason: why one is not offered.
+      const held = ctx.extensions;
+      return {
+        ...health,
+        extensions: {
+          folder: Boolean(held?.dir),
+          unread: held?.unread ?? false,
+          installed: (held?.installed ?? []).map(({ id, name, version }) => ({
+            id,
+            name,
+            version,
+          })),
+          refused: [...(held?.refused ?? [])],
+        },
+      };
     }),
   ),
   /**

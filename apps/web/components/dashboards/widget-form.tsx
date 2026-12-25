@@ -5,10 +5,13 @@
  * (`widget-form-model.ts`).
  */
 import {
+  EXTENSION_OPTION_CHARS,
   MAX_CHART_CATEGORIES,
   MAX_HISTOGRAM_BINS,
+  ownValue,
   sameDocument,
   NAME_CHARS,
+  type InstalledExtension,
 } from "@tableurdb/core";
 import {
   Button,
@@ -77,7 +80,13 @@ export function WidgetForm(props: {
     enabled: Boolean(tableId),
   });
   const views = viewsQuery.data?.views ?? [];
-  const shown = shownChoices(choice, columns, views);
+  // What the operator installed (ADR 0240): the kind is offered when
+  // there is one, or on a widget that already draws one.
+  const extensionsQuery = useQuery(
+    api.dashboards.extensions.queryOptions({ baseId: props.baseId }),
+  );
+  const extensions = extensionsQuery.data?.extensions ?? [];
+  const shown = shownChoices(choice, columns, views, extensions);
   const suggested = suggestedTitle(choice, shown, {
     table: tables.find((item) => item.id === tableId)?.name ?? "",
     columns,
@@ -89,7 +98,7 @@ export function WidgetForm(props: {
   function submit() {
     if (!tableId) return;
     refusal.clear();
-    if (kind === "view_embed" && !shown.embedded) {
+    if ((kind === "view_embed" || kind === "extension") && !shown.embedded) {
       refusal.show(t`Invalid view`);
       return;
     }
@@ -138,6 +147,9 @@ export function WidgetForm(props: {
           <option value="chart">{t`Chart`}</option>
           <option value="pivot">{t`Pivot table`}</option>
           <option value="view_embed">{t`Embedded view`}</option>
+          {extensions.length > 0 || opened.kind === "extension" ? (
+            <option value="extension">{t`Extension`}</option>
+          ) : null}
         </Select>
       </div>
       <div className="flex flex-col gap-1">
@@ -170,7 +182,7 @@ export function WidgetForm(props: {
           {t`Loading`}
         </p>
       ) : null}
-      {kind !== "view_embed" ? (
+      {kind !== "view_embed" && kind !== "extension" ? (
         <div className="flex flex-col gap-1">
           <Label htmlFor="widget-view">{t`View (optional filter)`}</Label>
           <Select
@@ -211,6 +223,14 @@ export function WidgetForm(props: {
       {kind === "pivot" ? (
         <PivotFields choice={choice} shown={shown} choose={choose} />
       ) : null}
+      {kind === "extension" ? (
+        <ExtensionFields
+          choice={choice}
+          shown={shown}
+          extensions={extensions}
+          choose={choose}
+        />
+      ) : null}
       <Refusal text={refusal.text} className="sm:col-span-2" />
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button
@@ -222,6 +242,90 @@ export function WidgetForm(props: {
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Which extension a widget draws, the texts it asks for, and what it will
+ * be given: said before the widget is saved.
+ */
+function ExtensionFields(props: {
+  choice: WidgetChoice;
+  shown: WidgetShown;
+  extensions: readonly InstalledExtension[];
+  choose: Choose;
+}) {
+  const { t } = useLingui();
+  const { extension } = props.shown;
+  if (!extension) {
+    return (
+      <p className="text-sm text-muted-foreground sm:col-span-2">
+        {t`No extension is installed on this instance.`}
+      </p>
+    );
+  }
+  return (
+    <>
+      <div className="flex flex-col gap-1 sm:col-span-2">
+        <Label htmlFor="widget-extension">{t`Extension`}</Label>
+        <Select
+          id="widget-extension"
+          value={extension.id}
+          aria-describedby="widget-extension-given"
+          onChange={(event) =>
+            props.choose({ extensionId: event.target.value })
+          }
+        >
+          {props.extensions.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </Select>
+        {extension.description ? (
+          <p className="text-sm text-muted-foreground">
+            {extension.description}
+          </p>
+        ) : null}
+        <p
+          id="widget-extension-given"
+          className="text-sm text-muted-foreground"
+        >
+          {extension.reads === "rows"
+            ? t`It is given the rows of this view, with the fields the view shows, as each person looking at the dashboard may read them.`
+            : t`It is given none of the base's rows.`}
+        </p>
+      </div>
+      {extension.options.map((option) => (
+        <div key={option.key} className="flex flex-col gap-1">
+          <Label htmlFor={`widget-option-${option.key}`}>{option.label}</Label>
+          <Input
+            id={`widget-option-${option.key}`}
+            value={ownValue(props.choice.options, option.key) ?? ""}
+            maxLength={EXTENSION_OPTION_CHARS}
+            aria-describedby={
+              option.hint ? `widget-option-${option.key}-hint` : undefined
+            }
+            onChange={(event) =>
+              props.choose({
+                options: {
+                  ...props.choice.options,
+                  [option.key]: event.target.value,
+                },
+              })
+            }
+          />
+          {option.hint ? (
+            <p
+              id={`widget-option-${option.key}-hint`}
+              className="text-sm text-muted-foreground"
+            >
+              {option.hint}
+            </p>
+          ) : null}
+        </div>
+      ))}
+    </>
   );
 }
 

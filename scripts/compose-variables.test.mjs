@@ -35,6 +35,8 @@ const OUTSIDE_COMPOSE = new Set([
   // The image's own folders, which are volumes there.
   "STORAGE_PATH",
   "TLS_DIR",
+  // A folder of the host's, which its own Compose file mounts and names.
+  "EXTENSIONS_DIR",
   // Development alone: the product asks an administrator instead (ADR 0140).
   "TABLEURDB_SOURCES_ALLOW_PLAINTEXT",
 ]);

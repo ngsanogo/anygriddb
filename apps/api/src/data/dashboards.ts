@@ -577,6 +577,13 @@ export async function widgetData(
       };
     } & PivotTable)
   | { kind: "view_embed"; tableId: string; viewId: string }
+  | {
+      kind: "extension";
+      tableId: string;
+      viewId: string;
+      extensionId: string;
+      options: Record<string, string>;
+    }
 > {
   const parsed = dashboardWidgetConfigSchema.parse({
     kind: input.widget.kind,
@@ -586,7 +593,7 @@ export async function widgetData(
     throw new AppError("access_denied");
   }
 
-  if (parsed.kind === "view_embed") {
+  if (parsed.kind === "view_embed" || parsed.kind === "extension") {
     // A view in the trash is said here, once: the page would ask for
     // its rows and be refused, again each time the table changes.
     await assertViewInTable(
@@ -594,11 +601,22 @@ export async function widgetData(
       parsed.config.tableId,
       parsed.config.viewId,
     );
-    return {
-      kind: "view_embed",
-      tableId: parsed.config.tableId,
-      viewId: parsed.config.viewId,
-    };
+    // An extension's rows are read by the page that draws it, as a view's
+    // are: the reader's own read, under their rules, and none of the
+    // server's on the extension's behalf (ADR 0240).
+    return parsed.kind === "view_embed"
+      ? {
+          kind: "view_embed",
+          tableId: parsed.config.tableId,
+          viewId: parsed.config.viewId,
+        }
+      : {
+          kind: "extension",
+          tableId: parsed.config.tableId,
+          viewId: parsed.config.viewId,
+          extensionId: parsed.config.extensionId,
+          options: parsed.config.options,
+        };
   }
 
   // Widgets read as the viewer: their roles, field rules, and row rules.

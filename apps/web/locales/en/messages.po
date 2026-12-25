@@ -7338,6 +7338,18 @@ msgstr "Extend it to the start or end of the row"
 msgid "Extend the selection"
 msgstr "Extend the selection"
 
+#: components/dashboards/widget-form.tsx
+msgid "Extension"
+msgstr "Extension"
+
+#: components/admin/health-tab.tsx
+msgid "Extensions"
+msgstr "Extensions"
+
+#: components/admin/limits-tab.tsx
+msgid "Extensions installed"
+msgstr "Extensions installed"
+
 #: components/table/view-tools.tsx
 msgid "Extra tall"
 msgstr "Extra tall"
@@ -7756,6 +7768,10 @@ msgstr "Folder name"
 #: lib/errors.ts
 msgid "Folder not found"
 msgstr "Folder not found"
+
+#: components/admin/health-tab.tsx
+msgid "Folders left out:"
+msgstr "Folders left out:"
 
 #: components/admin/limits-tab.tsx
 msgid "Folders of a snapshot"
@@ -9127,9 +9143,21 @@ msgstr "It goes for good, with its teams. Nobody loses a base: it holds none."
 msgid "It goes to the trash for {days} days with its data, where its owners and administrators can restore it, then it is deleted permanently."
 msgstr "It goes to the trash for {days} days with its data, where its owners and administrators can restore it, then it is deleted permanently."
 
+#: components/admin/health-tab.tsx
+msgid "it has no extension.json"
+msgstr "it has no extension.json"
+
 #: components/views/calendar-feed.tsx
 msgid "It has not been read yet."
 msgstr "It has not been read yet."
+
+#: components/dashboards/widget-form.tsx
+msgid "It is given none of the base's rows."
+msgstr "It is given none of the base's rows."
+
+#: components/dashboards/widget-form.tsx
+msgid "It is given the rows of this view, with the fields the view shows, as each person looking at the dashboard may read them."
+msgstr "It is given the rows of this view, with the fields the view shows, as each person looking at the dashboard may read them."
 
 #: components/admin/account-actions.tsx
 #: components/admin/account-handoff.tsx
@@ -9203,6 +9231,14 @@ msgstr "Its condition reads a field placed after it: it is ignored."
 #: components/views/form-view.tsx
 msgid "Its condition reads a field that was deleted: it is hidden until its condition is set again."
 msgstr "Its condition reads a field that was deleted: it is hidden until its condition is set again."
+
+#: components/admin/health-tab.tsx
+msgid "its extension.json does not describe an extension"
+msgstr "its extension.json does not describe an extension"
+
+#: components/admin/health-tab.tsx
+msgid "its folder’s name must be lowercase letters, digits and hyphens"
+msgstr "its folder’s name must be lowercase letters, digits and hyphens"
 
 #: components/settings/base-settings.tsx
 msgid "Its link stops working at once. You can invite them again."
@@ -9596,6 +9632,10 @@ msgstr "Leave blank to keep the current value"
 #: components/shell/leave-guard.tsx
 msgid "Leave without saving?"
 msgstr "Leave without saving?"
+
+#: components/admin/limits-tab.tsx
+msgid "Length of a text typed for an extension"
+msgstr "Length of a text typed for an extension"
 
 #: components/admin/logs-tab.tsx
 msgid "Level"
@@ -10997,6 +11037,10 @@ msgstr "No event"
 #: components/admin/sign-in-trail.tsx
 msgid "No event matches. Sign-ins, failures, and what administrators change show here, with the address."
 msgstr "No event matches. Sign-ins, failures, and what administrators change show here, with the address."
+
+#: components/dashboards/widget-form.tsx
+msgid "No extension is installed on this instance."
+msgstr "No extension is installed on this instance."
 
 #: components/settings/table-rules-panel.tsx
 msgid "No field is visible to this member."
@@ -14049,6 +14093,10 @@ msgid "Rows a series typed in figures reaches"
 msgstr "Rows a series typed in figures reaches"
 
 #: components/admin/limits-tab.tsx
+msgid "Rows a widget gives its extension"
+msgstr "Rows a widget gives its extension"
+
+#: components/admin/limits-tab.tsx
 msgid "Rows a widget shows"
 msgstr "Rows a widget shows"
 
@@ -15398,6 +15446,10 @@ msgstr "Sites that may embed it (optional)"
 msgid "Size"
 msgstr "Size"
 
+#: components/admin/limits-tab.tsx
+msgid "Size of one file of an extension"
+msgstr "Size of one file of an extension"
+
 #: components/table/format-rules-editor.tsx
 msgid "Size of rule {number}"
 msgstr "Size of rule {number}"
@@ -16304,6 +16356,10 @@ msgstr "Text a formula repeats"
 msgid "Text too long for the client's database column"
 msgstr "Text too long for the client's database column"
 
+#: components/admin/limits-tab.tsx
+msgid "Texts an extension asks for"
+msgstr "Texts an extension asks for"
+
 #: components/shell/airtable-report.tsx
 msgid "texts cut to their first 20,000 characters"
 msgstr "texts cut to their first 20,000 characters"
@@ -16646,6 +16702,10 @@ msgstr "The exchange itself"
 msgid "The export could not start."
 msgstr "The export could not start."
 
+#: components/dashboards/extension-widget.tsx
+msgid "The extension “{name}” is not installed on this instance."
+msgstr "The extension “{name}” is not installed on this instance."
+
 #: components/fields/formula-docs.ts
 msgid "The false value."
 msgstr "The false value."
@@ -16807,6 +16867,14 @@ msgstr "The folder backups go to cannot be written. The operations guide says wh
 msgid "The folder backups go to could not be written."
 msgstr "The folder backups go to could not be written."
 
+#: components/admin/health-tab.tsx
+msgid "The folder EXTENSIONS_DIR names cannot be read: no extension is installed. Check that it exists where the instance runs, then restart the instance."
+msgstr "The folder EXTENSIONS_DIR names cannot be read: no extension is installed. Check that it exists where the instance runs, then restart the instance."
+
+#: components/admin/health-tab.tsx
+msgid "The folder of extensions holds none. A folder added there is read when the instance starts."
+msgstr "The folder of extensions holds none. A folder added there is read when the instance starts."
+
 #: components/views/form-view.tsx
 msgid "The form closes before it opens: its link takes no answer."
 msgstr "The form closes before it opens: its link takes no answer."
@@ -16859,6 +16927,10 @@ msgstr "The installation token"
 #: components/admin/relaxations-tab.tsx
 msgid "The instance"
 msgstr "The instance"
+
+#: components/admin/health-tab.tsx
+msgid "the instance already holds as many as it takes"
+msgstr "the instance already holds as many as it takes"
 
 #: lib/errors.ts
 msgid "The instance cannot reach its database: nothing was done. Try again in a moment."
@@ -17095,6 +17167,10 @@ msgstr "The operator, in the environment"
 #: components/fields/formula-docs.ts
 msgid "The opposite of the condition."
 msgstr "The opposite of the condition."
+
+#: components/admin/health-tab.tsx
+msgid "the page it names is missing"
+msgstr "the page it names is missing"
 
 #: lib/errors.ts
 msgid "The passkey was not accepted"
@@ -17960,6 +18036,10 @@ msgid "This Excel file is of the older format (.xls), or has a password. Save it
 msgstr "This Excel file is of the older format (.xls), or has a password. Save it as .xlsx, without a password"
 
 #: lib/errors.ts
+msgid "This extension is not installed on this instance"
+msgstr "This extension is not installed on this instance"
+
+#: lib/errors.ts
 msgid "This field appears twice"
 msgstr "This field appears twice"
 
@@ -18441,6 +18521,7 @@ msgstr "This table is a synced copy: only formulas, lookups, rollups, and button
 msgid "This table is large: it is converted in the background, and stays read-only until that ends."
 msgstr "This table is large: it is converted in the background, and stays read-only until that ends."
 
+#: components/dashboards/extension-widget.tsx
 #: components/dashboards/view-widget.tsx
 msgid "This table is no longer in the base."
 msgstr "This table is no longer in the base."
@@ -18951,6 +19032,7 @@ msgstr "Try"
 #: components/admin/support-tab.tsx
 #: components/auth/auth-page.tsx
 #: components/dashboards/dashboard-board.tsx
+#: components/dashboards/extension-widget.tsx
 #: components/dashboards/view-widget.tsx
 #: components/grid/rows-error.tsx
 #: components/shell/load-failed.tsx

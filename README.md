@@ -63,7 +63,7 @@ A team that shares data it must answer for, and that has outgrown a spreadsheet.
 | [`docs/operations.md`](docs/operations.md)       | Install, upgrade, backup, a PostgreSQL of your own           |
 | [`docs/sources.md`](docs/sources.md)             | Connect a database you already run                           |
 | [`docs/mcp.md`](docs/mcp.md)                     | An assistant you run, through the MCP server                 |
-| [`docs/integrations/`](docs/integrations/)       | Webhooks, notifications, metrics, health, OAuth              |
+| [`docs/integrations/`](docs/integrations/)       | Webhooks, notifications, metrics, health, OAuth, extensions  |
 | [`SECURITY.md`](SECURITY.md)                     | How to report a vulnerability, and what protects an instance |
 | [`CHANGELOG.md`](CHANGELOG.md)                   | What changes for those who run or use an instance            |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md)             | Build, test, and propose a change                            |

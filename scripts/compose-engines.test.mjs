@@ -17,6 +17,7 @@ const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const COMPOSE = [
   "compose.yml",
   "compose.ca.yml",
+  "compose.extensions.yml",
   "compose.managed.yml",
   "compose.proxy.yml",
   "compose.s3.yml",
