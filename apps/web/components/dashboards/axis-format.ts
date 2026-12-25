@@ -22,16 +22,23 @@ function durationStep(greatest: number, figures: number): number {
 /**
  * Where an axis of durations writes its figures, in seconds: by minutes,
  * hours, or days rather than by thousands of seconds, the last one at its
- * end.
+ * end. A negative duration takes the same steps below zero.
  */
 export function durationAxis(
   greatest: number,
   figures: number,
-): { interval: number; max: number } {
-  const interval = durationStep(greatest, figures);
+  least = 0,
+): { interval: number; max: number; min?: number } {
+  const hi = Math.max(0, greatest);
+  const lo = Math.min(0, least);
+  const interval = durationStep(Math.max(hi, -lo), figures);
+  const max =
+    hi === 0 && lo < 0 ? 0 : Math.max(1, Math.ceil(hi / interval)) * interval;
+  if (lo >= 0) return { interval, max };
   return {
     interval,
-    max: Math.max(1, Math.ceil(greatest / interval)) * interval,
+    min: Math.floor(lo / interval) * interval,
+    max,
   };
 }
 
