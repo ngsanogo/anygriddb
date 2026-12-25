@@ -232,6 +232,13 @@ export async function eraseAccount(
         .set({ authorId: ERASED_USER_ID })
         .where("authorId", "=", userId)
         .execute();
+      // So is a change they proposed to a row (ADR 0237): what was proposed
+      // stays for whoever answers it; who answered one goes with the account.
+      await tx
+        .updateTable("rowProposals")
+        .set({ proposedBy: ERASED_USER_ID })
+        .where("proposedBy", "=", userId)
+        .execute();
       // A reviewer's free-text note can name the person: clear it when the
       // line was about them or answered by them. The line itself stays as
       // evidence (user_id / answered_by become null with the account).

@@ -29,6 +29,7 @@ export const PERSON_EVENTS = [
   "automation_failed",
   "webhook_disabled",
   "row_changed",
+  "proposal",
   "role_given",
   "owner_named",
   "role_ending",
@@ -110,6 +111,9 @@ export const PERSON_EVENT_CATALOG: ReadonlyArray<PersonEventDefinition> = [
   aboutWork("automation_failed"),
   aboutWork("webhook_disabled"),
   aboutWork("row_changed"),
+  // A change proposed to a row (ADR 0237): to whoever may apply it, then
+  // its answer to whoever proposed it.
+  aboutWork("proposal"),
   aboutWork("role_given"),
   aboutWork("owner_named"),
   // A role that ends within a week (ADR 0148): to whom it is given, and

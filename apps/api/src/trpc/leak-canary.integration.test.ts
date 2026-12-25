@@ -339,6 +339,14 @@ describe("no way in gives a caller what is hidden from them", () => {
         body: mark("a comment of the secret base"),
       })
     ).id;
+    w.secretProposal = (
+      await owner.rows.propose({
+        tableId: w.secretTable,
+        rowId: w.secretRow,
+        values: { [secretField]: mark("a value proposed in the secret base") },
+        note: mark("a proposal's note in the secret base"),
+      })
+    ).id;
     w.secretView = (
       await owner.catalog.createView({
         tableId: w.secretTable,
@@ -687,6 +695,31 @@ describe("no way in gives a caller what is hidden from them", () => {
         body: "Seen",
       })
     ).id;
+    w.vaultProposal = (
+      await owner.rows.propose({
+        tableId: w.table,
+        rowId: w.vault ?? "",
+        values: { remark: mark("a value proposed on a row the rule hides") },
+        note: mark("a proposal's note on a row the rule hides"),
+      })
+    ).id;
+    // One that names hidden fields alone is left out whole, its note with it.
+    await owner.rows.propose({
+      tableId: w.table,
+      rowId: w.beta ?? "",
+      values: { [f.hiddenText]: mark("a value proposed for a hidden field") },
+      note: mark("the note of a proposal for hidden fields alone"),
+    });
+    w.betaProposal = (
+      await owner.rows.propose({
+        tableId: w.table,
+        rowId: w.beta ?? "",
+        values: {
+          remark: "Proposed",
+          [f.hiddenText]: mark("a hidden value proposed beside a shown one"),
+        },
+      })
+    ).id;
     w.sharedView = (
       await owner.catalog.createView({
         tableId: w.table,
@@ -806,6 +839,7 @@ describe("no way in gives a caller what is hidden from them", () => {
         targetId: w.secretRow ?? "",
         commentId: w.secretComment ?? "",
         parentId: w.secretComment ?? "",
+        proposalId: w.secretProposal ?? "",
         dashboardId: w.secretDashboard ?? "",
         widgetId: w.secretWidget ?? "",
         folderId: w.secretFolder ?? "",
@@ -833,6 +867,7 @@ describe("no way in gives a caller what is hidden from them", () => {
         targetId: w.otherRow ?? "",
         commentId: w.vaultComment ?? "",
         parentId: w.vaultComment ?? "",
+        proposalId: w.vaultProposal ?? "",
         dashboardId: w.dashboard ?? "",
         widgetId: w.widget ?? "",
         userId: ids.owner,
@@ -852,6 +887,7 @@ describe("no way in gives a caller what is hidden from them", () => {
         targetId: w.otherRow ?? "",
         commentId: w.betaComment ?? "",
         parentId: w.betaComment ?? "",
+        proposalId: w.betaProposal ?? "",
         dashboardId: w.dashboard ?? "",
         widgetId: w.widget ?? "",
         userId: ids.owner,
@@ -924,6 +960,8 @@ describe("no way in gives a caller what is hidden from them", () => {
     "rows.audit",
     "rows.comments",
     "rows.commentCounts",
+    "rows.proposals",
+    "rows.proposalCounts",
     "rows.linkCandidates",
     "dashboards.get",
     "dashboards.widgetData",

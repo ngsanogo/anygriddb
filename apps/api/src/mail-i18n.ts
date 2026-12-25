@@ -117,6 +117,7 @@ const NOTIFICATION_SUBJECTS: Record<
       `Webhook disabled on ${tableQuoted("en", table)}`,
     row_changed: (table, name) =>
       `A sealed row in ${tableQuoted("en", table)} changed outside ${name}`,
+    proposal: (table) => `A change is proposed in ${tableQuoted("en", table)}`,
     role_given: (table) => `A role changed on ${tableQuoted("en", table)}`,
     owner_named: (table) => `A new owner on ${tableQuoted("en", table)}`,
     account_locked: () => `An account was locked`,
@@ -138,6 +139,8 @@ const NOTIFICATION_SUBJECTS: Record<
       `Webhook in ${tableQuoted("de", table)} deaktiviert`,
     row_changed: (table, name) =>
       `Eine versiegelte Zeile in ${tableQuoted("de", table)} hat sich außerhalb von ${name} geändert`,
+    proposal: (table) =>
+      `Ein Änderungsvorschlag in ${tableQuoted("de", table)}`,
     role_given: (table) =>
       `Eine Rolle in ${tableQuoted("de", table)} hat sich geändert`,
     owner_named: (table) =>
@@ -161,6 +164,7 @@ const NOTIFICATION_SUBJECTS: Record<
       `Webhook desactivado en ${tableQuoted("es", table)}`,
     row_changed: (table, name) =>
       `Una fila sellada de ${tableQuoted("es", table)} ha cambiado fuera de ${name}`,
+    proposal: (table) => `Un cambio propuesto en ${tableQuoted("es", table)}`,
     role_given: (table) => `Un rol ha cambiado en ${tableQuoted("es", table)}`,
     owner_named: (table) => `Nuevo propietario en ${tableQuoted("es", table)}`,
     account_locked: () => `Se ha bloqueado una cuenta`,
@@ -182,6 +186,8 @@ const NOTIFICATION_SUBJECTS: Record<
       `Webhook desativado em ${tableQuoted("pt", table)}`,
     row_changed: (table, name) =>
       `Uma linha selada de ${tableQuoted("pt", table)} mudou fora de ${name}`,
+    proposal: (table) =>
+      `Uma alteração proposta em ${tableQuoted("pt", table)}`,
     role_given: (table) => `Um papel mudou em ${tableQuoted("pt", table)}`,
     owner_named: (table) => `Novo proprietário em ${tableQuoted("pt", table)}`,
     account_locked: () => `Uma conta foi bloqueada`,
@@ -204,6 +210,8 @@ const NOTIFICATION_SUBJECTS: Record<
       `Webhook désactivé sur ${tableQuoted("fr", table)}`,
     row_changed: (table, name) =>
       `Une ligne scellée de ${tableQuoted("fr", table)} a changé sans passer par ${name}`,
+    proposal: (table) =>
+      `Une modification proposée dans ${tableQuoted("fr", table)}`,
     role_given: (table) => `Un rôle a changé sur ${tableQuoted("fr", table)}`,
     owner_named: (table) =>
       `Nouveau propriétaire sur ${tableQuoted("fr", table)}`,

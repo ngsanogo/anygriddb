@@ -237,6 +237,13 @@ describe("every way in refuses whom its declared permission is missing", () => {
       })
     ).id;
     world.parentId = world.commentId;
+    world.proposalId = (
+      await owner.call().rows.propose({
+        tableId: table.id,
+        rowId: world.rowId,
+        values: { ref: "B" },
+      })
+    ).id;
     world.dashboardId = (
       await owner.call().dashboards.create({ baseId: base.id, name: "Board" })
     ).id;
@@ -453,6 +460,7 @@ describe("every way in refuses whom its declared permission is missing", () => {
       "automationId",
       "shareId",
       "commentId",
+      "proposalId",
     ];
     const nowhere = Object.fromEntries(
       Object.entries(world).map(([name, id]) => [

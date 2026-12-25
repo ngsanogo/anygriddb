@@ -518,6 +518,7 @@ const BELL_KINDS = [
   "automation_failed",
   "webhook_disabled",
   "row_changed",
+  "proposal",
   "role_given",
   "owner_named",
   "role_ending",

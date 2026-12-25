@@ -694,6 +694,22 @@ export {
   updateRowTemplateInputSchema,
 } from "./row-template";
 
+export {
+  acceptRowProposalInputSchema,
+  assertProposalValues,
+  declineRowProposalInputSchema,
+  isProposalField,
+  listRowProposalsInputSchema,
+  MAX_OPEN_PROPOSALS,
+  PROPOSAL_DECISIONS,
+  type ProposalDecision,
+  type ProposalValues,
+  proposalValuesSchema,
+  proposalValuesShown,
+  proposeRowChangeInputSchema,
+  withdrawRowProposalInputSchema,
+} from "./row-proposal";
+
 export { type CheckedField, checkReads, rowChecks } from "./row-check";
 
 export {

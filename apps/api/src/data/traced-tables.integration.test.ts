@@ -107,6 +107,7 @@ const UNTRACED: Record<string, string> = {
   notification_mutes: OWN,
   notification_defaults: SIGN_IN,
   comments: CONTENT,
+  row_proposals: CONTENT,
   attachments: CONTENT,
   external_statuses: CONTENT,
   external_enrichment_values: CONTENT,

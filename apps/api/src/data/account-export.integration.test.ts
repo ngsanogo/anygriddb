@@ -178,6 +178,7 @@ describe("an account's data export", () => {
     expect(parsed.lists).toEqual({
       signIns: { written: written.counts.signIns, complete: true },
       comments: { written: 1, complete: true },
+      proposals: { written: 0, complete: true },
       writes: { written: written.counts.writes, complete: true },
       signatures: { written: 0, complete: true },
       clientWrites: { written: 0, complete: true },

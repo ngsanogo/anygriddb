@@ -9,6 +9,7 @@ import {
   CornerDownRight,
   Crown,
   DoorOpen,
+  GitPullRequestArrow,
   UserRound,
   LockKeyhole,
   UserPlus,
@@ -39,6 +40,7 @@ export const NOTIFICATION_ICONS = {
   automation_failed: AlertTriangle,
   webhook_disabled: Webhook,
   row_changed: AlertTriangle,
+  proposal: GitPullRequestArrow,
   account_locked: LockKeyhole,
   owner_named: Crown,
   admin_access: DoorOpen,
@@ -115,6 +117,14 @@ export function useDescribeNotification() {
         return t`Webhook ${{ name: item.data?.name ?? "" }} on ${table} was turned off after repeated failures`;
       case "row_changed":
         return t`Locked row ${{ row: item.data?.row ?? item.rowId ?? "—" }} of ${table} changed outside TableurDB`;
+      case "proposal":
+        if (item.data?.state === "accepted") {
+          return t`${actor} accepted the change you proposed in ${table}`;
+        }
+        if (item.data?.state === "declined") {
+          return t`${actor} declined the change you proposed in ${table}`;
+        }
+        return t`${actor} proposed a change to a row in ${table}`;
       case "account_locked":
         return item.data?.many
           ? t`Many accounts locked within an hour: see the sign-in trail`

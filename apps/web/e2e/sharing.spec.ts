@@ -1569,3 +1569,120 @@ test("a table's webhook is tested, delivers a new row, and is deleted once confi
   await expect(hook).toHaveCount(0);
   expect(blocked).toEqual([]);
 });
+
+// A change proposed to a row (ADR 0237): whoever may comment and not edit
+// says what a row should hold; nothing is written until someone who may
+// edit the row accepts, and each is told of the other's step.
+test("a commenter proposes a change to a row, and its owner accepts it", async ({
+  page,
+  browser,
+}) => {
+  await signUpWithTable(page, "Olive Owner");
+  const tableId = /\/t\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+  const tablePath = new URL(page.url()).pathname;
+  const base = /\/b\/[^/]+/.exec(page.url())?.[0] ?? "";
+  const filled = await page.request.post("/trpc/rows.insert", {
+    data: { tableId, values: { name: "Chair" } },
+  });
+  expect(filled.ok(), await filled.text()).toBe(true);
+  const rowId = /"id":"([0-9a-f-]{36})"/.exec(await filled.text())?.[1] ?? "";
+
+  const own = await browser.newContext(from("198.51.100.67"));
+  const guest = await own.newPage();
+  const stamp = uniqueStamp();
+  const guestEmail = `e2e-proposer-${stamp}@example.com`;
+  await signUp(guest, {
+    email: guestEmail,
+    name: `Guest ${stamp}`,
+    password: "correct-horse-battery", // NOSONAR: a made-up account of a throwaway test database
+  });
+  await openBaseSettings(page, base);
+  await page.getByLabel("Invite by email").fill(guestEmail);
+  await page
+    .locator("form", { has: page.getByLabel("Invite by email") })
+    .getByRole("combobox", { name: "Role" })
+    .selectOption({ label: "Commenter" });
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(page.getByText(/^Invitation (emailed|created)$/)).toBeVisible();
+  await guest.goto("/");
+  await guest
+    .getByRole("region", { name: "Invitations" })
+    .getByRole("button", { name: "Accept" })
+    .click();
+  await expect(guest.getByText("You joined Lab")).toBeVisible();
+
+  // The commenter opens the row and proposes: a form of the row's fields
+  // as they are, which sent unchanged proposes nothing.
+  await guest.goto(`${tablePath}?row=${rowId}`);
+  const theirs = guest.getByLabel("Row details");
+  await theirs.getByRole("tab", { name: "Proposals" }).click();
+  await expect(theirs.getByText("No change proposed")).toBeVisible();
+  await theirs.getByRole("button", { name: "Propose a change" }).click();
+  const form = guest.getByRole("dialog", { name: "Propose a change" });
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue("Chair");
+  await form.getByRole("button", { name: "Propose", exact: true }).click();
+  await expect(
+    form.getByText("Change at least one field: this proposes nothing yet."),
+  ).toBeVisible();
+  await form.getByLabel("Name", { exact: true }).fill("Armchair");
+  await form.getByLabel("Why (optional)").fill("The label says so.");
+  expect(await accessibilityViolations(guest)).toEqual([]);
+  await form.getByRole("button", { name: "Propose", exact: true }).click();
+  await expect(form).toBeHidden();
+  await expect(theirs.getByText("Waiting for an answer")).toBeVisible();
+  await expect(
+    theirs.getByRole("tab", { name: "Proposals (1)" }),
+  ).toBeVisible();
+  // Theirs to take back, not to accept; and the row holds what it held.
+  await expect(
+    theirs.getByRole("button", { name: "Take it back" }),
+  ).toBeVisible();
+  await expect(theirs.getByRole("button", { name: "Accept" })).toHaveCount(0);
+  await expect(guest.getByRole("grid")).toContainText("Chair");
+  await expect(guest.getByRole("grid")).not.toContainText("Armchair");
+  expect(await accessibilityViolations(guest)).toEqual([]);
+
+  // The owner is told, and the notice opens the row.
+  await page.reload();
+  await page
+    .getByRole("button", { name: /^Notifications, \d+ unread$/ })
+    .click();
+  await page
+    .getByRole("button", {
+      name: new RegExp(`^Guest ${stamp} proposed a change to a row in Samples`),
+    })
+    .click();
+  const panel = page.getByLabel("Row details");
+  await panel.getByRole("tab", { name: "Proposals (1)" }).click();
+  await expect(panel.getByText("The label says so.")).toBeVisible();
+  // What the row holds now, struck, beside what is proposed.
+  await expect(panel.getByText("Name: Chair → Armchair")).toBeVisible();
+  expect(await accessibilityViolations(page)).toEqual([]);
+  const accepted = page.waitForResponse(
+    (response) =>
+      response.url().includes("rows.acceptProposal") && response.ok(),
+  );
+  await panel.getByRole("button", { name: "Accept" }).click();
+  await accepted;
+  await expect(panel.getByText(/^Accepted by Olive Owner · /)).toBeVisible();
+  await expect(page.getByRole("grid")).toContainText("Armchair");
+  // Written as the owner's, and said to come from a proposal.
+  await panel.getByRole("tab", { name: "History" }).click();
+  await expect(
+    panel.getByText(/a proposed change, accepted/).first(),
+  ).toBeVisible();
+
+  // The commenter's page follows, and their bell says how it was answered.
+  await expect(theirs.getByText(/^Accepted by Olive Owner · /)).toBeVisible();
+  await expect(guest.getByRole("grid")).toContainText("Armchair");
+  await guest.reload();
+  await guest
+    .getByRole("button", { name: /^Notifications, \d+ unread$/ })
+    .click();
+  await expect(
+    guest.getByRole("button", {
+      name: /^Olive Owner accepted the change you proposed in Samples/,
+    }),
+  ).toBeVisible();
+  await own.close();
+});

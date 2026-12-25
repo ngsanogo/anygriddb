@@ -139,6 +139,13 @@ export type WriteMeta = {
    * claimed with the row (ADR 0062).
    */
   stagedShareId?: string;
+  /**
+   * What the transaction that updates rows of a table of TableurDB's own
+   * writes too, once they are written: the proposal those values came from,
+   * marked accepted (ADR 0237). A client's table is written in its own
+   * database, where nothing of this runs.
+   */
+  also?: (tx: AuditTx) => Promise<void>;
 };
 
 /** A link cell's whole list, or what changes in it. */
@@ -1192,7 +1199,10 @@ export async function updateRows(
   const written = await updateRowRecords(
     deps.db,
     scope.engine,
-    writeContext(scope, reason, meta),
+    {
+      ...writeContext(scope, reason, meta),
+      ...(meta.also ? { also: meta.also } : {}),
+    },
     updates.map((update) => ({
       rowId: update.rowId,
       values: update.values,
