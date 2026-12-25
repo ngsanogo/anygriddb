@@ -47,7 +47,12 @@ export type FieldOption = {
 
 /** The field the dialog makes, or the one it changes. */
 export type FieldEditorTarget =
-  | { mode: "create"; position?: number }
+  | {
+      mode: "create";
+      position?: number;
+      /** The type the dialog opens on: the one the view that asks needs. */
+      fieldType?: FieldType;
+    }
   | { mode: "edit"; column: CatalogColumn };
 
 /**
@@ -129,6 +134,8 @@ export function draftOf(
   editing: CatalogColumn | null,
   table: CatalogTable,
   tables: readonly CatalogTable[],
+  /** The type a new field starts on, when what opened the dialog needs one. */
+  starts?: FieldType,
 ): FieldDraft {
   const config = (editing?.config ?? {}) as Record<string, unknown>;
   const number = (config.number ?? {}) as {
@@ -152,7 +159,7 @@ export function draftOf(
       : // A client's table takes computed fields first.
         table.external !== null
         ? "formula"
-        : "text",
+        : (starts ?? "text"),
     description: editing?.description ?? "",
     requireReason: editing?.requireReason ?? false,
     required: editing?.required ?? false,

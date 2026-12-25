@@ -112,7 +112,14 @@ export function FieldEditor({
   const queryClient = useQueryClient();
   const editing = target.mode === "edit" ? target.column : null;
   const isNew = target.mode === "create";
-  const [opened] = useState(() => draftOf(editing, table, tables));
+  const [opened] = useState(() =>
+    draftOf(
+      editing,
+      table,
+      tables,
+      target.mode === "create" ? target.fieldType : undefined,
+    ),
+  );
   const [draft, setDraft] = useState(opened);
   const set = (change: Partial<FieldDraft>) =>
     setDraft((current) => ({ ...current, ...change }));

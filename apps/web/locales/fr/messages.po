@@ -15005,6 +15005,10 @@ msgstr "Plusieurs bases s’appellent {base} : écrivez plutôt l’identifiant
 msgid "Several options from a list"
 msgstr "Plusieurs options d’une liste"
 
+#: lib/errors.ts
+msgid "Several rows hold this value: none was changed"
+msgstr "Plusieurs lignes portent cette valeur : aucune n’a été modifiée"
+
 #: components/record/record-panel.tsx
 msgid "SHA-256 fingerprint: {short}…"
 msgstr "Empreinte SHA-256 : {short}…"
@@ -16440,9 +16444,12 @@ msgstr "L’adresse d’un flux de travail Teams qui publie dans un canal lorsqu
 msgid "The address of an incoming webhook made in your Slack workspace."
 msgstr "L’adresse d’un webhook entrant créé dans votre espace de travail Slack."
 
+#. placeholder {0}: "{z}"
+#. placeholder {1}: "{x}"
+#. placeholder {2}: "{y}"
 #: components/admin/settings-tab.tsx
-msgid "The address of the tile server map views draw their background from: it starts with https:// and holds {z}, {x}, and {y}. Empty, maps keep their plain background. Each tile shown tells that server which places people look at; pages open before the change show it once reloaded."
-msgstr "L’adresse du serveur de tuiles d’où les vues carte tirent leur fond : elle commence par https:// et contient {z}, {x} et {y}. Vide, les cartes gardent leur fond uni. Chaque tuile affichée dit à ce serveur quels lieux les gens regardent ; les pages ouvertes avant le changement le montrent une fois rechargées."
+msgid "The address of the tile server map views draw their background from: it starts with https:// and holds {0}, {1}, and {2}. Empty, maps keep their plain background. Each tile shown tells that server which places people look at; pages open before the change show it once reloaded."
+msgstr "L’adresse du serveur de tuiles d’où les vues carte tirent leur fond : elle commence par https:// et contient {0}, {1} et {2}. Vide, les cartes gardent leur fond uni. Chaque tuile affichée dit à ce serveur quels lieux les gens regardent ; les pages ouvertes avant le changement le montrent une fois rechargées."
 
 #: components/table/share-dialog.tsx
 msgid "The addresses of the sites that may show this link in a frame, each starting with https://. Without one, no site can."
@@ -18540,6 +18547,10 @@ msgstr "Cette table n’a pas de clé primaire : TableurDB ne peut pas distingu
 #: lib/errors.ts
 msgid "This table has over a million rows: read it live rather than from a copy"
 msgstr "Cette table dépasse un million de lignes : lisez-la en direct plutôt qu’en copie"
+
+#: lib/errors.ts
+msgid "This table holds too many rows for an import to match them by a field (100,000 at most)"
+msgstr "Cette table compte trop de lignes pour qu’un import les retrouve par un champ (100 000 au plus)"
 
 #: lib/errors.ts
 msgid "This table is a copy refreshed on a schedule: change it in the client's database"

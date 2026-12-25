@@ -6,6 +6,7 @@ import {
   safeNext,
   signupNeedsMail,
   signupView,
+  startingAddress,
 } from "./auth-page";
 
 describe("safeNext", () => {
@@ -98,5 +99,19 @@ describe("offersSignup", () => {
     expect(offersSignup({ policy: undefined, ssoOnly: false })).toBe(false);
     expect(offersSignup({ policy: "closed", ssoOnly: false })).toBe(false);
     expect(offersSignup({ policy: "open", ssoOnly: true })).toBe(false);
+  });
+});
+
+describe("the address a form starts on", () => {
+  it("is the invitation's until something is typed, an emptied field included", () => {
+    expect(startingAddress(null, "ada@example.org")).toBe("ada@example.org");
+    expect(startingAddress("", "ada@example.org")).toBe("");
+    expect(startingAddress("bob@example.org", "ada@example.org")).toBe(
+      "bob@example.org",
+    );
+  });
+
+  it("is empty without an invitation", () => {
+    expect(startingAddress(null, undefined)).toBe("");
   });
 });

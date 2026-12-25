@@ -15005,6 +15005,10 @@ msgstr "Varias bases se llaman {base}: escriba en su lugar el ID que figura en s
 msgid "Several options from a list"
 msgstr "Varias opciones de una lista"
 
+#: lib/errors.ts
+msgid "Several rows hold this value: none was changed"
+msgstr "Varias filas tienen este valor: no se ha modificado ninguna"
+
 #: components/record/record-panel.tsx
 msgid "SHA-256 fingerprint: {short}…"
 msgstr "Huella SHA-256: {short}…"
@@ -16440,9 +16444,12 @@ msgstr "La dirección de un flujo de trabajo de Teams que publica en un canal cu
 msgid "The address of an incoming webhook made in your Slack workspace."
 msgstr "La dirección de un webhook entrante creado en su espacio de trabajo de Slack."
 
+#. placeholder {0}: "{z}"
+#. placeholder {1}: "{x}"
+#. placeholder {2}: "{y}"
 #: components/admin/settings-tab.tsx
-msgid "The address of the tile server map views draw their background from: it starts with https:// and holds {z}, {x}, and {y}. Empty, maps keep their plain background. Each tile shown tells that server which places people look at; pages open before the change show it once reloaded."
-msgstr "La dirección del servidor de teselas del que las vistas de mapa obtienen su fondo: empieza por https:// y contiene {z}, {x} e {y}. Si se deja vacía, los mapas conservan su fondo liso. Cada tesela mostrada indica a ese servidor qué lugares miran las personas; las páginas abiertas antes del cambio la muestran una vez recargadas."
+msgid "The address of the tile server map views draw their background from: it starts with https:// and holds {0}, {1}, and {2}. Empty, maps keep their plain background. Each tile shown tells that server which places people look at; pages open before the change show it once reloaded."
+msgstr "La dirección del servidor de teselas del que las vistas de mapa obtienen su fondo: empieza por https:// y contiene {0}, {1} e {2}. Si se deja vacía, los mapas conservan su fondo liso. Cada tesela mostrada indica a ese servidor qué lugares miran las personas; las páginas abiertas antes del cambio la muestran una vez recargadas."
 
 #: components/table/share-dialog.tsx
 msgid "The addresses of the sites that may show this link in a frame, each starting with https://. Without one, no site can."
@@ -18540,6 +18547,10 @@ msgstr "Esta tabla no tiene clave primaria: TableurDB no puede distinguir sus fi
 #: lib/errors.ts
 msgid "This table has over a million rows: read it live rather than from a copy"
 msgstr "Esta tabla tiene más de un millón de filas: léala en directo en lugar de desde una copia"
+
+#: lib/errors.ts
+msgid "This table holds too many rows for an import to match them by a field (100,000 at most)"
+msgstr "Esta tabla tiene demasiadas filas para que una importación las busque por un campo (100 000 como máximo)"
 
 #: lib/errors.ts
 msgid "This table is a copy refreshed on a schedule: change it in the client's database"

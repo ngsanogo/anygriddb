@@ -124,6 +124,8 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   value_duplicate: msg`Another row already holds this value, in a field of unique values`,
   unique_value_too_long: msg`This text is too long for a field of unique values`,
   key_not_unique: msg`Rows are matched on a field of unique values only`,
+  key_shared: msg`Several rows hold this value: none was changed`,
+  key_too_many_rows: msg`This table holds too many rows for an import to match them by a field (100,000 at most)`,
   no_columns: msg`No fields`,
   no_tables: msg`Add at least one table before exporting`,
   invalid_column: msg`Invalid field`,

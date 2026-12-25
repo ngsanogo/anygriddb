@@ -193,7 +193,9 @@ export function MapView(props: ViewProps) {
     return (
       <ViewSetupPrompt
         title={t`Add a place field, or two number fields for a latitude and a longitude, to place rows on the map.`}
-        onAddField={props.onOpenFieldEditor}
+        onAddField={
+          props.onOpenFieldEditor && (() => props.onOpenFieldEditor?.("place"))
+        }
       />
     );
   }

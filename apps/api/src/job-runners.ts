@@ -429,6 +429,10 @@ const runImport =
       }
       return { result: { ...result } };
     } catch (error) {
+      // The same file would meet the same table: nothing to try again.
+      if (error instanceof AppError && error.code === "key_too_many_rows") {
+        await note({ ...checkpoint, resumable: false }, deps.db);
+      }
       // Each batch commits alone: a failure, an interruption or a cancel
       // says what is already in.
       if (written.inserted + written.updated === 0) throw error;

@@ -40,6 +40,7 @@ import { reach } from "../../lib/reach";
 import {
   type Choice,
   initialChoices,
+  initialKey,
   leftOut,
   writableColumns,
 } from "./import-choices";
@@ -297,11 +298,15 @@ export function ImportPage(props: {
 
   /** Shows what was read, each column sent where its name says. */
   function show(parsed: Preview) {
-    setPreview(parsed);
-    setUpsertSource("");
-    setChoices(
-      initialChoices(parsed, target.kind === "existing" ? writable : null),
+    const first = initialChoices(
+      parsed,
+      target.kind === "existing" ? writable : null,
     );
+    setPreview(parsed);
+    setUpsertSource(
+      target.kind === "existing" ? initialKey(parsed, first) : "",
+    );
+    setChoices(first);
     // An export puts the apostrophe before every such text, so a file
     // where none goes without came from one: its texts are given back.
     setStripTextGuard(carriesGuard(parsed.format) && parsed.bare === 0);

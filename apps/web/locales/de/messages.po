@@ -15005,6 +15005,10 @@ msgstr "Mehrere Basen heißen {base}: Geben Sie stattdessen die ID aus der Adres
 msgid "Several options from a list"
 msgstr "Mehrere Optionen aus einer Liste"
 
+#: lib/errors.ts
+msgid "Several rows hold this value: none was changed"
+msgstr "Mehrere Zeilen enthalten diesen Wert: Keine wurde geändert"
+
 #: components/record/record-panel.tsx
 msgid "SHA-256 fingerprint: {short}…"
 msgstr "SHA-256-Fingerabdruck: {short}…"
@@ -16440,9 +16444,12 @@ msgstr "Die Adresse eines Teams-Workflows, der in einem Kanal postet, wenn er ei
 msgid "The address of an incoming webhook made in your Slack workspace."
 msgstr "Die Adresse eines eingehenden Webhooks, der in Ihrem Slack-Arbeitsbereich erstellt wurde."
 
+#. placeholder {0}: "{z}"
+#. placeholder {1}: "{x}"
+#. placeholder {2}: "{y}"
 #: components/admin/settings-tab.tsx
-msgid "The address of the tile server map views draw their background from: it starts with https:// and holds {z}, {x}, and {y}. Empty, maps keep their plain background. Each tile shown tells that server which places people look at; pages open before the change show it once reloaded."
-msgstr "Die Adresse des Kachelservers, von dem Kartenansichten ihren Hintergrund beziehen: Sie beginnt mit https:// und enthält {z}, {x} und {y}. Leer behalten Karten ihren einfarbigen Hintergrund. Jede angezeigte Kachel verrät diesem Server, welche Orte sich Personen ansehen; vor der Änderung geöffnete Seiten zeigen sie nach dem Neuladen."
+msgid "The address of the tile server map views draw their background from: it starts with https:// and holds {0}, {1}, and {2}. Empty, maps keep their plain background. Each tile shown tells that server which places people look at; pages open before the change show it once reloaded."
+msgstr "Die Adresse des Kachelservers, von dem Kartenansichten ihren Hintergrund beziehen: Sie beginnt mit https:// und enthält {0}, {1} und {2}. Leer behalten Karten ihren einfarbigen Hintergrund. Jede angezeigte Kachel verrät diesem Server, welche Orte sich Personen ansehen; vor der Änderung geöffnete Seiten zeigen sie nach dem Neuladen."
 
 #: components/table/share-dialog.tsx
 msgid "The addresses of the sites that may show this link in a frame, each starting with https://. Without one, no site can."
@@ -18540,6 +18547,10 @@ msgstr "Diese Tabelle hat keinen Primärschlüssel: TableurDB kann ihre Zeilen n
 #: lib/errors.ts
 msgid "This table has over a million rows: read it live rather than from a copy"
 msgstr "Diese Tabelle hat über eine Million Zeilen: Lesen Sie sie live statt aus einer Kopie"
+
+#: lib/errors.ts
+msgid "This table holds too many rows for an import to match them by a field (100,000 at most)"
+msgstr "Diese Tabelle enthält zu viele Zeilen, als dass ein Import sie über ein Feld zuordnen könnte (höchstens 100.000)"
 
 #: lib/errors.ts
 msgid "This table is a copy refreshed on a schedule: change it in the client's database"

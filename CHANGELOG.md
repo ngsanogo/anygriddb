@@ -74,6 +74,24 @@ first.
 - A row's list of proposed changes read its latest hundred, answered or not:
   past them, one that still waited was counted on the row and could not be
   answered. Those that wait are always listed.
+- A confirmation that was refused (a wrong password on deleting an account,
+  the only owner's role removed) left the keyboard on the page behind it:
+  neither Escape nor Tab reached the dialog again, and only a pointer closed
+  it. The keyboard goes back to the button that was pressed, in every dialog
+  that runs an action.
+- An invitation's "Create an account" and "Sign in" opened a form with an
+  empty address, to be typed again: one letter off made an account the
+  invitation then refused. The form starts on the address the invitation was
+  sent to.
+- A page opened by a public link (a view, a form, a base) and an invitation's
+  page named their tab by the instance alone: two links open, a bookmark and
+  the history could not be told apart. Each says its view or form and its
+  table, its base, or the base it invites to.
+- A calendar, a timeline, a kanban or a map on a table that lacks its field
+  offered "Add a field" and opened the dialog on Text: it opens on the type
+  the view just named (a date, a single select, a place).
+- Administration's help for "Map tiles" read "holds , , and .": its three
+  names, {z}, {x} and {y}, are written again, in every language.
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
 - A dashboard's widget could be placed on a personal view, which only its
@@ -103,6 +121,23 @@ first.
   what the server takes, and a name hold a brace, which only formulas use:
   each was refused on saving as "Invalid", without a word of which. The
   dialog now stops at the server's lengths, and says of a brace why not.
+- A workbook's number computed from decimals came in with the seventeen
+  digits the file keeps under it (3 × 1.1 as 3.3000000000000003), which the
+  grid rounded on screen while a filter, a field of unique values and the API
+  compared them: "is 3.3" found no row. It is read at the fifteen digits a
+  spreadsheet shows. Rows imported before keep what they hold.
+- An import that updates rows by a column changed one row when several held
+  the line's value, the first it read, and counted the line as done. Such a
+  line is now refused and named, "Several rows hold this value", and none of
+  them is changed. **An import that matched on a column whose values repeat
+  in the table now lists those lines instead of writing one of the rows.**
+- A calendar imported again into its table added every event a second time
+  unless its importer chose "Update when Identifier matches", the last of the
+  list: that choice is now the one the page starts on for a calendar.
+- An import by a column into a table of more rows than it can match (100,000)
+  failed with "Too many rows (100,000 at most)", which read as the file's,
+  and offered a Retry that met the same refusal. It says that the table is
+  too large to be matched, and offers nothing to try again.
 
 ## 0.35.2 - 2026-12-25
 

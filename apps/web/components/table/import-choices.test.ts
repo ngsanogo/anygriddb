@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn } from "../../lib/types";
-import { initialChoices, leftOut, writableColumns } from "./import-choices";
+import {
+  initialChoices,
+  initialKey,
+  leftOut,
+  writableColumns,
+} from "./import-choices";
 
 const field = (name: string, fieldType: string, extra = {}) =>
   ({
@@ -58,5 +63,33 @@ describe("why a column is left out", () => {
   it("says nothing of a field an import writes, nor of an unknown name", () => {
     expect(leftOut("title", FIELDS)).toBeUndefined();
     expect(leftOut("other", FIELDS)).toBeUndefined();
+  });
+});
+
+describe("the column an import starts matched on", () => {
+  const headers = ["Title", "Start", "Identifier"];
+  const choices = (last: string) =>
+    ["title", "start", last].map((target) => ({
+      target,
+      label: target,
+      fieldType: "text",
+    }));
+
+  it("is a calendar's identifier, once it goes to a field", () => {
+    expect(initialKey({ format: "ics", headers }, choices("identifier"))).toBe(
+      "2",
+    );
+  });
+
+  it("is none for a calendar whose identifier goes nowhere, or to a field to make", () => {
+    expect(initialKey({ format: "ics", headers }, choices(""))).toBe("");
+    expect(initialKey({ format: "ics", headers }, choices("new"))).toBe("");
+    expect(initialKey({ format: "ics", headers: [] }, [])).toBe("");
+  });
+
+  it("is none for any other file: its rows are added", () => {
+    expect(initialKey({ format: "csv", headers }, choices("identifier"))).toBe(
+      "",
+    );
   });
 });

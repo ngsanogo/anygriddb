@@ -54,7 +54,7 @@ async function rowsByKey(
     { total: true, countUpTo: Infinity },
   );
   if ((counted.total ?? 0) > MAX_COPY_ROWS) {
-    throw new AppError("too_many_rows");
+    throw new AppError("key_too_many_rows");
   }
   const closed = await closedStates(db, table.id, { fields: [] });
   // A client's row is locked in TableurDB's database (ADR 0033).
