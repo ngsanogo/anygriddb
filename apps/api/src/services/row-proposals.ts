@@ -24,6 +24,7 @@ import {
 } from "../data/row-proposals.js";
 import { fieldsHiddenOnRow, readByIds, visibleFields } from "../data/rows.js";
 import type { NotificationInput } from "../notifications.js";
+import { proposalAudience } from "./proposal-audience.js";
 import { type RowScope, type RowServiceDeps, updateRows } from "./rows.js";
 
 /** People told that a change waits for them; past it, the base's managers. */
@@ -184,12 +185,11 @@ export async function proposalMadeNotices(
   proposedBy: string,
 ): Promise<NotificationInput[]> {
   const where = { baseId: table.baseId, tableId: table.id };
-  let people = await holdersOf(db, where, "rows.write");
-  if (people.length > MAX_PEOPLE_TOLD) {
-    people = (await holdersOf(db, where, "base.manage"))
-      .sort()
-      .slice(0, MAX_PEOPLE_TOLD);
-  }
+  const people = await proposalAudience(
+    await holdersOf(db, where, "rows.write"),
+    () => holdersOf(db, where, "base.manage"),
+    MAX_PEOPLE_TOLD,
+  );
   return people.map((userId) => ({
     userId,
     kind: "proposal" as const,
