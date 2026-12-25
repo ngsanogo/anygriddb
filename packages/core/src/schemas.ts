@@ -79,6 +79,13 @@ export const CREATABLE_TYPES = FIELD_TYPES.filter(
     type !== "rollup",
 );
 
+/** A list's options named alone, as the first shapes of a field gave them. */
+const optionNamesSchema = z
+  .array(z.string().trim().min(1).max(OPTION_NAME_CHARS))
+  .min(1)
+  .max(200)
+  .optional();
+
 export const columnDefinitionSchema = z
   .object({
     name: userColumnName.optional(),
@@ -93,11 +100,7 @@ export const columnDefinitionSchema = z
     formulaSource: z.string().trim().min(1).max(MAX_FORMULA_TEXT).optional(),
     /** Pre-v2 shapes, folded into `config`. */
     formula: formulaExprSchema.optional(),
-    options: z
-      .array(z.string().trim().min(1).max(OPTION_NAME_CHARS))
-      .min(1)
-      .max(200)
-      .optional(),
+    options: optionNamesSchema,
   })
   .strict()
   .superRefine((column, context) => {
@@ -246,11 +249,7 @@ export const addColumnInputSchema = z.object({
   config: z.record(z.string(), z.unknown()).optional(),
   formulaSource: z.string().trim().min(1).max(MAX_FORMULA_TEXT).optional(),
   formula: formulaExprSchema.optional(),
-  options: z
-    .array(z.string().trim().min(1).max(OPTION_NAME_CHARS))
-    .min(1)
-    .max(200)
-    .optional(),
+  options: optionNamesSchema,
 });
 
 /** The column an `addColumn` call describes, nested or flat. */
