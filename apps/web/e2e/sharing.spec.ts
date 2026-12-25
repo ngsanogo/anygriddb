@@ -1674,6 +1674,10 @@ test("a commenter proposes a change to a row, and its owner accepts it", async (
   });
   expect(filled.ok(), await filled.text()).toBe(true);
   const rowId = /"id":"([0-9a-f-]{36})"/.exec(await filled.text())?.[1] ?? "";
+  const another = await page.request.post("/trpc/rows.insert", {
+    data: { tableId, values: { name: "Stool" } },
+  });
+  expect(another.ok(), await another.text()).toBe(true);
 
   const own = await browser.newContext(from("198.51.100.67"));
   const guest = await own.newPage();
@@ -1698,6 +1702,24 @@ test("a commenter proposes a change to a row, and its owner accepts it", async (
     .getByRole("button", { name: "Accept" })
     .click();
   await expect(guest.getByText("You joined Lab")).toBeVisible();
+
+  // The keys that write do nothing in a grid its reader may only read:
+  // nothing is sent, to be refused.
+  const written: string[] = [];
+  guest.on("request", (request) => {
+    if (request.url().includes("rows.updateMany")) written.push(request.url());
+  });
+  await guest.goto(tablePath);
+  await guest.getByRole("gridcell", { name: "Chair" }).click();
+  for (const key of ["Shift+ArrowDown", "Delete", "Control+d", "Control+/"]) {
+    await guest.keyboard.press(key);
+  }
+  // The help, asked last, says the keys before it were answered.
+  const help = guest.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(help).toBeFocused();
+  await guest.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
+  expect(written).toEqual([]);
 
   // The commenter opens the row and proposes: a form of the row's fields
   // as they are, which sent unchanged proposes nothing.

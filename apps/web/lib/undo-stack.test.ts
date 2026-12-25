@@ -78,6 +78,60 @@ function withSlowTags() {
   return { log, stack, tags };
 }
 
+describe("UndoStack, a step undone from its own notice", () => {
+  /** A step kept between one before it and one after it. */
+  const between = (before: string[], after: string[]) => {
+    const log: string[] = [];
+    const stack = new UndoStack(() => undefined);
+    const step = entry(log, "delete");
+    for (const name of before) stack.push(entry(log, name));
+    stack.push(step);
+    for (const name of after) stack.push(entry(log, name));
+    return { log, stack, step };
+  };
+
+  it("leaves the step before it to the next undo, and can be redone", async () => {
+    const { log, stack, step } = between(["edit"], []);
+    await stack.undoStep(step);
+    await stack.redo();
+    await stack.undoStep(step);
+    await stack.undo();
+    expect(log).toEqual([
+      "undo delete",
+      "redo delete",
+      "undo delete",
+      "undo edit",
+    ]);
+  });
+
+  it("undoes that step under those made since, which stay", async () => {
+    const { log, stack, step } = between([], ["edit"]);
+    await stack.undoStep(step);
+    await stack.undo();
+    await expect(stack.undo()).resolves.toBeUndefined();
+    expect(log).toEqual(["undo delete", "undo edit"]);
+  });
+
+  it("does nothing once the step was undone otherwise", async () => {
+    const { log, stack, step } = between(["edit"], []);
+    await stack.undo();
+    await expect(stack.undoStep(step)).resolves.toBeUndefined();
+    expect(log).toEqual(["undo delete"]);
+  });
+
+  it("puts the step back in its place when it is given up", async () => {
+    const { log, stack, step } = between(["edit"], ["link"]);
+    const undo = step.undo;
+    step.undo = () => Promise.reject(new StepGivenUp());
+    await expect(stack.undoStep(step)).resolves.toBeUndefined();
+    step.undo = undo;
+    await stack.undo();
+    await stack.undo();
+    await stack.undo();
+    expect(log).toEqual(["undo link", "undo delete", "undo edit"]);
+  });
+});
+
 describe("UndoStack, a step made while another is undone or redone", () => {
   it("lies above the step redone meanwhile, and is undone first", async () => {
     const { log, stack, tags } = withSlowTags();

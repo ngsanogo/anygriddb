@@ -655,9 +655,7 @@ const FIELD_NAMING: {
   format: {
     names: (rules) => rules.flatMap((rule) => [...formatRuleColumns(rule)]),
     without: (rules, gone) => {
-      const kept = rules.filter((rule) =>
-        formatRuleColumns(rule).every((name) => !gone.has(name)),
-      );
+      const kept = rules.flatMap((rule) => formatRuleWithout(rule, gone) ?? []);
       return kept.length > 0 ? kept : undefined;
     },
   },
@@ -782,7 +780,6 @@ function forgetFields(
   const next = withoutFields(
     {
       ...rest,
-      ...(rest.format ? { format: rulesWithout(rest.format, gone) } : {}),
       ...(rest.form?.fields
         ? {
             form: {
@@ -801,16 +798,19 @@ function forgetFields(
   return filter ? { ...next, filter: marked(filter) } : next;
 }
 
-/** Format rules that no longer paint `gone`; one that painted only them goes. */
-function rulesWithout(
-  rules: readonly FormatRule[],
+/**
+ * What a format rule paints without the fields `gone`: nothing when its
+ * condition names one, or when it painted only them.
+ */
+function formatRuleWithout(
+  rule: FormatRule,
   gone: ReadonlySet<string>,
-): FormatRule[] {
-  return rules.flatMap((rule) => {
-    if (rule.fields === "row") return [rule];
-    const fields = rule.fields.filter((field) => !gone.has(field));
-    return fields.length > 0 ? [{ ...rule, fields }] : [];
-  });
+): FormatRule | undefined {
+  if (filterColumnNames(rule.filter).some((name) => gone.has(name))) return;
+  if (rule.fields === "row") return rule;
+  const fields = rule.fields.filter((field) => !gone.has(field));
+  if (fields.length === rule.fields.length) return rule;
+  return fields.length > 0 ? { ...rule, fields } : undefined;
 }
 
 /**
@@ -1099,18 +1099,31 @@ function keptUnseenColor(
   return parsed.data;
 }
 
+/**
+ * The format rules to store when someone changed them: a rule they did not
+ * see stays in its place, and one that also paints an unseen field comes
+ * back whole while they left what they saw of it.
+ */
 function keptUnseenFormat(
   stored: readonly FormatRule[],
   next: ViewConfig["format"],
   unseen: ReadonlySet<string>,
 ): FormatRule[] | undefined {
-  const visible = (rule: FormatRule) =>
-    formatRuleColumns(rule).every((name) => !unseen.has(name));
-  if (stored.every(visible)) return next ? [...next] : undefined;
+  const seen = stored.map((rule) => formatRuleWithout(rule, unseen));
+  if (stored.every((rule, index) => seen[index] === rule)) {
+    return next ? [...next] : undefined;
+  }
   const kept = [...(next ?? [])];
   stored.forEach((rule, index) => {
-    if (visible(rule)) return;
-    kept.splice(Math.min(index, kept.length), 0, rule);
+    const shown = seen[index];
+    if (shown === rule) return;
+    if (!shown) {
+      kept.splice(Math.min(index, kept.length), 0, rule);
+      return;
+    }
+    const text = JSON.stringify(shown);
+    const at = kept.findIndex((item) => JSON.stringify(item) === text);
+    if (at >= 0) kept[at] = rule;
   });
   const parsed = formatRulesSchema.safeParse(kept);
   if (!parsed.success) throw new AppError("invalid_view");

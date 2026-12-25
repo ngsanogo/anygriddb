@@ -575,9 +575,11 @@ export function buildReadFilesHeld(input: {
 /**
  * Re-inserts a deleted row from the `delete` event of the trail that kept
  * it (`old_value`), keeping its id, sequence number, place, and creation
- * stamp. It always comes back as a draft. Columns that no longer exist are
- * ignored; new ones stay null. `values` are its fields as they read now
- * (`restoredCell`), a number as its exact text.
+ * stamp. A place another row took meanwhile stays that row's: this one
+ * comes just after it, since rows of one place leave no room between them
+ * (`tableurdb_row_positions`). It always comes back as a draft. Columns that
+ * no longer exist are ignored; new ones stay null. `values` are its fields
+ * as they read now (`restoredCell`), a number as its exact text.
  */
 export function buildRestoreRow(input: {
   table: string;
@@ -607,20 +609,21 @@ export function buildRestoreRow(input: {
   // A row deleted before rows had a place of their own stood at its
   // sequence number. A number or a place nothing can follow is not given
   // back: the row takes the next one.
+  const table = quoteIdent(input.table);
   const seq = `(s."o" ->> 'tableurdb_seq')::bigint`;
   const place = `coalesce((s."o" ->> 'tableurdb_position')::numeric, (s."o" ->> 'tableurdb_seq')::numeric)`;
   const row = [
     `(s."o" ->> 'id')::uuid`,
-    `case when ${seq} <= ${FAR_ROW_NUMBER} then ${seq} else nextval(pg_get_serial_sequence('${quoteIdent(input.table)}', 'tableurdb_seq')) end`,
+    `case when ${seq} <= ${FAR_ROW_NUMBER} then ${seq} else nextval(pg_get_serial_sequence('${table}', 'tableurdb_seq')) end`,
     `(s."o" ->> 'tableurdb_created_at')::timestamptz`,
     `(s."o" ->> 'tableurdb_created_by')::uuid`,
     ...input.columns.map(({ name, fieldType }) =>
       storedFromJson(fieldType, `g."v" -> '${name}'`),
     ),
-    `case when abs(${place}) <= ${FAR_ROW_NUMBER} then ${place} else nextval('tableurdb_row_position') end`,
+    `case when abs(p."at") > ${FAR_ROW_NUMBER} then nextval('tableurdb_row_position') when exists (select 1 from ${table} t where t."tableurdb_position" = p."at") then (tableurdb_row_positions(p."at", (select min(n."tableurdb_position") from ${table} n where n."tableurdb_position" > p."at"), 1))[1] else p."at" end`,
   ].join(", ");
   return {
-    text: `with "held" as (select e."old_value" as "o" from "audit_events" e where e."id" = $1::uuid and e."record_id" = $2::uuid and e."action" = 'delete'), "given" as (select $3::text::jsonb as "v") insert into ${quoteIdent(input.table)} (${list}) select ${row} from "held" s cross join "given" g returning "id"`,
+    text: `with "held" as (select e."old_value" as "o" from "audit_events" e where e."id" = $1::uuid and e."record_id" = $2::uuid and e."action" = 'delete'), "given" as (select $3::text::jsonb as "v") insert into ${table} (${list}) select ${row} from "held" s cross join "given" g cross join lateral (select ${place} as "at") p returning "id"`,
     values: [input.event, input.id, JSON.stringify(input.values)],
   };
 }

@@ -32,6 +32,12 @@ import type { GridSelection, Range } from "./selection";
 import type { RowsToReplace } from "./replace-dialog";
 import type { RowsState } from "./use-rows";
 
+/** Writes a paste over cells, then the rows it adds; says if it was saved. */
+export type PasteCells = (
+  updates: CellUpdate[],
+  added: Array<Record<string, CellValue>>,
+) => Promise<boolean>;
+
 /** How many rows of a long selection are read at once, ten pages. */
 const READ_AT_ONCE = 1_000;
 
@@ -68,7 +74,7 @@ export function useRangeEdits(input: {
   canEdit: boolean;
   /** Whether a paste may add the rows it needs below the last. */
   canInsert: boolean;
-  onInsertRows: (rows: Array<Record<string, CellValue>>) => Promise<void>;
+  onPasteCells: PasteCells;
 }) {
   const { t } = useLingui();
   const table = useTable();
@@ -217,6 +223,7 @@ export function useRangeEdits(input: {
   }
 
   async function fillDown(target: Range) {
+    if (!canEdit) return;
     const ready = await waitFor(target.r1, target.r2);
     if (!ready) {
       toast.error(t`Could not load the rows to fill`);
@@ -375,12 +382,11 @@ export function useRangeEdits(input: {
     });
     // One step, however many rows: undone at once, and asked for one
     // reason. Refused, or its reason not given, it adds no row below.
-    const saved =
-      plan.updates.length === 0 || (await table.updateCells(plan.updates));
+    const saved = await input.onPasteCells(
+      plan.updates,
+      plan.inserts.map(sentValues),
+    );
     if (!saved) return;
-    if (plan.inserts.length > 0) {
-      await input.onInsertRows(plan.inserts.map(sentValues));
-    }
     // What the paste before could not do gives way to this one's.
     if (refusalShown.current !== null) toast.dismiss(refusalShown.current);
     refusalShown.current = null;

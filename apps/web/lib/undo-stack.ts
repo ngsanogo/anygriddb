@@ -67,21 +67,43 @@ export class UndoStack {
         const [entry] = this.past.splice(at, 1);
         if (!entry) return undefined;
         if (entry.settled && !(await entry.settled)) continue;
-        try {
-          await entry.undo();
-        } catch (cause) {
-          const givenUp = cause instanceof StepGivenUp;
-          if (givenUp || this.options.keepFailed) {
-            this.past.splice(this.under(made), 0, entry);
-          }
-          if (givenUp) return undefined;
-          throw cause;
-        }
-        // A change made meanwhile left nothing to redo, this step included.
-        if (this.made === made) this.future.push(entry);
-        return entry;
+        return this.takeBack(entry, made, () => this.under(made));
       }
     });
+
+  /**
+   * Undoes one step wherever it stands, as the button of its own notice
+   * does: nothing once it is undone, and the next undo passes to the step
+   * before it.
+   */
+  undoStep = (entry: UndoEntry): Promise<UndoEntry | undefined> =>
+    this.run(async () => {
+      const at = this.past.indexOf(entry);
+      if (at < 0) return undefined;
+      this.past.splice(at, 1);
+      return this.takeBack(entry, this.made, () => at);
+    });
+
+  /** Undoes a step taken off; one given up goes back where `place` says. */
+  private async takeBack(
+    entry: UndoEntry,
+    made: number,
+    place: () => number,
+  ): Promise<UndoEntry | undefined> {
+    try {
+      await entry.undo();
+    } catch (cause) {
+      const givenUp = cause instanceof StepGivenUp;
+      if (givenUp || this.options.keepFailed) {
+        this.past.splice(place(), 0, entry);
+      }
+      if (givenUp) return undefined;
+      throw cause;
+    }
+    // A change made meanwhile left nothing to redo, this step included.
+    if (this.made === made) this.future.push(entry);
+    return entry;
+  }
 
   redo = (): Promise<UndoEntry | undefined> =>
     this.run(async () => {

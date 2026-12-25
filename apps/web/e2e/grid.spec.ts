@@ -2068,8 +2068,8 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await pasteAndSettle(page);
     expect((await rowById(page, tableId, rowId)).copy).toBe("1.23456789012");
 
-    // From the menu, the same.
-    await cellOf("spent").click();
+    // From the menu, the same: it acts on the cell it is opened on, not
+    // on the one the keyboard was on.
     await cellOf("spent").click({ button: "right" });
     await page.getByRole("menuitem", { name: "Copy", exact: true }).click();
     await cellOf("again").click();

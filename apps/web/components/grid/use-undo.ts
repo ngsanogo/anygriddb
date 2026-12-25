@@ -8,6 +8,7 @@ export function useUndo(options: { keepFailed?: boolean } = {}) {
   return {
     push: stack.push,
     undo: stack.undo,
+    undoStep: stack.undoStep,
     redo: stack.redo,
     canUndo: sizes.past > 0,
     canRedo: sizes.future > 0,

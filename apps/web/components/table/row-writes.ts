@@ -60,7 +60,12 @@ export function sentValues(
 
 /** The fields a batch of updates changes, each named once. */
 export function touchedFields(updates: readonly CellUpdate[]): string[] {
-  return [...new Set(updates.flatMap((update) => Object.keys(update.values)))];
+  return fieldsIn(updates.map((update) => update.values));
+}
+
+/** The fields these rows give a value, each once. */
+export function fieldsIn(rows: readonly object[]): string[] {
+  return [...new Set(rows.flatMap((values) => Object.keys(values)))];
 }
 
 /**

@@ -187,6 +187,24 @@ describe("grid clipboard", () => {
     expect(parseClipboard("lone\n")).toEqual([["lone"]]);
   });
 
+  it("reads a long paste as a short one: a cell of several lines stays one cell", () => {
+    const line = 'n\t"two\nlines ""q"""\t3';
+    for (const length of [2, 5_100, 130_000]) {
+      const matrix = parseClipboard(
+        Array<string>(length).fill(line).join("\n"),
+      );
+      expect(matrix).toHaveLength(length);
+      expect(matrix.at(-1)).toEqual(["n", 'two\nlines "q"', "3"]);
+    }
+    const wide = Array<string>(600).fill('"a\nb"').join("\t");
+    expect(parseClipboard(`${wide}\n${wide}`)[1]).toHaveLength(600);
+  });
+
+  it("splits plainly what is no block of cells", () => {
+    expect(parseClipboard('"open\tx\ny')).toEqual([['"open', "x"], ["y"]]);
+    expect(parseClipboard("a\tb\nc")).toEqual([["a", "b"], ["c"]]);
+  });
+
   it("copies a block's cells apart, a field's quotes and all", () => {
     const rows = [
       { id: "r1", title: 'say "hi"', qty: "2" },

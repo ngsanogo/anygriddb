@@ -15,9 +15,17 @@ const MAX_DECIMAL_DIGITS = 60;
 export function isDecimalString(value: unknown): value is string {
   return (
     typeof value === "string" &&
+    // The sign and the point aside, once there can be too many digits.
     value.length <= MAX_DECIMAL_DIGITS + 2 &&
-    CANONICAL.test(value)
+    CANONICAL.test(value) &&
+    (value.length <= MAX_DECIMAL_DIGITS ||
+      digitsOf(value) <= MAX_DECIMAL_DIGITS)
   );
+}
+
+/** How many digits a canonical decimal is written with. */
+function digitsOf(decimal: string): number {
+  return decimal.replace(/[-.]/g, "").length;
 }
 
 /** `-0012.300` → `-12.3`; `0.0` → `0`. */
@@ -54,9 +62,7 @@ export function toDecimalString(text: string): string | undefined {
   const [, sign = "", whole = "", fraction = ""] = plain;
   if (whole === "" && fraction === "") return undefined;
   const result = canonical(sign, whole, fraction);
-  return result.replace(/^-/, "").replace(".", "").length > MAX_DECIMAL_DIGITS
-    ? undefined
-    : result;
+  return digitsOf(result) > MAX_DECIMAL_DIGITS ? undefined : result;
 }
 
 /**

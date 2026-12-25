@@ -108,6 +108,11 @@ describe("cellFormatter", () => {
     expect(cellFormatter([unknown], context)(row, "tension")).toBeUndefined();
   });
 
+  it("paints the others when one of the fields it paints is gone", () => {
+    const both: FormatRule = { ...high, fields: ["tension", "salary"] };
+    expect(cellFormatter([both], context)(row, "tension")).toEqual(high.style);
+  });
+
   it("paints no field on a row that hides it", () => {
     const formatOf = cellFormatter(
       [{ ...high, filter: onTension("is_empty"), fields: "row" }],

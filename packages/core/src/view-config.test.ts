@@ -1605,6 +1605,39 @@ describe("format rules of a view", () => {
     expect(JSON.stringify(seen)).not.toContain("tension");
   });
 
+  it("paints the fields left while another it paints is hidden or in the trash", () => {
+    const both = { ...rule, fields: ["tension", "note"] };
+    const alone = { ...rule, fields: ["note"] };
+    const seen = viewConfigForReader(
+      { format: [both, alone] },
+      new Set(["note"]),
+    );
+    expect(seen.format).toEqual([rule]);
+    expect(JSON.stringify(seen)).not.toContain("note");
+  });
+
+  it("gives a rule its unseen fields back once saved, while it is left as it was seen", () => {
+    const both = { ...rule, fields: ["tension", "note"] };
+    const alone = { ...rule, fields: ["note"] };
+    const other = { ...rule, style: { italic: true as const } };
+    const save = (format: ViewConfig["format"]) =>
+      keepUnseenParts(
+        { format: [alone, both] },
+        { format },
+        {
+          hidden: new Set(),
+          trashed: new Set(["note"]),
+          fields: ["tension", "note"],
+        },
+        ["format"],
+      ).format;
+    // Left as they saw it, with one more under it.
+    expect(save([rule, other])).toEqual([alone, both, other]);
+    // Changed: theirs stands, and the one they did not see keeps its place.
+    expect(save([other])).toEqual([alone, other]);
+    expect(save([])).toEqual([alone]);
+  });
+
   it("puts back a rule the saver could not see", () => {
     const stored = { format: [rule] };
     const kept = keepUnseenParts(

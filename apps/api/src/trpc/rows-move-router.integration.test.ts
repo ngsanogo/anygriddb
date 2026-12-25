@@ -1,11 +1,13 @@
 /**
  * Rows dragged to another place in their table, through the real router
  * on a migrated database: they go beside the row given, in the order they
- * had; a sealed row stays where it is; and no one moves a row they may
+ * had; a sealed row stays where it is; a row restored where another was
+ * put meanwhile takes a place of its own; and no one moves a row they may
  * not write, nor one their rule keeps from them.
  */
 import { randomBytes } from "node:crypto";
 import type { Database } from "@tableurdb/db";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
@@ -133,6 +135,56 @@ describe("rows moved", () => {
       .call()
       .rows.move({ tableId, rowIds: [id("C")], place: { before: rowId } });
     expect(await order()).toEqual(["A", "C", "B"]);
+  });
+
+  it("restores a row at its place, or just after the row put there meanwhile", async () => {
+    const { tableId, id, order } = await table(["A", "B", "C"]);
+    const call = editor.call();
+    const beside = async (ref: string, place: { after: string }) =>
+      (await call.rows.insert({ tableId, values: { ref }, place })).id;
+    await call.rows.deleteMany({ tableId, rowIds: [id("B")] });
+    await call.rows.restore({ tableId, rowIds: [id("B")] });
+    expect(await order()).toEqual(["A", "B", "C"]);
+
+    await call.rows.deleteMany({ tableId, rowIds: [id("B")] });
+    const x = await beside("X", { after: id("A") });
+    await call.rows.restore({ tableId, rowIds: [id("B")] });
+    expect(await order()).toEqual(["A", "X", "B", "C"]);
+    // Each has a place of its own: there is room between any two.
+    await beside("N", { after: x });
+    expect(await order()).toEqual(["A", "X", "N", "B", "C"]);
+    await call.rows.move({
+      tableId,
+      rowIds: [id("A")],
+      place: { before: id("B") },
+    });
+    expect(await order()).toEqual(["X", "N", "A", "B", "C"]);
+  });
+
+  it("restores the last row after the one put at its place", async () => {
+    const { tableId, id, order } = await table(["A", "B", "C"]);
+    const call = editor.call();
+    const { physicalName } = await db
+      .selectFrom("dataTables")
+      .select("physicalName")
+      .where("id", "=", tableId)
+      .executeTakeFirstOrThrow();
+    const places = async () =>
+      (
+        await sql<{ place: string }>`
+          select tableurdb_position::text as place from ${sql.table(physicalName)}
+        `.execute(db)
+      ).rows.map((row) => row.place);
+    await call.rows.deleteMany({ tableId, rowIds: [id("B")] });
+    await call.rows.insert({
+      tableId,
+      values: { ref: "X" },
+      place: { after: id("A") },
+    });
+    await call.rows.deleteMany({ tableId, rowIds: [id("C")] });
+    await call.rows.restore({ tableId, rowIds: [id("B"), id("C")] });
+    expect(await order()).toEqual(["A", "X", "B", "C"]);
+    expect(new Set(await places()).size).toBe(4);
   });
 
   it("moves nothing for who may not write the table, nor a row beside itself or not there", async () => {

@@ -64,8 +64,9 @@ export function formatRuleColumns(rule: FormatRule): string[] {
 /**
  * The style a view's rules give a field of a row: for each property, the
  * first rule that matches and sets it. A rule that says stop ends the walk
- * once it has given what it sets. A rule on a field the context does not
- * know paints nothing, nor is a field painted on a row that hides it.
+ * once it has given what it sets. A rule whose condition reads a field the
+ * context does not know paints nothing, nor is a field painted on a row
+ * that hides it.
  *
  * A row's rules are evaluated once, whatever the fields asked of it: a page
  * of a thousand rows would otherwise read every condition for every cell.
@@ -79,7 +80,7 @@ export function cellFormatter(
   column: string,
 ) => FormatStyle | undefined {
   const usable = (rules ?? []).filter((rule) =>
-    formatRuleColumns(rule).every((name) => context.kinds.has(name)),
+    filterColumnNames(rule.filter).every((name) => context.kinds.has(name)),
   );
   if (usable.length === 0) return () => undefined;
   const matching = new WeakMap<object, readonly FormatRule[]>();
