@@ -272,6 +272,40 @@ jobs:
       - name: Try its demo as a newcomer would
         run: scripts/smoke-demo.sh
 
+  # The install without a container (docs/operations.md), by the guide's
+  # own commands, on the runner itself: a machine with systemd, where every
+  # protection the units ask for holds, which no container gives. Its
+  # PostgreSQL is the runner's own. A package that needs a system library,
+  # or a write outside the service's folders, shows here.
+  native:
+    name: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      # The service and the instance's command find `node` where systemd
+      # and sudo look, as on an operator's machine.
+      - name: Node.js for the machine, and its PostgreSQL started
+        run: |
+          set -euo pipefail
+          sudo ln -sf "$(command -v node)" /usr/local/bin/node
+          sudo systemctl start postgresql
+
+      - name: Install it as the guide says, and use it
+        run: sudo env "PATH=$PATH" SMOKE_NATIVE=this-machine scripts/smoke-native.sh
+
   # What the compiler and ESLint do not read: the shell scripts, the image's
   # recipe, and every commit for a secret. The whole history is fetched for
   # that last one.
@@ -343,7 +377,18 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [unit, integration, engines, e2e, image, guards, workflows, issues]
+    needs:
+      [
+        unit,
+        integration,
+        engines,
+        e2e,
+        image,
+        native,
+        guards,
+        workflows,
+        issues,
+      ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -352,7 +397,7 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           set -eu
-          echo "unit integration engines e2e image guards workflows issues: $RESULTS"
+          echo "unit integration engines e2e image native guards workflows issues: $RESULTS"
           for result in $RESULTS; do
             if [ "$result" != "success" ]; then
               echo "a job ended $result" >&2

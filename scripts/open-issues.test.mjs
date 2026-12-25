@@ -276,6 +276,6 @@ describe("no issue open on SonarCloud", () => {
       "utf8",
     );
     assert.ok(ci.includes("run: node scripts/open-issues.mjs"));
-    assert.match(ci, /needs: \[[^\]]*\bissues\b[^\]]*\]/);
+    assert.match(ci, /needs:\s+\[[^\]]*\bissues\b[^\]]*\]/);
   });
 });

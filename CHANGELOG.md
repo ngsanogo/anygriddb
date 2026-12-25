@@ -15,6 +15,18 @@ first.
   and Data › Proposed changes lists the table's, the oldest first, each
   opening its row where it is answered. One migration, an index.
 
+- **An install without a container** (ADR 0239): on a Linux machine with
+  systemd and no container engine, TableurDB runs as a service built from a
+  release's sources (`scripts/build-native.sh`, the units and settings under
+  `systemd/`). Two system accounts that PostgreSQL knows through its socket,
+  with no password: one owns the tables and runs the migrations before each
+  start, the other runs the application, with no privilege and nothing to
+  write but its two folders. The instance's commands are the same
+  (`sudo -u tableurdb_app tableurdb …`). Backups are made by the operator
+  there, and told to the instance; the guide gives the install, the update,
+  the backup and the restore
+  ([`docs/operations.md`](docs/operations.md#without-a-container)).
+
 ### Fixed
 
 - The count of proposed changes on a row's tab took in those whose every
