@@ -169,17 +169,24 @@ export function zapVerdict(report, rules) {
 
 /**
  * Schemathesis's JSON run reports: operations tested, cases generated,
- * and failures counted by the check that found them.
+ * failures counted by the check that found them, and what kept it from
+ * testing (an address that did not answer, a document it could not read)
+ * counted by its kind.
  */
 export function fuzzVerdict(reports) {
   const totals = { operations: 0, tested: 0, errored: 0, cases: 0, errors: 0 };
   const failures = {};
+  const errors = {};
   for (const report of reports) {
     totals.operations += report.operations?.total ?? 0;
     totals.tested += report.operations?.tested ?? 0;
     totals.errored += report.operations?.errored ?? 0;
     totals.cases += report.test_cases?.generated ?? 0;
     totals.errors += report.errors?.length ?? 0;
+    for (const error of report.errors ?? []) {
+      const name = String(error.title ?? "unnamed");
+      errors[name] = (errors[name] ?? 0) + Number(error.count ?? 1);
+    }
     for (const failure of report.failures ?? []) {
       const name = `${String(failure.code)} ${String(failure.title)}`;
       failures[name] = (failures[name] ?? 0) + Number(failure.count ?? 1);
@@ -193,6 +200,7 @@ export function fuzzVerdict(reports) {
       Object.keys(failures).length === 0,
     totals,
     failures,
+    errors,
   };
 }
 
@@ -305,6 +313,7 @@ function main([kind, ...files]) {
     verdict = fuzzVerdict(files.map(readJson));
     print("Operations and cases (Schemathesis):", verdict.totals);
     print("Failures by check:", verdict.failures);
+    print("Not tested, by what kept it from it:", verdict.errors);
   } else if (kind === "load") {
     verdict = loadVerdict(readJson(files[0]), readJson(files[1]));
     print("Measured:", verdict.measured);
