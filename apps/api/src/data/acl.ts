@@ -8,6 +8,7 @@ import {
   filterColumnNames,
   filterGroupSchema,
   filterWithin,
+  REMOVED_FIELD,
   roleGrants,
   tableRules,
   viewAllowance,
@@ -370,6 +371,41 @@ export async function rewriteRules(
 }
 
 /**
+ * What the rules on a table say of the access to fields it no longer has
+ * goes to a name no field can take: a field made later under one of theirs
+ * is as any other the rules never named, hidden until they say otherwise.
+ * An entry stays in their place, since a rule that names no field at all
+ * shows every one.
+ */
+export async function forgetFieldAccess(
+  tx: AuditTx,
+  tableId: string,
+  gone: (field: string) => boolean,
+): Promise<void> {
+  const rules = await tx
+    .selectFrom("attributions")
+    .select(["id", "fieldAccess"])
+    .where("scope", "=", "table")
+    .where("scopeId", "=", tableId)
+    .where("fieldAccess", "is not", null)
+    .execute();
+  for (const rule of rules) {
+    const entries = Object.entries(rule.fieldAccess ?? {});
+    const kept = entries.filter(
+      ([field]) => field === REMOVED_FIELD || !gone(field),
+    );
+    if (kept.length === entries.length) continue;
+    await tx
+      .updateTable("attributions")
+      .set({
+        fieldAccess: { ...Object.fromEntries(kept), [REMOVED_FIELD]: "hide" },
+      })
+      .where("id", "=", rule.id)
+      .execute();
+  }
+}
+
+/**
  * The rules brought with a copied table, once its fields are made: what
  * they say of a field the copy does not have is marked as once that field
  * is deleted for good, so that a field made later under that name never
@@ -398,6 +434,7 @@ export async function closeAbsentInRules(
         ? filterWithin(parsed.data, known)
         : undefined;
     });
+    await forgetFieldAccess(tx, tableId, (field) => !known.has(field));
   });
 }
 
@@ -475,6 +512,7 @@ export function readerAccess(
     rowFilter: (tableId, act = "rows.read") => rules.get(tableId)?.rows(act),
     shownOn: (tableId, column) =>
       isKey(tableId, column) ? undefined : rules.get(tableId)?.shownOn(column),
+    narrowsFields: (tableId) => rules.get(tableId)?.narrowed.fields === true,
     writableOn: (tableId, column) => rules.get(tableId)?.writableOn(column),
     limitedTo: (tableId) => limits.get(tableId) ?? null,
     me: rulesOwner(reader.userId),

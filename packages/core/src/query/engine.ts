@@ -138,6 +138,11 @@ export type EngineAccess = {
    * the others. Undefined, or absent, for every row read.
    */
   shownOn?: (tableId: string, columnName: string) => FilterGroup | undefined;
+  /**
+   * True when a rule keeps some of the table's fields from the reader, on
+   * every row or on some. Absent, for no rule on fields.
+   */
+  narrowsFields?: (tableId: string) => boolean;
   /** The rows on which a field may be written, when not every row written. */
   writableOn?: (tableId: string, columnName: string) => FilterGroup | undefined;
   /**

@@ -26,7 +26,7 @@ import { decryptSecret, encryptSecret } from "./auth/crypto.js";
 import { loadEngine } from "./data/engine.js";
 import { assertStoredFilter } from "./data/stored-filter.js";
 import { webhookFilterRefusedCounted } from "./observability.js";
-import { readPage, type RowRecord } from "./data/rows.js";
+import { hiddenInPast, readPage, type RowRecord } from "./data/rows.js";
 import { readMailVoice } from "./settings.js";
 import { sendMail, type SmtpConfig } from "./mail.js";
 import {
@@ -608,12 +608,19 @@ async function payloadFor(
   deliveryId: string,
 ): Promise<WebhookPayload | null> {
   let row: WebhookPayload["row"] = null;
+  let changed = event.columns ?? null;
   if (hook.createdBy) {
     // Deletes and imports carry no values, but the creator must still
     // read the table, and the webhook's filter still read as written.
     const engine = await creatorEngine(deps.db, hook.createdBy, event.tableId);
     if (!engine) return null;
     const filter = hookFilter(engine, hook);
+    // A deleted row is no longer there to be held to a rule of rows: it is
+    // told to nobody whose rule keeps some from them, as an automation of
+    // theirs does not run for it.
+    if (event.event === "delete" && engine.access?.rowFilter(event.tableId)) {
+      return null;
+    }
     if (event.rowId && ROW_EVENTS.has(event.event)) {
       const page = await readPage(
         deps.db,
@@ -630,6 +637,13 @@ async function payloadFor(
       const found = page.rows[0];
       if (!found) return null;
       if (hook.includeValues) row = payloadRow(found);
+      // A change of nothing they see is not told, nor the name of a field
+      // kept from them.
+      if (changed?.length) {
+        const hidden = await hiddenInPast(deps.db, engine, event.rowId);
+        changed = changed.filter((name) => !hidden(name));
+        if (changed.length === 0) return null;
+      }
     }
   }
   return {
@@ -638,7 +652,7 @@ async function payloadFor(
     occurredAt: event.at ?? new Date().toISOString(),
     table: { id: event.tableId, name: tableName },
     rowId: event.rowId ?? null,
-    changed: event.columns ?? null,
+    changed,
     source: event.source ?? null,
     ...(event.count === undefined ? {} : { count: event.count }),
     ...(event.status

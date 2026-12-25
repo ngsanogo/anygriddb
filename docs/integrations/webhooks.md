@@ -13,6 +13,9 @@ was given is never shown again, and stays until it is replaced or taken off; a
 webhook moved to another host asks for it again, rather than send it there.
 
 It sends what its maker may read and export, and stops when they no longer may.
+Where a rule keeps fields from them, it does not name those, and sends nothing
+of a change that touched nothing else; where a rule keeps rows from them, it
+tells of no deletion.
 Whoever changes its address, its events, its condition, or what it sends
 becomes its maker.
 

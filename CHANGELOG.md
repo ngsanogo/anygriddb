@@ -136,6 +136,17 @@ first.
   exists too, and says which one is taken.
 - A calendar's event repeated on dates it names, without a rule, lost its own
   first date; a date named twice came in twice.
+- What a rule keeps from someone stays kept once its field is deleted. The
+  history of a row gave them the past values of a field shown on other rows
+  only, as soon as that field was in the trash, and a field made later under
+  the name of one deleted for good took up the access the rule once gave. One
+  migration, quick, takes such leftovers out of the rules.
+- A webhook whose maker is under a rule named the fields hidden from them
+  among those that changed, and told of the deletion of rows they do not
+  read; it does neither any more, and is not sent when nothing they see
+  changed. Someone put in a field of people hidden from them, or mentioned on
+  a row their rule keeps from them, is no longer told; the trash no longer
+  names a row by a field that was hidden from them on it.
 - On a PostgreSQL of your own (`compose.managed.yml`),
   `TABLEURDB_ACCEPT_UPGRADE` set in `.env` did not reach the application,
   which runs the migrations there: an upgrade that may be accepted (ADR 0131)

@@ -85,7 +85,7 @@ export { PRIMARY_TYPES };
 import { runStatement, type Database, type Tx } from "@tableurdb/db";
 import { type BasePlace, workspaceForNewBase } from "./workspaces.js";
 import { sql as sqlTag } from "kysely";
-import { rewriteRules } from "./acl.js";
+import { forgetFieldAccess, rewriteRules } from "./acl.js";
 import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import { lockColumnPositions } from "./column-lock.js";
 import { liveColumn, liveTable, trashedColumnNames } from "./live.js";
@@ -1011,6 +1011,7 @@ async function forgetColumn(
     filter: (filter) => filterRenaming(filter, name, REMOVED_FIELD),
     automation: (parts) => forgetFieldInAutomation(parts, tableId, name),
   });
+  await forgetFieldAccess(tx, tableId, (field) => field === name);
   await tx
     .updateTable("rowTemplates")
     .set({ fieldValues: sqlTag`field_values - ${name}::text` })
