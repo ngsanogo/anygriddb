@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import {
   AppError,
   type AutomationAction,
@@ -81,6 +82,7 @@ import { withAudit, type AuditTx } from "./data/audit-context.js";
 import { loadEngine, type TableRow } from "./data/engine.js";
 import { importableColumns } from "./data/import-columns.js";
 import { rowAddress } from "./data/row-address.js";
+import { MAX_COPY_ROWS, readAll } from "./data/data-ops.js";
 import { loadTableCircuit } from "./data/status-circuits.js";
 import {
   listCollaborators,
@@ -146,6 +148,11 @@ export type AutomationDeps = {
 
 const RUN_RETENTION_DAYS = ceilingOf("retention.automation_runs_days");
 const MAX_EMAIL_RECIPIENTS = ceilingOf("automation.email_recipients");
+/**
+ * The rows a condition may hold when its automation is saved and still
+ * have each of them noted: as many as a copy reads whole.
+ */
+const MAX_ROWS_INSIDE = MAX_COPY_ROWS;
 
 /* ------------------------------------------------------------------ */
 /* Records                                                             */
@@ -851,7 +858,7 @@ export async function saveAutomation(
   const current = input.id
     ? await db
         .selectFrom("automations")
-        .select(["secrets", "secretsCiphertext", "secretsNonce"])
+        .selectAll()
         .where("id", "=", input.id)
         .executeTakeFirst()
     : undefined;
@@ -873,11 +880,17 @@ export async function saveAutomation(
     nextRunAt: scheduleFor(input.trigger, input.enabled),
     updatedAt: new Date(),
   };
+  // Switched off, it notes nothing: it reads its condition when switched on.
+  const inside =
+    input.enabled && input.trigger.type === "enters_filter"
+      ? { trigger: input.trigger }
+      : null;
   if (input.id) {
     // Whoever saves an automation answers for it: it runs with their rights.
     const id = input.id;
-    // A changed automation starts over: rows already inside its filter
-    // will trigger it again when they enter anew.
+    // A changed condition is read anew: the rows inside it now are noted,
+    // and one starts the automation when it comes to meet it afterwards.
+    const kept = sameCondition(current, input);
     const token = await withAudit(
       db,
       {
@@ -893,10 +906,13 @@ export async function saveAutomation(
           .returning("id")
           .execute();
         if (updated.length === 0) throw new AppError("no_row");
-        await tx
-          .deleteFrom("automationMatches")
-          .where("automationId", "=", id)
-          .execute();
+        if (!kept) {
+          await tx
+            .deleteFrom("automationMatches")
+            .where("automationId", "=", id)
+            .execute();
+          if (inside) await noteRowsInside(db, tx, { ...input, ...inside, id });
+        }
         return keepInboundHook(tx, id, input.createdBy, hook);
       },
     );
@@ -915,6 +931,9 @@ export async function saveAutomation(
         })
         .returning("id")
         .executeTakeFirstOrThrow();
+      if (inside) {
+        await noteRowsInside(db, tx, { ...input, ...inside, id: row.id });
+      }
       const token = await keepInboundHook(tx, row.id, input.createdBy, hook);
       return { id: row.id, token };
     },
@@ -991,6 +1010,26 @@ export async function setAutomationEnabled(
         .where("id", "=", automationId)
         .execute();
       if (!enabled) await releaseWaitingRuns(tx, automationId);
+      // Switched on again, a condition is read anew: what entered or
+      // left it meanwhile went unseen.
+      if (
+        enabled &&
+        !row.enabled &&
+        row.createdBy &&
+        parsed?.trigger.type === "enters_filter"
+      ) {
+        await tx
+          .deleteFrom("automationMatches")
+          .where("automationId", "=", automationId)
+          .execute();
+        await noteRowsInside(db, tx, {
+          id: automationId,
+          createdBy: row.createdBy,
+          tableId: row.tableId,
+          trigger: parsed.trigger,
+          actions: parsed.actions,
+        });
+      }
     },
   );
 }
@@ -2381,6 +2420,104 @@ function deletedValues(
   return values;
 }
 
+/** What a condition's rows are read through: its author's rights. */
+async function conditionEngine(
+  db: Database,
+  of: {
+    createdBy: string;
+    tableId: string;
+    actions: readonly AutomationAction[];
+  },
+): Promise<EngineCatalog | null> {
+  const own = await creatorEngine(db, of.createdBy, of.tableId);
+  if (!own) return null;
+  // Whether a run starts says what the filter read. One whose author no
+  // longer exports is still started: it is refused, and says so.
+  const takenOut = tablesTakenOut(of.actions, of.tableId);
+  const out =
+    takenOut.length > 0 && (await authorExports(db, of.createdBy, takenOut));
+  return valuesEngine(db, of.createdBy, own, out);
+}
+
+/**
+ * Notes the rows a condition holds as an automation is saved: they are
+ * inside already, so none of them enters it at its next change. Read as
+ * `rowMatches` reads one, a page at a time. Past `MAX_ROWS_INSIDE` the
+ * rest is left: such a row still starts the automation the next time it
+ * changes while it meets the condition.
+ */
+async function noteRowsInside(
+  db: Database,
+  tx: AuditTx,
+  of: {
+    id: string;
+    createdBy: string;
+    tableId: string;
+    trigger: Extract<AutomationTrigger, { type: "enters_filter" }>;
+    actions: readonly AutomationAction[];
+  },
+): Promise<void> {
+  const engine = await conditionEngine(db, of);
+  if (!engine) return;
+  try {
+    await readAll(
+      db,
+      engine,
+      [],
+      async (rows) => {
+        if (rows.length === 0) return;
+        await tx
+          .insertInto("automationMatches")
+          .values(rows.map((row) => ({ automationId: of.id, rowId: row.id })))
+          .onConflict((conflict) => conflict.doNothing())
+          .execute();
+      },
+      {
+        filter: of.trigger.filter,
+        filterCheck: "rule",
+        timeZone: "UTC",
+        me: of.createdBy,
+      },
+      MAX_ROWS_INSIDE,
+      "too_many_rows",
+    );
+  } catch (error) {
+    // A condition kept without its value holds no row (`rowMatches`).
+    const left =
+      error instanceof AppError &&
+      (error.code === "too_many_rows" || error.code === "invalid_filter");
+    if (!left) throw error;
+  }
+}
+
+/**
+ * Whether a save leaves an automation's condition as it was read: the
+ * same trigger, by the same author, taking values out of the same
+ * tables, on before and after. The rows noted inside it then stay.
+ */
+function sameCondition(
+  before: AutomationRow | undefined,
+  after: {
+    tableId: string;
+    createdBy: string;
+    enabled: boolean;
+    trigger: AutomationTrigger;
+    actions: readonly AutomationAction[];
+  },
+): boolean {
+  if (!before?.enabled || !after.enabled) return false;
+  if (before.createdBy !== after.createdBy) return false;
+  const stored = parseStored(before);
+  return (
+    stored !== null &&
+    isDeepStrictEqual(stored.trigger, after.trigger) &&
+    isDeepStrictEqual(
+      tablesTakenOut(stored.actions, after.tableId),
+      tablesTakenOut(after.actions, after.tableId),
+    )
+  );
+}
+
 /**
  * Whether a row is inside the automation's filter, read with the creator's
  * rights. A filter kept before its conditions were held to their values,
@@ -2395,19 +2532,12 @@ async function rowMatches(
   rowId: string,
 ): Promise<boolean> {
   if (!automation.createdBy) return false;
-  const own = await creatorEngine(
-    deps.db,
-    automation.createdBy,
-    automation.tableId,
-  );
-  if (!own) return false;
-  // Whether a run starts says what the filter read. One whose author no
-  // longer exports is still started: it is refused, and says so.
-  const takenOut = tablesTakenOut(actions, automation.tableId);
-  const out =
-    takenOut.length > 0 &&
-    (await authorExports(deps.db, automation.createdBy, takenOut));
-  const engine = await valuesEngine(deps.db, automation.createdBy, own, out);
+  const engine = await conditionEngine(deps.db, {
+    createdBy: automation.createdBy,
+    tableId: automation.tableId,
+    actions,
+  });
+  if (!engine) return false;
   try {
     const page = await readPage(
       deps.db,

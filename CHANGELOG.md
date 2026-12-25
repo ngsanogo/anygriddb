@@ -61,6 +61,16 @@ first.
   held that beginning, which a rule of rows then compared. It is kept whole
   up to 200 characters, and one longer says nothing, as a claim of a sign-in
   already did: a value is never cut, since its beginning may be another's.
+- An automation that starts when a row meets a condition started for rows
+  that met it all along: one already inside when the automation was made, or
+  changed, started it at its next change of anything, and any save of the
+  automation, a corrected word of its message included, made every such row
+  start it once more. The rows inside a condition are now noted when its
+  automation is saved with another condition or switched on, up to 100,000
+  of them, and a save that leaves the condition as it was keeps them: a row
+  starts it when it comes to meet the condition. Switched off, an automation
+  no longer remembers a row that left meanwhile, which could not start it
+  when it came back.
 - A row's list of proposed changes read its latest hundred, answered or not:
   past them, one that still waited was counted on the row and could not be
   answered. Those that wait are always listed.

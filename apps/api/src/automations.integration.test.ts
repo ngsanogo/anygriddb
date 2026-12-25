@@ -782,6 +782,92 @@ describe("automations run by the queue", () => {
     }
   });
 
+  it("starts for a row that comes to meet its condition, never for one that met it already", async () => {
+    const deps = { db, bus, log: () => undefined };
+    const [inside, outside] = await createRows(
+      deps,
+      await scope(tasksId),
+      [
+        { values: { name: "Inside", status: "ripe" } },
+        { values: { name: "Outside", status: "green" } },
+      ],
+      meta,
+    );
+    if (!inside || !outside) throw new Error("no rows");
+    await work();
+    const parts = {
+      trigger: { type: "enters_filter" as const, filter: statusIs("ripe") },
+      actions: [{ type: "update_record" as const, values: { note: "picked" } }],
+    };
+    const saved = await automation("Ripe", parts.trigger, parts.actions);
+    const noted = async () =>
+      (
+        await db
+          .selectFrom("automationMatches")
+          .select("rowId")
+          .where("automationId", "=", saved.id)
+          .orderBy("rowId")
+          .execute()
+      ).map((row) => row.rowId);
+    const write = async (rowId: string, values: Record<string, string>) => {
+      await updateRows(deps, await scope(tasksId), [{ rowId, values }], meta);
+      await work();
+    };
+    const runs = async () => (await stepsOf(saved.id)).length;
+    // Inside when the automation was made: its next change enters nothing.
+    expect(await noted()).toEqual([inside]);
+    await write(inside, { name: "Inside, corrected" });
+    expect(await runs()).toBe(0);
+    await write(outside, { status: "ripe" });
+    expect(await runs()).toBe(1);
+    // A save that leaves the condition as it was keeps what it noted,
+    // without reading it again: a row entering meanwhile is not lost.
+    await db
+      .insertInto("automationMatches")
+      .values({ automationId: saved.id, rowId: "noted before" })
+      .execute();
+    await saveAutomation(db, {
+      ...parts,
+      id: saved.id,
+      tableId: tasksId,
+      createdBy: owner,
+      name: "Ripe, renamed",
+      enabled: true,
+    });
+    expect(await noted()).toContain("noted before");
+    await write(inside, { name: "Inside, corrected again" });
+    expect(await runs()).toBe(1);
+    // Off, it sees no row leave; on again, it reads its condition anew.
+    await setAutomationEnabled(db, owner, saved.id, false);
+    await write(inside, { status: "green" });
+    await setAutomationEnabled(db, owner, saved.id, true);
+    expect(await noted()).toEqual([outside]);
+    await write(inside, { status: "ripe" });
+    expect(await runs()).toBe(2);
+    // Another condition: the rows it holds now are inside it already.
+    await saveAutomation(db, {
+      ...parts,
+      id: saved.id,
+      tableId: tasksId,
+      createdBy: owner,
+      name: "Picked",
+      enabled: true,
+      trigger: {
+        type: "enters_filter",
+        filter: {
+          conjunction: "and",
+          conditions: [{ column: "name", op: "is", value: "Outside" }],
+        },
+      },
+    });
+    expect(await noted()).toEqual([outside]);
+    await write(outside, { note: "as it was" });
+    expect(await runs()).toBe(2);
+    await write(inside, { name: "Outside" });
+    expect(await runs()).toBe(3);
+    await setAutomationEnabled(db, owner, saved.id, false);
+  });
+
   it("tells its author that it failed, once a day, and nobody of a run by hand", async () => {
     const told = () =>
       db
