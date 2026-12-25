@@ -185,7 +185,229 @@ describe("chartOption", () => {
     );
     expect(svg).not.toContain(">Rows<");
   });
+
+  it("places everything it draws when some values are negative", () => {
+    const signed = [{ name: "", values: [4, -6, null, -2] }];
+    const mixed = [
+      { name: "In", values: [3, -1, 2, 1] },
+      { name: "Out", values: [-2, 4, -3, null] },
+    ];
+    for (const chartType of [
+      "bar",
+      "bar_horizontal",
+      "line",
+      "area",
+    ] as const) {
+      for (const series of [signed, mixed]) {
+        const svg = drawn(data({ chartType, series, fn: "sum" }));
+        expect(
+          svg,
+          `${chartType}, ${String(series.length)} series`,
+        ).not.toContain("NaN");
+      }
+    }
+  });
+
+  it("writes a bar's value at its outer end, below a negative column", () => {
+    const option = chartOption(
+      data({
+        categories: ["In", "Out", "Net"],
+        series: [{ name: "", values: [8, -6, 4] }],
+        fn: "sum",
+      }),
+      context,
+    );
+    expect(
+      (option.series as Array<{ label: { position: string } }>)[0]?.label
+        .position,
+    ).toBe("outside");
+    const svg = drawn(
+      data({
+        categories: ["In", "Out", "Net"],
+        series: [{ name: "", values: [8, -6, 4] }],
+        fn: "sum",
+      }),
+    );
+    const zero = tickAt(svg, "0");
+    const below = inkAt(svg, "-6");
+    const above = inkAt(svg, "8");
+    expect(zero).toBeDefined();
+    expect(below).toBeDefined();
+    expect(above).toBeDefined();
+    // SVG y grows downward: a positive value sits above zero, a negative
+    // one below it.
+    expect(above?.y).toBeLessThan(zero?.y ?? 0);
+    expect(below?.y).toBeGreaterThan(zero?.y ?? 0);
+  });
+
+  it("rounds the data end of a negative column, not the end on zero", () => {
+    const option = chartOption(
+      data({
+        categories: ["In", "Out"],
+        series: [{ name: "", values: [8, -6] }],
+        fn: "sum",
+      }),
+      context,
+    );
+    const points = (
+      option.series as Array<{
+        data: Array<
+          number | { value: number; itemStyle: { borderRadius: number[] } }
+        >;
+      }>
+    )[0]?.data;
+    expect(points?.[0]).toMatchObject({
+      value: 8,
+      itemStyle: { borderRadius: [4, 4, 0, 0] },
+    });
+    expect(points?.[1]).toMatchObject({
+      value: -6,
+      itemStyle: { borderRadius: [0, 0, 4, 4] },
+    });
+  });
+
+  it("draws the axis of a curve on zero, even when every value is negative", () => {
+    const option = chartOption(
+      data({
+        chartType: "line",
+        series: [{ name: "", values: [-4, -6, -2, -5] }],
+        fn: "sum",
+      }),
+      context,
+    );
+    expect(option.xAxis).toMatchObject({
+      axisLine: { onZero: true },
+    });
+    const svg = drawn(
+      data({
+        chartType: "line",
+        series: [{ name: "", values: [-4, -6, -2, -5] }],
+        fn: "sum",
+      }),
+    );
+    expect(svg).not.toContain("NaN");
+    const zero = tickAt(svg, "0");
+    expect(zero).toBeDefined();
+    // The category axis is drawn on zero, which for a curve wholly below
+    // zero is the top of the plot, in the muted ink rather than the grid.
+    expect(svg).toMatch(
+      new RegExp(
+        `M[\\d.]+ ${String(zero?.y)}L[\\d.]+ ${String(zero?.y)}"[^>]*stroke="#6b7280"`,
+      ),
+    );
+  });
+
+  it("writes the last value of a single curve above a rise and below a fall", () => {
+    const place = (values: number[]) =>
+      (
+        chartOption(
+          data({ chartType: "line", series: [{ name: "", values }] }),
+          context,
+        ).series as Array<{
+          endLabel: { align?: string; verticalAlign?: string };
+        }>
+      )[0]?.endLabel;
+    expect(place([1, 2, 3, 4])).toMatchObject({
+      align: "center",
+      verticalAlign: "bottom",
+    });
+    expect(place([-1, -2, -3, -4])).toMatchObject({
+      align: "center",
+      verticalAlign: "top",
+    });
+    const rising = drawn(
+      data({
+        chartType: "line",
+        series: [{ name: "", values: [1, 2, 3, 4] }],
+      }),
+    );
+    const falling = drawn(
+      data({
+        chartType: "line",
+        series: [{ name: "", values: [-1, -2, -3, -4] }],
+      }),
+    );
+    expect(inkAt(rising, "4")?.y).toBeLessThan(tickAt(rising, "4")?.y ?? 0);
+    expect(inkAt(falling, "-4")?.y).toBeGreaterThan(
+      tickAt(falling, "-4")?.y ?? 0,
+    );
+  });
+
+  it("goes below zero on an axis of durations that holds a negative", () => {
+    const option = chartOption(
+      data({
+        series: [{ name: "", values: [-3_600, 1_800, -7_200, 0] }],
+        fn: "sum",
+      }),
+      { ...context, durations: true },
+    );
+    expect(option.yAxis).toMatchObject({
+      interval: 1_800,
+      min: -7_200,
+      max: 1_800,
+    });
+  });
+
+  it("measures a stack of durations on each side of zero apart", () => {
+    const series = [
+      { name: "In", values: [3_600, 1_800] },
+      { name: "Out", values: [-7_200, null] },
+      { name: "Back", values: [3_600, -1_800] },
+    ];
+    // Their sum is zero: an axis drawn to it would cut every bar.
+    expect(
+      chartOption(data({ categories: ["a", "b"], series, fn: "sum" }), {
+        ...context,
+        durations: true,
+        stacked: true,
+      }).yAxis,
+    ).toMatchObject({ min: -7_200, max: 7_200 });
+    // Side by side, each reaches as far as its own value.
+    expect(
+      chartOption(data({ categories: ["a", "b"], series, fn: "sum" }), {
+        ...context,
+        durations: true,
+        stacked: false,
+      }).yAxis,
+    ).toMatchObject({ min: -7_200, max: 3_600 });
+  });
 });
+
+type DrawnText = { text: string; x: number; y: number; fill: string };
+
+/** The texts of the drawing, with the place ECharts writes in a transform. */
+function textsOf(svg: string): DrawnText[] {
+  return [...svg.matchAll(/<text([^>]*)>([^<]*)<\/text>/g)].flatMap((match) => {
+    const attrs = match[1] ?? "";
+    const text = match[2] ?? "";
+    const place = /transform="translate\(([-\d.]+) ([-\d.]+)\)"/.exec(attrs);
+    const fill = /fill="([^"]+)"/.exec(attrs);
+    const dy = /(?:^|\s)y="([^"]+)"/.exec(attrs);
+    if (!place?.[1] || !place[2] || !fill?.[1]) return [];
+    return [
+      {
+        text,
+        x: Number(place[1]),
+        y: Number(place[2]) + (dy?.[1] === undefined ? 0 : Number(dy[1])),
+        fill: fill[1],
+      },
+    ];
+  });
+}
+
+/** A value written beside its mark, in the chart's ink. */
+function inkAt(svg: string, text: string): DrawnText | undefined {
+  return textsOf(svg).find(
+    (item) => item.text === text && item.fill === "#111827",
+  );
+}
+
+/** A figure of the value axis. */
+function tickAt(svg: string, text: string): DrawnText | undefined {
+  return textsOf(svg).find(
+    (item) => item.text === text && item.fill === "#6b7280",
+  );
+}
 
 describe("the names on a chart's axis", () => {
   it("gives each bar its own, cut to the room between two", () => {

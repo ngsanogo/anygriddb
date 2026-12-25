@@ -60,4 +60,17 @@ describe("durationAxis", () => {
   it("stands with nothing to measure", () => {
     expect(durationAxis(0, 5)).toEqual({ interval: 60, max: 60 });
   });
+
+  it("goes below zero by the same steps when a duration is negative", () => {
+    expect(durationAxis(0, 5, -200)).toEqual({
+      interval: 60,
+      min: -240,
+      max: 0,
+    });
+    expect(durationAxis(3_600, 5, -7_200)).toEqual({
+      interval: 1_800,
+      min: -7_200,
+      max: 3_600,
+    });
+  });
 });

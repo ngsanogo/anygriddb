@@ -450,22 +450,50 @@ export function namesOnAxis(
     : { width: 2 * SHORTEST_NAME, overflow: "truncate" };
 }
 
-/** The highest point a chart reaches: of one series, or of those stacked. */
-function greatestDrawn(
+/**
+ * How far below and above zero a chart reaches: its values one by one, or
+ * stacked. A stack grows away from zero on each side apart, as the charting
+ * library draws it: a value below zero takes nothing from those above.
+ */
+function drawnReach(
   series: ReadonlyArray<{ values: ReadonlyArray<number | null> }>,
   stacked: boolean,
-): number {
-  const places = series[0]?.values.map((_, place) =>
-    series.map(({ values }) => values[place] ?? 0),
-  );
-  return Math.max(
-    0,
-    ...(places ?? []).map((values) =>
-      stacked
-        ? values.reduce((sum, value) => sum + value, 0)
-        : Math.max(...values),
-    ),
-  );
+): { least: number; greatest: number } {
+  let least = 0;
+  let greatest = 0;
+  for (const place of series[0]?.values.keys() ?? []) {
+    let below = 0;
+    let above = 0;
+    for (const { values } of series) {
+      const value = values[place] ?? 0;
+      if (value < 0) below = stacked ? below + value : Math.min(below, value);
+      else above = stacked ? above + value : Math.max(above, value);
+    }
+    least = Math.min(least, below);
+    greatest = Math.max(greatest, above);
+  }
+  return { least, greatest };
+}
+
+/** The last value a line holds, or none when every point is empty. */
+function lastHeld(values: ReadonlyArray<number | null>): number | null {
+  for (let place = values.length - 1; place >= 0; place -= 1) {
+    const value = values[place];
+    if (value !== null && value !== undefined) return value;
+  }
+  return null;
+}
+
+/**
+ * The rounded end of a bar: the data end, which is the far end from zero.
+ * `[top-left, top-right, bottom-right, bottom-left]`.
+ */
+function barRadius(
+  horizontal: boolean,
+  value: number,
+): [number, number, number, number] {
+  if (horizontal) return value < 0 ? [4, 0, 0, 4] : [0, 4, 4, 0];
+  return value < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0];
 }
 
 /** What the charting library is asked to draw for these values. */
@@ -502,7 +530,12 @@ export function chartOption(
   const categoryAxis = {
     type: "category" as const,
     data: data.categories,
-    axisLine: { lineStyle: { color: colors.grid } },
+    axisLine: {
+      // A curve whose values cross zero, or stay below it, draws its axis
+      // on that line: the sign is then read without the figures.
+      ...(line ? { onZero: true } : {}),
+      lineStyle: { color: line ? colors.muted : colors.grid },
+    },
     axisTick: { show: false },
     axisLabel: {
       ...text,
@@ -523,6 +556,8 @@ export function chartOption(
   const drawn = data.series.flatMap((item, place) =>
     hidden.has(place) ? [] : [{ ...item, place }],
   );
+  const reach = drawnReach(drawn, stacked);
+  const signed = reach.least < 0;
   const valueAxis = {
     type: "value" as const,
     // Beside names that take two fifths of the width, a figure for each 50
@@ -532,7 +567,7 @@ export function chartOption(
       ? { max: 100, interval: figures >= 4 ? 25 : 50 }
       : {}),
     ...(context.durations
-      ? durationAxis(greatestDrawn(drawn, stacked), horizontal ? figures : 5)
+      ? durationAxis(reach.greatest, horizontal ? figures : 5, reach.least)
       : {}),
     splitLine: { lineStyle: { color: colors.grid, width: 1, type: "solid" } },
     axisLabel: { ...text, formatter: compact },
@@ -546,11 +581,12 @@ export function chartOption(
     aria: { enabled: true, label: { description: context.title } },
     animationDuration: 300,
     grid: {
-      left: 8,
-      // Room for the value at a horizontal bar's end.
+      // Room for the value at a horizontal bar's end, on either side of zero.
+      left: horizontal && !many && signed ? 56 : 8,
       right: horizontal && !many ? 56 : 16,
-      top: 12,
-      bottom: 8,
+      // A single curve writes its last value above or below the point.
+      top: line && data.series.length === 1 ? 20 : 12,
+      bottom: (!horizontal && !many && signed) || (line && signed) ? 20 : 8,
       containLabel: true,
     },
     tooltip: {
@@ -582,9 +618,10 @@ export function chartOption(
     series: drawn.map((item, index) => {
       // Its own colour, whichever others are drawn.
       const color = colors.series[item.place % colors.series.length];
-      const radius = horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
       if (line) {
         const labelled = data.series.length <= 4;
+        const lastValue = lastHeld(item.values);
+        const single = data.series.length === 1;
         return {
           type: "line",
           id: String(item.place),
@@ -604,23 +641,42 @@ export function chartOption(
           showSymbol: data.categories.length <= 24,
           itemStyle: { color, borderColor: colors.surface, borderWidth: 2 },
           ...(data.chartType === "area"
-            ? { areaStyle: { color, opacity: 0.1 } }
+            ? { areaStyle: { color, opacity: 0.1, origin: "auto" } }
             : {}),
-          // A value at the end of each line, while lines stay few.
+          // A value at the end of each line, while lines stay few. One
+          // line writes it above a point on or above zero, below a point
+          // under it.
           endLabel: {
             show: labelled,
             color: colors.text,
             fontSize: 11,
             formatter: (params: { value: number | null }) =>
               label(params.value),
+            ...(single && lastValue !== null
+              ? {
+                  align: "center" as const,
+                  verticalAlign:
+                    lastValue >= 0 ? ("bottom" as const) : ("top" as const),
+                }
+              : {}),
           },
         };
       }
+      const rounded = !stacked || !many || index === last;
       return {
         type: "bar",
         id: String(item.place),
         name: item.name,
-        data: item.values,
+        data: item.values.map((value) =>
+          value === null
+            ? null
+            : {
+                value,
+                itemStyle: {
+                  borderRadius: rounded ? barRadius(horizontal, value) : 0,
+                },
+              },
+        ),
         // A histogram's bins touch, since each ends where the next
         // starts; any other bar is 24 px at most.
         ...(histogram ? { barCategoryGap: "4%" } : { barMaxWidth: 24 }),
@@ -630,13 +686,12 @@ export function chartOption(
           color,
           borderColor: colors.surface,
           borderWidth: 1,
-          borderRadius: !stacked || !many || index === last ? radius : 0,
         },
         emphasis: { focus: "series" },
-        // A value at each bar's end, for one series of few bars.
+        // A value at each bar's outer end, for one series of few bars.
         label: {
           show: !many && data.categories.length <= 12,
-          position: horizontal ? "right" : "top",
+          position: "outside",
           color: colors.text,
           fontSize: 11,
           formatter: (params: { value: number | null }) => label(params.value),

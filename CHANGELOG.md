@@ -74,6 +74,11 @@ first.
 - A row's list of proposed changes read its latest hundred, answered or not:
   past them, one that still waited was counted on the row and could not be
   answered. Those that wait are always listed.
+- A dashboard chart of values below zero draws them as such: a column
+  writes its number at its outer end, under a bar that goes down; a curve
+  lays its axis on zero, and one alone writes its last value under a point
+  below it. An axis of durations goes below zero by the same steps as above,
+  and a stack of both signs is measured on each side: its bars were cut.
 - A confirmation that was refused (a wrong password on deleting an account,
   the only owner's role removed) left the keyboard on the page behind it:
   neither Escape nor Tab reached the dialog again, and only a pointer closed
