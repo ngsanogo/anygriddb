@@ -104,7 +104,9 @@ The frame has no origin of its own. So:
   nowhere else: ship the libraries it needs in its folder;
 - a script is a file: one written in the page, or in an attribute
   (`onclick="…"`), does not run. Styles written in the page do;
-- it opens no connection: no `fetch`, no socket, no form sent, no beacon.
+- it opens no connection: no `fetch`, no socket, no form sent, no beacon;
+- it stays on the instance: a link or a redirect that leads the frame to
+  another site is refused, and it opens no window.
 
 It talks with the dashboard by messages, and only so.
 

@@ -39,7 +39,10 @@ type makes a browser run code: a member chooses among what is there.
   page: scripts run, and nothing else is allowed. Such a page has no
   cookie, no storage and no session; it cannot read the page around it nor
   move it. Its policy loads the instance's files and nothing else, and
-  opens no connection at all: what it is given has no way out.
+  opens no connection at all. And the dashboard's own policy lets its
+  frames show the instance's files alone: a page that leads itself to
+  another site, with rows in the address, is refused there. What it is
+  given has no way out.
 - **It is given, and asks, by messages.** The dashboard tells the frame
   where it is drawn (its title, the reader's language, the theme, the texts
   typed for it) and, for an extension that reads rows, the rows of the

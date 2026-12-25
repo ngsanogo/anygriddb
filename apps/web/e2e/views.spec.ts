@@ -1573,6 +1573,41 @@ test("an extension draws a view's rows in a frame that reaches nothing else", as
   ).toBeVisible();
   expect(visited.filter((url) => url.includes("not-a-row"))).toEqual([]);
   expect(visited.some((url) => url.includes("row="))).toBe(true);
+
+  // The frame cannot lead itself to another site either, with what it was
+  // given in the address: the page that draws it refuses, and nothing is
+  // asked of that site.
+  await page.goBack();
+  await expect(cards.getByRole("button")).toHaveCount(3);
+  const asked: string[] = [];
+  await page.route("https://collector.invalid/**", async (route) => {
+    asked.push(route.request().url());
+    await route.fulfill({ contentType: "text/html", body: "<p>out</p>" });
+  });
+  await page.evaluate(() => {
+    const refused: string[] = [];
+    Object.assign(window, { refusedByPolicy: refused });
+    document.addEventListener("securitypolicyviolation", (event) => {
+      refused.push(event.effectiveDirective);
+    });
+  });
+  const again = page.frame({ url: /\/extensions\/row-cards\// });
+  if (!again) throw new Error("the extension's frame is not there");
+  await again
+    .evaluate(() => {
+      window.location.href = "https://collector.invalid/?name=Alpha";
+    })
+    // The frame may be gone before its answer comes back.
+    .catch(() => undefined);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { refusedByPolicy: string[] }).refusedByPolicy,
+      ),
+    )
+    .toContain("frame-src");
+  expect(asked).toEqual([]);
 });
 
 test.describe("a timeline", () => {
