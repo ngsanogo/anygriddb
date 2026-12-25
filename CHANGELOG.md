@@ -17,6 +17,17 @@ first.
 
 ### Fixed
 
+- `scripts/restore.sh` took `RESTORE_START_SECONDS` with a zero in front
+  (`090`, `0600`) as a number. The shell reads such a value as octal: `0600`
+  waited 384 seconds, and `090`, which is no number to it, ended the wait
+  before it began, so the restore went on to remove the previous database and
+  files without having seen the application healthy. Such a value is now
+  refused before anything is touched, as is one a container reports.
+- On a PostgreSQL of your own (`compose.managed.yml`),
+  `TABLEURDB_ACCEPT_UPGRADE` set in `.env` did not reach the application,
+  which runs the migrations there: an upgrade that may be accepted (ADR 0131)
+  stayed refused. The variable is passed, at a start and to
+  `run … app tableurdb database prepare`.
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
 
