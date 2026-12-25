@@ -7,11 +7,11 @@
 import {
   AppError,
   assertProposalValues,
+  canKeepValue,
   ceilingOf,
   cellText,
   type EngineCatalog,
   type EngineColumn,
-  isProposalField,
   ownValue,
   type ProposalValues,
   proposalValuesSchema,
@@ -69,7 +69,7 @@ export function proposalFieldsShown(engine: EngineCatalog): string[] {
     visibleFields(engine) ?? engine.table.columns.map((column) => column.name),
   );
   return engine.table.columns
-    .filter((column) => visible.has(column.name) && isProposalField(column))
+    .filter((column) => visible.has(column.name) && canKeepValue(column))
     .map((column) => column.name);
 }
 

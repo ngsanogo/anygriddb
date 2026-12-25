@@ -58,10 +58,13 @@ Whoever may write the row **accepts** it, and the values are written then, or
   once, and is kept afterwards with its answer, beside the row's comments.
 
 A field deleted for good leaves every proposal; one left with nothing goes.
-An erased account's proposals stay under the erased author, as its comments
-do; an account's export lists where and when it proposed or answered, never
-the values. Proposals do not travel in a copy of a table nor in a base's
-file, as comments do not.
+An option renamed is renamed in the proposals that wait, as in the rows and
+in the templates of new rows (`renameKeptOptions`): one already answered
+keeps what was proposed then. An erased account's proposals stay under the
+erased author, as its comments do; an account's export lists where and when
+it proposed or answered, never the values. Proposals do not travel in a copy
+of a table nor in a base's file, where a row's comments do: a proposal waits
+for an answer from the people of the table it was made on.
 
 ## Rejected
 
