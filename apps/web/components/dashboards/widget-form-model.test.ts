@@ -210,6 +210,32 @@ describe("what the form's lists show", () => {
     expect(grouped([title])).toBe("name");
   });
 
+  it("offers the week or the month for whatever gives dates, a formula too", () => {
+    const columns = [
+      of("name", "text", "text"),
+      of("due", "date", "date"),
+      of("billed", "date", "formula"),
+      of("seen", "datetime", "lookup"),
+      of("score", "number", "formula"),
+    ];
+    const shown = (change: Partial<WidgetChoice>) => {
+      const choice = chose({ kind: "chart", ...change });
+      return shownChoices(choice, columns, VIEWS);
+    };
+    expect(shown({ groupBy: "due" }).dated).toBe(true);
+    expect(shown({ groupBy: "billed" }).dated).toBe(true);
+    expect(shown({ groupBy: "name", seriesBy: "seen" }).seriesDated).toBe(true);
+    // A formula that gives a number has no week.
+    expect(shown({ groupBy: "score" }).dated).toBe(false);
+    expect(
+      widgetConfig(
+        chose({ kind: "chart", groupBy: "billed", period: "month" }),
+        shown({ groupBy: "billed" }),
+        columns,
+      ),
+    ).toMatchObject({ groupBy: "billed", period: "month" });
+  });
+
   it("offers a title that says what the widget shows", () => {
     const titled = (change: Partial<WidgetChoice>) => {
       const choice = chose(change);

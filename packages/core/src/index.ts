@@ -170,6 +170,7 @@ export {
   type OptionColor,
   type RollupFn,
   type SelectOption,
+  OPTION_NAME_CHARS,
   type SingleSelectAppearance,
   type TextAppearance,
 } from "./field-config";
@@ -491,6 +492,7 @@ export {
   isReservedColumnName,
   labelSchema,
   NAME_CHARS,
+  FIELD_LABEL_CHARS,
 } from "./names";
 
 export {
@@ -668,6 +670,7 @@ export {
   type ImportFormat,
   wholeOrderSchema,
   REASON_CHARS,
+  DESCRIPTION_CHARS,
   reasonSchema,
 } from "./schemas";
 

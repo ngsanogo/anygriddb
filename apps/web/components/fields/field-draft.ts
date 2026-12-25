@@ -1,4 +1,5 @@
 import {
+  columnLabelSchema,
   BOOLEAN_APPEARANCES,
   canBeRequired,
   canBeUnique,
@@ -946,12 +947,13 @@ const PROBLEMS: Record<FieldType, Problems> = {
  */
 export function draftProblems(draft: FieldDraft, isNew: boolean): DraftSpot[] {
   if (!isFieldType(draft.fieldType)) return [];
-  const unnamed =
-    !draft.label.trim() &&
-    draft.fieldType !== "lookup" &&
-    draft.fieldType !== "rollup";
+  // A lookup and a rollup left unnamed take the name of what they read.
+  const named =
+    draft.label.trim() === ""
+      ? draft.fieldType === "lookup" || draft.fieldType === "rollup"
+      : columnLabelSchema.safeParse(draft.label).success;
   return [
-    ...(unnamed ? (["label"] as const) : []),
+    ...(named ? [] : (["label"] as const)),
     ...PROBLEMS[draft.fieldType](draft, isNew),
   ];
 }

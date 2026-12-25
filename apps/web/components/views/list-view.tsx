@@ -238,12 +238,9 @@ export function ListView(props: ViewProps) {
                     tabIndex={virtual.index === at ? 0 : -1}
                     className={cn(
                       "flex cursor-pointer items-start gap-1 py-2 pr-4 hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                      tint && "border-l-2",
+                      tint && `row-tint-${tint}`,
                     )}
-                    style={{
-                      paddingLeft: 12 + (line.level - 1) * INDENT,
-                      ...(tint ? { borderLeftColor: tint } : {}),
-                    }}
+                    style={{ paddingLeft: 12 + (line.level - 1) * INDENT }}
                     onClick={() => {
                       setActive(virtual.index);
                       table.openRecord(line.row.id);

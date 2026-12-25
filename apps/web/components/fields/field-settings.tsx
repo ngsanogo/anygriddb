@@ -4,6 +4,7 @@ import {
   MAX_MASK_LENGTH,
   MULTI_SELECT_APPEARANCES,
   OPTION_COLORS,
+  OPTION_NAME_CHARS,
   RATING_ICONS,
   SINGLE_SELECT_APPEARANCES,
 } from "@tableurdb/core";
@@ -129,6 +130,7 @@ function OptionsEditor({
             <Input
               className="h-8"
               aria-label={t`Option name`}
+              maxLength={OPTION_NAME_CHARS}
               id={index === first ? DRAFT_SPOT_CONTROLS.optionNames : undefined}
               {...missingProps(
                 DRAFT_SPOT_CONTROLS.optionNames,

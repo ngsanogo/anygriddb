@@ -19,6 +19,18 @@ first.
 
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
+- A chart or a pivot table grouped by a formula, a lookup or a rollup that
+  gives dates offered no week, month, quarter or year, and wrote each day as
+  the database gives it: the server grouped such a field by a period already,
+  and the dashboard judged by the field's type. Both now go by what the
+  field gives, and the days are written in the reader's language.
+- The list view drew a row's colour in the browser's own red or green, the
+  same under the dark theme and gone under a contrast one, where the grid and
+  the six other views take the theme's.
+- The field dialog let a name, a description or an option's name grow past
+  what the server takes, and a name hold a brace, which only formulas use:
+  each was refused on saving as "Invalid", without a word of which. The
+  dialog now stops at the server's lengths, and says of a brace why not.
 
 ## 0.35.2 - 2026-12-25
 

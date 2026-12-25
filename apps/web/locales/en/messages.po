@@ -1969,6 +1969,10 @@ msgstr "A field this view filters on no longer takes what the filter compares: t
 msgid "A field's name an import makes"
 msgstr "A field's name an import makes"
 
+#: components/fields/field-editor.tsx
+msgid "A field's name holds no brace: formulas name a field between them."
+msgstr "A field's name holds no brace: formulas name a field between them."
+
 #: components/admin/limits-tab.tsx
 msgid "A file"
 msgstr "A file"

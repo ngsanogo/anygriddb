@@ -229,6 +229,29 @@ describe("a pivot table on a dashboard", () => {
     expect(read.omitted).toEqual({ rows: 0, columns: 10, more: false });
   });
 
+  it("groups by the month of a formula that gives a date, told as a date", async () => {
+    await world.owner.call().catalog.addColumn({
+      tableId,
+      name: "billed",
+      label: "Billed",
+      fieldType: "formula",
+      formulaSource: "{Day}",
+    });
+    const read = await pivot({
+      rowsBy: "billed",
+      rowsPeriod: "month",
+      fn: "count_all",
+    });
+    // Its keys are days: the page reads them as it reads a date's, and
+    // offers the week or the month for them.
+    expect(read).toMatchObject({
+      keyTypes: { row: "date", column: null },
+      periods: { row: "month", column: null },
+      rows: ["2026-01-01", "2026-02-01", null],
+      rowTotals: [3, 2, 1],
+    });
+  });
+
   it("refuses a pivot whose columns are its lines, or a measure of no field", async () => {
     const save = (config: Record<string, unknown>) => errorCode(pivot(config));
     expect(await save({ rowsBy: "region", columnsBy: "region" })).toBe(

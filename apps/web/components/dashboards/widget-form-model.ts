@@ -11,7 +11,6 @@ import {
   MAX_CHART_CATEGORIES,
 } from "@tableurdb/core";
 import type { CatalogColumn } from "../../lib/types";
-import { groupsDates } from "./span-label";
 import {
   categoriesAsked,
   embeddedViewId,
@@ -172,8 +171,12 @@ export function shownChoices(
   // before the chart is saved again: it could not be drawn.
   const groupsBy = (name: string) =>
     columns.some((item) => item.name === name && canGroupBy(item));
-  const typeOf = (name: string) =>
-    columns.find((item) => item.name === name)?.fieldType;
+  // By what the field gives, as the server groups (`groupKeySql`): a formula
+  // or a lookup that gives dates is grouped by the week or the month too.
+  const givesDates = (name: string) => {
+    const kind = columns.find((item) => item.name === name)?.kind;
+    return kind === "date" || kind === "datetime";
+  };
   // Shares are each of the whole, largest first: nothing to choose there.
   const ordered =
     choice.chartType !== "pie" && choice.chartType !== "histogram";
@@ -195,8 +198,8 @@ export function shownChoices(
     /** A measure that reads a field, on a table that has none it can read. */
     nothingToMeasure: measure !== "count_all" && measurable.length === 0,
     /** Dates are grouped by day, or by more: a week, a month, a year. */
-    dated: groupsDates(typeOf(grouped)),
-    seriesDated: groupsDates(typeOf(series)),
+    dated: givesDates(grouped),
+    seriesDated: givesDates(series),
     ordered,
     /** Series that add up stand one on another, or side by side. */
     stackable: ordered && Boolean(series) && measureAddsUp(measure),
