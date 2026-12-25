@@ -265,7 +265,7 @@ export function useOpenNotification() {
       // by the app's frame (`UncaughtRefusals`), and stopped nothing.
       void trpc.notifications.markRead.mutate({ ids: [item.id] }).then(() =>
         queryClient.invalidateQueries({
-          queryKey: api.notifications.list.queryKey(),
+          queryKey: api.notifications.list.pathKey(),
         }),
       );
     }

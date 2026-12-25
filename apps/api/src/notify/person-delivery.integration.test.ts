@@ -8,6 +8,7 @@ import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
+import type { FileStore } from "../files/index.js";
 import { resolveSmtp } from "../integrations/smtp.js";
 import type { MailVoice } from "../mail-i18n.js";
 import { fakeSmtp, mailText } from "../mail.test-helpers.js";
@@ -18,6 +19,8 @@ import { deliverPersonNotices, type DeliverDeps } from "./deliver-person.js";
 import { queuedMail } from "./person-mail.test-helpers.js";
 import { grantMember, revokeMember } from "../data/members.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
+import { removeTable } from "../data/tables.js";
+import { notify } from "../notifications.js";
 import { sendDigests } from "./digest.js";
 import { channelsFor, savePreference } from "./person-preferences.js";
 import { unsubscribeToken } from "./unsubscribe.js";
@@ -201,6 +204,68 @@ describe("a person's notices", () => {
       1,
     );
     expect(mailText(await smtp.next(address))).toContain("Salaires");
+  });
+
+  it("carries an automation's message by mail and in the digest, to whoever still reads the table", async () => {
+    const ownerId = await signUpProved(browser(), db, {
+      email: `author-${suffix}@example.org`,
+      displayName: "Ada Author",
+      password: PASSWORD,
+    });
+    const baseId = (await insertBase(db, ownerId, { name: "Desk" })).id;
+    const table = await insertTable(db, ownerId, {
+      baseId,
+      name: "Requests",
+      columns: [{ name: "name", label: "Name", fieldType: "text" }],
+    });
+    const joins = () =>
+      grantMember(db, ownerId, { baseId, email: address, role: "viewer" });
+    const leaves = () => revokeMember(db, ownerId, { baseId, userId });
+    const tell = (rowId: string) =>
+      notify(deps, [
+        {
+          userId,
+          kind: "automation",
+          tableId: table.id,
+          rowId,
+          data: { name: "Tell the desk", message: `Laptop ${rowId}` },
+        },
+      ]);
+    const digests = () =>
+      sendDigests({ db, env, log: () => undefined }, "daily");
+    await savePreference(db, userId, "automation", [
+      "email_immediate",
+      "email_daily",
+    ]);
+    await joins();
+
+    const link = `${env.PUBLIC_URL}/b/${baseId}/t/${table.id}?row=7`;
+    expect(await tell("7")).toBe(1);
+    const now = mailText(await smtp.next(address));
+    expect(now).toContain(
+      'Subject: TableurDB: Automation "Tell the desk" in "Requests"',
+    );
+    expect(now).toContain(`\r\n\r\nTell the desk: Laptop 7\r\n\r\n${link}`);
+    expect(await digests()).toBe(1);
+    expect(mailText(await smtp.next(address))).toContain(
+      ` — Tell the desk: Laptop 7\r\n  ${link}\r\n`,
+    );
+
+    // Told, then out of the base before the digest goes.
+    await tell("8");
+    expect(mailText(await smtp.next(address))).toContain("Laptop 8");
+    await leaves();
+    expect(await digests()).toBe(0);
+    // Out of it when the automation tells: nothing is written for them.
+    expect(await tell("9")).toBe(0);
+    await joins();
+    // The table is deleted for good before the digest goes.
+    await tell("10");
+    expect(mailText(await smtp.next(address))).toContain("Laptop 10");
+    await removeTable(db, {} as FileStore, ownerId, table.id, () => undefined);
+    expect(await digests()).toBe(0);
+    await mails.run();
+    expect(smtp.received).toEqual([]);
   });
 
   it("stops the whole digest from its link, without a session", async () => {

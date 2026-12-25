@@ -226,6 +226,7 @@ export async function tellRoleEnds(
           bellKind: "role_ending",
           baseId: role.baseId,
           data: said.data,
+          link: said.mail.link,
           mail: (voice) => roleEndingMail(voice, said.mail),
         });
       }

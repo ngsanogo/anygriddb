@@ -11423,6 +11423,10 @@ msgstr "Aucun jeton pour l’instant. Créez-en un ci-dessous, pour ce que votre
 msgid "No type matches"
 msgstr "Aucun type ne correspond"
 
+#: components/shell/notification-bell.tsx
+msgid "No unread notifications"
+msgstr "Aucune notification non lue"
+
 #: components/admin/account-attributes.tsx
 #: components/dashboards/key-label.ts
 #: components/grid/grid-rows.tsx
@@ -15154,6 +15158,10 @@ msgstr "Afficher {field} sous condition"
 #: components/table/view-tools.tsx
 msgid "Show all"
 msgstr "Tout afficher"
+
+#: components/shell/notification-bell.tsx
+msgid "Show earlier"
+msgstr "Afficher les précédentes"
 
 #: components/record/record-panel.tsx
 msgid "Show earlier changes"
@@ -19455,6 +19463,10 @@ msgstr "Désépingler {name}"
 #: components/shell/notification-bell.tsx
 msgid "Unread"
 msgstr "Non lue"
+
+#: components/shell/notification-bell.tsx
+msgid "Unread only"
+msgstr "Non lues seulement"
 
 #: lib/errors.ts
 msgid "Unreadable base file"

@@ -11423,6 +11423,10 @@ msgstr "Todavía no hay ningún token. Cree uno abajo, para lo que su script tie
 msgid "No type matches"
 msgstr "Ningún tipo coincide"
 
+#: components/shell/notification-bell.tsx
+msgid "No unread notifications"
+msgstr "Ninguna notificación sin leer"
+
 #: components/admin/account-attributes.tsx
 #: components/dashboards/key-label.ts
 #: components/grid/grid-rows.tsx
@@ -15154,6 +15158,10 @@ msgstr "Mostrar {field} con una condición"
 #: components/table/view-tools.tsx
 msgid "Show all"
 msgstr "Mostrar todos"
+
+#: components/shell/notification-bell.tsx
+msgid "Show earlier"
+msgstr "Mostrar las anteriores"
 
 #: components/record/record-panel.tsx
 msgid "Show earlier changes"
@@ -19455,6 +19463,10 @@ msgstr "Desanclar {name}"
 #: components/shell/notification-bell.tsx
 msgid "Unread"
 msgstr "Sin leer"
+
+#: components/shell/notification-bell.tsx
+msgid "Unread only"
+msgstr "Solo sin leer"
 
 #: lib/errors.ts
 msgid "Unreadable base file"

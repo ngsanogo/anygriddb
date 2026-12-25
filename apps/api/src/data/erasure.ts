@@ -91,7 +91,7 @@ async function unnameNotices(
   person: { id: string; displayName: string },
 ): Promise<void> {
   const about = (held: "data" | "payload") => sql<boolean>`
-    (${sql.ref(held)} ->> 'userId' = ${person.id}
+    (${person.id} in (${sql.ref(held)} ->> 'userId', ${sql.ref(held)} ->> 'actorId')
       or ${sql.ref(held)} ->> 'name' = ${person.displayName}
       or ${sql.ref(held)} ->> 'person' = ${person.displayName})`;
   await tx

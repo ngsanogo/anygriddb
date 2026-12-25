@@ -10,6 +10,7 @@ import {
   type AlertKind,
   type InstanceSettings,
 } from "@tableurdb/core";
+import type { RoleGift } from "./data/role-notices.js";
 import type { NotificationKind } from "./notifications.js";
 
 export type MailLocale = Locale;
@@ -101,22 +102,26 @@ type OwnMailKind = "role_ending" | "access_review";
 /** The notices whose subject is written here: every other one. */
 export type SubjectKind = Exclude<NotificationKind, OwnMailKind>;
 
+/** What a subject names beside its table or base. */
+type SubjectNames = { instance: string; automation: string };
+
 const NOTIFICATION_SUBJECTS: Record<
   MailLocale,
-  Record<SubjectKind, (tableName: string, name: string) => string>
+  Record<SubjectKind, (tableName: string, names: SubjectNames) => string>
 > = {
   en: {
     mention: (table) => `You were mentioned in ${tableQuoted("en", table)}`,
     reply: (table) => `New reply in ${tableQuoted("en", table)}`,
     assigned: (table) =>
       `A row was assigned to you in ${tableQuoted("en", table)}`,
-    automation: (table) => `Automation in ${tableQuoted("en", table)}`,
-    automation_failed: (table) =>
-      `Automation failed in ${tableQuoted("en", table)}`,
+    automation: (table, { automation }) =>
+      `Automation ${tableQuoted("en", automation)} in ${tableQuoted("en", table)}`,
+    automation_failed: (table, { automation }) =>
+      `Automation ${tableQuoted("en", automation)} failed in ${tableQuoted("en", table)}`,
     webhook_disabled: (table) =>
       `Webhook disabled on ${tableQuoted("en", table)}`,
-    row_changed: (table, name) =>
-      `A sealed row in ${tableQuoted("en", table)} changed outside ${name}`,
+    row_changed: (table, { instance }) =>
+      `A sealed row in ${tableQuoted("en", table)} changed outside ${instance}`,
     proposal: (table) => `A change is proposed in ${tableQuoted("en", table)}`,
     role_given: (table) => `A role changed on ${tableQuoted("en", table)}`,
     owner_named: (table) => `A new owner on ${tableQuoted("en", table)}`,
@@ -132,13 +137,14 @@ const NOTIFICATION_SUBJECTS: Record<
     reply: (table) => `Neue Antwort in ${tableQuoted("de", table)}`,
     assigned: (table) =>
       `Ihnen wurde eine Zeile in ${tableQuoted("de", table)} zugewiesen`,
-    automation: (table) => `Automatisierung in ${tableQuoted("de", table)}`,
-    automation_failed: (table) =>
-      `Automatisierung fehlgeschlagen in ${tableQuoted("de", table)}`,
+    automation: (table, { automation }) =>
+      `Automatisierung ${tableQuoted("de", automation)} in ${tableQuoted("de", table)}`,
+    automation_failed: (table, { automation }) =>
+      `Automatisierung ${tableQuoted("de", automation)} in ${tableQuoted("de", table)} fehlgeschlagen`,
     webhook_disabled: (table) =>
       `Webhook in ${tableQuoted("de", table)} deaktiviert`,
-    row_changed: (table, name) =>
-      `Eine versiegelte Zeile in ${tableQuoted("de", table)} hat sich außerhalb von ${name} geändert`,
+    row_changed: (table, { instance }) =>
+      `Eine versiegelte Zeile in ${tableQuoted("de", table)} hat sich außerhalb von ${instance} geändert`,
     proposal: (table) =>
       `Ein Änderungsvorschlag in ${tableQuoted("de", table)}`,
     role_given: (table) =>
@@ -157,13 +163,14 @@ const NOTIFICATION_SUBJECTS: Record<
     reply: (table) => `Nueva respuesta en ${tableQuoted("es", table)}`,
     assigned: (table) =>
       `Se le ha asignado una fila en ${tableQuoted("es", table)}`,
-    automation: (table) => `Automatización en ${tableQuoted("es", table)}`,
-    automation_failed: (table) =>
-      `Una automatización ha fallado en ${tableQuoted("es", table)}`,
+    automation: (table, { automation }) =>
+      `Automatización ${tableQuoted("es", automation)} en ${tableQuoted("es", table)}`,
+    automation_failed: (table, { automation }) =>
+      `La automatización ${tableQuoted("es", automation)} ha fallado en ${tableQuoted("es", table)}`,
     webhook_disabled: (table) =>
       `Webhook desactivado en ${tableQuoted("es", table)}`,
-    row_changed: (table, name) =>
-      `Una fila sellada de ${tableQuoted("es", table)} ha cambiado fuera de ${name}`,
+    row_changed: (table, { instance }) =>
+      `Una fila sellada de ${tableQuoted("es", table)} ha cambiado fuera de ${instance}`,
     proposal: (table) => `Un cambio propuesto en ${tableQuoted("es", table)}`,
     role_given: (table) => `Un rol ha cambiado en ${tableQuoted("es", table)}`,
     owner_named: (table) => `Nuevo propietario en ${tableQuoted("es", table)}`,
@@ -179,13 +186,14 @@ const NOTIFICATION_SUBJECTS: Record<
     reply: (table) => `Nova resposta em ${tableQuoted("pt", table)}`,
     assigned: (table) =>
       `Foi-lhe atribuída uma linha em ${tableQuoted("pt", table)}`,
-    automation: (table) => `Automatização em ${tableQuoted("pt", table)}`,
-    automation_failed: (table) =>
-      `Uma automatização falhou em ${tableQuoted("pt", table)}`,
+    automation: (table, { automation }) =>
+      `Automatização ${tableQuoted("pt", automation)} em ${tableQuoted("pt", table)}`,
+    automation_failed: (table, { automation }) =>
+      `A automatização ${tableQuoted("pt", automation)} falhou em ${tableQuoted("pt", table)}`,
     webhook_disabled: (table) =>
       `Webhook desativado em ${tableQuoted("pt", table)}`,
-    row_changed: (table, name) =>
-      `Uma linha selada de ${tableQuoted("pt", table)} mudou fora de ${name}`,
+    row_changed: (table, { instance }) =>
+      `Uma linha selada de ${tableQuoted("pt", table)} mudou fora de ${instance}`,
     proposal: (table) =>
       `Uma alteração proposta em ${tableQuoted("pt", table)}`,
     role_given: (table) => `Um papel mudou em ${tableQuoted("pt", table)}`,
@@ -203,13 +211,14 @@ const NOTIFICATION_SUBJECTS: Record<
     reply: (table) => `Nouvelle réponse dans ${tableQuoted("fr", table)}`,
     assigned: (table) =>
       `Une ligne vous a été assignée dans ${tableQuoted("fr", table)}`,
-    automation: (table) => `Automatisation dans ${tableQuoted("fr", table)}`,
-    automation_failed: (table) =>
-      `Une automatisation a échoué dans ${tableQuoted("fr", table)}`,
+    automation: (table, { automation }) =>
+      `Automatisation ${tableQuoted("fr", automation)} dans ${tableQuoted("fr", table)}`,
+    automation_failed: (table, { automation }) =>
+      `L’automatisation ${tableQuoted("fr", automation)} a échoué dans ${tableQuoted("fr", table)}`,
     webhook_disabled: (table) =>
       `Webhook désactivé sur ${tableQuoted("fr", table)}`,
-    row_changed: (table, name) =>
-      `Une ligne scellée de ${tableQuoted("fr", table)} a changé sans passer par ${name}`,
+    row_changed: (table, { instance }) =>
+      `Une ligne scellée de ${tableQuoted("fr", table)} a changé sans passer par ${instance}`,
     proposal: (table) =>
       `Une modification proposée dans ${tableQuoted("fr", table)}`,
     role_given: (table) => `Un rôle a changé sur ${tableQuoted("fr", table)}`,
@@ -280,31 +289,53 @@ const PROPOSAL_ANSWERED: Record<
 };
 
 /**
- * A notice's subject; of one that writes its own mail, the table's name.
- * `state` is what the notice says of its proposal (`data.state`): accepted
- * or declined for its proposer, anything else for one just made.
+ * What a notice says in a mail, from what it holds (`notifications.data`):
+ * its `table` or its `base`; of an automation, its `name` and the `message`
+ * it sends; of a proposal, its `state`: accepted or declined for its
+ * proposer, anything else for one just made.
  */
+export type NoticeData = Readonly<Record<string, string | undefined>>;
+
+/** A notice's subject; of one that writes its own mail, the table's name. */
 export function notificationSubject(
   voice: MailVoice,
   kind: NotificationKind,
-  tableName: string,
-  state?: string,
+  data: NoticeData,
 ): string {
+  const { state } = data;
+  const tableName = data.table ?? data.base ?? "—";
   if (kind === "proposal" && (state === "accepted" || state === "declined")) {
     return PROPOSAL_ANSWERED[voice.locale][state](tableName);
   }
   return hasSubject(kind)
-    ? NOTIFICATION_SUBJECTS[voice.locale][kind](tableName, voice.name)
+    ? NOTIFICATION_SUBJECTS[voice.locale][kind](tableName, {
+        instance: voice.name,
+        automation: data.name ?? "—",
+      })
     : tableName;
 }
 
 export function notificationMailSubject(
   voice: MailVoice,
   kind: NotificationKind,
-  tableName: string,
-  state?: string,
+  data: NoticeData,
 ): string {
-  return `${voice.name}${subjectSeparator(voice.locale)}${notificationSubject(voice, kind, tableName, state)}`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${notificationSubject(voice, kind, data)}`;
+}
+
+/**
+ * What an automation tells someone, as the bell writes it: its name, then
+ * its message. Nothing for another notice, nor for a message left empty by
+ * the row's values.
+ */
+export function automationMessage(
+  voice: MailVoice,
+  kind: string,
+  data: NoticeData,
+): string | undefined {
+  return kind === "automation" && data.message
+    ? `${data.name ?? "—"}${subjectSeparator(voice.locale)}${data.message}`
+    : undefined;
 }
 
 /** The line that stops immediate mail for one kind of notice. */
@@ -321,16 +352,17 @@ export function unsubscribeLine(locale: MailLocale, url: string): string {
 export function notificationMailBody(
   voice: MailVoice,
   kind: NotificationKind,
-  tableName: string,
+  data: NoticeData,
   link: string,
   unsubscribe?: string,
-  state?: string,
 ): string {
-  const subject = notificationSubject(voice, kind, tableName, state);
+  const said =
+    automationMessage(voice, kind, data) ??
+    `${notificationSubject(voice, kind, data)}.`;
   const footer = unsubscribe
     ? `${NOTIFICATION_FOOTER[voice.locale]}\n${unsubscribeLine(voice.locale, unsubscribe)}`
     : NOTIFICATION_FOOTER[voice.locale];
-  return `${subject}.\n\n${link}\n\n${footer}`;
+  return `${said}\n\n${link}\n\n${footer}`;
 }
 
 export function invitationMailSubject(
@@ -601,6 +633,154 @@ export function operatorMailText(voice: MailVoice, body: string): string {
   return `${body.trimEnd()}\n\n—\n${operatorMailFooter(voice)}`;
 }
 
+/**
+ * What a base's owners are told of a role given on it, or of what a rule of
+ * it reads: a person's values changed, an attribute removed
+ * (`tellOwnersOfRole`).
+ */
+export type RoleGivenNotice = {
+  gift: RoleGift;
+  actor: string;
+  base: string;
+  /** Whom it went to, and by which group, when the gift names them. */
+  person: string;
+  group: string;
+  link: string;
+};
+
+export function roleGivenMail(
+  voice: MailVoice,
+  notice: RoleGivenNotice,
+): { subject: string; text: string } {
+  const said = `${notice.actor} ${whatWasDone(voice.locale, notice)}`;
+  const more = moreOfIt(voice.locale, notice.gift);
+  return {
+    subject: `${voice.name}${subjectSeparator(voice.locale)}${said}`,
+    text: [`${said}.`, ...(more ? [more] : []), notice.link].join("\n\n"),
+  };
+}
+
+/** After who did it: what they did, in the words of its kind. */
+function whatWasDone(locale: MailLocale, notice: RoleGivenNotice): string {
+  const { gift } = notice;
+  if (gift.to === "values") return valuesChanged(locale, gift, notice);
+  if (gift.to === "everyone") return attributeRemoved(locale, gift, notice);
+  return roleGiven(locale, gift, notice);
+}
+
+/** Under it: the reason given, or what an attribute removed does to a rule. */
+function moreOfIt(locale: MailLocale, gift: RoleGift): string | undefined {
+  if (gift.to === "values" && gift.reason) {
+    return phrase(locale, {
+      en: `The reason they gave:\n${gift.reason}`,
+      fr: `La raison donnée\u00a0:\n${gift.reason}`,
+      de: `Der angegebene Grund:\n${gift.reason}`,
+      es: `El motivo indicado:\n${gift.reason}`,
+      pt: `O motivo indicado:\n${gift.reason}`,
+    });
+  }
+  return gift.to === "everyone"
+    ? phrase(locale, {
+        en: "The rule's condition that names it keeps no row now: compare with something else, or remove the condition.",
+        fr: "La condition de la règle qui le nomme ne garde plus aucune ligne\u00a0: comparez avec autre chose, ou retirez la condition.",
+        de: "Die Bedingung der Regel, die es nennt, lässt jetzt keine Zeile mehr durch: Vergleichen Sie mit etwas anderem, oder entfernen Sie die Bedingung.",
+        es: "La condición de la regla que lo nombra ya no conserva ninguna fila: compare con otra cosa o quite la condición.",
+        pt: "A condição da regra que o refere já não mostra nenhuma linha: compare com outra coisa ou remova a condição.",
+      })
+    : undefined;
+}
+
+/** After who did it: the role given, to whom, on which base. */
+function roleGiven(
+  locale: MailLocale,
+  gift: Exclude<RoleGift, { to: "values" | "everyone" }>,
+  { base, person, group }: RoleGivenNotice,
+): string {
+  const quoted = tableQuoted(locale, base);
+  const given = "role" in gift ? gift.role : null;
+  const role = given
+    ? ` (${roleName(locale, typeof given === "string" ? given : given.name)})`
+    : "";
+  if (gift.to === "member") {
+    // A group with no role on the base holds one on some of its tables.
+    const where = phrase(locale, {
+      en: given ? `on ${quoted}` : `on tables of ${quoted}`,
+      fr: given ? `sur ${quoted}` : `sur des tables de ${quoted}`,
+      de: given ? `in ${quoted}` : `in Tabellen von ${quoted}`,
+      es: given ? `en ${quoted}` : `en tablas de ${quoted}`,
+      pt: given ? `em ${quoted}` : `em tabelas de ${quoted}`,
+    });
+    return phrase(locale, {
+      en: `added ${person} to the group ${group}, which has a role ${where}${role}`,
+      fr: `a ajouté ${person} au groupe ${group}, qui a un rôle ${where}${role}`,
+      de: `hat ${person} zur Gruppe ${group} hinzugefügt, die eine Rolle ${where} hat${role}`,
+      es: `ha añadido a ${person} al grupo ${group}, que tiene un rol ${where}${role}`,
+      pt: `adicionou ${person} ao grupo ${group}, que tem um papel ${where}${role}`,
+    });
+  }
+  const to =
+    gift.to === "people"
+      ? peopleGiven(locale, gift.count)
+      : phrase(locale, {
+          en: gift.to === "group" ? `the group ${group}` : person,
+          fr: gift.to === "group" ? `au groupe ${group}` : `à ${person}`,
+          de: gift.to === "group" ? `der Gruppe ${group}` : person,
+          es: gift.to === "group" ? `al grupo ${group}` : `a ${person}`,
+          pt: gift.to === "group" ? `ao grupo ${group}` : `a ${person}`,
+        });
+  return phrase(locale, {
+    en: `gave ${to} a role on ${quoted}${role}`,
+    fr: `a donné ${to} un rôle sur ${quoted}${role}`,
+    de: `hat ${to} eine Rolle in ${quoted} gegeben${role}`,
+    es: `ha dado ${to} un rol en ${quoted}${role}`,
+    pt: `atribuiu ${to} um papel em ${quoted}${role}`,
+  });
+}
+
+function peopleGiven(locale: MailLocale, people: number): string {
+  const count = numberIn(locale, people);
+  const one = oneIn(locale, people);
+  return phrase(locale, {
+    en: one ? `${count} person` : `${count} people`,
+    fr: one ? `à ${count} personne` : `à ${count} personnes`,
+    de: one ? `${count} Person` : `${count} Personen`,
+    es: one ? `a ${count} persona` : `a ${count} personas`,
+    pt: one ? `a ${count} pessoa` : `a ${count} pessoas`,
+  });
+}
+
+/** After who did it: the values changed, theirs when they gave a reason. */
+function valuesChanged(
+  locale: MailLocale,
+  { attributes, reason }: Extract<RoleGift, { to: "values" }>,
+  { base, person }: RoleGivenNotice,
+): string {
+  const quoted = tableQuoted(locale, base);
+  return phrase(locale, {
+    en: `changed ${reason ? `their own ${attributes}` : `the ${attributes} of ${person}`}, which a rule of ${quoted} reads`,
+    fr: `a changé ${reason ? "ses propres valeurs" : `les valeurs de ${person}`} pour ${attributes}, lues par une règle de ${quoted}`,
+    de: `hat ${reason ? "eigene Attribute" : `Attribute von ${person}`} geändert (${attributes}), die eine Regel von ${quoted} liest`,
+    es: `ha cambiado ${reason ? "sus propios atributos" : `atributos de ${person}`} (${attributes}), que lee una regla de ${quoted}`,
+    pt: `alterou ${reason ? "os seus próprios atributos" : `atributos de ${person}`} (${attributes}), que uma regra de ${quoted} lê`,
+  });
+}
+
+/** After who did it: the attribute removed, which a rule of the base reads. */
+function attributeRemoved(
+  locale: MailLocale,
+  { removed }: Extract<RoleGift, { to: "everyone" }>,
+  { base }: RoleGivenNotice,
+): string {
+  const quoted = tableQuoted(locale, base);
+  return phrase(locale, {
+    en: `removed the attribute ${removed}, which a rule of ${quoted} reads`,
+    fr: `a retiré l’attribut ${removed}, lu par une règle de ${quoted}`,
+    de: `hat das Attribut ${removed} entfernt, das eine Regel von ${quoted} liest`,
+    es: `ha quitado el atributo ${removed}, que lee una regla de ${quoted}`,
+    pt: `removeu o atributo ${removed}, que uma regra de ${quoted} lê`,
+  });
+}
+
 /** What the security mails tell the person (ADR 0043). */
 export type SecurityNotice =
   | { kind: "locked"; failures: number; until: Date | null }
@@ -610,6 +790,14 @@ export type SecurityNotice =
   | { kind: "sso_linked" }
   | { kind: "inactive_soon"; days: number; disableAt: Date }
   | { kind: "inactive_disabled"; days: number };
+
+/** A day of UTC, as the person reads it. */
+function dayOf(locale: MailLocale, date: Date): string {
+  return new Intl.DateTimeFormat(intlTag(locale), {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(date);
+}
 
 /** A date and time in UTC, as the person reads it. */
 export function moment(locale: MailLocale, date: Date): string {
@@ -960,7 +1148,8 @@ export function roleEndingMail(
  * Roles to review (ADR 0150): to whoever has lines of a review to answer,
  * when it starts and three days before its last day. Those who manage a
  * base's members answer on the review's page, administrators in
- * Administration. `dueAt` is the instant after its last day.
+ * Administration. `dueAt` is the instant after its last day: the midnight
+ * that follows it where whoever started the review was.
  */
 export type AccessReviewNotice = {
   review: string;
@@ -971,11 +1160,22 @@ export type AccessReviewNotice = {
   to: "manager" | "administrator";
 };
 
+/**
+ * How long before a review ends its mail reads the day. The mail does not
+ * know the zone whose midnight ends it: ten hours earlier, UTC is on the
+ * review's last day for a midnight of any zone from Hawaii (ten hours
+ * behind UTC) to New Zealand (thirteen ahead).
+ */
+const LAST_DAY_LEAD_MS = 10 * 60 * 60 * 1000 + 1;
+
 export function accessReviewMail(
   voice: MailVoice,
   notice: AccessReviewNotice,
 ): { subject: string; text: string } {
-  const before = moment(voice.locale, notice.dueAt);
+  const lastDay = dayOf(
+    voice.locale,
+    new Date(notice.dueAt.getTime() - LAST_DAY_LEAD_MS),
+  );
   const review = tableQuoted(voice.locale, notice.review);
   const said = (subject: string, body: string) => ({
     subject: `${voice.name}${subjectSeparator(voice.locale)}${subject}`,
@@ -1029,11 +1229,11 @@ export function accessReviewMail(
         pt: `a revisão de acessos ${review} termina em breve`,
       }),
       phrase(voice.locale, {
-        en: `The access review ${review} ends on ${before}: ${roles} ${still} still to review ${where}. Keep each one or remove it.`,
-        fr: `La revue des accès ${review} se termine le ${before}\u00a0: ${roles} ${still} à revoir ${where}. Gardez chacun ou retirez-le.`,
-        de: `Die Zugriffsprüfung ${review} endet am ${before}: ${roles} ${still} ${where} noch zu prüfen. Behalten Sie jede Rolle bei oder entziehen Sie sie.`,
-        es: `La revisión de accesos ${review} termina el ${before}: ${roles} ${still} por revisar ${where}. Conserve o retire cada uno.`,
-        pt: `A revisão de acessos ${review} termina em ${before}: ${roles} ${still} por rever ${where}. Mantenha cada um ou retire-o.`,
+        en: `The access review ${review} ends on ${lastDay}: ${roles} ${still} still to review ${where}. Keep each one or remove it.`,
+        fr: `La revue des accès ${review} se termine le ${lastDay}\u00a0: ${roles} ${still} à revoir ${where}. Gardez chacun ou retirez-le.`,
+        de: `Die Zugriffsprüfung ${review} endet am ${lastDay}: ${roles} ${still} ${where} noch zu prüfen. Behalten Sie jede Rolle bei oder entziehen Sie sie.`,
+        es: `La revisión de accesos ${review} termina el ${lastDay}: ${roles} ${still} por revisar ${where}. Conserve o retire cada uno.`,
+        pt: `A revisão de acessos ${review} termina em ${lastDay}: ${roles} ${still} por rever ${where}. Mantenha cada um ou retire-o.`,
       }),
     );
   }
@@ -1046,11 +1246,11 @@ export function accessReviewMail(
       pt: `${roles} por rever para a revisão de acessos ${review}`,
     }),
     phrase(voice.locale, {
-      en: `The access review ${review} asks you to review ${roles} ${where}, before ${before}: keep each one or remove it.`,
-      fr: `La revue des accès ${review} vous demande de revoir ${roles} ${where}, avant le ${before}\u00a0: gardez chacun ou retirez-le.`,
-      de: `Die Zugriffsprüfung ${review} bittet Sie, ${roles} ${where} vor dem ${before} zu prüfen: Behalten Sie jede Rolle bei oder entziehen Sie sie.`,
-      es: `La revisión de accesos ${review} le pide revisar ${roles} ${where}, antes del ${before}: conserve o retire cada uno.`,
-      pt: `A revisão de acessos ${review} pede-lhe que reveja ${roles} ${where}, antes de ${before}: mantenha cada um ou retire-o.`,
+      en: `The access review ${review} asks you to review ${roles} ${where}, by ${lastDay}: keep each one or remove it.`,
+      fr: `La revue des accès ${review} vous demande de revoir ${roles} ${where}, au plus tard le ${lastDay}\u00a0: gardez chacun ou retirez-le.`,
+      de: `Die Zugriffsprüfung ${review} bittet Sie, ${roles} ${where} bis zum ${lastDay} zu prüfen: Behalten Sie jede Rolle bei oder entziehen Sie sie.`,
+      es: `La revisión de accesos ${review} le pide revisar ${roles} ${where}, a más tardar el ${lastDay}: conserve o retire cada uno.`,
+      pt: `A revisão de acessos ${review} pede-lhe que reveja ${roles} ${where}, até ${lastDay}: mantenha cada um ou retire-o.`,
     }),
   );
 }

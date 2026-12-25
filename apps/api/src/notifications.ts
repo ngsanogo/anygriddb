@@ -17,6 +17,7 @@ import type { Publisher } from "./realtime/bus.js";
 import { liveBase, liveColumn, liveTable } from "./data/live.js";
 import { attributionsOf } from "./data/attributions.js";
 import { rowAddress } from "./data/row-address.js";
+import { exactInstant, lastCursor, type TrailCursor } from "./trail-cursor.js";
 import { loadBindings } from "./auth/access.js";
 import type { SmtpConfig } from "./mail.js";
 
@@ -218,15 +219,16 @@ async function keptNotifications(
 }
 
 /**
- * A person's recent notifications, and how many they have not read. Both
- * leave out those about a table the person no longer reads or that is in
- * the trash: the count is of what the list shows, and a notification left
- * out takes no place in it.
+ * A page of a person's notifications, the latest first, and how many they
+ * have not read. Both leave out those about a table the person no longer
+ * reads or that is in the trash: the count is of what the list shows, and
+ * a notification left out takes no place in it. `next` reads the page
+ * before, null once there is none.
  */
 export async function listNotifications(
   db: Database,
   userId: string,
-  options: { limit: number; unreadOnly: boolean },
+  options: { limit: number; unreadOnly: boolean; cursor?: TrailCursor },
 ) {
   const kept = await keptNotifications(db, userId);
   let query = db
@@ -241,6 +243,7 @@ export async function listNotifications(
       "n.commentId",
       "n.data",
       "n.createdAt",
+      exactInstant("n.createdAt").as("occurredExact"),
       "n.readAt",
       "actor.displayName as actorName",
       "t.name as tableName",
@@ -258,12 +261,21 @@ export async function listNotifications(
     );
   }
   if (options.unreadOnly) query = query.where("n.readAt", "is", null);
+  if (options.cursor) {
+    const { at, id } = options.cursor;
+    query = query.where(
+      sqlTag<boolean>`(n.created_at, n.id) < (${at}::timestamptz, ${id}::uuid)`,
+    );
+  }
+  // One more than asked, to know whether an earlier one exists.
   const rows = await query
     .orderBy("n.createdAt", "desc")
-    .limit(options.limit)
+    .orderBy("n.id", "desc")
+    .limit(options.limit + 1)
     .execute();
+  const page = rows.slice(0, options.limit);
   return {
-    notifications: rows.map((row) => ({
+    notifications: page.map((row) => ({
       id: row.id,
       kind: row.kind,
       tableId: row.tableId,
@@ -277,6 +289,7 @@ export async function listNotifications(
       baseId: row.baseId,
     })),
     unread: kept.unread,
+    next: rows.length > page.length ? lastCursor(page) : null,
   };
 }
 

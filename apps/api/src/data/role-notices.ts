@@ -6,11 +6,9 @@
  */
 import { holdersOf } from "./attributions.js";
 import { type Given, trimEndRun } from "@tableurdb/core";
-import type { Database } from "@tableurdb/db";
-import type { KeyRing } from "../auth/key-ring.js";
-import type { SmtpConfig } from "../mail.js";
+import { roleGivenMail } from "../mail-i18n.js";
 import { deliverPersonNotices } from "../notify/deliver-person.js";
-import type { Publisher } from "../realtime/bus.js";
+import type { AccessNoticeDeps } from "./emergency-access.js";
 
 /**
  * What was given: to a person, to several at once, to a group, or to a
@@ -20,7 +18,7 @@ import type { Publisher } from "../realtime/bus.js";
  * administrator gave for their own. Or such an attribute, taken away
  * from everyone.
  */
-type RoleGift =
+export type RoleGift =
   | { to: "person"; userId: string; role: Given }
   | { to: "people"; count: number }
   | { to: "group"; groupId: string; role: Given }
@@ -28,23 +26,14 @@ type RoleGift =
   | { to: "values"; userId: string; attributes: string; reason?: string }
   | { to: "everyone"; removed: string };
 
-export type RoleNoticeDeps = {
-  db: Database;
-  bus: Publisher;
-  log: (error: unknown, message: string) => void;
-  smtp?: SmtpConfig;
-  publicUrl?: string;
-  keys?: KeyRing;
-};
-
 /**
- * Tells the base's owners, in the app. Not told: the administrator who
- * did it, whoever received the role, and a disabled account. An owner
- * named keeps the notice it always had (`owner_named`). A failure to
- * tell is logged, never thrown: the role is already given.
+ * Tells the base's owners. Not told: the administrator who did it, whoever
+ * received the role, and a disabled account. An owner named keeps the
+ * notice it always had (`owner_named`). A failure to tell is logged, never
+ * thrown: the role is already given.
  */
 export async function tellOwnersOfRole(
-  deps: RoleNoticeDeps,
+  deps: AccessNoticeDeps,
   input: { baseId: string; actorId: string; gift: RoleGift },
 ): Promise<number> {
   try {
@@ -56,16 +45,21 @@ export async function tellOwnersOfRole(
 }
 
 async function tell(
-  deps: RoleNoticeDeps,
+  deps: AccessNoticeDeps,
   input: { baseId: string; actorId: string; gift: RoleGift },
 ): Promise<number> {
   const { gift } = input;
   const receiver = "userId" in gift ? gift.userId : null;
-  const [base, person, group, owners] = await Promise.all([
+  const [base, actor, person, group, owners] = await Promise.all([
     deps.db
       .selectFrom("bases")
       .select("name")
       .where("id", "=", input.baseId)
+      .executeTakeFirst(),
+    deps.db
+      .selectFrom("users")
+      .select("displayName")
+      .where("id", "=", input.actorId)
       .executeTakeFirst(),
     receiver
       ? deps.db
@@ -121,15 +115,21 @@ async function tell(
     if (gift.to === "everyone") data.removed = gift.removed;
   }
   const kind = named ? ("owner_named" as const) : ("role_given" as const);
-  const link = deps.publicUrl
-    ? `${trimEndRun(deps.publicUrl, "/")}/b/${input.baseId}/settings`
-    : undefined;
+  const link = `${trimEndRun(deps.publicUrl, "/")}/b/${input.baseId}/settings`;
+  const said = {
+    gift,
+    actor: actor?.displayName ?? "—",
+    base: base.name,
+    person: person?.displayName ?? "—",
+    group: group?.displayName ?? "—",
+    link,
+  };
   return deliverPersonNotices(
     {
       db: deps.db,
       bus: deps.bus,
-      smtp: deps.smtp ?? {},
-      webOrigin: deps.publicUrl ?? "",
+      smtp: deps.smtp,
+      webOrigin: deps.publicUrl,
       log: deps.log,
       keys: deps.keys,
     },
@@ -141,6 +141,7 @@ async function tell(
       baseId: input.baseId,
       data,
       link,
+      mail: (voice) => roleGivenMail(voice, said),
     })),
   );
 }

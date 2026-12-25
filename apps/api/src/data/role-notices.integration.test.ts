@@ -8,7 +8,10 @@ import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
-import { fakeSmtp } from "../mail.test-helpers.js";
+import { fakeSmtp, mailText } from "../mail.test-helpers.js";
+import { sendDigests } from "../notify/digest.js";
+import { queuedMail } from "../notify/person-mail.test-helpers.js";
+import { savePreference } from "../notify/person-preferences.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   browserFactory,
@@ -25,6 +28,7 @@ describe("what a base's owners are told of the roles an administrator gives", ()
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
+  let mails: ReturnType<typeof queuedMail>;
   let adminId = "";
   let ownerId = "";
   let baseId = "";
@@ -73,6 +77,7 @@ describe("what a base's owners are told of the roles an administrator gives", ()
     smtp = await fakeSmtp();
     env.SMTP_HOST = "127.0.0.1";
     env.SMTP_PORT = smtp.port;
+    mails = queuedMail(created, () => env);
     await admin.signUpFirst({
       email: at("admin"),
       displayName: "Ada Admin",
@@ -97,6 +102,7 @@ describe("what a base's owners are told of the roles an administrator gives", ()
 
   afterAll(async () => {
     await smtp.close();
+    await mails.close();
     await close?.();
   });
 
@@ -270,6 +276,41 @@ describe("what a base's owners are told of the roles an administrator gives", ()
         },
       },
     ]);
+  });
+
+  it("says by mail and in the digest who gave which role to whom, on which base", async () => {
+    // What the tests before told them has left.
+    await mails.run();
+    smtp.received.length = 0;
+    await savePreference(db, ownerId, "role_given", [
+      "email_immediate",
+      "email_daily",
+    ]);
+    await admin.call().admin.setBaseRole({
+      userId: await person("Mia"),
+      baseId,
+      role: "commenter",
+    });
+    const said = 'Ada Admin gave Mia a role on "Ventes" (commenter)';
+    const link = `${env.PUBLIC_URL}/b/${baseId}/settings`;
+    await mails.run();
+    const now = mailText(await smtp.next(at("owner")));
+    expect(now).toContain(`Subject: TableurDB: ${said}`);
+    expect(now).toContain(`\r\n\r\n${said}.\r\n\r\n${link}\r\n`);
+    // Whose name its subject holds, for the day their account is erased.
+    expect(
+      await db
+        .selectFrom("notificationDigestItems")
+        .select("payload")
+        .where("userId", "=", ownerId)
+        .execute(),
+    ).toMatchObject([{ payload: { actorId: adminId } }]);
+    expect(await sendDigests({ db, env, log: () => undefined }, "daily")).toBe(
+      1,
+    );
+    expect(mailText(await smtp.next(at("owner")))).toContain(
+      ` — TableurDB: ${said}\r\n  ${link}\r\n`,
+    );
   });
 
   it("says nothing of what an owner does on their own base", async () => {

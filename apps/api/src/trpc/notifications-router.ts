@@ -20,6 +20,7 @@ import {
   savePreference,
 } from "../notify/person-preferences.js";
 import { readUnsubscribeToken } from "../notify/unsubscribe.js";
+import { trailCursorSchema } from "../trail-cursor.js";
 import { authorize, handle, requireEnrolledUser } from "./guard.js";
 import { asking, t } from "./init.js";
 
@@ -57,6 +58,7 @@ export const notificationsRouter = t.router({
       z.object({
         limit: z.int().min(1).max(100).default(30),
         unreadOnly: z.boolean().default(false),
+        cursor: trailCursorSchema.optional(),
       }),
     )
     .query(({ ctx, input }) =>
