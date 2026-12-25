@@ -304,16 +304,17 @@ machine answers on 443. What you change in a unit goes in a drop-in
 
 The rest of this guide is written for Compose. Here:
 
-| In this guide                                 | Without a container                                     |
-| --------------------------------------------- | ------------------------------------------------------- |
-| `docker/.env`                                 | `/etc/tableurdb/env`, under the same names              |
-| `docker compose up -d`, `docker compose stop` | `systemctl start tableurdb`, `systemctl stop tableurdb` |
-| `docker compose exec app tableurdb …`         | `sudo -u tableurdb_app tableurdb …`                     |
-| `docker compose logs app`, `… logs prepare`   | `journalctl -u tableurdb`, `-u tableurdb-prepare`       |
-| The volumes `files_data` and `tls_data`       | `/var/lib/tableurdb/files` and `/var/lib/tableurdb/tls` |
-| A file of the stack (`own-tls/`, `own-ca/`)   | A file `tableurdb_app` reads, named in the settings     |
-| `TABLEURDB_ACCEPT_UPGRADE` in `.env`          | In `/etc/tableurdb/owner.env`                           |
-| `docker compose run --rm indexes`             | `sudo -u tableurdb tableurdb database indexes`          |
+| In this guide                                 | Without a container                                       |
+| --------------------------------------------- | --------------------------------------------------------- |
+| `docker/.env`                                 | `/etc/tableurdb/env`, under the same names                |
+| `docker compose up -d`, `docker compose stop` | `systemctl start tableurdb`, `systemctl stop tableurdb`   |
+| `docker compose exec app tableurdb …`         | `sudo -u tableurdb_app tableurdb …`                       |
+| `docker compose logs app`, `… logs prepare`   | `journalctl -u tableurdb`, `-u tableurdb-prepare`         |
+| The volumes `files_data` and `tls_data`       | `/var/lib/tableurdb/files` and `/var/lib/tableurdb/tls`   |
+| A file of the stack (`own-tls/`, `own-ca/`)   | A file `tableurdb_app` reads, named in the settings       |
+| The folder `extensions` of the stack          | A folder `tableurdb_app` reads, named by `EXTENSIONS_DIR` |
+| `TABLEURDB_ACCEPT_UPGRADE` in `.env`          | In `/etc/tableurdb/owner.env`                             |
+| `docker compose run --rm indexes`             | `sudo -u tableurdb tableurdb database indexes`            |
 
 **To update**, back up first, then, the service stopped while the new
 version is built:
