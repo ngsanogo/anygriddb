@@ -1,3 +1,4 @@
+import { PASSWORD_CHARS } from "@tableurdb/core";
 import {
   Button,
   Input,
@@ -12,6 +13,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useErrorText } from "../../lib/errors";
 import { newPasswordNeeds, useNeeds } from "../../lib/form-needs";
+import { usePageTab } from "../../lib/page-tab";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { AuthFrame } from "./auth-frame";
 import { LoadFailed } from "../shell/load-failed";
@@ -23,6 +25,7 @@ import { LoadFailed } from "../shell/load-failed";
 export function ResetPasswordPage({ token }: { token: string }) {
   const { t } = useLingui();
   const errorText = useErrorText();
+  usePageTab(t`Choose a new password`);
   const api = useTRPC();
   const link = useQuery({
     ...api.auth.resetLink.queryOptions({ token }),
@@ -80,6 +83,7 @@ export function ResetPasswordPage({ token }: { token: string }) {
                 fields: { password: "reset-password", again: "reset-again" },
                 say: {
                   short: t`Choose a password of at least ${{ minLength }} characters.`,
+                  long: t`A password takes at most ${{ max: PASSWORD_CHARS }} characters.`,
                   differ: t`The two passwords differ.`,
                 },
               }),

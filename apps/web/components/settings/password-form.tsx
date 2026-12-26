@@ -1,3 +1,4 @@
+import { PASSWORD_CHARS } from "@tableurdb/core";
 import { Button, Input, Label } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useState, type SubmitEvent } from "react";
@@ -48,6 +49,7 @@ export function PasswordForm(props: { minLength: number }) {
         fields: { password: "password-new", again: "password-again" },
         say: {
           short: t`Choose a password of at least ${{ minLength: props.minLength }} characters.`,
+          long: t`A password takes at most ${{ max: PASSWORD_CHARS }} characters.`,
           differ: t`The two new passwords differ.`,
         },
       }),

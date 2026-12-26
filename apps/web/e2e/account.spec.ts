@@ -102,7 +102,15 @@ test("a member chooses a code by email, and signs in with one", async ({
   await expect(
     page.getByText("This code is wrong, or works no longer"),
   ).toBeVisible();
-  await field.fill(code);
+  // An incomplete one is said by the page, which sends nothing.
+  await field.fill("12 34");
+  await page.getByRole("button", { name: "Confirm the code" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Enter the six digits of the code.",
+  );
+  await expect(field).toBeFocused();
+  // The right one, typed in two groups.
+  await field.fill(`${code.slice(0, 3)} ${code.slice(3)}`);
   await page.getByRole("button", { name: "Confirm the code" }).click();
   // A first factor: the account is given its backup codes.
   await page.getByRole("button", { name: "I saved the codes" }).click();
@@ -110,6 +118,27 @@ test("a member chooses a code by email, and signs in with one", async ({
   await expect(
     page.getByRole("button", { name: "Turn off the code by email" }),
   ).toBeVisible();
+
+  // The codes made again: a wrong password is said as such, and the new
+  // ones take the place of the first.
+  await expect(page.getByText("8 backup codes are left.")).toBeVisible();
+  await page.getByRole("button", { name: "Make new backup codes" }).click();
+  const proof = page.getByLabel("Your password, to confirm a change");
+  await proof.fill("not-the-password-at-all");
+  await page.getByRole("button", { name: "Make new codes" }).click();
+  await expect(
+    page.getByText("This is not your current password."),
+  ).toBeVisible();
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await proof.fill(password);
+  await page.getByRole("button", { name: "Make new codes" }).click();
+  const backup = await page
+    .getByText("Backup codes, shown only once.")
+    .locator("..")
+    .getByRole("listitem")
+    .first()
+    .innerText();
+  await page.getByRole("button", { name: "I saved the codes" }).click();
 
   // Another browser session: the password, then the second step. No code
   // leaves, and no field asks for one, until the person asks.
@@ -130,6 +159,37 @@ test("a member chooses a code by email, and signs in with one", async ({
   // In: the account's own page opens.
   await openAccountSettings(page);
   await expect(page.getByText("A code by email is set up.")).toBeVisible();
+
+  // Without the mailbox, one of the new backup codes signs in, once.
+  await page.context().clearCookies();
+  await signIn(page, email, password);
+  await page
+    .getByRole("button", { name: "Cannot get a code? Use a backup code" })
+    .click();
+  const typed = page.getByRole("textbox", { name: "Backup code" });
+  await page.getByRole("button", { name: "Use the backup code" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Enter one of your backup codes, whole.",
+  );
+  await expect(typed).toBeFocused();
+  await typed.fill(`${backup.slice(0, 5)} ${backup.slice(5)}`);
+  await page.getByRole("button", { name: "Use the backup code" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  await openAccountSettings(page);
+  await expect(page.getByText("7 backup codes are left.")).toBeVisible();
+  // Turned off, the only second factor takes them with it, and says so.
+  await page
+    .getByRole("button", { name: "Turn off the code by email" })
+    .click();
+  await expect(
+    page.getByText("The code by email is your only second factor."),
+  ).toBeVisible();
+  await proof.fill(password);
+  await page
+    .getByRole("button", { name: "Turn off the code by email" })
+    .click();
+  await expect(page.getByText("No second factor")).toBeVisible();
+  await expect(page.getByText("backup codes are left.")).toHaveCount(0);
   expect(blocked).toEqual([]);
 });
 

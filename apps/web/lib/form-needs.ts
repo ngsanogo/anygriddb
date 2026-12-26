@@ -1,3 +1,4 @@
+import { PASSWORD_CHARS } from "@tableurdb/core";
 import { useState } from "react";
 
 /**
@@ -19,19 +20,25 @@ export function looksLikeAddress(text: string): boolean {
 
 /**
  * What a new password typed twice needs before it is sent: its length,
- * then the same text twice. The server says the rest (a common password).
+ * which one made by a password manager may pass, then the same text twice.
+ * The server says the rest (a common password).
  */
 export function newPasswordNeeds(input: {
   password: string;
   again: string;
   minLength: number;
   fields: { password: string; again: string };
-  say: { short: string; differ: string };
+  say: { short: string; long: string; differ: string };
 }): Need[] {
   return [
     {
       missing: input.password.length < input.minLength,
       say: input.say.short,
+      field: input.fields.password,
+    },
+    {
+      missing: input.password.length > PASSWORD_CHARS,
+      say: input.say.long,
       field: input.fields.password,
     },
     {

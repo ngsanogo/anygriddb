@@ -260,6 +260,7 @@ export const FAMILY_OF = {
   "auth.acting_reason_chars": "access",
   "import.field_name_chars": "files",
   "name.chars": "content",
+  "auth.password_chars": "access",
   "reason.chars": "content",
   "request.link_calls": "reads",
   "automation.script_time_ms": "automations",

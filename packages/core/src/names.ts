@@ -24,6 +24,9 @@ const NOT_IN_A_NAME = "\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069";
 /** The characters such a name holds, which a field typing one keeps to. */
 export const NAME_CHARS = ceilingOf("name.chars");
 
+/** The longest password an account takes; the shortest is the instance's. */
+export const PASSWORD_CHARS = ceilingOf("auth.password_chars");
+
 export const labelSchema = z
   .string()
   .trim()

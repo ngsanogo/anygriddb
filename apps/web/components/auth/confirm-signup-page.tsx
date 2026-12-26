@@ -1,4 +1,4 @@
-import { NAME_CHARS } from "@tableurdb/core";
+import { labelSchema, NAME_CHARS, PASSWORD_CHARS } from "@tableurdb/core";
 import {
   Button,
   Input,
@@ -11,8 +11,9 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { useErrorText } from "../../lib/errors";
+import { refusedAs, useErrorText } from "../../lib/errors";
 import { newPasswordNeeds, useNeeds } from "../../lib/form-needs";
+import { usePageTab } from "../../lib/page-tab";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { LoadFailed } from "../shell/load-failed";
 import { offersSignup } from "./auth-page";
@@ -29,6 +30,7 @@ import { AuthFrame } from "./auth-frame";
 export function ConfirmSignupPage({ token }: { token: string }) {
   const { t } = useLingui();
   const errorText = useErrorText();
+  usePageTab(t`Confirm your address`);
   const api = useTRPC();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -42,6 +44,7 @@ export function ConfirmSignupPage({ token }: { token: string }) {
     offersSignup({
       policy: instance.data.signup,
       ssoOnly: instance.data.ssoOnly,
+      needsMail: instance.data.signupNeedsMail,
     });
   const [choosing, setChoosing] = useState(false);
   const [password, setPassword] = useState("");
@@ -108,6 +111,11 @@ export function ConfirmSignupPage({ token }: { token: string }) {
                       say: t`Enter the name others will see.`,
                       field: "confirm-name",
                     },
+                    {
+                      missing: !labelSchema.safeParse(name).success,
+                      say: t`A display name takes at most 80 characters, with a letter or a digit among them.`,
+                      field: "confirm-name",
+                    },
                     ...newPasswordNeeds({
                       password,
                       again,
@@ -118,6 +126,7 @@ export function ConfirmSignupPage({ token }: { token: string }) {
                       },
                       say: {
                         short: t`Choose a password of at least ${{ minLength }} characters.`,
+                        long: t`A password takes at most ${{ max: PASSWORD_CHARS }} characters.`,
                         differ: t`The two passwords differ.`,
                       },
                     }),
@@ -143,7 +152,12 @@ export function ConfirmSignupPage({ token }: { token: string }) {
                 await navigate({ to: "/welcome", replace: true });
               })
               .catch((cause: unknown) => {
-                setError(errorText(cause));
+                // The sign-in's sentence names an address nobody typed.
+                setError(
+                  refusedAs(cause, "invalid_credentials")
+                    ? t`This is not the password given when signing up.`
+                    : errorText(cause),
+                );
                 // The button was off while it was sent: the keyboard goes
                 // back to the password.
                 document

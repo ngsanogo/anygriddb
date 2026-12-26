@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { givenPasswordSchema } from "./signup.js";
 
 export const loginInputSchema = z.object({
   email: z.email().max(254),
-  password: z.string().min(1).max(128),
+  password: givenPasswordSchema,
 });

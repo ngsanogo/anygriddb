@@ -758,6 +758,7 @@ refusal invalid_origin 400
 refusal invalid_totp_secret 400
 refusal email_otp_invalid 401
 refusal email_otp_rate_limited 429
+refusal email_otp_hour_limit 429
 refusal email_otp_not_sent 503
 refusal email_factor_administrator 403
 refusal unknown_base 400

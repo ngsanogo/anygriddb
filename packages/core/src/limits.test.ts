@@ -37,6 +37,7 @@ describe("the catalogue of limits", () => {
       "auth.acting_reason_chars": 200,
       "import.field_name_chars": 100,
       "name.chars": 80,
+      "auth.password_chars": 128,
       "reason.chars": 500,
       "request.link_calls": 10,
       "automation.script_time_ms": 10_000,

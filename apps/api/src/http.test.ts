@@ -15,6 +15,7 @@ import {
   replyFromError,
   sayWhenToRetry,
   stripCrlf,
+  unservedProcedureBody,
   unservedProcedureMethod,
 } from "./http.js";
 
@@ -325,6 +326,32 @@ describe("a session's write from another origin", () => {
     expect(write({})).toBe(false);
     // The identity provider's answer, which may come from the same site.
     expect(write(foreign, { url: "/auth/saml/acs?x=1" })).toBe(false);
+  });
+});
+
+describe("a body no procedure reads", () => {
+  const sent = (type?: string, url = "/trpc/auth.login", method = "POST") =>
+    unservedProcedureBody({ method, url, headers: { "content-type": type } });
+
+  it("lets JSON through, however it is written, and a call with no body", () => {
+    expect(sent("application/json")).toBe(false);
+    expect(sent("Application/JSON; charset=utf-8")).toBe(false);
+    expect(sent()).toBe(false);
+    expect(sent("multipart/form-data", "/trpc/x", "GET")).toBe(false);
+  });
+
+  it("refuses a form, with files or not, and nothing where files are sent", () => {
+    for (const type of [
+      "multipart/form-data; boundary=x",
+      "application/x-www-form-urlencoded",
+      "text/plain",
+      "application/jsonp",
+    ]) {
+      expect(sent(type)).toBe(true);
+    }
+    expect(sent("multipart/form-data; boundary=x", "/api/attachments")).toBe(
+      false,
+    );
   });
 });
 

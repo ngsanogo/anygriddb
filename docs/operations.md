@@ -599,8 +599,8 @@ S3 object encryption optional: `S3_SERVER_SIDE_ENCRYPTION=AES256` or
    the key that signed them (status counts them): keep the old key there
    as long as `tableurdb trail verify` must check them.
 
-Backup codes are hashes: tell people to remake them (Account > Security)
-before removing the previous key.
+Backup codes are hashes: before removing the previous key, tell people to
+make theirs again (Account, "Second factor", "Make new backup codes").
 
 ### Uploads
 

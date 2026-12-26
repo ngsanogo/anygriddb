@@ -1,6 +1,7 @@
-import { instanceCallers } from "@tableurdb/core";
+import { holdsSixDigits, instanceCallers } from "@tableurdb/core";
 import {
   Button,
+  cn,
   Input,
   Label,
   Loading,
@@ -12,25 +13,31 @@ import {
   Copy,
   Download,
   KeyRound,
+  LifeBuoy,
   Mail,
   Smartphone,
   Trash2,
 } from "lucide-react";
-import { useMemo, useState, type SubmitEvent } from "react";
+import { useMemo, useState, type ReactNode, type SubmitEvent } from "react";
 import { encode } from "uqr";
 import { useCopy } from "../../lib/clipboard";
 import { datedName, downloadText } from "../../lib/download";
 import { useAct } from "../../lib/act";
+import { type Need, useNeeds } from "../../lib/form-needs";
 import { useWhen } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { registerPasskey } from "../../lib/webauthn";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { qrPath } from "../../lib/qr-path";
+import { Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import {
   backupCodesFile,
+  offersEmailCode,
   proofNeeded,
+  proving,
   totpAction,
   type MfaMethod,
 } from "./second-factor-model";
@@ -115,10 +122,13 @@ function QrCode({ text, label }: { text: string; label: string }) {
 function ProofField({
   kind,
   value,
+  invalid,
   onChange,
 }: {
   kind: "password" | "code";
   value: string;
+  /** Whether what it holds cannot be sent as it is. */
+  invalid: true | undefined;
   onChange: (value: string) => void;
 }) {
   const { t } = useLingui();
@@ -134,7 +144,7 @@ function ProofField({
             id="factor-password"
             type="password"
             autoComplete="current-password"
-            required
+            aria-invalid={invalid}
             value={value}
             onChange={(event) => onChange(event.target.value)}
           />
@@ -146,13 +156,63 @@ function ProofField({
             id="factor-code"
             inputMode="numeric"
             autoComplete="one-time-code"
-            required
+            aria-invalid={invalid}
             value={value}
             onChange={(event) => onChange(event.target.value)}
           />
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * One change of second factor: what it asks, what is still wanting said
+ * above its buttons, and the way out.
+ */
+function FactorForm({
+  className,
+  said,
+  send,
+  danger,
+  more,
+  onSend,
+  onCancel,
+  children,
+}: {
+  className?: string;
+  said: string | null;
+  /** What the button that sends says. */
+  send: ReactNode;
+  danger?: boolean;
+  /** Another button, between the two. */
+  more?: ReactNode;
+  onSend: () => void;
+  onCancel: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useLingui();
+  return (
+    <form
+      noValidate
+      className={cn("flex max-w-md flex-col gap-3", className)}
+      onSubmit={(event: SubmitEvent) => {
+        event.preventDefault();
+        onSend();
+      }}
+    >
+      {children}
+      <Refusal text={said} className="mt-0" />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant={danger ? "danger" : "default"}>
+          {send}
+        </Button>
+        {more}
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          {t`Cancel`}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -206,6 +266,12 @@ export function SecondFactorSetup({
   const [code, setCode] = useState("");
   const [proofValue, setProofValue] = useState("");
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [remaking, setRemaking] = useState(false);
+  const backupLeft = useQuery({
+    ...api.auth.backup.left.queryOptions(),
+    enabled: methods.length > 0,
+  });
+  const needs = useNeeds();
   const totpProof = proofNeeded("totp", account);
   const passkeyProofKind = proofNeeded("passkey", account);
   const emailProof = proofNeeded("email", account);
@@ -215,6 +281,44 @@ export function SecondFactorSetup({
     if (kind === "password") return { password: proofValue };
     if (kind === "code") return { factorCode: proofValue };
     return {};
+  }
+
+  /** What a form asks before it is sent: its proof, and its code. */
+  function ready(
+    proof: "password" | "code" | null,
+    codeField?: string,
+  ): boolean {
+    const sixDigits = (value: string, field: string): Need => ({
+      missing: !holdsSixDigits(value),
+      say: t`Enter the six digits of the code.`,
+      field,
+    });
+    return needs.met([
+      ...(codeField ? [sixDigits(code, codeField)] : []),
+      ...(proof === "password"
+        ? [
+            {
+              missing: !proofValue,
+              say: t`Enter your password.`,
+              field: "factor-password",
+            },
+          ]
+        : []),
+      ...(proof === "code" ? [sixDigits(proofValue, "factor-code")] : []),
+    ]);
+  }
+
+  /** The field for the proof a change asks, when it asks one. */
+  function proofField(kind: "password" | "code" | null) {
+    if (!kind) return null;
+    return (
+      <ProofField
+        kind={kind}
+        value={proofValue}
+        invalid={needs.invalid(`factor-${kind}`)}
+        onChange={setProofValue}
+      />
+    );
   }
 
   const { run } = useAct();
@@ -227,6 +331,9 @@ export function SecondFactorSetup({
       queryClient.invalidateQueries({
         queryKey: api.auth.webauthn.list.queryKey(),
       }),
+      queryClient.invalidateQueries({
+        queryKey: api.auth.backup.left.queryKey(),
+      }),
     ]);
   }
 
@@ -235,21 +342,27 @@ export function SecondFactorSetup({
     setPasskeyProof(false);
     setRemoving(null);
     setEmailStep(null);
+    setRemaking(false);
     setCode("");
     setProofValue("");
+    needs.clear();
   }
 
   /** Asks for a code at the account's address, with the proof if one is due. */
   async function sendEmailCode() {
     await run(async () => {
-      await trpc.auth.email.begin.mutate(proofOf(emailProof));
+      await proving(emailProof, () =>
+        trpc.auth.email.begin.mutate(proofOf(emailProof)),
+      );
       setCode("");
       setEmailStep("code");
     });
   }
 
   async function addPasskey() {
-    const codes = await registerPasskey(proofOf(passkeyProofKind));
+    const codes = await proving(passkeyProofKind, () =>
+      registerPasskey(proofOf(passkeyProofKind)),
+    );
     if (codes.length > 0) setBackupCodes(codes);
     close();
     await refresh();
@@ -257,6 +370,13 @@ export function SecondFactorSetup({
   }
 
   const removingLabel = removing?.label ?? "";
+  const left = backupLeft.data?.left;
+  const open =
+    secret !== null ||
+    passkeyProof ||
+    removing !== null ||
+    emailStep !== null ||
+    remaking;
 
   if (backupCodes.length > 0) {
     return (
@@ -283,6 +403,16 @@ export function SecondFactorSetup({
           {methods.includes("email") ? (
             <li>{t`A code by email is set up.`}</li>
           ) : null}
+          {left === undefined ? null : (
+            <li>
+              {left === 0
+                ? t`No backup code is left: make new ones, for the day you cannot use your second factor.`
+                : plural(left, {
+                    one: "# backup code is left.",
+                    other: "# backup codes are left.",
+                  })}
+            </li>
+          )}
         </ul>
       ) : null}
       {methods.includes("webauthn") && passkeys.isPending ? (
@@ -329,15 +459,20 @@ export function SecondFactorSetup({
         </ul>
       ) : null}
       {removing ? (
-        <form
-          className="flex max-w-md flex-col gap-3"
-          onSubmit={(event: SubmitEvent) => {
-            event.preventDefault();
+        <FactorForm
+          said={needs.said}
+          send={t`Remove the passkey`}
+          danger
+          onCancel={close}
+          onSend={() => {
+            if (!ready(passkeyProofKind)) return;
             void run(async () => {
-              await trpc.auth.webauthn.remove.mutate({
-                id: removing.id,
-                ...proofOf(passkeyProofKind),
-              });
+              await proving(passkeyProofKind, () =>
+                trpc.auth.webauthn.remove.mutate({
+                  id: removing.id,
+                  ...proofOf(passkeyProofKind),
+                }),
+              );
               close();
               await refresh();
             });
@@ -348,24 +483,10 @@ export function SecondFactorSetup({
               ? t`${removingLabel} is your only second factor. Your backup codes stop working with it.`
               : t`${removingLabel} will no longer sign you in.`}
           </p>
-          {passkeyProofKind ? (
-            <ProofField
-              kind={passkeyProofKind}
-              value={proofValue}
-              onChange={setProofValue}
-            />
-          ) : null}
-          <div className="flex gap-2">
-            <Button type="submit" variant="danger">
-              {t`Remove the passkey`}
-            </Button>
-            <Button type="button" variant="ghost" onClick={close}>
-              {t`Cancel`}
-            </Button>
-          </div>
-        </form>
+          {proofField(passkeyProofKind)}
+        </FactorForm>
       ) : null}
-      {secret === null && !passkeyProof && !removing && emailStep === null ? (
+      {open ? null : (
         <>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -395,7 +516,8 @@ export function SecondFactorSetup({
                 ? t`Add another passkey`
                 : t`Register a passkey`}
             </Button>
-            {mailReady && !administers && !methods.includes("email") ? (
+            {offersEmailCode(mailReady, session.data) &&
+            !methods.includes("email") ? (
               <Button
                 variant="outline"
                 onClick={() => {
@@ -417,6 +539,12 @@ export function SecondFactorSetup({
                 {t`Turn off the code by email`}
               </Button>
             ) : null}
+            {methods.length > 0 ? (
+              <Button variant="outline" onClick={() => setRemaking(true)}>
+                <LifeBuoy className="h-4 w-4" aria-hidden />
+                {t`Make new backup codes`}
+              </Button>
+            ) : null}
           </div>
           {!window.isSecureContext ? (
             <p className="text-sm text-muted-foreground">
@@ -433,18 +561,48 @@ export function SecondFactorSetup({
             </p>
           ) : null}
         </>
+      )}
+      {remaking ? (
+        <FactorForm
+          said={needs.said}
+          send={t`Make new codes`}
+          onCancel={close}
+          onSend={() => {
+            if (!ready(passkeyProofKind)) return;
+            void run(async () => {
+              const result = await proving(passkeyProofKind, () =>
+                trpc.auth.backup.remake.mutate(proofOf(passkeyProofKind)),
+              );
+              setBackupCodes(result.backupCodes);
+              close();
+              await refresh();
+            });
+          }}
+        >
+          <p className="text-sm text-muted-foreground">
+            {t`New codes take the place of the ones you saved, which stop working.`}
+          </p>
+          {proofField(passkeyProofKind)}
+        </FactorForm>
       ) : null}
       {secret ? (
-        <form
-          className="flex max-w-2xl flex-col gap-5"
-          onSubmit={(event: SubmitEvent) => {
-            event.preventDefault();
+        <FactorForm
+          className="max-w-2xl gap-5"
+          said={needs.said}
+          send={
+            totp === "replace" ? t`Replace and confirm` : t`Confirm the code`
+          }
+          onCancel={close}
+          onSend={() => {
+            if (!ready(totpProof, "totp-code")) return;
             void run(async () => {
-              const result = await trpc.auth.totp.confirm.mutate({
-                secret: secret.secret,
-                code,
-                ...proofOf(totpProof),
-              });
+              const result = await proving(totpProof, () =>
+                trpc.auth.totp.confirm.mutate({
+                  secret: secret.secret,
+                  code,
+                  ...proofOf(totpProof),
+                }),
+              );
               // The codes take the panel's place before the session reads
               // again, so the buttons never show in between.
               setBackupCodes(result.backupCodes);
@@ -500,84 +658,54 @@ export function SecondFactorSetup({
               id="totp-code"
               inputMode="numeric"
               autoComplete="one-time-code"
-              required
+              aria-invalid={needs.invalid("totp-code")}
               className="max-w-40 font-mono"
               value={code}
               onChange={(event) => setCode(event.target.value)}
             />
           </div>
-          {totpProof ? (
-            <ProofField
-              kind={totpProof}
-              value={proofValue}
-              onChange={setProofValue}
-            />
-          ) : null}
-          <div className="flex gap-2">
-            <Button type="submit">
-              {totp === "replace"
-                ? t`Replace and confirm`
-                : t`Confirm the code`}
-            </Button>
-            <Button type="button" variant="ghost" onClick={close}>
-              {t`Cancel`}
-            </Button>
-          </div>
-        </form>
+          {proofField(totpProof)}
+        </FactorForm>
       ) : null}
       {passkeyProof && passkeyProofKind ? (
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(event: SubmitEvent) => {
-            event.preventDefault();
-            void run(addPasskey);
-          }}
-        >
-          <ProofField
-            kind={passkeyProofKind}
-            value={proofValue}
-            onChange={setProofValue}
-          />
-          <div className="flex gap-2">
-            <Button type="submit">
+        <FactorForm
+          said={needs.said}
+          send={
+            <>
               <KeyRound className="h-4 w-4" aria-hidden />
               {t`Register the passkey`}
-            </Button>
-            <Button type="button" variant="ghost" onClick={close}>
-              {t`Cancel`}
-            </Button>
-          </div>
-        </form>
+            </>
+          }
+          onCancel={close}
+          onSend={() => {
+            if (ready(passkeyProofKind)) void run(addPasskey);
+          }}
+        >
+          {proofField(passkeyProofKind)}
+        </FactorForm>
       ) : null}
       {emailStep === "proof" && emailProof ? (
-        <form
-          className="flex max-w-md flex-col gap-3"
-          onSubmit={(event: SubmitEvent) => {
-            event.preventDefault();
-            void sendEmailCode();
+        <FactorForm
+          said={needs.said}
+          send={t`Send the code`}
+          onCancel={close}
+          onSend={() => {
+            if (ready(emailProof)) void sendEmailCode();
           }}
         >
           <p className="text-sm text-muted-foreground">
             {t`A code by email is one more way into this account: confirm it is you before it is added.`}
           </p>
-          <ProofField
-            kind={emailProof}
-            value={proofValue}
-            onChange={setProofValue}
-          />
-          <div className="flex gap-2">
-            <Button type="submit">{t`Send the code`}</Button>
-            <Button type="button" variant="ghost" onClick={close}>
-              {t`Cancel`}
-            </Button>
-          </div>
-        </form>
+          {proofField(emailProof)}
+        </FactorForm>
       ) : null}
       {emailStep === "code" ? (
-        <form
-          className="flex max-w-md flex-col gap-3"
-          onSubmit={(event: SubmitEvent) => {
-            event.preventDefault();
+        <FactorForm
+          said={needs.said}
+          send={t`Confirm the code`}
+          onCancel={close}
+          onSend={() => {
+            if (!ready(null, "email-otp-enroll")) return;
             void run(async () => {
               const result = await trpc.auth.email.confirm.mutate({ code });
               if (result.backupCodes.length > 0) {
@@ -588,27 +716,12 @@ export function SecondFactorSetup({
               if (result.backupCodes.length === 0) onDone?.();
             });
           }}
-        >
-          <p role="status" className="text-sm text-muted-foreground">
-            {t`A code was sent to your address. It works once, for ten minutes.`}
-          </p>
-          <Label htmlFor="email-otp-enroll">{t`Code received by email`}</Label>
-          <Input
-            id="email-otp-enroll"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            required
-            autoFocus
-            className="max-w-40 font-mono"
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit">{t`Confirm the code`}</Button>
+          more={
             <Button
               type="button"
               variant="outline"
               onClick={() => {
+                needs.clear();
                 // An authenticator's code proves once: it is asked again.
                 if (emailProof === "code") {
                   setProofValue("");
@@ -620,42 +733,47 @@ export function SecondFactorSetup({
             >
               {t`Send another code`}
             </Button>
-            <Button type="button" variant="ghost" onClick={close}>
-              {t`Cancel`}
-            </Button>
-          </div>
-        </form>
+          }
+        >
+          <p role="status" className="text-sm text-muted-foreground">
+            {t`A code was sent to your address. It works once, for ten minutes.`}
+          </p>
+          <Label htmlFor="email-otp-enroll">{t`Code received by email`}</Label>
+          <Input
+            id="email-otp-enroll"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            aria-invalid={needs.invalid("email-otp-enroll")}
+            autoFocus
+            className="max-w-40 font-mono"
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+          />
+        </FactorForm>
       ) : null}
       {emailStep === "disable" ? (
-        <form
-          className="flex max-w-md flex-col gap-3"
-          onSubmit={(event: SubmitEvent) => {
-            event.preventDefault();
+        <FactorForm
+          said={needs.said}
+          send={t`Turn off the code by email`}
+          onCancel={close}
+          onSend={() => {
+            if (!ready(emailOffProof)) return;
             void run(async () => {
-              await trpc.auth.email.disable.mutate(proofOf(emailOffProof));
+              await proving(emailOffProof, () =>
+                trpc.auth.email.disable.mutate(proofOf(emailOffProof)),
+              );
               close();
               await refresh();
             });
           }}
         >
-          {emailOffProof ? (
-            <ProofField
-              kind={emailOffProof}
-              value={proofValue}
-              onChange={setProofValue}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {t`Sign-ins to this account will no longer ask for a code by email.`}
-            </p>
-          )}
-          <div className="flex gap-2">
-            <Button type="submit">{t`Turn off the code by email`}</Button>
-            <Button type="button" variant="ghost" onClick={close}>
-              {t`Cancel`}
-            </Button>
-          </div>
-        </form>
+          <p className="text-sm text-muted-foreground">
+            {methods.length === 1
+              ? t`The code by email is your only second factor. Your backup codes stop working with it.`
+              : t`Sign-ins to this account will no longer ask for a code by email.`}
+          </p>
+          {proofField(emailOffProof)}
+        </FactorForm>
       ) : null}
     </div>
   );

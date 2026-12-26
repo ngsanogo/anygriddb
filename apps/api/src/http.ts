@@ -85,6 +85,26 @@ export function unservedProcedureMethod(request: {
 }
 
 /**
+ * Whether a call under `/trpc` carries a body no procedure reads. They read
+ * JSON; the files' routes have the application take a form with files too,
+ * which reached the adapter with nothing read and failed there as a fault
+ * of the server.
+ */
+export function unservedProcedureBody(request: {
+  method: string;
+  url: string;
+  headers: { "content-type"?: string | undefined };
+}): boolean {
+  const type = request.headers["content-type"];
+  return (
+    request.method === "POST" &&
+    request.url.startsWith("/trpc/") &&
+    type !== undefined &&
+    type.split(";", 1)[0]?.trim().toLowerCase() !== "application/json"
+  );
+}
+
+/**
  * An answer that the instance cannot give for now (under maintenance, too
  * many large reads at once, a read past its time limit) says when to ask
  * again, unless its route already did. An adapter may hand its answer

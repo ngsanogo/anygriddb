@@ -75,6 +75,7 @@ import {
   refuseBeforeHooks,
   replyFromError,
   sayWhenToRetry,
+  unservedProcedureBody,
   unservedProcedureMethod,
   logFault,
 } from "./http.js";
@@ -386,6 +387,9 @@ export async function createApp(deps: {
         .code(405)
         .header("allow", "GET, POST")
         .send(publicErrorBody(405));
+    }
+    if (unservedProcedureBody(request)) {
+      return reply.code(415).send(publicErrorBody(415));
     }
   });
   app.addHook("onSend", async (_request, reply, payload) => {

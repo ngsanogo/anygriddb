@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { typedCode } from "@tableurdb/core";
 import { sign, signatures, type KeyRing } from "./key-ring.js";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -21,7 +22,7 @@ export function generateBackupCode(): string {
 }
 
 function normalizeBackupCode(code: string): string {
-  return code.trim().replace(/-/g, "").toUpperCase();
+  return typedCode(code).replace(/-/g, "").toUpperCase();
 }
 
 export function hashBackupCode(code: string, key: KeyRing): string {

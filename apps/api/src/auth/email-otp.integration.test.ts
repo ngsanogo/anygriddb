@@ -25,6 +25,8 @@ import {
   signUpProved,
   type TestBrowser,
 } from "../trpc/caller.test-helpers.js";
+import { hashBackupCode } from "./backup-code.js";
+import { backupCodesIfNone, giveBackupCodes } from "./backup-store.js";
 import { MFA_COOKIE } from "./challenge.js";
 import {
   consumeEmailOtp,
@@ -263,10 +265,13 @@ describe("a code by email as a second factor", () => {
       for (let sent = 2; sent < EMAIL_OTP_SEND_HOUR_LIMIT; sent += 1) {
         await issueEmailOtp(db, id, "login", key, at((2 + 2 * sent) * MINUTE));
       }
-      // The sixth of the hour is refused, however long after the fifth.
-      await expect(
-        issueEmailOtp(db, id, "login", key, at(40 * MINUTE)),
-      ).rejects.toMatchObject({ code: "email_otp_rate_limited" });
+      // The sixth of the hour is refused, however long after the fifth, and
+      // said as such: a minute more would change nothing.
+      for (const later of [10 * MINUTE + 1, 40 * MINUTE]) {
+        await expect(
+          issueEmailOtp(db, id, "login", key, at(later)),
+        ).rejects.toMatchObject({ code: "email_otp_hour_limit" });
+      }
       // A new hour, a new count; and another purpose has its own.
       await issueEmailOtp(db, id, "enroll", key, at(40 * MINUTE));
       await issueEmailOtp(db, id, "login", key, at(61 * MINUTE));
@@ -278,6 +283,108 @@ describe("a code by email as a second factor", () => {
         .executeTakeFirstOrThrow();
       expect(kept).toEqual({ sendCount: 1, attempts: 0 });
     });
+  });
+
+  it("gives new backup codes to who used them all, with any factor set up next", async () => {
+    const person = await enrolled("spent");
+    expect(await person.page.call().auth.backup.left()).toEqual({ left: 8 });
+    // One used no longer counts; the others stay good beside a new factor.
+    await db
+      .updateTable("backupCodes")
+      .set({ usedAt: new Date() })
+      .where("userId", "=", person.id)
+      .where("codeHash", "=", hashBackupCode(person.backupCodes[0] ?? "", key))
+      .execute();
+    expect(await person.page.call().auth.backup.left()).toEqual({ left: 7 });
+    expect(await backupCodesIfNone(db, person.id, key)).toEqual([]);
+    await db
+      .updateTable("backupCodes")
+      .set({ usedAt: new Date() })
+      .where("userId", "=", person.id)
+      .execute();
+    expect(await person.page.call().auth.backup.left()).toEqual({ left: 0 });
+    await aMinuteLater(person.id);
+    await person.page.call().auth.email.begin({ password: PASSWORD });
+    const again = await person.page
+      .call()
+      .auth.email.confirm({ code: await mailed(person.email) });
+    expect(again.backupCodes).toHaveLength(8);
+    expect(await person.page.call().auth.backup.left()).toEqual({ left: 8 });
+  });
+
+  it("makes the backup codes again behind the password, and ends the ones before", async () => {
+    const person = await enrolled("remade");
+    const [before = ""] = person.backupCodes;
+    const { backup } = person.page.call().auth;
+    expect(await errorCode(backup.remake({}))).toBe("invalid_credentials");
+    expect(await errorCode(backup.remake({ password: "not this one" }))).toBe(
+      "invalid_credentials",
+    );
+    const remade = await backup.remake({ password: PASSWORD });
+    expect(remade.backupCodes).toHaveLength(8);
+    expect(remade.backupCodes).not.toContain(before);
+    expect(await backup.left()).toEqual({ left: 8 });
+    // The person is told: whoever holds the session could have made them.
+    expect(
+      mailText(
+        await smtp.next(person.email, 5_000, mailHolding(/backup codes/)),
+      ),
+    ).toContain("new backup codes, which replace the earlier ones");
+
+    await person.page.call().auth.logout();
+    await person.page
+      .call()
+      .auth.login({ email: person.email, password: PASSWORD });
+    expect(
+      await errorCode(person.page.call().auth.backup.verify({ code: before })),
+    ).toBe("invalid_code");
+    // Typed in two groups, in small letters: the same code.
+    const [code = ""] = remade.backupCodes;
+    const typed = `${code.slice(0, 5)} ${code.slice(5)}`.toLowerCase();
+    expect(
+      await person.page.call().auth.backup.verify({ code: typed }),
+    ).toEqual({ status: "session" });
+    expect(await person.page.call().auth.backup.left()).toEqual({ left: 7 });
+  });
+
+  it("keeps one list of backup codes when two are made at once", async () => {
+    const person = await enrolled("doubled");
+    await Promise.all([
+      giveBackupCodes(db, person.id, key),
+      giveBackupCodes(db, person.id, key),
+      giveBackupCodes(db, person.id, key),
+    ]);
+    expect(await person.page.call().auth.backup.left()).toEqual({ left: 8 });
+  });
+
+  it("makes no backup code for an account with no second factor", async () => {
+    const person = await member("bare");
+    expect(
+      await errorCode(
+        person.page.call().auth.backup.remake({ password: PASSWORD }),
+      ),
+    ).toBe("not_found");
+    expect(await person.page.call().auth.backup.left()).toEqual({ left: 0 });
+  });
+
+  it("takes its backup codes away when it was the only factor, and not otherwise", async () => {
+    const alone = await enrolled("alone");
+    await alone.page.call().auth.email.disable({ password: PASSWORD });
+    expect(await alone.page.call().auth.backup.left()).toEqual({ left: 0 });
+    const beside = await enrolled("beside");
+    await enrollTotp(beside.page);
+    await beside.page.call().auth.email.disable({ password: PASSWORD });
+    expect(await beside.page.call().auth.backup.left()).toEqual({ left: 8 });
+  });
+
+  it("takes a code typed with the space it is shown with", async () => {
+    const person = await member("spaced");
+    await person.page.call().auth.email.begin({});
+    const code = await mailed(person.email);
+    const confirmed = await person.page.call().auth.email.confirm({
+      code: ` ${code.slice(0, 3)} ${code.slice(3)} `,
+    });
+    expect(confirmed.backupCodes).toHaveLength(8);
   });
 
   it("is chosen by a member, who then signs in with a mailed code", async () => {

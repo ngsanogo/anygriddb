@@ -1,4 +1,11 @@
-import type { SignOnRefusal } from "@tableurdb/core";
+import {
+  holdsSixDigits,
+  labelSchema,
+  mayBeBackupCode,
+  NAME_CHARS,
+  PASSWORD_CHARS,
+  type SignOnRefusal,
+} from "@tableurdb/core";
 import {
   Button,
   Input,
@@ -16,7 +23,7 @@ import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { signInWithPasskey } from "../../lib/webauthn";
 import { useLingui } from "@lingui/react/macro";
-import { refusedAs, useErrorText } from "../../lib/errors";
+import { reasonOf, refusedAs, useErrorText } from "../../lib/errors";
 import { looksLikeAddress, useNeeds } from "../../lib/form-needs";
 import { LoadFailed } from "../shell/load-failed";
 import { AuthFrame } from "./auth-frame";
@@ -73,9 +80,13 @@ export function signupView(input: {
 export function offersSignup(input: {
   policy: SignupPolicy | undefined;
   ssoOnly: boolean;
+  needsMail: boolean;
 }): boolean {
   return (
-    input.policy !== undefined && input.policy !== "closed" && !input.ssoOnly
+    input.policy !== undefined &&
+    input.policy !== "closed" &&
+    !input.ssoOnly &&
+    !input.needsMail
   );
 }
 
@@ -200,13 +211,14 @@ export function AuthPage({
         : "") ||
       (refused ? errorText({ reason: { code: refused } }) : ""));
   const minLength = instance.data?.passwordMinLength ?? 12;
+  const needsMail = signupNeedsMail(instance.data?.signupNeedsMail, next);
   // The sign-in form never waits on the policy; the sign-up form does.
   const view =
     mode === "signup"
       ? signupView({
           policy,
           ssoOnly,
-          needsMail: signupNeedsMail(instance.data?.signupNeedsMail, next),
+          needsMail,
         })
       : "form";
 
@@ -264,13 +276,29 @@ export function AuthPage({
     setBackup("");
     setEmailSent(false);
     setMailCode("");
+    needs.clear();
   }
 
-  /** The field a refusal of the first step names: the token, or the password. */
+  /** The field a refusal of the first step names, the password by default. */
   function refusedField(cause: unknown): string {
-    return refusedAs(cause, "install_token_invalid", "install_token_required")
-      ? "install-token"
-      : "password";
+    if (refusedAs(cause, "install_token_invalid", "install_token_required")) {
+      return "install-token";
+    }
+    if (!refusedAs(cause, "invalid_input")) return "password";
+    const { detail } = reasonOf(cause);
+    if (detail === "displayName") return "name";
+    return detail === "email" ? "email" : "password";
+  }
+
+  /** Whether a second step's six digits are there, said by the page if not. */
+  function sixDigitsMet(value: string, field: string): boolean {
+    return needs.met([
+      {
+        missing: !holdsSixDigits(value),
+        say: t`Enter the six digits of the code.`,
+        field,
+      },
+    ]);
   }
 
   /** The address first: an empty field said by the page, not the browser. */
@@ -295,6 +323,16 @@ export function AuthPage({
         missing: signup && !displayName.trim(),
         say: t`Enter the name others will see.`,
         field: "name",
+      },
+      {
+        missing: signup && !labelSchema.safeParse(displayName).success,
+        say: t`A display name takes at most 80 characters, with a letter or a digit among them.`,
+        field: "name",
+      },
+      {
+        missing: signup && password.length > PASSWORD_CHARS,
+        say: t`A password takes at most ${{ max: PASSWORD_CHARS }} characters.`,
+        field: "password",
       },
       signup
         ? {
@@ -422,8 +460,17 @@ export function AuthPage({
         useBackup ? (
           <form
             className="flex flex-col gap-3"
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
+              const ready = needs.met([
+                {
+                  missing: !mayBeBackupCode(backup),
+                  say: t`Enter one of your backup codes, whole.`,
+                  field: "backup",
+                },
+              ]);
+              if (!ready) return;
               void run(async () => {
                 await trpc.auth.backup.verify.mutate({ code: backup });
                 await finish();
@@ -439,6 +486,7 @@ export function AuthPage({
               id="backup"
               autoComplete="off"
               autoFocus
+              aria-invalid={needs.invalid("backup")}
               value={backup}
               onChange={(event) => setBackup(event.target.value)}
             />
@@ -452,6 +500,7 @@ export function AuthPage({
                 setUseBackup(false);
                 setBackup("");
                 setError("");
+                needs.clear();
               }}
             >
               {t`Back`}
@@ -463,8 +512,10 @@ export function AuthPage({
             {factors.includes("totp") ? (
               <form
                 className="flex flex-col gap-2"
+                noValidate
                 onSubmit={(event) => {
                   event.preventDefault();
+                  if (!sixDigitsMet(code, "totp")) return;
                   void run(async () => {
                     await trpc.auth.totp.verify.mutate({ code });
                     await finish();
@@ -477,6 +528,7 @@ export function AuthPage({
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   autoFocus
+                  aria-invalid={needs.invalid("totp")}
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
                 />
@@ -490,8 +542,13 @@ export function AuthPage({
               // the code comes with the code.
               <form
                 className="flex flex-col gap-2"
+                noValidate
                 onSubmit={(event) => {
                   event.preventDefault();
+                  // Before a code is sent, Enter has nothing to verify.
+                  if (!emailSent || !sixDigitsMet(mailCode, "email-otp")) {
+                    return;
+                  }
                   void run(async () => {
                     await trpc.auth.email.verify.mutate({ code: mailCode });
                     await finish();
@@ -509,6 +566,7 @@ export function AuthPage({
                       inputMode="numeric"
                       autoComplete="one-time-code"
                       autoFocus
+                      aria-invalid={needs.invalid("email-otp")}
                       value={mailCode}
                       onChange={(event) => setMailCode(event.target.value)}
                     />
@@ -523,13 +581,14 @@ export function AuthPage({
                     emailSent || factors.length > 1 ? "outline" : "default"
                   }
                   disabled={busy}
-                  onClick={() =>
+                  onClick={() => {
+                    needs.clear();
                     void run(async () => {
                       await trpc.auth.email.send.mutate();
                       setEmailSent(true);
                       setMailCode("");
-                    })
-                  }
+                    });
+                  }}
                 >
                   <Mail className="h-4 w-4" aria-hidden />
                   {emailSent
@@ -542,12 +601,13 @@ export function AuthPage({
               <Button
                 variant="outline"
                 disabled={busy}
-                onClick={() =>
+                onClick={() => {
+                  needs.clear();
                   void run(async () => {
                     await signInWithPasskey();
                     await finish();
-                  })
-                }
+                  });
+                }}
               >
                 <KeyRound className="h-4 w-4" aria-hidden />
                 {t`Use a passkey`}
@@ -560,11 +620,14 @@ export function AuthPage({
                 setUseBackup(true);
                 setCode("");
                 setError("");
+                needs.clear();
               }}
             >
               {factors.includes("totp")
                 ? t`Lost your authenticator? Use a backup code`
-                : t`Cannot get a code? Use a backup code`}
+                : factors.includes("email")
+                  ? t`Cannot get a code? Use a backup code`
+                  : t`Cannot use your passkey? Use a backup code`}
             </button>
           </div>
         )
@@ -617,6 +680,7 @@ export function AuthPage({
                   <Input
                     id="name"
                     required
+                    maxLength={NAME_CHARS}
                     aria-invalid={needs.invalid("name")}
                     autoComplete="name"
                     value={displayName}
@@ -719,7 +783,8 @@ export function AuthPage({
           ) : null}
           <p className="text-center text-sm text-muted-foreground">
             {mode === "login" &&
-            !offersSignup({ policy, ssoOnly }) ? null : mode === "login" ? (
+            !offersSignup({ policy, ssoOnly, needsMail }) ? null : mode ===
+              "login" ? (
               <Link className={textLink()} to="/signup" search={{ next }}>
                 {t`No account yet? Create one`}
               </Link>

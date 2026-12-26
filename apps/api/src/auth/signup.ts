@@ -1,10 +1,21 @@
-import { labelSchema } from "@tableurdb/core";
+import {
+  backupCodeTypedSchema,
+  labelSchema,
+  PASSWORD_CHARS,
+  sixDigitsSchema,
+} from "@tableurdb/core";
 import { z } from "zod";
+
+/** A password to keep; the instance may ask for a longer one. */
+export const newPasswordSchema = z.string().min(12).max(PASSWORD_CHARS);
+
+/** One to compare with what is kept. */
+export const givenPasswordSchema = z.string().min(1).max(PASSWORD_CHARS);
 
 export const signupInputSchema = z.object({
   email: z.email().max(254),
   displayName: labelSchema,
-  password: z.string().min(12).max(128),
+  password: newPasswordSchema,
   /**
    * The invitation the person came from: its link reached this address,
    * which is then proved, and the account is made at once (ADR 0058).
@@ -26,22 +37,19 @@ export const signupInputSchema = z.object({
 export const confirmSignupSchema = z.union([
   z.strictObject({
     token: z.string().max(100),
-    password: z.string().min(1).max(128),
+    password: givenPasswordSchema,
   }),
   z.strictObject({
     token: z.string().max(100),
-    newPassword: z.string().min(12).max(128),
+    newPassword: newPasswordSchema,
     displayName: labelSchema,
   }),
 ]);
 
 /** Proves the person before a second factor is replaced or a passkey added. */
 export const factorProofSchema = z.object({
-  password: z.string().min(1).max(128).optional(),
-  factorCode: z
-    .string()
-    .regex(/^\d{6}$/)
-    .optional(),
+  password: givenPasswordSchema.optional(),
+  factorCode: sixDigitsSchema.optional(),
 });
 
 export const totpConfirmSchema = factorProofSchema.extend({
@@ -50,22 +58,15 @@ export const totpConfirmSchema = factorProofSchema.extend({
     .regex(/^[A-Z2-7]+$/)
     .min(16)
     .max(128),
-  code: z.string().regex(/^\d{6}$/),
+  code: sixDigitsSchema,
 });
 
 export const totpCodeSchema = z.object({
-  code: z.string().regex(/^\d{6}$/),
+  code: sixDigitsSchema,
 });
 
 export const emailOtpCodeSchema = z.object({
-  code: z.string().regex(/^\d{6}$/),
+  code: sixDigitsSchema,
 });
 
-export const backupCodeSchema = z.object({
-  code: z
-    .string()
-    .trim()
-    .min(8)
-    .max(32)
-    .regex(/^[A-Za-z0-9-]+$/),
-});
+export const backupCodeSchema = z.object({ code: backupCodeTypedSchema });

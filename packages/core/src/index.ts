@@ -21,6 +21,14 @@ export {
 
 export { cutAt, holdsUnwritableText, trimEndRun } from "./plain-text";
 
+export {
+  backupCodeTypedSchema,
+  holdsSixDigits,
+  mayBeBackupCode,
+  sixDigitsSchema,
+  typedCode,
+} from "./typed-code";
+
 export { firstPageInputSchema, mayRead } from "./first-page";
 
 export { isRedirectAddress, redirectAddresses } from "./oauth-redirect";
@@ -495,6 +503,7 @@ export {
   isReservedColumnName,
   labelSchema,
   NAME_CHARS,
+  PASSWORD_CHARS,
   FIELD_LABEL_CHARS,
 } from "./names";
 

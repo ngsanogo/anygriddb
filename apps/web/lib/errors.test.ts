@@ -1,7 +1,9 @@
-import { sourceInputSchema } from "@tableurdb/core";
+import { labelSchema, sourceInputSchema } from "@tableurdb/core";
+import { msg } from "@lingui/core/macro";
 import { TRPCClientError } from "@trpc/client";
 import { describe, expect, it } from "vitest";
 import { errorSaid, hasReason, passes, refusedAs, unreached } from "./errors";
+import { SaidNoFault } from "./no-fault";
 import { RefusedBeforeCall, Unreached } from "./reach";
 
 describe("hasReason", () => {
@@ -215,6 +217,27 @@ describe("what a failure says", () => {
       expect(taken({ [field]: least * scale - 1 })).toBe(false);
       expect(taken({ [field]: most * scale + 1 })).toBe(false);
     }
+  });
+
+  it("says what a display name takes, as its schema holds it", () => {
+    expect(
+      said({
+        data: { reason: { code: "invalid_input", detail: "displayName" } },
+      }),
+    ).toEqual([
+      "A display name takes at most 80 characters, with a letter or a digit among them.",
+      undefined,
+    ]);
+    expect(labelSchema.safeParse("x".repeat(80)).success).toBe(true);
+    expect(labelSchema.safeParse("x".repeat(81)).success).toBe(false);
+    expect(labelSchema.safeParse("!!!").success).toBe(false);
+  });
+
+  it("says what stopped with nothing refused, in its own words", () => {
+    expect(said(new SaidNoFault(msg`No passkey was given.`))).toEqual([
+      "No passkey was given.",
+      undefined,
+    ]);
   });
 
   it("reads a job's reason, and a route's body", () => {

@@ -10,6 +10,7 @@ import { useLingui } from "@lingui/react";
 import { TRPCClientError } from "@trpc/client";
 import { useCallback } from "react";
 import { knownText } from "./known-text";
+import { SaidNoFault } from "./no-fault";
 import { Unreached } from "./reach";
 
 const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
@@ -82,6 +83,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   admin_token_setting: msg`This setting is changed in Administration, not with a token`,
   email_otp_invalid: msg`This code is wrong, or works no longer`,
   email_otp_rate_limited: msg`A code was sent a moment ago: wait a minute before asking for another`,
+  email_otp_hour_limit: msg`Too many codes were sent to your address within the hour: no other is for now. Sign in with a backup code, or ask again later.`,
   email_otp_not_sent: msg`The code could not be sent: try again in a minute, or use a backup code`,
   email_factor_administrator: msg`With a role of Administration, the second factor is an authenticator app or a passkey, not a code by email`,
 
@@ -470,6 +472,7 @@ const SAID_OF_INPUT: Readonly<Record<string, MessageDescriptor>> = {
   timeZone: msg`Unknown time zone: choose one of the list, such as Europe/Paris`,
   sideSchema: msg`The name of the schema takes letters without accents, digits and underscores, and does not start with a digit`,
   issuer: msg`Issuer URL: a whole address, such as https://id.example.org`,
+  displayName: msg`A display name takes at most 80 characters, with a letter or a digit among them.`,
 };
 
 type Reason = { code: ErrorCode; detail?: string };
@@ -596,6 +599,7 @@ export function errorSaid(
     if (!stored) return cause;
     cause = stored;
   }
+  if (cause instanceof SaidNoFault) return { message: cause.said };
   if (unreached(cause)) return { message: UNREACHED };
   const reason = reasonOf(cause);
   if (reason.code === "invalid_input" && reason.detail !== undefined) {
