@@ -701,6 +701,11 @@ msgstr "{0, plural, one {# Webhook} other {# Webhooks}}"
 msgid "{0, plural, one {≈ # row} other {≈ # rows}}"
 msgstr "{0, plural, one {≈ # Zeile} other {≈ # Zeilen}}"
 
+#. placeholder {0}: base.tables
+#: components/admin/account-bases.tsx
+msgid "{0, plural, one {A role on # table alone} other {A role on # tables alone}}"
+msgstr "{0, plural, one {Eine Rolle nur in # Tabelle} other {Eine Rolle nur in # Tabellen}}"
+
 #. placeholder {0}: change.partsLeft
 #: components/history/earlier.tsx
 msgid "{0, plural, one {and # more} other {and # more}}"
@@ -3832,6 +3837,10 @@ msgstr "Eine andere Anwendung ändert gerade diese Zeile: Versuchen Sie es gleic
 #: lib/errors.ts
 msgid "Another attribute already has this name"
 msgstr "Ein anderes Attribut hat bereits diesen Namen"
+
+#: lib/errors.ts
+msgid "Another attribute already takes its value from this field"
+msgstr "Ein anderes Attribut übernimmt seinen Wert bereits aus diesem Feld"
 
 #: components/admin/health-tab.tsx
 msgid "Another database uses this file storage: a copy of this instance, or this one before its database was restored. Files nothing names any more are kept meanwhile. Give a copy a bucket or a folder of its own: what is deleted for good there is deleted here too."

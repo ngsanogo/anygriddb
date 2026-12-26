@@ -80,6 +80,19 @@ first.
   held that beginning, which a rule of rows then compared. It is kept whole
   up to 200 characters, and one longer says nothing, as a claim of a sign-in
   already did: a value is never cut, since its beginning may be another's.
+- A rule of rows that says a field **is** the reader's attribute compared
+  them to the letter, where the same value typed in the rule leaves case
+  aside: someone whose directory says `NORTH` read none of the rows of
+  "North". Both compare alike now, so a reader may see rows that differ from
+  their attribute by case alone; **is any of** still compares to the letter.
+- The preview of a table as a member reads it, in **Rules**, showed a file
+  by its key and left empty a field hidden from them on a row: it names the
+  file, and says **Hidden**, as their own page does.
+- Taking for an attribute a field of the directory that another one has was
+  refused with "already has this name"; it says that the field is taken.
+- An account's page in Administration said "No base yet" of someone whose
+  roles are on some tables alone. It lists those bases, and what the account
+  may do in each.
 - A page already open did not follow a change of what its reader may read:
   someone whose attribute changed (their ward, their department), or whose
   rule of rows or fields was changed, kept the former rows on screen until

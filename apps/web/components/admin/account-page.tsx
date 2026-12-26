@@ -220,6 +220,7 @@ export function AccountAdminPage({ userId }: { userId: string }) {
         userId={account.id}
         name={account.displayName}
         bases={account.bases}
+        tableBases={account.tableBases}
         canChange={session.data?.isAdmin === true}
       />
 

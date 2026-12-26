@@ -15,9 +15,11 @@ import {
   getTableAclInputSchema,
   type Grant,
   setTableAclInputSchema,
+  fieldsHolding,
   viewAsInputSchema,
 } from "@tableurdb/core";
 import { z } from "zod";
+import { enrichAttachments } from "../attachments.js";
 import { loadBindings } from "../auth/access.js";
 import {
   clearTableAcl,
@@ -596,6 +598,12 @@ export const catalogAccessProcedures = {
             me: input.userId,
           },
           { total: true },
+        );
+        // Named, as their own page names them, rather than by their keys.
+        await enrichAttachments(
+          ctx.db,
+          fieldsHolding(engine, "files"),
+          page.rows,
         );
         return {
           user: target,

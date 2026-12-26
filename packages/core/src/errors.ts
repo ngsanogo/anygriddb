@@ -301,6 +301,8 @@ export const ERRORS = {
   unknown_attribute: [BAD, "Unknown attribute"],
   /** A key or a label another attribute already has. */
   attribute_exists: [409, "Attribute already exists"],
+  /** A field of SCIM's that already gives another attribute its value. */
+  attribute_field_taken: [409, "Another attribute takes this field"],
   /** An attribute the identity provider keeps for this account. */
   attribute_provisioned: [409, "Attribute kept by the identity provider"],
   invalid_reason: [BAD, "Invalid reason"],

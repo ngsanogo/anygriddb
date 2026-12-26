@@ -109,7 +109,13 @@ describe("a rule naming the reader's attribute (ADR 0142)", () => {
     expect(resolveAttributes(rule, (key) => held[key])).toEqual({
       conjunction: "and",
       conditions: [
-        { column: "ward", op: "is_any_of", value: ["3", "4"] },
+        {
+          conjunction: "or",
+          conditions: [
+            { column: "ward", op: "is", value: "3" },
+            { column: "ward", op: "is", value: "4" },
+          ],
+        },
         {
           conjunction: "or",
           conditions: [
@@ -119,6 +125,23 @@ describe("a rule naming the reader's attribute (ADR 0142)", () => {
         },
         { column: "status", op: "is", value: "open" },
       ],
+    });
+  });
+
+  it("compares the reader's value as the operator compares one typed", () => {
+    const read = (op: "is" | "is_any_of") =>
+      resolveAttributes(
+        {
+          conjunction: "and",
+          conditions: [{ column: "ward", op, value: { attribute: "ward" } }],
+        },
+        () => ["NORTH"],
+      ).conditions[0];
+    expect(read("is")).toEqual({ column: "ward", op: "is", value: "NORTH" });
+    expect(read("is_any_of")).toEqual({
+      column: "ward",
+      op: "is_any_of",
+      value: ["NORTH"],
     });
   });
 });

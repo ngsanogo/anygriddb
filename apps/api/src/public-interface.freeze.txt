@@ -881,6 +881,7 @@ refusal not_a_member 404
 refusal value_required 400
 refusal unknown_attribute 400
 refusal attribute_exists 409
+refusal attribute_field_taken 409
 refusal attribute_provisioned 409
 refusal invalid_reason 400
 refusal invalid_cell 400

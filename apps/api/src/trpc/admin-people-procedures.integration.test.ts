@@ -343,7 +343,7 @@ describe("people, from Administration", () => {
             claim: null,
           }),
         ),
-      ).toBe("attribute_exists");
+      ).toBe("attribute_field_taken");
       expect(
         await errorCode(
           admin.call().admin.attributes.update({

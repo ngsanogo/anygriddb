@@ -35,7 +35,9 @@ department: SCIM's enterprise extension sends `department`, `division`,
    the operators that keep rows: `is` and `is any of`. Each reader's
    values stand for it, as "me" stands for the reader. A reader with no
    value keeps **no** row by that condition, never every row; an
-   attribute the catalogue no longer holds keeps no row either. Saving a
+   attribute the catalogue no longer holds keeps no row either. Their
+   value is compared as the same one typed in the rule would be: `is`
+   leaves case aside, `is any of` does not (amended 2026-12-26). Saving a
    condition that names an unknown attribute, or one with another
    operator, is refused.
 4. **Where:** in the row rules of a table's attributions, a person's or

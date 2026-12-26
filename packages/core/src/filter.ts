@@ -162,9 +162,10 @@ export const ATTRIBUTE_OPERATORS: ReadonlySet<FilterOperator> = new Set([
 
 /**
  * A rule as one reader reads it (ADR 0142): each condition naming an
- * attribute becomes one over the reader's values of it (`is any of`, or
- * `has any of` for a multiple select). One the reader holds no value of
- * is left as written, and keeps no row.
+ * attribute becomes one over the reader's values of it, compared as the
+ * same value typed in the rule would be: `is` leaves case aside, `is any
+ * of` and `has any of` do not. One the reader holds no value of is left as
+ * written, and keeps no row.
  */
 export function resolveAttributes(
   group: FilterGroup,
@@ -177,11 +178,12 @@ export function resolveAttributes(
       const key = attributeOf(node.value);
       const held = key === undefined ? undefined : values(key);
       if (!held || held.length === 0) return node;
-      return {
-        column: node.column,
-        op: node.op === "has_any_of" ? "has_any_of" : "is_any_of",
-        value: [...held],
-      };
+      const { column, op } = node;
+      if (op !== "is") return { column, op, value: [...held] };
+      const each = held.map((value) => ({ column, op, value }));
+      return each.length === 1 && each[0]
+        ? each[0]
+        : { conjunction: "or" as const, conditions: each };
     }),
   };
 }
