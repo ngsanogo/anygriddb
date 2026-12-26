@@ -8,6 +8,27 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- **On a phone, a view's own choices wait with its settings.** The field a
+  kanban stacks by, a calendar's dates, a timeline's scale, a map's latitude
+  took up to four lines above the rows. They unfold with the bar's settings
+  button, as the fields, the sort and the colours do.
+- **On a phone, the search of a view takes the whole line** while you type in
+  it: it showed three letters.
+
+### Fixed
+
+- **A row's panel no longer draws its pencil over the end of a value**, on a
+  link in particular, and an editor hides the value it replaces: a web address
+  of two lines stood out under it.
+- **A calendar holds in the narrowest phone.** Its days are named by their
+  first letter there, where Portuguese ran each into the next and pushed the
+  page sideways, and a month's name keeps its small words small ("Dezembro de
+  2026").
+- **"In an emergency" is read on a phone**: each button covered the text that
+  says what it does.
+
 ## 0.36.0 - 2026-12-26
 
 **Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
