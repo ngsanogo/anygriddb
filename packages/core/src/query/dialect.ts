@@ -240,6 +240,7 @@ export interface SqlDialect {
    * source's secret and of the digest of its content, lowercase
    * hexadecimal. `bound` is a placeholder for that secret (32 hexadecimal
    * digits, checked by the caller): the statement's text never holds it.
+   * With no column left to read, every row has the same id, as rows alike do.
    */
   contentId(alias: string, columns: readonly string[], bound: string): string;
   /** A key, or a key column of the declared `type`, as text. */
@@ -1604,9 +1605,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
         ? `cast(${columns[0]?.sql ?? ""} as char)`
         : `cast(json_array(${columns.map((column) => column.sql).join(", ")}) as char)`,
     contentId: (_alias, columns, bound) =>
-      columns.length === 0
-        ? unavailable("contentId")
-        : `md5(concat(${bound}, md5(json_array(${columns.join(", ")}))))`,
+      `md5(concat(${bound}, md5(json_array(${columns.join(", ")}))))`,
     keyText: (sql) => `cast(${sql} as char)`,
     textCollation: (physical) => {
       const type = typeName(physical.type);

@@ -5,6 +5,7 @@ import { ORACLE } from "./dialect-oracle";
 import { SQLSERVER } from "./dialect-sqlserver";
 import type { EngineColumn, EngineTable, PhysicalColumn } from "./engine";
 import { SqlParams } from "./params";
+import { describeColumns } from "./read";
 import {
   columnSql,
   idSql,
@@ -246,6 +247,34 @@ describe("how a row is named and ordered", () => {
         expect.objectContaining({ code: "internal_error" }),
       );
     }
+  });
+
+  it("names the rows of a view left without a field, on every engine", () => {
+    for (const dialect of [
+      "postgres",
+      "mysql",
+      "mariadb",
+      "sqlserver",
+      "oracle",
+    ] as const) {
+      const table = client({ dialect, key: [], contentSecret: SECRET }, []);
+      const params = new SqlParams();
+      expect(idSql(table, "r", params)).toContain("$1");
+      expect(params.values).toEqual([SECRET]);
+      // The catalog describes every table at once: one that could not be
+      // described would close it whole.
+      expect(
+        describeColumns({
+          table,
+          tables: new Map([[table.id, table]]),
+          readable: () => true,
+        }),
+      ).toEqual([]);
+    }
+    // SQL Server refuses a SELECT of nothing.
+    expect(SQLSERVER.contentId("r", [], "$1")).toContain(
+      "(select 1 as [none] for json path",
+    );
   });
 
   it("orders rows by TableurDB's sequence, the key, or the row's id", () => {

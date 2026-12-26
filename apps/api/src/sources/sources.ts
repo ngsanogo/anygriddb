@@ -483,23 +483,38 @@ function storedConnection(deps: SourceDeps, row: SourceRow): SourceConnection {
   };
 }
 
+type ListingOptions = {
+  /**
+   * The schema of a base held in the source (ADR 0090). MySQL and MariaDB
+   * read the tables of one database at a time, and that schema is one.
+   */
+  home?: string | undefined;
+  scope?: TableScope;
+};
+
 /**
  * The tables and views a source's account may read, and their columns, and
  * whether there were more than one list keeps. `scope` narrows the look.
+ * One whose columns the server gives none of is not read: MySQL and MariaDB
+ * still list a view whose table is gone.
  */
 export async function listSourceTables(
   deps: SourceDeps,
   id: string,
-  options: {
-    /**
-     * The schema of a base held in the source (ADR 0090). MySQL and MariaDB
-     * read the tables of one database at a time, and that schema is one.
-     */
-    home?: string | undefined;
-    scope?: TableScope;
-  } = {},
+  options: ListingOptions = {},
 ): Promise<SourceListing> {
-  const { home, scope } = options;
+  const { tables, truncated } = await introspect(deps, id, options);
+  return {
+    tables: tables.filter((table) => table.columns.length > 0),
+    truncated,
+  };
+}
+
+async function introspect(
+  deps: SourceDeps,
+  id: string,
+  { home, scope }: ListingOptions,
+): Promise<SourceListing> {
   const row = await loadSource(deps.db, id);
   const stored = storedConnection(deps, row);
   const connection =
