@@ -278,6 +278,7 @@ rest POST /api/attachments answers 400
 rest POST /api/attachments answers 401
 rest POST /api/attachments answers 403
 rest POST /api/attachments answers 413
+rest POST /api/attachments answers 415
 rest POST /api/attachments answers 429
 rest POST /api/attachments answers 431
 rest POST /api/attachments answers 503

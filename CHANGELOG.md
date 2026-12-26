@@ -362,6 +362,10 @@ told below.
 - Sending and reading a file with a token was written nowhere: the base's
   OpenAPI document, its API page and the guide tell both calls and what they
   answer.
+- A file sent in a form that is malformed, or cut on its way, answered
+  "Internal error" (500), or "File too large" when the file had begun: 400
+  now, 415 for a body that is no form at all, for a file of a row, of a
+  public form, to import or to restore a base from.
 - The count of proposed changes on a row's tab took in those whose every
   field is hidden from its reader, and could say one above an empty list.
 - A view of a client's database without a key, once it had no field left,
