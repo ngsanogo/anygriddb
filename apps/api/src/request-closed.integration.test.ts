@@ -1,8 +1,9 @@
 /**
- * A client that goes away while its answer is being made (a tab closed, a
- * phone's network lost) is no fault of the server: the answer's stream
- * closes under it, and that is `request_closed` (499) on an info line,
- * as a read left mid-way is, never an error an operator is alerted on.
+ * What a client does is no fault of the server, nor an error an operator
+ * is alerted on. One that goes away while its answer is being made (a tab
+ * closed, a phone's network lost): the answer's stream closes under it,
+ * and that is `request_closed` (499) on an info line, as a read left
+ * mid-way is. One that sends a procedure a body it does not read: 415.
  */
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
@@ -17,7 +18,7 @@ import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
 import { createApp } from "./server.js";
 import { createTestDatabase } from "./test-database.js";
 
-describe("a client that leaves before its answer", () => {
+describe("a client's own doing", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   let app: FastifyInstance;
@@ -88,6 +89,47 @@ describe("a client that leaves before its answer", () => {
     await read;
     socket.destroy();
   }
+
+  it("refuses a form sent to a procedure with 415, and logs no error", async () => {
+    const errors = count("error");
+    const boundary = "x-boundary";
+    const form = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="email"',
+      "",
+      "nobody@example.org",
+      `--${boundary}--`,
+      "",
+    ].join("\r\n");
+    for (const [type, payload] of [
+      [`multipart/form-data; boundary=${boundary}`, form],
+      ["multipart/form-data", "nothing of a form"],
+      ["application/x-www-form-urlencoded", "email=nobody%40example.org"],
+    ] as const) {
+      for (const url of ["/trpc/auth.login", "/trpc/auth.logout"]) {
+        const answer = await app.inject({
+          method: "POST",
+          url,
+          headers: { "content-type": type },
+          payload,
+        });
+        expect(answer.statusCode).toBe(415);
+        expect(answer.json()).toMatchObject({ code: "request_rejected" });
+      }
+    }
+    // The same call in JSON reaches its procedure.
+    const wrong = await app.inject({
+      method: "POST",
+      url: "/trpc/auth.login",
+      headers: { "content-type": "application/json; charset=utf-8" },
+      payload: JSON.stringify({
+        email: "nobody@example.org",
+        password: "not a password anyone has",
+      }),
+    });
+    expect(wrong.statusCode).toBe(401);
+    expect(count("error")).toBe(errors);
+  });
 
   it("logs request_closed at info, and no error", async () => {
     const before = {

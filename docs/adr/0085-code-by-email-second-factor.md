@@ -46,12 +46,17 @@ Whoever holds the mailbox holds both steps.
   authenticator code does.
 - **What a mailbox receives is bounded.** One code a minute and five an
   hour, for an account and a purpose, decided in the statement that
-  makes the code. A send the mail server refuses still counts.
+  makes the code. A send the mail server refuses still counts. The two
+  refusals are told apart: past the hour's last code, waiting a minute
+  changes nothing.
 - **The mail says what it means.** A sign-in code is asked for with the
   right password: the mail tells whoever did not ask that their password
   is known, and to change it.
 - **Backup codes.** Choosing it gives backup codes to an account that
-  has none; the ones an account saved stay good.
+  has none that still works; the ones an account saved stay good. With
+  the last factor turned off, whichever it was, they go too. The
+  account's page says how many are left, and makes new ones behind the
+  proof a passkey asks; the person is told by mail, as of a factor added.
 - **Mail down.** The factor stays asked for at sign-in: the second step
   is never skipped. The person signs in with a backup code, or an
   administrator clears their factors.
@@ -71,6 +76,8 @@ Whoever holds the mailbox holds both steps.
 
 ## Consequences
 
+- `auth.backup` has `left` and `remake` for the account's settings,
+  `verify` for the sign-in's second step.
 - `auth.email` has five procedures: `begin`, `confirm`, `disable` for
   the account's settings, `send` and `verify` for the sign-in's second
   step. Sign-in events carry the method `email`.

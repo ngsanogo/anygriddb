@@ -111,7 +111,22 @@ export async function issueEmailOtp(
     )
     .returning("userId")
     .executeTakeFirst();
-  if (!written) throw new AppError("email_otp_rate_limited");
+  if (!written) {
+    const sent = await db
+      .selectFrom("emailOtpCodes")
+      .select(["sendCount", "windowStart"])
+      .where("userId", "=", userId)
+      .where("purpose", "=", purpose)
+      .executeTakeFirst();
+    // Told apart: past the hour's last code, the minute's wait is for nothing.
+    const hourSpent =
+      sent !== undefined &&
+      sent.windowStart > hourAgo &&
+      sent.sendCount >= EMAIL_OTP_SEND_HOUR_LIMIT;
+    throw new AppError(
+      hourSpent ? "email_otp_hour_limit" : "email_otp_rate_limited",
+    );
+  }
   return { code, expiresAt };
 }
 

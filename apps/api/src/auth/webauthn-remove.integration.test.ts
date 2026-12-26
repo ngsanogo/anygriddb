@@ -6,7 +6,7 @@ import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import { factorMethods } from "./access.js";
-import { hasBackupCodes, replaceBackupCodes } from "./backup-store.js";
+import { backupCodesLeft, replaceBackupCodes } from "./backup-store.js";
 import { listPasskeys, removePasskey } from "./webauthn.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -81,11 +81,11 @@ describe("removing a passkey", () => {
     await replaceBackupCodes(db, ada, ["hash-one", "hash-two"]);
     await removePasskey(db, ada, first);
     expect(await factorMethods(db, ada)).toEqual(["webauthn"]);
-    expect(await hasBackupCodes(db, ada)).toBe(true);
+    expect(await backupCodesLeft(db, ada)).toBe(2);
 
     await removePasskey(db, ada, second);
     expect(await factorMethods(db, ada)).toEqual([]);
-    expect(await hasBackupCodes(db, ada)).toBe(false);
+    expect(await backupCodesLeft(db, ada)).toBe(0);
   });
 
   it("is written in the sign-in trail, as the person's own", async () => {

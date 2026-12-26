@@ -786,7 +786,7 @@ export type SecurityNotice =
   | { kind: "locked"; failures: number; until: Date | null }
   | { kind: "password_changed" }
   | { kind: "factors_removed" }
-  | { kind: "factor_added"; method: "totp" | "webauthn" | "email" }
+  | { kind: "factor_added"; method: "totp" | "webauthn" | "email" | "backup" }
   | { kind: "sso_linked" }
   | { kind: "inactive_soon"; days: number; disableAt: Date }
   | { kind: "inactive_disabled"; days: number };
@@ -880,26 +880,31 @@ const ADDED_FACTORS: Record<
     totp: "an authenticator app",
     webauthn: "a passkey",
     email: "a code by email",
+    backup: "new backup codes, which replace the earlier ones",
   },
   fr: {
     totp: "une application d’authentification",
     webauthn: "une clé d’accès",
     email: "un code par email",
+    backup: "de nouveaux codes de secours, qui remplacent les précédents",
   },
   de: {
     totp: "eine Authentifizierungs-App",
     webauthn: "ein Passkey",
     email: "ein Code per E-Mail",
+    backup: "neue Wiederherstellungscodes, die die bisherigen ersetzen",
   },
   es: {
     totp: "una aplicación de autenticación",
     webauthn: "una llave de acceso",
     email: "un código por correo",
+    backup: "códigos de recuperación nuevos, que sustituyen a los anteriores",
   },
   pt: {
     totp: "uma aplicação de autenticação",
     webauthn: "uma chave de acesso",
     email: "um código por e-mail",
+    backup: "novos códigos de recuperação, que substituem os anteriores",
   },
 };
 

@@ -1112,6 +1112,10 @@ msgstr "{label} : {color}"
 msgid "{label}: your role does not let you run this automation"
 msgstr "{label} : votre rôle ne vous permet pas d’exécuter cette automatisation"
 
+#: components/settings/second-factor.tsx
+msgid "{left, plural, one {# backup code is left.} other {# backup codes are left.}}"
+msgstr "{left, plural, one {Il reste # code de secours.} other {Il reste # codes de secours.}}"
+
 #: components/fields/cell-editor.tsx
 #: components/views/form-files.tsx
 msgid "{left, plural, one {# file was not added: a cell holds {MAX_CELL_FILES} at most} other {# files were not added: a cell holds {MAX_CELL_FILES} at most}}"
@@ -1976,6 +1980,12 @@ msgstr "Un compte supprimé"
 msgid "A delivery of a webhook or a channel"
 msgstr "Un envoi d’un webhook ou d’un canal"
 
+#: components/auth/auth-page.tsx
+#: components/auth/confirm-signup-page.tsx
+#: lib/errors.ts
+msgid "A display name takes at most 80 characters, with a letter or a digit among them."
+msgstr "Un nom affiché compte 80 caractères au plus, dont une lettre ou un chiffre."
+
 #: lib/errors.ts
 msgid "A field already has this name"
 msgstr "Un champ porte déjà ce nom"
@@ -2237,6 +2247,13 @@ msgstr "Partie de l’archive d’un classeur"
 msgid "A passkey's ceremony"
 msgstr "Cérémonie d’une clé d’accès"
 
+#: components/auth/auth-page.tsx
+#: components/auth/confirm-signup-page.tsx
+#: components/auth/reset-page.tsx
+#: components/settings/password-form.tsx
+msgid "A password takes at most {max} characters."
+msgstr "Un mot de passe compte {max} caractères au plus."
+
 #: components/fields/field-meta.tsx
 msgid "A phone number"
 msgstr "Un numéro de téléphone"
@@ -2476,6 +2493,10 @@ msgstr "Temps d’un script"
 #: components/settings/person-event-labels.ts
 msgid "A second factor added to your account"
 msgstr "Un second facteur ajouté à votre compte"
+
+#: components/shell/welcome-page.tsx
+msgid "A second factor is asked at each sign-in after your password: an authenticator app, a passkey, or a code by email."
+msgstr "Un second facteur est demandé à chaque connexion après votre mot de passe : une application d’authentification, une clé d’accès ou un code par email."
 
 #: components/shell/welcome-page.tsx
 msgid "A second factor is asked at each sign-in after your password: an authenticator app, or a passkey."
@@ -4680,6 +4701,10 @@ msgstr "Impossible d’obtenir un code ? Utilisez un code de secours"
 #: lib/errors.ts
 msgid "Cannot restore: restore the table or fields it depends on first"
 msgstr "Restauration impossible : restaurez d’abord la table ou les champs dont il dépend"
+
+#: components/auth/auth-page.tsx
+msgid "Cannot use your passkey? Use a backup code"
+msgstr "Impossible d’utiliser votre clé d’accès ? Utilisez un code de secours"
 
 #: components/views/view-common.tsx
 msgid "Card fields"
@@ -7001,6 +7026,10 @@ msgstr "Entrée"
 msgid "Enter an address such as name@example.com."
 msgstr "Saisissez une adresse de la forme nom@example.com."
 
+#: components/auth/auth-page.tsx
+msgid "Enter one of your backup codes, whole."
+msgstr "Saisissez un de vos codes de secours, en entier."
+
 #: components/settings/account-settings.tsx
 msgid "Enter the code from your authenticator app, or a backup code."
 msgstr "Saisissez le code de votre application d’authentification, ou un code de secours."
@@ -7019,6 +7048,11 @@ msgid "Enter the password given when signing up instead"
 msgstr "Saisir plutôt le mot de passe donné à l’inscription"
 
 #: components/auth/auth-page.tsx
+#: components/settings/second-factor.tsx
+msgid "Enter the six digits of the code."
+msgstr "Saisissez les six chiffres du code."
+
+#: components/auth/auth-page.tsx
 msgid "Enter your address: we send a link to choose a new password. Your second factor stays as it is."
 msgstr "Saisissez votre adresse : nous envoyons un lien pour choisir un nouveau mot de passe. Votre second facteur reste en place."
 
@@ -7033,6 +7067,7 @@ msgstr "Saisissez votre adresse email."
 #: components/auth/auth-page.tsx
 #: components/auth/confirm-signup-page.tsx
 #: components/settings/account-settings.tsx
+#: components/settings/second-factor.tsx
 msgid "Enter your password."
 msgstr "Saisissez votre mot de passe."
 
@@ -10194,6 +10229,14 @@ msgstr "Faire administrateur"
 msgid "Make and change dashboards and their widgets."
 msgstr "Créer et modifier les tableaux de bord et leurs widgets."
 
+#: components/settings/second-factor.tsx
+msgid "Make new backup codes"
+msgstr "Créer de nouveaux codes de secours"
+
+#: components/settings/second-factor.tsx
+msgid "Make new codes"
+msgstr "Créer de nouveaux codes"
+
 #: components/admin/permission-labels.ts
 msgid "Make, change and run a table's automations."
 msgstr "Créer, modifier et lancer les automatisations d’une table."
@@ -10798,6 +10841,10 @@ msgstr "Nouvelle base"
 msgid "New base in this workspace"
 msgstr "Nouvelle base dans cet espace"
 
+#: components/settings/second-factor.tsx
+msgid "New codes take the place of the ones you saved, which stop working."
+msgstr "De nouveaux codes remplacent ceux que vous avez gardés, qui ne fonctionneront plus."
+
 #: components/dashboards/dashboard-list.tsx
 msgid "New dashboard"
 msgstr "Nouveau tableau de bord"
@@ -11034,6 +11081,10 @@ msgstr "Aucune automatisation pour l’instant. Elle se crée sur une table, dep
 #: components/table/automations-page.tsx
 msgid "No automations on this table."
 msgstr "Aucune automatisation sur cette table."
+
+#: components/settings/second-factor.tsx
+msgid "No backup code is left: make new ones, for the day you cannot use your second factor."
+msgstr "Il ne reste aucun code de secours : créez-en de nouveaux, pour le jour où votre second facteur vous manquera."
 
 #: components/admin/alerts-section.tsx
 msgid "No backup has succeeded for"
@@ -11300,6 +11351,10 @@ msgstr "Aucune option"
 #: components/shell/not-found.tsx
 msgid "No page has this address. It may have been mistyped, or the page may have moved."
 msgstr "Aucune page n’a cette adresse. Elle a peut-être été mal saisie, ou la page a été déplacée."
+
+#: lib/webauthn.ts
+msgid "No passkey was given. Try again, or use another way."
+msgstr "Aucune clé d’accès n’a été donnée. Réessayez, ou choisissez un autre moyen."
 
 #: components/admin/accesses-tab.tsx
 msgid "No password"
@@ -14742,7 +14797,7 @@ msgstr "Seconde approbation"
 #: components/auth/auth-page.tsx
 #: components/settings/account-settings.tsx
 msgid "Second factor"
-msgstr "Double facteur"
+msgstr "Second facteur"
 
 #: components/admin/auth-labels.ts
 msgid "Second factor added"
@@ -16855,6 +16910,10 @@ msgstr "La base du client exige une valeur"
 msgid "The client's table changed: refresh its fields"
 msgstr "La table du client a changé : actualisez ses champs"
 
+#: components/settings/second-factor.tsx
+msgid "The code by email is your only second factor. Your backup codes stop working with it."
+msgstr "Le code par email est votre seul second facteur. Vos codes de secours ne fonctionneront plus."
+
 #: lib/errors.ts
 msgid "The code could not be sent: try again in a minute, or use a backup code"
 msgstr "Le code n’a pas pu être envoyé : réessayez dans une minute, ou utilisez un code de secours"
@@ -17314,6 +17373,10 @@ msgstr "Le journal montre qui a changé quels champs. Les valeurs restent visibl
 #: components/admin/identity-tab.tsx
 msgid "The logo in use"
 msgstr "Le logo utilisé"
+
+#: components/admin/limits-tab.tsx
+msgid "The longest password"
+msgstr "Le mot de passe le plus long"
 
 #: lib/errors.ts
 msgid "The mail relay refused the username or the password"
@@ -18255,6 +18318,7 @@ msgstr "L’adresse de ce canal a changé : saisissez de nouveau son secret, po
 msgid "This checkbox holds another value in the client's database, so it cannot be changed here"
 msgstr "Cette case contient une autre valeur dans la base du client : elle ne peut pas être modifiée ici"
 
+#: components/settings/second-factor-model.ts
 #: lib/errors.ts
 msgid "This code is wrong, has expired or was already used"
 msgstr "Ce code est faux, a expiré ou a déjà servi"
@@ -18511,7 +18575,12 @@ msgstr "Ce n’est pas une clé publique age complète : elle commence par age1
 msgid "This is not an email address."
 msgstr "Ce n’est pas une adresse email."
 
+#: components/auth/confirm-signup-page.tsx
+msgid "This is not the password given when signing up."
+msgstr "Ce n’est pas le mot de passe choisi à la création du compte."
+
 #: components/settings/password-form.tsx
+#: components/settings/second-factor-model.ts
 msgid "This is not your current password."
 msgstr "Ce n’est pas votre mot de passe actuel."
 
@@ -18648,6 +18717,10 @@ msgstr "Cette partie de la page n’a pas pu être chargée : {reason}"
 #: components/shell/load-failed.tsx
 msgid "This part of the page could not be loaded. Check your connection, then try again."
 msgstr "Cette partie de la page n’a pas pu être chargée. Vérifiez votre connexion, puis réessayez."
+
+#: lib/webauthn.ts
+msgid "This passkey is already registered on your account."
+msgstr "Cette clé d’accès est déjà enregistrée sur votre compte."
 
 #: lib/errors.ts
 msgid "This password is too easy to guess: it is a common one, your email address, or this instance's name. Choose another."
@@ -19165,6 +19238,10 @@ msgstr "Trop de tentatives"
 #: lib/errors.ts
 msgid "Too many attempts at once. Wait a moment, then try again."
 msgstr "Trop de tentatives en même temps. Attendez un instant, puis réessayez."
+
+#: lib/errors.ts
+msgid "Too many codes were sent to your address within the hour: no other is for now. Sign in with a backup code, or ask again later."
+msgstr "Trop de codes ont été envoyés à votre adresse dans l’heure : aucun autre ne part pour l’instant. Connectez-vous avec un code de secours, ou réessayez plus tard."
 
 #: components/admin/admin-overview.tsx
 msgid "Too many failed sign-ins. They wait for the lock to end, or for you to unlock them."

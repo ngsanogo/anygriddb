@@ -29,11 +29,12 @@ import {
   hashPassword,
   verifyPassword,
 } from "../auth/argon2.js";
-import { generateBackupCode, hashBackupCode } from "../auth/backup-code.js";
 import {
+  backupCodesIfNone,
+  backupCodesLeft,
   consumeBackupCode,
-  hasBackupCodes,
-  replaceBackupCodes,
+  dropCodesOfNoFactor,
+  giveBackupCodes,
 } from "../auth/backup-store.js";
 import {
   clearEmailFactor,
@@ -112,6 +113,8 @@ import {
   emailOtpCodeSchema,
   signupInputSchema,
   factorProofSchema,
+  givenPasswordSchema,
+  newPasswordSchema,
   totpCodeSchema,
   totpConfirmSchema,
 } from "../auth/signup.js";
@@ -281,13 +284,14 @@ function mailDeps(ctx: Context): SecurityMailDeps {
 }
 
 /**
- * A second factor added to one's own account (ADR 0157): on the sign-in
- * trail, and told by mail, since a borrowed session could add one.
+ * A second factor added to one's own account, or its backup codes made
+ * again (ADR 0157): on the sign-in trail, and told by mail, since a
+ * borrowed session could add one.
  */
 async function factorAdded(
   ctx: Context,
   userId: string,
-  method: "totp" | "webauthn" | "email",
+  method: "totp" | "webauthn" | "email" | "backup",
 ): Promise<void> {
   await recordAuthEvent(ctx.db, {
     action: "factor_added",
@@ -783,17 +787,13 @@ export const authRouter = t.router({
           step,
         );
         await factorAdded(ctx, user.id, "totp");
-        const backupCodes = Array.from({ length: 8 }, () =>
-          generateBackupCode(),
-        );
-        await replaceBackupCodes(
-          ctx.db,
-          user.id,
-          backupCodes.map((code) =>
-            hashBackupCode(code, ctx.env.AUTH_ENCRYPTION_KEY),
+        return {
+          backupCodes: await giveBackupCodes(
+            ctx.db,
+            user.id,
+            ctx.env.AUTH_ENCRYPTION_KEY,
           ),
-        );
-        return { backupCodes };
+        };
       }),
     verify: asking({ exception: "secondFactor" })
       .input(totpCodeSchema)
@@ -819,6 +819,34 @@ export const authRouter = t.router({
       }),
   }),
   backup: t.router({
+    /** How many of the account's codes still work. */
+    left: asking({ exception: "ownAccount" }).query(async ({ ctx }) => {
+      const user = await requireUser(ctx);
+      refuseApiToken(ctx);
+      return { left: await backupCodesLeft(ctx.db, user.id) };
+    }),
+    /**
+     * New codes in place of those the account has: used one by one, lost,
+     * or hashed under a key about to go. They open the second step as a
+     * factor does, and ask the proof a passkey asks.
+     */
+    remake: asking({ exception: "ownAccount" })
+      .input(factorProofSchema)
+      .mutation(async ({ ctx, input }) => {
+        const user = await requireUser(ctx);
+        await assertFactorChange(ctx, user.id, "passkey", input);
+        // They stand in for a factor: with none, there is nothing to pass.
+        if ((await factorMethods(ctx.db, user.id)).length === 0) {
+          throw new AppError("not_found");
+        }
+        const backupCodes = await giveBackupCodes(
+          ctx.db,
+          user.id,
+          ctx.env.AUTH_ENCRYPTION_KEY,
+        );
+        await factorAdded(ctx, user.id, "backup");
+        return { backupCodes };
+      }),
     verify: asking({ exception: "secondFactor" })
       .input(backupCodeSchema)
       .mutation(async ({ ctx, input }) => {
@@ -877,22 +905,13 @@ export const authRouter = t.router({
         }
         await confirmEmailFactor(ctx.db, user.id);
         await factorAdded(ctx, user.id, "email");
-        // The codes an account already saved stay good: new ones only
-        // for an account that has none, as with a first passkey.
-        if (await hasBackupCodes(ctx.db, user.id)) {
-          return { backupCodes: [] as string[] };
-        }
-        const backupCodes = Array.from({ length: 8 }, () =>
-          generateBackupCode(),
-        );
-        await replaceBackupCodes(
-          ctx.db,
-          user.id,
-          backupCodes.map((code) =>
-            hashBackupCode(code, ctx.env.AUTH_ENCRYPTION_KEY),
+        return {
+          backupCodes: await backupCodesIfNone(
+            ctx.db,
+            user.id,
+            ctx.env.AUTH_ENCRYPTION_KEY,
           ),
-        );
-        return { backupCodes };
+        };
       }),
     disable: asking({ exception: "ownAccount" })
       .input(factorProofSchema)
@@ -903,15 +922,18 @@ export const authRouter = t.router({
           return { ok: true as const };
         }
         await assertFactorChange(ctx, user.id, "email", input);
-        await clearEmailFactor(ctx.db, user.id);
         // As a passkey removed by its account is.
-        await recordAuthEvent(ctx.db, {
-          action: "factors_cleared",
-          userId: user.id,
-          actorId: user.id,
-          method: "email",
-          detail: "self_service",
-          ip: ctx.req.ip,
+        await ctx.db.transaction().execute(async (tx) => {
+          await clearEmailFactor(tx, user.id);
+          await dropCodesOfNoFactor(tx, user.id);
+          await recordAuthEvent(tx, {
+            action: "factors_cleared",
+            userId: user.id,
+            actorId: user.id,
+            method: "email",
+            detail: "self_service",
+            ip: ctx.req.ip,
+          });
         });
         return { ok: true as const };
       }),
@@ -970,20 +992,13 @@ export const authRouter = t.router({
           refuseApiToken(ctx);
           await finishRegistration(ctx.db, ctx.env, user.id, input);
           await factorAdded(ctx, user.id, "webauthn");
-          if (await hasBackupCodes(ctx.db, user.id)) {
-            return { backupCodes: [] as string[] };
-          }
-          const backupCodes = Array.from({ length: 8 }, () =>
-            generateBackupCode(),
-          );
-          await replaceBackupCodes(
-            ctx.db,
-            user.id,
-            backupCodes.map((code) =>
-              hashBackupCode(code, ctx.env.AUTH_ENCRYPTION_KEY),
+          return {
+            backupCodes: await backupCodesIfNone(
+              ctx.db,
+              user.id,
+              ctx.env.AUTH_ENCRYPTION_KEY,
             ),
-          );
-          return { backupCodes };
+          };
         } catch (error) {
           mapProcedureError(error, ctx.req.log);
         }
@@ -1054,8 +1069,8 @@ export const authRouter = t.router({
   changePassword: asking({ exception: "ownAccount" })
     .input(
       z.object({
-        current: z.string().min(1).max(128),
-        password: z.string().min(12).max(128),
+        current: givenPasswordSchema,
+        password: newPasswordSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -1208,7 +1223,7 @@ export const authRouter = t.router({
     .input(
       z.object({
         token: z.string().max(100),
-        password: z.string().min(12).max(128),
+        password: newPasswordSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {

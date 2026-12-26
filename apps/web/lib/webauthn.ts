@@ -6,6 +6,8 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
+import { msg } from "@lingui/core/macro";
+import { SaidNoFault } from "./no-fault";
 import { trpc } from "./trpc";
 
 function requestOptions(options: {
@@ -61,12 +63,36 @@ function authenticationPayload(response: AuthenticationResponseJSON) {
   };
 }
 
+/**
+ * Asks the browser for a passkey. Its window closed, left too long, or a
+ * key that could not check its person: the browser says the same of all,
+ * and nothing was refused. A key already registered is said so.
+ */
+export async function askBrowser<T>(ceremony: () => Promise<T>): Promise<T> {
+  try {
+    return await ceremony();
+  } catch (cause) {
+    const name = cause instanceof Error ? cause.name : "";
+    if (name === "NotAllowedError" || name === "AbortError") {
+      throw new SaidNoFault(
+        msg`No passkey was given. Try again, or use another way.`,
+      );
+    }
+    if (name === "InvalidStateError") {
+      throw new SaidNoFault(
+        msg`This passkey is already registered on your account.`,
+      );
+    }
+    throw cause;
+  }
+}
+
 /** Second factor with a passkey, after the password step. */
 export async function signInWithPasskey(): Promise<void> {
   const options = await trpc.auth.webauthn.authenticateBegin.mutate();
-  const response = await startAuthentication({
-    optionsJSON: requestOptions(options),
-  });
+  const response = await askBrowser(() =>
+    startAuthentication({ optionsJSON: requestOptions(options) }),
+  );
   await trpc.auth.webauthn.authenticateFinish.mutate(
     authenticationPayload(response),
   );
@@ -82,9 +108,11 @@ export async function registerPasskey(proof?: {
   factorCode?: string;
 }): Promise<string[]> {
   const options = await trpc.auth.webauthn.registerBegin.mutate(proof);
-  const response = await startRegistration({
-    optionsJSON: options as PublicKeyCredentialCreationOptionsJSON,
-  });
+  const response = await askBrowser(() =>
+    startRegistration({
+      optionsJSON: options as PublicKeyCredentialCreationOptionsJSON,
+    }),
+  );
   const result = await trpc.auth.webauthn.registerFinish.mutate(
     registrationPayload(response),
   );

@@ -1,4 +1,22 @@
+import { msg } from "@lingui/core/macro";
+import { instanceCallers } from "@tableurdb/core";
+import { refusedAs } from "../../lib/errors";
+import { SaidNoFault } from "../../lib/no-fault";
+
 export type MfaMethod = "totp" | "webauthn" | "email";
+
+/**
+ * Whether a code by email is offered: mail is set up, and the person holds
+ * no role of Administration (ADR 0163).
+ */
+export function offersEmailCode(
+  mailReady: boolean | undefined,
+  person: Parameters<typeof instanceCallers>[0] | null | undefined,
+): boolean {
+  return (
+    mailReady === true && person != null && instanceCallers(person).length === 0
+  );
+}
 
 /** How the account page presents TOTP enrollment. */
 export function totpAction(
@@ -25,6 +43,26 @@ export function proofNeeded(
   if (change === "email" && account.methods.length === 0) return null;
   if (account.hasPassword) return "password";
   return hasTotp ? "code" : null;
+}
+
+/**
+ * Sends a change with its proof. A wrong one is said as what was asked:
+ * the sentence of a sign-in names an address, which nobody typed here.
+ */
+export async function proving<T>(
+  asked: "password" | "code" | null,
+  change: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await change();
+  } catch (cause) {
+    if (asked === null || !refusedAs(cause, "invalid_credentials")) throw cause;
+    throw new SaidNoFault(
+      asked === "password"
+        ? msg`This is not your current password.`
+        : msg`This code is wrong, has expired or was already used`,
+    );
+  }
 }
 
 /** The backup codes as a file to keep: one per line, named and dated. */

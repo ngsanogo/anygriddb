@@ -1,9 +1,62 @@
 import { describe, expect, it } from "vitest";
+import { SaidNoFault } from "../../lib/no-fault";
 import {
   backupCodesFile,
+  offersEmailCode,
   proofNeeded,
+  proving,
   totpAction,
 } from "./second-factor-model";
+
+describe("proving", () => {
+  const refused = (code: string) => ({ data: { reason: { code } } });
+  const failing = (cause: unknown) => () => Promise.reject(cause as Error);
+  const saidFor = async (asked: "password" | "code" | null, code: string) => {
+    const cause = await proving(asked, failing(refused(code))).catch(
+      (error: unknown) => error,
+    );
+    return cause instanceof SaidNoFault ? cause.said.message : cause;
+  };
+
+  it("says a wrong proof as what was asked", async () => {
+    expect(await saidFor("password", "invalid_credentials")).toBe(
+      "This is not your current password.",
+    );
+    expect(await saidFor("code", "invalid_credentials")).toBe(
+      "This code is wrong, has expired or was already used",
+    );
+  });
+
+  it("leaves any other failure, and an answer, as they are", async () => {
+    expect(await saidFor("password", "account_locked")).toEqual(
+      refused("account_locked"),
+    );
+    expect(await saidFor(null, "invalid_credentials")).toEqual(
+      refused("invalid_credentials"),
+    );
+    expect(await proving("password", () => Promise.resolve(8))).toBe(8);
+  });
+});
+
+describe("offersEmailCode", () => {
+  const member = {
+    isAdmin: false,
+    isSupport: false,
+    isAuditor: false,
+    instanceRoles: [],
+  };
+
+  it("offers it to a member once mail is set up", () => {
+    expect(offersEmailCode(true, member)).toBe(true);
+  });
+
+  it("offers nothing without mail, or to who holds a role of Administration", () => {
+    expect(offersEmailCode(false, member)).toBe(false);
+    expect(offersEmailCode(undefined, member)).toBe(false);
+    expect(offersEmailCode(true, { ...member, isSupport: true })).toBe(false);
+    expect(offersEmailCode(true, null)).toBe(false);
+  });
+});
 
 describe("totpAction", () => {
   it("offers enable when no authenticator is enrolled", () => {

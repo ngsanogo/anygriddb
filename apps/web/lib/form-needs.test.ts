@@ -1,3 +1,4 @@
+import { PASSWORD_CHARS } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { looksLikeAddress, newPasswordNeeds, unmetNeed } from "./form-needs";
 
@@ -50,9 +51,22 @@ describe("newPasswordNeeds", () => {
         again,
         minLength: 12,
         fields: { password: "new", again: "again" },
-        say: { short: "Too short.", differ: "They differ." },
+        say: {
+          short: "Too short.",
+          long: "Too long.",
+          differ: "They differ.",
+        },
       }),
     );
+
+  it("says a password longer than an account takes, before it is sent", () => {
+    const longest = "x".repeat(PASSWORD_CHARS);
+    expect(ask(longest, longest)).toBeNull();
+    expect(ask(`${longest}x`, `${longest}x`)).toMatchObject({
+      say: "Too long.",
+      field: "new",
+    });
+  });
 
   it("lets a long enough password typed twice the same go", () => {
     expect(ask("a-long-passphrase", "a-long-passphrase")).toBeNull();

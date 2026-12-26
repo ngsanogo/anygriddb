@@ -30,6 +30,8 @@ export function InvitationPage({ token }: { token: string }) {
     offersSignup({
       policy: instance.data.signup,
       ssoOnly: instance.data.ssoOnly,
+      // The invitation's link proves the address: no mail is needed.
+      needsMail: false,
     });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

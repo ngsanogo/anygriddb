@@ -65,6 +65,28 @@ first.
   many databases write for a date with no end) was refused at import as a
   number: it is read. In a workbook that counts its days from 1904, a number
   past that day is a number.
+- An account's backup codes, once all used, were never given again to who
+  signs in with a passkey or a code by email: a factor set up next gives new
+  ones, and the account's page says how many are left and makes new ones
+  behind the password or a code (`auth.backup.left`, `auth.backup.remake`),
+  which the person is told by mail. The code by email turned off, when it was
+  the only second factor, takes the backup codes with it, as a passkey
+  removed did.
+- A code is taken as its app shows it, "123 456", wherever one is asked. An
+  incomplete one is said on the page instead of "Invalid input: code".
+- What sign-in, sign-up and the second factor's forms say: a wrong password
+  there no longer names an email address; a passkey's window closed is no
+  "Request refused", nor a line in the operator's log; past the codes by
+  email of an hour, the page no longer says to wait a minute
+  (`email_otp_hour_limit`); a display name refused is told what it takes, and
+  a password too long its limit, with the keyboard on the right field.
+- Without email, the sign-in page no longer offers to create an account that
+  every sign-up would refuse. A sign-up's link, a reset link and the first-run
+  page have a title in the browser's tab, and that page names the code by
+  email where it offers it.
+- A form sent to a procedure (`multipart/form-data` under `/trpc`) answered
+  500 and was logged as a fault of the server, which anyone could write: it
+  is refused with 415.
 - On a PostgreSQL of your own (`compose.managed.yml`),
   `TABLEURDB_ACCEPT_UPGRADE` set in `.env` did not reach the application,
   which runs the migrations there: an upgrade that may be accepted (ADR 0131)

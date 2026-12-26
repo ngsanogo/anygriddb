@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { AppError, trimEndRun, ceilingOf } from "@tableurdb/core";
+import { AppError, ceilingOf, trimEndRun, typedCode } from "@tableurdb/core";
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const STEP_MS = ceilingOf("protocol.totp_step_ms");
@@ -69,10 +69,11 @@ function codesMatch(left: string, right: string): boolean {
 
 export function acceptedTotpStep(
   secretBase32: string,
-  code: string,
+  typed: string,
   atMs = Date.now(),
   lastStep: number | null = null,
 ): number | null {
+  const code = typedCode(typed);
   if (!/^\d{6}$/.test(code)) {
     return null;
   }

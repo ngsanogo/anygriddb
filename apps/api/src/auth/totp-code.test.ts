@@ -17,6 +17,8 @@ describe("totp", () => {
     expect(totpCode(SECRET, 59_000)).toBe("287082");
     expect(decodeBase32(ENCODED).equals(SECRET)).toBe(true);
     expect(acceptedTotpStep(ENCODED, "287082", 59_000)).toBe(1);
+    // As an app shows it, in two groups.
+    expect(acceptedTotpStep(ENCODED, "287 082", 59_000)).toBe(1);
   });
 
   it("takes the step before, the step and the step after, and no other", () => {

@@ -8,8 +8,8 @@ import {
 } from "@simplewebauthn/server";
 import type { Database } from "@tableurdb/db";
 import type { Env } from "../env.js";
-import { factorMethods } from "./access.js";
 import { recordAuthEvent } from "./auth-events.js";
+import { dropCodesOfNoFactor } from "./backup-store.js";
 import { relyingParty } from "./relying-party.js";
 import { AppError, ceilingOf } from "@tableurdb/core";
 
@@ -228,9 +228,8 @@ export async function listPasskeys(
 }
 
 /**
- * Takes a passkey off its own account, as for a key that was lost. With no
- * second factor left, the backup codes go with it: the next factor set up
- * issues new ones, and old codes must not outlive what they stood in for.
+ * Takes a passkey off its own account, as for a key that was lost, and the
+ * backup codes with the last factor.
  */
 export async function removePasskey(
   db: Database,
@@ -246,9 +245,7 @@ export async function removePasskey(
       .returning("id")
       .executeTakeFirst();
     if (!removed) throw new AppError("not_found");
-    if ((await factorMethods(tx, userId)).length === 0) {
-      await tx.deleteFrom("backupCodes").where("userId", "=", userId).execute();
-    }
+    await dropCodesOfNoFactor(tx, userId);
     await recordAuthEvent(tx, {
       action: "factors_cleared",
       userId,

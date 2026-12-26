@@ -8,9 +8,13 @@ import {
   Plus,
   type LucideIcon,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { usePageTab } from "../../lib/page-tab";
+import { useTRPC } from "../../lib/trpc";
 import { useSession } from "../../lib/session";
 import { SecondFactorSetup } from "../settings/second-factor";
+import { offersEmailCode } from "../settings/second-factor-model";
 import { firstRunStep } from "./first-run";
 import { notebookFrame } from "./notebook-page";
 import { useLingui } from "@lingui/react/macro";
@@ -62,15 +66,17 @@ export function WelcomePage() {
   const [secured, setSecured] = useState<boolean | null>(null);
   const user = session.data;
   if (user && secured === null) setSecured(user.mfaEnrolled);
-  if (!user) return null;
   // A factor the policy asks for cannot be skipped (ADR 0043, ADR 0044).
-  const factorNeeded = user.mfaRequired || user.mfaForBases;
+  const factorNeeded = user?.mfaRequired === true || user?.mfaForBases === true;
   const step = firstRunStep({
     secured: secured === true,
     skipped,
     factorNeeded,
   });
   const steps = [t`Protect your account`, t`Bring your data`];
+  usePageTab(user ? steps[step - 1] : undefined);
+  const instance = useQuery(useTRPC().auth.instance.queryOptions());
+  if (!user) return null;
   return (
     <div className="flex-1 overflow-y-auto">
       <div className={notebookFrame()}>
@@ -125,7 +131,9 @@ export function WelcomePage() {
             <p className="mt-3 max-w-prose text-muted-foreground">
               {factorNeeded
                 ? t`A second factor is asked at each sign-in after your password. On this instance it is required before you create a base.`
-                : t`A second factor is asked at each sign-in after your password: an authenticator app, or a passkey.`}
+                : offersEmailCode(instance.data?.mailReady, user)
+                  ? t`A second factor is asked at each sign-in after your password: an authenticator app, a passkey, or a code by email.`
+                  : t`A second factor is asked at each sign-in after your password: an authenticator app, or a passkey.`}
             </p>
             <div className="mt-6">
               <SecondFactorSetup onDone={() => setSecured(true)} />

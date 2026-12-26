@@ -90,15 +90,23 @@ describe("signupView", () => {
 });
 
 describe("offersSignup", () => {
+  const read = { ssoOnly: false, needsMail: false };
+
   it("offers an account once the policy is read and lets one in", () => {
-    expect(offersSignup({ policy: "open", ssoOnly: false })).toBe(true);
-    expect(offersSignup({ policy: "invite", ssoOnly: false })).toBe(true);
+    expect(offersSignup({ ...read, policy: "open" })).toBe(true);
+    expect(offersSignup({ ...read, policy: "invite" })).toBe(true);
   });
 
   it("offers nothing before the policy is read, or where none can be made", () => {
-    expect(offersSignup({ policy: undefined, ssoOnly: false })).toBe(false);
-    expect(offersSignup({ policy: "closed", ssoOnly: false })).toBe(false);
-    expect(offersSignup({ policy: "open", ssoOnly: true })).toBe(false);
+    expect(offersSignup({ ...read, policy: undefined })).toBe(false);
+    expect(offersSignup({ ...read, policy: "closed" })).toBe(false);
+    expect(offersSignup({ ...read, policy: "open", ssoOnly: true })).toBe(
+      false,
+    );
+    // Without email, only an invitation's link makes an account.
+    expect(offersSignup({ ...read, policy: "open", needsMail: true })).toBe(
+      false,
+    );
   });
 });
 
