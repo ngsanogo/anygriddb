@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A base's activity names a field deleted for good** only to those no rule
+  kept a field from, and who are not limited to some shared views, as a row's
+  history does.
+
 ## 0.36.0 - 2026-12-26
 
 **Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
