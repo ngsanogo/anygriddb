@@ -336,6 +336,8 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   invalid_syslog_target: msg`This address is not allowed for a collector. One of a private network stays blocked unless private networks are allowed, under Notifications.`,
   invalid_automation: msg`Invalid automation`,
   unknown_text_key: msg`A text puts in a name that nothing gives`,
+  call_address_refused: msg`An automation calls public HTTPS addresses only: this one is on a private network, or its name leads nowhere.`,
+  mail_recipients: msg`The recipients must be 1 to 10 email addresses, separated by commas: they are empty, too many, or one is not an email address.`,
   button_unused: msg`No active automation answers this button. Add one to this table, with the button as its trigger, or turn it back on.`,
   scripts_disabled: msg`Scripts in automations are turned off on this instance`,
   unknown_secret: msg`This automation keeps no secret of that name`,

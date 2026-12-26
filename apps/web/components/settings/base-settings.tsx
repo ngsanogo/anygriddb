@@ -445,6 +445,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
                 <div className="flex flex-col gap-2">
                   <h3 className={partHeading()}>{table.name}</h3>
                   <WebhooksPanel
+                    baseId={baseId}
                     tableId={table.id}
                     columns={table.columns}
                     people={people}

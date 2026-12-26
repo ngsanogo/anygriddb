@@ -1,6 +1,8 @@
 import {
   automationSecretInputSchema,
+  callHeaderRefusal,
   filterGap,
+  isEmail,
   ROW_ACTIONS,
   triggerRow,
   type AutomationAction,
@@ -17,6 +19,7 @@ export type AutomationPart =
   | "to"
   | "subject"
   | "url"
+  | "header"
   | "message"
   | "users"
   | "code"
@@ -33,8 +36,9 @@ export type AutomationPart =
 /**
  * What a part still needs, and where: `at` is the action's place, `a0`
  * for the first, `a1.then0` for the first step of the second's branch,
- * `a1.otherwise0`, `a2.each0` inside a loop, `s0` for the first secret,
- * `t` for the trigger; the name has none.
+ * `a1.otherwise0`, `a2.each0` inside a loop, `a0.h1` for the second
+ * header of a call, `s0` for the first secret, `t` for the trigger; the
+ * name has none.
  */
 export type AutomationProblem = { at: string; part: AutomationPart };
 
@@ -64,6 +68,52 @@ export function isPostAddress(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed.startsWith("https://") || !URL.canParse(trimmed)) return false;
   return new URL(trimmed).hostname !== "";
+}
+
+/**
+ * Whether a mail's recipients, as typed, are addresses: what a row puts in
+ * is not known until it does.
+ */
+function areRecipients(typed: string): boolean {
+  const written = typed
+    .replace(/\{\{[^{}]*\}\}/g, "{{}}")
+    .split(/[,;\s]+/)
+    .filter(Boolean);
+  return (
+    written.length > 0 &&
+    written.every((item) => item.includes("{{}}") || isEmail(item))
+  );
+}
+
+/**
+ * A call's headers from the lines typed, and the key each line is kept
+ * under (none for an empty one). A name missing, or given twice, keeps a
+ * key of its own, which `headerRefusal` refuses: it is said, never lost.
+ */
+export function headersOfLines(
+  lines: ReadonlyArray<readonly [name: string, value: string]>,
+): { headers: Record<string, string>; keys: Array<string | undefined> } {
+  const headers = new Map<string, string>();
+  const keys = lines.map(([typed, value]) => {
+    let key = typed.trim();
+    if (!key && !value) return undefined;
+    while (headers.has(key)) key += " ";
+    headers.set(key, value);
+    return key;
+  });
+  return { headers: Object.fromEntries(headers), keys };
+}
+
+/** Why a call cannot set the header at `index` among these names. */
+export function headerRefusal(
+  names: readonly string[],
+  index: number,
+): "name" | "reserved" | "twice" | null {
+  const folded = names.map((name) => name.trim().toLowerCase());
+  const name = folded[index] ?? "";
+  return (
+    callHeaderRefusal(name) ?? (folded.indexOf(name) < index ? "twice" : null)
+  );
 }
 
 /** Whether an address may be read for a file: HTTPS, or a calendar's own. */
@@ -105,11 +155,20 @@ function stepProblems(
       return missing("values", Object.keys(step.values).length === 0);
     case "send_email":
       return [
-        ...missing("to", !step.to.trim()),
+        ...missing("to", !areRecipients(step.to)),
         ...missing("subject", !step.subject.trim()),
       ];
-    case "call_webhook":
-      return missing("url", !isPostAddress(step.url));
+    case "call_webhook": {
+      const names = Object.keys(step.headers ?? {});
+      return [
+        ...missing("url", !isPostAddress(step.url)),
+        ...names.flatMap((_, index) =>
+          headerRefusal(names, index)
+            ? [{ at: `${at}.h${String(index)}`, part: "header" as const }]
+            : [],
+        ),
+      ];
+    }
     case "send_slack":
     case "send_teams":
       return [

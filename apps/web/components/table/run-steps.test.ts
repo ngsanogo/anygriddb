@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readRunSteps, stepPlaceAndKind } from "./run-steps";
+import { loopSizes, readRunSteps, stepPlaceAndKind } from "./run-steps";
 
 describe("readRunSteps", () => {
   it("keeps a step's kind, whether it held, and why it failed", () => {
@@ -19,6 +19,12 @@ describe("readRunSteps", () => {
     expect(readRunSteps([{ type: "1.import_file", ok: true, report }])).toEqual(
       [{ type: "1.import_file", ok: true, report }],
     );
+  });
+
+  it("keeps the row a loop stopped at", () => {
+    const row = { tableId: "t", id: "r", title: "Two lamps" };
+    const step = { type: "1[4].1.send_email", ok: false, error: "x", row };
+    expect(readRunSteps([step])).toEqual([step]);
   });
 
   it("keeps a step a rule stripped to its kind and whether it held", () => {
@@ -50,15 +56,30 @@ describe("stepPlaceAndKind", () => {
       kind: "branch",
       detail: "then",
     });
-    expect(stepPlaceAndKind("2[1].3.send_email")).toEqual({
-      place: "2[1].3",
+    expect(stepPlaceAndKind("2[4].3.send_email")).toEqual({
+      place: "2.3",
       kind: "send_email",
       detail: undefined,
+      at: { loop: "2", row: 4 },
+    });
+    expect(stepPlaceAndKind("1.2[4].3.notify:5")).toEqual({
+      place: "1.2.3",
+      kind: "notify",
+      detail: "5",
+      at: { loop: "1.2", row: 4 },
     });
     expect(stepPlaceAndKind("2.for_each:4")).toEqual({
       place: "2",
       kind: "for_each",
       detail: "4",
     });
+  });
+});
+
+describe("loopSizes", () => {
+  it("gives how many rows each loop took, and nothing of one that said none", () => {
+    const steps = ["1.notify:3", "2.for_each:5", "2[1].1.send_email"];
+    expect([...loopSizes(steps.map((type) => ({ type })))]).toEqual([["2", 5]]);
+    expect(loopSizes([{ type: "2.for_each" }]).size).toBe(0);
   });
 });

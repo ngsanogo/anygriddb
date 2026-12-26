@@ -23,6 +23,7 @@ import {
   writeSlackMessage,
   writeTeamsMessage,
   triggerRow,
+  tryAutomationInputSchema,
   type AutomationTrigger,
 } from "./automation";
 
@@ -282,6 +283,26 @@ describe("teamsEscaped", () => {
     expect(teamsEscaped("Invoice 12, paid (late)")).toBe(
       "Invoice 12, paid (late)",
     );
+  });
+});
+
+describe("tryAutomationInputSchema", () => {
+  const shown = {
+    tableId: TABLE,
+    name: "On screen",
+    trigger: { type: "row_created" },
+    actions: [{ type: "update_record", values: { note: "Seen" } }],
+  };
+
+  it("takes an automation saved or not, held to the shape of a save", () => {
+    const takes = (more: object) =>
+      tryAutomationInputSchema.safeParse({ ...shown, ...more }).success;
+    expect(takes({})).toBe(true);
+    expect(takes({ automationId: TABLE })).toBe(true);
+    expect(takes({ automationId: "mine" })).toBe(false);
+    expect(takes({ actions: [] })).toBe(false);
+    // An action about a row, on what gives none.
+    expect(takes({ trigger: { type: "webhook" } })).toBe(false);
   });
 });
 

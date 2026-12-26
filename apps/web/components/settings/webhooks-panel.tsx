@@ -13,6 +13,7 @@ import {
   textLink,
   Tooltip,
 } from "@tableurdb/ui";
+import { isEmail } from "@tableurdb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
@@ -22,6 +23,8 @@ import { toast } from "sonner";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { countConditions, FilterBuilder } from "../table/filter-builder";
+import { useHeaderWords } from "../table/header-words";
+import { RowLink } from "../table/row-link";
 import { Earlier } from "../history/earlier";
 import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
@@ -36,6 +39,7 @@ import { useWhen } from "../../lib/i18n";
 import { WEBHOOKS_GUIDE_URL } from "../../lib/source-address";
 import { deliveryOutcome } from "./webhook-deliveries";
 import {
+  draftHeaderRefusal,
   draftHeaders,
   HOOK_EVENTS,
   type Hook,
@@ -63,7 +67,12 @@ function useEventLabel() {
                 : event;
 }
 
-function DeliveriesDialog(props: { webhookId: string; onClose: () => void }) {
+function DeliveriesDialog(props: {
+  webhookId: string;
+  baseId: string;
+  tableId: string;
+  onClose: () => void;
+}) {
   const { t } = useLingui();
   const when = useWhen();
   const errorText = useErrorText();
@@ -78,12 +87,15 @@ function DeliveriesDialog(props: { webhookId: string; onClose: () => void }) {
   // A delivery is written a moment after its row, then tried, and tried
   // again when it fails: the log is read again while it is open.
   const deliveries = useQuery({ ...options, refetchInterval: 5_000 });
-  const columns = useColumnSort<"date" | "event" | "result" | "attempts">();
+  const columns = useColumnSort<
+    "date" | "row" | "event" | "result" | "attempts"
+  >();
   const rows = sortRows(
     deliveries.data?.deliveries ?? [],
     columns.sort,
     (delivery, key) => {
       if (key === "date") return delivery.createdAt;
+      if (key === "row") return delivery.row?.title;
       if (key === "event") return delivery.event;
       if (key === "result") return delivery.status;
       return delivery.attempts;
@@ -124,6 +136,7 @@ function DeliveriesDialog(props: { webhookId: string; onClose: () => void }) {
               <thead className="sticky top-0 bg-muted text-left">
                 <tr>
                   {columns.header("date", t`Date`, "px-2 py-1")}
+                  {columns.header("row", t`Row`, "px-2 py-1")}
                   {columns.header("event", t`Event`, "px-2 py-1")}
                   {columns.header("result", t`Result`, "px-2 py-1")}
                   {columns.header("attempts", t`Attempts`, "px-2 py-1")}
@@ -135,6 +148,17 @@ function DeliveriesDialog(props: { webhookId: string; onClose: () => void }) {
                   <tr key={delivery.id} className="border-t border-border">
                     <td className="px-2 py-1 whitespace-nowrap">
                       {when.instant(delivery.createdAt)}
+                    </td>
+                    <td className="max-w-48 px-2 py-1">
+                      {delivery.row ? (
+                        <RowLink
+                          baseId={props.baseId}
+                          tableId={props.tableId}
+                          row={delivery.row}
+                        />
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="px-2 py-1">{eventLabel(delivery.event)}</td>
                     <td className="px-2 py-1">{outcomeText(delivery)}</td>
@@ -283,6 +307,8 @@ function WebhookForm(props: {
   const noMail = t`Email is not set up on this instance: an administrator sets it up in Administration, Connections.`;
   const [busy, setBusy] = useState(false);
   const needs = useNeeds();
+  const headerWords = useHeaderWords();
+  const refusedHeader = draftHeaderRefusal(draft);
   const id = (part: string) => `hook-${part}-${hook?.id ?? props.tableId}`;
 
   async function save() {
@@ -297,6 +323,11 @@ function WebhookForm(props: {
         field: id("target"),
       },
       {
+        missing: draft.kind === "smtp" && !isEmail(draft.target.trim()),
+        say: t`This is not an email address.`,
+        field: id("target"),
+      },
+      {
         missing: draft.events.length === 0,
         say: t`Tick at least one event.`,
         field: id(`event-${HOOK_EVENTS[0]}`),
@@ -305,6 +336,11 @@ function WebhookForm(props: {
         missing: draft.kind === "smtp" && mailMissing,
         say: noMail,
         field: id("kind"),
+      },
+      {
+        missing: refusedHeader !== null,
+        say: refusedHeader ? headerWords[refusedHeader] : "",
+        field: id("header"),
       },
     ]);
     if (!ready) return;
@@ -459,6 +495,7 @@ function WebhookForm(props: {
             <Label htmlFor={id("header")}>{t`HTTP header`}</Label>
             <Input
               id={id("header")}
+              aria-invalid={needs.invalid(id("header"))}
               className="w-44"
               placeholder="Authorization"
               value={draft.headerName}
@@ -499,6 +536,7 @@ function WebhookForm(props: {
 
 /** Webhooks of one table: list, switch, test, log, creation and change. */
 export function WebhooksPanel(props: {
+  baseId: string;
   tableId: string;
   columns: readonly CatalogColumn[];
   people: ReadonlyMap<string, Collaborator>;
@@ -770,6 +808,8 @@ export function WebhooksPanel(props: {
       {journal ? (
         <DeliveriesDialog
           webhookId={journal}
+          baseId={props.baseId}
+          tableId={props.tableId}
           onClose={() => setJournal(null)}
         />
       ) : null}

@@ -23,7 +23,7 @@ import { readGateSettings } from "../settings.js";
 import { readerEngine } from "../data/acl.js";
 import type { TableRow } from "../data/engine.js";
 import { liveBase } from "../data/live.js";
-import { rowsInScope } from "../data/rows.js";
+import { rowTitles } from "../data/rows.js";
 import type { Context } from "./context.js";
 import { callFactors, requireUser, sharedLookup } from "./init.js";
 import { mapProcedureError } from "./map-error.js";
@@ -96,23 +96,41 @@ export async function requireEnrolledUser(ctx: Context): Promise<SessionUser> {
 
 export type TableAccess = Actor & { table: TableRow; role: Grant };
 
+/** A row a log names: its title, or null once it is deleted. */
+export type LoggedRow = { id: string; title: string | null };
+
 /**
  * Of the rows a log names, those the person reads by their rules on the
  * table: a log of what changed (a webhook's deliveries, an automation's
- * runs) names, and shows what was done on, only these to them.
+ * runs) names, and shows what was done on, only these to them. A row that
+ * is not found was deleted, unless a rule may keep it from them: nothing
+ * then says which.
  */
 export async function rowsTheyRead(
   ctx: Context,
   access: TableAccess,
-  rowIds: readonly (string | null)[],
-): Promise<ReadonlySet<string>> {
-  const named = rowIds.filter((rowId): rowId is string => rowId !== null);
-  if (named.length === 0) return new Set();
+  rowIds: readonly (string | null | undefined)[],
+): Promise<ReadonlyMap<string, LoggedRow>> {
+  const named = [...new Set(rowIds)].filter((id) => typeof id === "string");
+  if (named.length === 0) return new Map();
   const { engine } = await readerEngine(ctx.db, access.table, {
     userId: access.user.id,
     bindings: access.bindings,
   });
-  return new Set(await rowsInScope(ctx.db, engine, named, "rows.read"));
+  const ruled = Boolean(engine.access?.rowFilter(access.table.id));
+  let titles: ReadonlyMap<string, string>;
+  try {
+    titles = await rowTitles(ctx.db, engine, named);
+  } catch (error) {
+    // A client's database that does not answer keeps no one from the log.
+    if (!engine.table.external || !(error instanceof AppError)) throw error;
+    titles = new Map(ruled ? [] : named.map((id) => [id, id]));
+  }
+  return new Map(
+    named
+      .filter((id) => titles.has(id) || !ruled)
+      .map((id) => [id, { id, title: titles.get(id) ?? null }]),
+  );
 }
 
 /**

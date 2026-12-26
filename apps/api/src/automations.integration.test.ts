@@ -1238,7 +1238,9 @@ describe("automations run by the queue", () => {
         watchers: [ada, ben],
       });
       await work();
-      expect(await stepsOf(saved.id)).toMatchObject([{ status: "success" }]);
+      expect(await stepsOf(saved.id)).toMatchObject([
+        { status: "success", steps: [{ type: "1.notify:3", ok: true }] },
+      ]);
       // Ada is named twice, and the owner both made the row and is always told.
       expect(await toldBy(saved.id)).toEqual(
         byAccount(
@@ -1273,10 +1275,10 @@ describe("automations run by the queue", () => {
         meta,
       );
       await work();
-      expect((await stepsOf(saved.id)).map((run) => run.status)).toEqual([
-        "success",
-        "success",
-      ]);
+      // How many it told, and not that one it names could not be.
+      expect(
+        (await stepsOf(saved.id)).map((run) => run.steps?.[0]?.type).sort(),
+      ).toEqual(["1.notify:1", "1.notify:unnamed"]);
       expect(await toldBy(saved.id)).toEqual([
         { userId: ada, rowId: shared, message: "Gate 2: yours" },
       ]);

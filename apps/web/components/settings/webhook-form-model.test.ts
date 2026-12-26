@@ -1,6 +1,7 @@
 import type { FilterGroup } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
+  draftHeaderRefusal,
   draftHeaders,
   type Hook,
   webhookChanges,
@@ -151,5 +152,28 @@ describe("webhookTyped", () => {
     expect(webhookTyped(saved, opened, { ...opened, keepHeaders: false })).toBe(
       true,
     );
+  });
+});
+
+describe("draftHeaderRefusal", () => {
+  const refused = (headerName: string, headerValue: string, kept = false) =>
+    draftHeaderRefusal({
+      ...webhookDraft(null, fields),
+      kind: "http",
+      keepHeaders: kept,
+      headerName,
+      headerValue,
+    });
+
+  it("takes a header of its own, none, and one already kept", () => {
+    expect(refused("X-Team", "blue")).toBeNull();
+    expect(refused("", "")).toBeNull();
+    expect(refused("Host", "", true)).toBeNull();
+  });
+
+  it("refuses a value without a name, a name that is not one, and one the instance sets", () => {
+    expect(refused("", "blue")).toBe("name");
+    expect(refused("X Team", "blue")).toBe("name");
+    expect(refused("Content-Type", "text/csv")).toBe("reserved");
   });
 });

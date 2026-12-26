@@ -1008,6 +1008,8 @@ refusal syslog_unreachable 400
 refusal invalid_syslog_target 400
 refusal invalid_automation 400
 refusal unknown_text_key 400
+refusal call_address_refused 400
+refusal mail_recipients 400
 refusal button_unused 400
 refusal scripts_disabled 403
 refusal unknown_secret 400

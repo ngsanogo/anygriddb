@@ -1,6 +1,7 @@
 import { validateHeaderValue } from "node:http";
 import { describe, expect, it } from "vitest";
 import {
+  callHeaderRefusal,
   headerValueSchema,
   isAllowedCallHeader,
   MAX_CALL_HEADERS,
@@ -41,5 +42,14 @@ describe("a header a call may set", () => {
     expect(isAllowedCallHeader("x-tableurdb-automation")).toBe(false);
     expect(isAllowedCallHeader("bad name")).toBe(false);
     expect(MAX_CALL_HEADERS).toBe(10);
+  });
+
+  it("says why a name is refused", () => {
+    expect(callHeaderRefusal("X-Team")).toBeNull();
+    expect(callHeaderRefusal("Webhook-Signature")).toBe("reserved");
+    expect(callHeaderRefusal("content-type")).toBe("reserved");
+    expect(callHeaderRefusal("X Team")).toBe("name");
+    expect(callHeaderRefusal("X-Équipe")).toBe("name");
+    expect(callHeaderRefusal("")).toBe("name");
   });
 });

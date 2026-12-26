@@ -38,6 +38,7 @@ describe("an automation started by hand", () => {
     "automation_by_hand",
     PASSWORD,
   );
+  let bench: Awaited<ReturnType<typeof start>>;
   let owner: TestBrowser;
   let nurse: TestBrowser;
   let keeper: TestBrowser;
@@ -85,7 +86,7 @@ describe("an automation started by hand", () => {
   }
 
   beforeAll(async () => {
-    const bench = await start();
+    bench = await start();
     ({ db, close } = bench);
     owner = browser();
     ownerId = await signUpProved(owner, db, account("owner"));
@@ -235,10 +236,55 @@ describe("an automation started by hand", () => {
     ).toEqual({ status: "success" });
     expect(await stateOf(mine)).toBe("discharged");
     expect((await runsOf(flow))[0]).toMatchObject({
-      rowId: mine,
+      row: { id: mine, title: "Fay" },
       trigger: "manual",
       triggeredBy: "planner",
     });
+  });
+
+  it("tries as whoever tries it: on a row they read, showing them no other", async () => {
+    const draft = {
+      tableId,
+      name: "Say who came",
+      trigger: { type: "row_created" as const },
+      actions: [
+        {
+          type: "for_each" as const,
+          tableId,
+          actions: [
+            {
+              type: "notify" as const,
+              users: [ownerId],
+              message: "{{title}} came",
+            },
+          ],
+        },
+      ],
+    };
+    const south = await patient("Aaron", "south");
+    await patient("Nell", "north");
+    const whole = await owner.call().automations.try(draft);
+    expect(JSON.stringify(whole)).toContain("Aaron came");
+    const seen = await planner.call().automations.try(draft);
+    expect(seen.status).toBe("success");
+    expect(JSON.stringify(seen)).toContain("Nell came");
+    expect(JSON.stringify(seen)).not.toContain("Aaron");
+    expect(JSON.stringify(seen)).not.toContain(south);
+    // Who may not manage the table's automations tries none.
+    expect(await errorCode(nurse.call().automations.try(draft))).toBe(
+      "access_denied",
+    );
+  });
+
+  it("tries no write for who may not write the rows", async () => {
+    const trial = await keeper.call().automations.try({
+      tableId,
+      name: "Discharge",
+      trigger: { type: "row_created" },
+      actions: DISCHARGE,
+    });
+    expect(trial).toMatchObject({ status: "failed", error: "Access denied" });
+    expect(JSON.stringify(trial)).not.toContain("discharged");
   });
 
   describe("its runs and a webhook's deliveries, under a row rule", () => {
@@ -275,13 +321,13 @@ describe("an automation started by hand", () => {
       expect(JSON.stringify(told)).not.toContain("Gus");
       expect(told).toEqual([
         expect.objectContaining({
-          rowId: north,
+          row: { id: north, title: "Hal" },
           status: "failed",
           error: null,
           steps: [{ type: "1.run_script", ok: false }],
         }),
         expect.objectContaining({
-          rowId: null,
+          row: null,
           status: "failed",
           error: null,
           steps: [{ type: "1.run_script", ok: false }],
@@ -289,7 +335,7 @@ describe("an automation started by hand", () => {
       ]);
       // Whoever no rule narrows is told both, and what was written.
       const whole = await runsOf(telling);
-      expect(whole.map((run) => run.rowId)).toEqual([north, south]);
+      expect(whole.map((run) => run.row?.title)).toEqual(["Hal", "Gus"]);
       expect(whole[0]).toMatchObject({
         error: "Error: Hal (line 1)",
         steps: [{ log: ["Seen Hal"] }],
@@ -305,7 +351,10 @@ describe("an automation started by hand", () => {
         error: "Error: Hal (line 1)",
         steps: [{ log: ["Seen Hal"] }],
       });
-      expect(JSON.stringify(others)).not.toContain("Hal");
+      expect(others.map(({ error, steps }) => [error, steps])).toEqual([
+        [null, [{ type: "1.run_script", ok: false }]],
+        [null, [{ type: "1.run_script", ok: false }]],
+      ]);
     });
 
     it("tell a manager who reads less than its scripts nothing they wrote, on no row either", async () => {
@@ -371,6 +420,64 @@ describe("an automation started by hand", () => {
       expect(JSON.stringify(await told(keeper))).not.toContain("Kim");
     });
 
+    it("tell neither the row a loop stopped at, nor how a hidden row went", async () => {
+      const south = await patient("Lou", "south");
+      const { id } = await owner.call().automations.create({
+        tableId,
+        name: "Round",
+        enabled: true,
+        trigger: { type: "row_created" },
+        actions: [
+          {
+            type: "branch",
+            when: NORTH,
+            then: [{ type: "notify", users: [ownerId], message: "North" }],
+            otherwise: [{ type: "notify", users: [ownerId], message: "South" }],
+          },
+          {
+            type: "for_each",
+            tableId,
+            filter: {
+              conjunction: "and",
+              conditions: [{ column: "title", op: "is", value: "Lou" }],
+            },
+            limit: 5,
+            actions: [
+              { type: "send_email", to: "{{title}}", subject: "x", body: "" },
+            ],
+          },
+        ],
+      });
+      const north = await patient("Moe", "north");
+      for (const rowId of [south, north]) {
+        await owner.call().automations.runNow({ automationId: id, rowId });
+      }
+      const told = async (who: TestBrowser) =>
+        (await who.call().automations.runs({ automationId: id })).runs;
+      const [ofNorth, ofSouth] = await told(planner);
+      // The run is about a row they read; the one its loop stopped at is not.
+      expect(ofNorth?.row).toEqual({ id: north, title: "Moe" });
+      expect(ofNorth?.steps?.at(-1)).toEqual({
+        type: "2[1].1.send_email",
+        ok: false,
+        error: "Recipients that are not email addresses",
+      });
+      // Which branch it took, or how many it told, would tell of the row.
+      expect(ofSouth?.row).toBeNull();
+      expect(ofSouth?.steps?.map((step) => step.type)).toEqual([
+        "1.branch",
+        "1.1.notify",
+        "2.for_each",
+        "2[1].1.send_email",
+      ]);
+      expect(JSON.stringify([ofNorth, ofSouth])).not.toContain("Lou");
+      expect((await told(owner))[0]?.steps?.at(-1)).toHaveProperty("row", {
+        tableId,
+        id: south,
+        title: "Lou",
+      });
+    });
+
     it("name to the manager only the rows their rule lets them read, among a webhook's deliveries", async () => {
       const { id: webhookId } = await owner.call().catalog.createWebhook({
         tableId,
@@ -393,10 +500,10 @@ describe("an automation started by hand", () => {
         .execute();
       const told = async (who: TestBrowser) =>
         (await who.call().catalog.webhookDeliveries({ webhookId })).deliveries
-          .map((delivery) => delivery.rowId)
+          .map((delivery) => delivery.row?.title)
           .sort();
-      expect(await told(planner)).toEqual([north, null, null].sort());
-      expect(await told(owner)).toEqual([south, north, null].sort());
+      expect(await told(planner)).toEqual(["Jon", undefined, undefined]);
+      expect(await told(owner)).toEqual(["Ida", "Jon", undefined]);
     });
   });
 });

@@ -165,6 +165,8 @@ function useLimitNames(): Record<LimitId, string> {
     "automation.script_error_chars": t`A script's error`,
     "automation.email_recipients": t`Recipients of an automation's mail`,
     "automation.notified_people": t`People one action of an automation notifies`,
+    "automation.trial_steps": t`Steps the trial of an automation tells`,
+    "automation.trial_text_chars": t`A text the trial of an automation shows`,
     "automation.event_depth": t`Automations one change sets off in turn`,
     "comments.listed": t`Comments a row shows`,
     "row.proposals_open": t`Proposed changes waiting on a row`,
