@@ -32,7 +32,8 @@ first.
   and the grid asked for it. The row takes the default; one that says the
   field is empty is still refused.
 - A view grouped by a checkbox showed the boxes never checked and those
-  unchecked as two groups. They are one, as a filter finds them.
+  unchecked as two groups, and so did a chart and a pivot table. They are
+  one, as a filter finds them.
 - A field of several people sorted a cell that was emptied first, and one
   never filled last. Both are last.
 
