@@ -574,6 +574,9 @@ export function chartOption(
           ? { rotate: 35 }
           : {}
         : namesOnAxis(context.width, data.categories.length, horizontal)),
+      // The last share may be the others', often the longest: it keeps its
+      // name where some of them are left out.
+      ...(data.chartType === "pie" ? { showMaxLabel: true } : {}),
     },
     ...(horizontal ? { inverse: true } : {}),
   };

@@ -481,6 +481,25 @@ describe("the names on a chart's axis", () => {
     });
   });
 
+  it("names the others' share even where some names are left out", () => {
+    const towns = shares(
+      data({
+        chartType: "pie",
+        fn: "sum",
+        categories: Array.from({ length: 40 }, (_, at) => `Town ${String(at)}`),
+        series: [{ name: "", values: Array.from({ length: 40 }, () => 1) }],
+        omitted: { categories: 20, series: 0 },
+        total: 60,
+      }),
+      "Others (20)",
+    );
+    const names = textsOf(drawn(towns)).map((item) => item.text);
+    expect(names).toContain("Town 0");
+    expect(names).toContain("Others (20)");
+    // Not all of them: there is no room.
+    expect(names).not.toContain("Town 1");
+  });
+
   it("leaves some out when there is no room to read them all", () => {
     expect(namesOnAxis(460, 12, false)).toEqual({
       width: 96,
