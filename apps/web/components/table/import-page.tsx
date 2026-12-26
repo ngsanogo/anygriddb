@@ -3,7 +3,7 @@ import {
   carriesGuard,
   CELL_TEXT_LIMITS,
   type DayOrder,
-  WRITABLE_TYPES,
+  IMPORTED_TYPES,
   NAME_CHARS,
 } from "@tableurdb/core";
 import {
@@ -18,7 +18,14 @@ import {
   getLocalTimeZone,
 } from "@tableurdb/ui";
 import { FileUp } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+} from "react";
 import { toast } from "sonner";
 import {
   useJobErrorText,
@@ -42,6 +49,7 @@ import {
   initialChoices,
   initialKey,
   leftOut,
+  namesTaken,
   wholeDayZone,
   writableColumns,
 } from "./import-choices";
@@ -102,11 +110,39 @@ type ImportTarget =
       external?: boolean;
     };
 
-const CREATE_TYPES = WRITABLE_TYPES.filter((type) => type !== "attachment");
 const ACCEPT = ".csv,.tsv,.txt,.json,.xlsx,.ics";
 
 const IMPORT_STEPS = ["file", "fields", "preview", "result"] as const;
 export type ImportStep = (typeof IMPORT_STEPS)[number];
+
+/** What a field the import makes is called, and whether that name is free. */
+function NewFieldName(props: {
+  choice: Choice;
+  taken: boolean;
+  onChange: (label: string) => void;
+}) {
+  const { t } = useLingui();
+  const why = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <Input
+        aria-label={t`Field name`}
+        aria-invalid={props.taken || undefined}
+        aria-describedby={props.taken ? why : undefined}
+        className="h-7 min-w-36 text-xs"
+        value={props.choice.label}
+        maxLength={100}
+        disabled={props.choice.target !== "new"}
+        onChange={(event) => props.onChange(event.target.value)}
+      />
+      {props.taken ? (
+        <p id={why} className="text-xs text-danger">
+          {t`A field already has this name`}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * An import as a page of numbered steps, each at its own address: the
@@ -177,6 +213,14 @@ export function ImportPage(props: {
     [target],
   );
   const usedTargets = choices.map((choice) => choice.target);
+  /** What a new field is called: the file's own name for one left blank. */
+  const nameOf = (choice: Choice, source: number) =>
+    choice.label.trim() || t`Field ${{ position: source + 1 }}`;
+  const taken = namesTaken(
+    choices,
+    target.kind === "existing" ? target.columns : [],
+    nameOf,
+  );
   const mapped = choices.flatMap((choice, source) =>
     choice.target ? [{ choice, source }] : [],
   );
@@ -393,9 +437,8 @@ export function ImportPage(props: {
           ? {
               source,
               create: {
-                label:
-                  choice.label.trim() || t`Field ${{ position: source + 1 }}`,
-                fieldType: choice.fieldType as (typeof CREATE_TYPES)[number],
+                label: nameOf(choice, source),
+                fieldType: choice.fieldType as (typeof IMPORTED_TYPES)[number],
               },
             }
           : { source, column: choice.target },
@@ -481,11 +524,13 @@ export function ImportPage(props: {
   const current = stepShown(IMPORT_STEPS, props.step, reachable);
   const destination = (choice: Choice, source: number) =>
     choice.target === "new"
-      ? choice.label.trim() || (preview?.headers[source] ?? "")
+      ? nameOf(choice, source)
       : (writable.find((column) => column.name === choice.target)?.label ??
         choice.target);
   const ready =
-    mapped.length > 0 && (target.kind !== "new" || tableName.trim() !== "");
+    mapped.length > 0 &&
+    taken.size === 0 &&
+    (target.kind !== "new" || tableName.trim() !== "");
 
   return (
     <div className="flex flex-col gap-6">
@@ -789,43 +834,47 @@ export function ImportPage(props: {
                                 })
                               }
                             />
-                            <Input
-                              aria-label={t`Field name`}
-                              className="h-7 min-w-36 text-xs"
-                              value={choice.label}
-                              maxLength={100}
-                              disabled={choice.target !== "new"}
-                              onChange={(event) =>
-                                update(index, { label: event.target.value })
-                              }
+                            <NewFieldName
+                              choice={choice}
+                              taken={taken.has(index)}
+                              onChange={(label) => update(index, { label })}
                             />
                           </div>
                         ) : (
-                          <Select
-                            aria-label={t`Destination of ${{ name: header }}`}
-                            className="h-7 min-w-36 text-xs"
-                            value={choice.target}
-                            onChange={(event) =>
-                              update(index, { target: event.target.value })
-                            }
-                          >
-                            <option value="">{t`Skip`}</option>
-                            {writable.map((column) => (
-                              <option
-                                key={column.name}
-                                value={column.name}
-                                disabled={
-                                  choice.target !== column.name &&
-                                  usedTargets.includes(column.name)
-                                }
-                              >
-                                {column.label}
-                              </option>
-                            ))}
-                            {target.canManage ? (
-                              <option value="new">{t`New field`}</option>
+                          <div className="flex flex-col gap-1">
+                            <Select
+                              aria-label={t`Destination of ${{ name: header }}`}
+                              className="h-7 min-w-36 text-xs"
+                              value={choice.target}
+                              onChange={(event) =>
+                                update(index, { target: event.target.value })
+                              }
+                            >
+                              <option value="">{t`Skip`}</option>
+                              {writable.map((column) => (
+                                <option
+                                  key={column.name}
+                                  value={column.name}
+                                  disabled={
+                                    choice.target !== column.name &&
+                                    usedTargets.includes(column.name)
+                                  }
+                                >
+                                  {column.label}
+                                </option>
+                              ))}
+                              {target.canManage ? (
+                                <option value="new">{t`New field`}</option>
+                              ) : null}
+                            </Select>
+                            {choice.target === "new" ? (
+                              <NewFieldName
+                                choice={choice}
+                                taken={taken.has(index)}
+                                onChange={(label) => update(index, { label })}
+                              />
                             ) : null}
-                          </Select>
+                          </div>
                         )}
                       </td>
                       <td className="px-2 py-1.5">
@@ -838,7 +887,7 @@ export function ImportPage(props: {
                               update(index, { fieldType: event.target.value })
                             }
                           >
-                            {CREATE_TYPES.map((type) => (
+                            {IMPORTED_TYPES.map((type) => (
                               <option key={type} value={type}>
                                 {t(FIELD_LABELS[type] ?? raw(type))}
                               </option>
@@ -889,7 +938,9 @@ export function ImportPage(props: {
               >
                 {mapped.length === 0
                   ? t`Map at least one field to continue.`
-                  : t`Name the table to continue.`}
+                  : taken.size > 0
+                    ? t`Give each new field a name of its own to continue.`
+                    : t`Name the table to continue.`}
               </p>
             ) : null}
           </div>

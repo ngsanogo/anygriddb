@@ -87,6 +87,20 @@ first.
 - A form sent to a procedure (`multipart/form-data` under `/trpc`) answered
   500 and was logged as a fault of the server, which anyone could write: it
   is refused with 415.
+- **A workbook made a base read its times in UTC**, whatever zone its
+  importer was in, where the import of one sheet into a table read them in
+  the importer's: 10:30 in a sheet showed as 11:30 or 12:30 in Paris. Both
+  read them in the importer's zone. Bases made before keep what they hold.
+- A workbook written by a script library, whose parts are named from the
+  archive's root, lost its sheets' names, the choice of a sheet and which
+  ones are hidden: it is read as one saved by a spreadsheet.
+- An import that makes fields refuses at once a name the table or another of
+  them already has, and a type no file fills (a number the product gives, a
+  date of creation…): it was accepted, then failed, and left a field or an
+  empty table behind. The page asks a new field's name in a table that
+  exists too, and says which one is taken.
+- A calendar's event repeated on dates it names, without a rule, lost its own
+  first date; a date named twice came in twice.
 - On a PostgreSQL of your own (`compose.managed.yml`),
   `TABLEURDB_ACCEPT_UPGRADE` set in `.env` did not reach the application,
   which runs the migrations there: an upgrade that may be accepted (ADR 0131)

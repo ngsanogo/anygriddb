@@ -13,14 +13,14 @@ index 251dded279c49e9289e235fc68da3ec3b575f877..e7f774d3fe378bd121bc41f7b3445208
        }
      };
 diff --git a/lib/stream/xlsx/workbook-reader.js b/lib/stream/xlsx/workbook-reader.js
-index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..d1b14f3e011d0b8899af1cf9f9cbdd4dabcc146f 100644
+index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..1035bbebb964edf4db4b8a1597c765f787c9d045 100644
 --- a/lib/stream/xlsx/workbook-reader.js
 +++ b/lib/stream/xlsx/workbook-reader.js
 @@ -1,9 +1,11 @@
 +const {randomUUID} = require('crypto');
  const fs = require('fs');
 +const {tmpdir} = require('os');
-+const {join} = require('path');
++const {join, posix} = require('path');
  const {EventEmitter} = require('events');
  const {PassThrough, Readable} = require('readable-stream');
  const nodeStream = require('stream');
@@ -48,7 +48,12 @@ index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..d1b14f3e011d0b8899af1cf9f9cbdd4d
      stream.pipe(zip);
  
      // worksheets, deferred for parsing after shared strings reading
-@@ -111,21 +112,17 @@ class WorkbookReader extends EventEmitter {
+@@ -107,25 +108,21 @@ class WorkbookReader extends EventEmitter {
+           if (entry.path.match(/xl\/worksheets\/sheet\d+[.]xml/)) {
+             match = entry.path.match(/xl\/worksheets\/sheet(\d+)[.]xml/);
+             sheetNo = match[1];
+-            if (this.sharedStrings && this.workbookRels) {
++            if (this.sharedStrings && this.workbookRels && this.model) {
                yield* this._parseWorksheet(iterateStream(entry), sheetNo);
              } else {
                // create temp file for each worksheet
@@ -105,6 +110,20 @@ index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..d1b14f3e011d0b8899af1cf9f9cbdd4d
      }
    }
  
+@@ -157,7 +154,12 @@ class WorkbookReader extends EventEmitter {
+ 
+   async _parseRels(entry) {
+     const xform = new RelationshipsXform();
+-    this.workbookRels = await xform.parseStream(iterateStream(entry));
++    const rels = await xform.parseStream(iterateStream(entry));
++    // A part is named from the workbook's folder, or from the archive's root.
++    this.workbookRels = (rels || []).map(rel => ({
++      ...rel,
++      Target: posix.resolve('/xl', String(rel.Target)).replace(/^\/xl\//, ''),
++    }));
+   }
+ 
+   async _parseWorkbook(entry) {
 diff --git a/lib/stream/xlsx/worksheet-reader.js b/lib/stream/xlsx/worksheet-reader.js
 index 8cecd5c17743d1806768d805e1608ddde1879216..33afce3605a4db31e8383413b3b3d5b27dbc6d2a 100644
 --- a/lib/stream/xlsx/worksheet-reader.js

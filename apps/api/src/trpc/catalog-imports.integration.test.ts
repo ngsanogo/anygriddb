@@ -200,6 +200,11 @@ describe("a new base made", () => {
     const notes = book.addWorksheet("Notes");
     notes.addRow(["Text"]);
     notes.addRow(["First"]);
+    // A sheet's time says no zone: half past ten, wherever it is read.
+    const visits = book.addWorksheet("Visits");
+    visits.addRow(["Who", "When"]);
+    visits.addRow(["Ada", new Date(Date.UTC(2026, 2, 14, 10, 30))]);
+    visits.getCell("B2").numFmt = "yyyy-mm-dd hh:mm";
     workbook = join(folder, "Ventes 2026.xlsx");
     await writeFile(workbook, Buffer.from(await book.xlsx.writeBuffer()));
     const { id: tableId } = await owner.call().catalog.createTable({
@@ -322,6 +327,22 @@ describe("a new base made", () => {
         "Globex",
         "Initech",
       ]);
+    });
+
+    it("reads the times of its sheets in the zone its importer is in", async () => {
+      const importId = await staged(world.ownerId);
+      const { jobId } = await owner.call().catalog.importWorkbook({
+        importId,
+        sheets: [2],
+        timeZone: "Europe/Paris",
+      });
+      const visits = (await madeBy(jobId)).tables[0];
+      const when = visits?.columns.find((column) => column.label === "When");
+      expect(when?.fieldType).toBe("datetime");
+      const [read] = await names(visits?.id ?? "", when?.name ?? "");
+      expect(new Date(String(read)).toISOString()).toBe(
+        "2026-03-14T09:30:00.000Z",
+      );
     });
 
     it("refuses a sheet the workbook does not have, and a workbook someone else uploaded", async () => {

@@ -71,6 +71,8 @@ overrides:
 # exceljs reads an XLSX import as a stream: unzipper ends it before the last
 # parts are read when a sheet is parked in a temporary file first, and the
 # import failed or lost its shared strings (import-file.test.ts).
+# It finds a sheet's name whether its part is named from the workbook's
+# folder or from the archive's root, as script libraries write it.
 # It names that file itself: the library that did walked the whole path,
 # which a process confined to its folder may not (import-isolated.test.ts).
 # It also hands unzipper the most an archive may inflate to, and unzipper

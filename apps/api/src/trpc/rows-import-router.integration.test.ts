@@ -282,6 +282,37 @@ describe("an import committed", () => {
     expect(await importsOf("viewer")).toBe(before.viewer);
     expect(await tables()).toBe(tablesBefore);
   });
+
+  it("refuses a new field whose name is taken before any is made, and queues nothing", async () => {
+    const fields = async () =>
+      (
+        await db
+          .selectFrom("dataColumns")
+          .select("label")
+          .where("tableId", "=", tableId)
+          .where("deletedAt", "is", null)
+          .orderBy("position")
+          .execute()
+      ).map((column) => column.label);
+    const before = { fields: await fields(), jobs: await importsOf("owner") };
+    const text = (label: string) => ({ label, fieldType: "text" as const });
+    const refused = async (first: string, second: string) =>
+      errorCode(
+        owner.call().rows.importCommit({
+          importId: await staged("owner"),
+          target: { kind: "existing", tableId },
+          mapping: [
+            { source: 0, create: text(first) },
+            { source: 1, create: text(second) },
+          ],
+        }),
+      );
+    expect(await refused("Same", "same ")).toBe("column_already_exists");
+    expect(await refused("Free", "Pages")).toBe("column_already_exists");
+    expect(await fields()).toEqual(before.fields);
+    expect(await importsOf("owner")).toBe(before.jobs);
+  });
+
   it("names the lines a rule of the table refuses, and writes the others", async () => {
     const { id: shelf } = await owner.call().catalog.createTable({
       baseId,

@@ -74,6 +74,30 @@ describe("importCommitInputSchema", () => {
     expect(parsed.data?.addOptions).toBe(true);
   });
 
+  it("makes a field of a type a file fills, and of no other", () => {
+    const making = (fieldType: string) =>
+      importCommitInputSchema.safeParse({
+        importId: IMPORT,
+        target: { kind: "new", baseId: BASE, name: "T" },
+        mapping: [{ source: 0, create: { label: "Extra", fieldType } }],
+      }).success;
+    for (const type of ["text", "number", "multi_select", "user", "json"]) {
+      expect(making(type), type).toBe(true);
+    }
+    for (const type of [
+      "attachment",
+      "autonumber",
+      "created_time",
+      "last_modified_by",
+      "row_id",
+      "row_state",
+      "formula",
+      "button",
+    ]) {
+      expect(making(type), type).toBe(false);
+    }
+  });
+
   it("refuses repeated sources, existing columns in a new table, and a stray key", () => {
     const base = {
       importId: IMPORT,

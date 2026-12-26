@@ -9,7 +9,7 @@ import {
   isAllowedCallHeader,
   MAX_CALL_HEADERS,
 } from "./http-header";
-import { FIELD_TYPES, type FieldType } from "./field-types";
+import { FIELD_TYPES, type FieldType, IMPORTED_TYPES } from "./field-types";
 import { filterInputSchema } from "./filter";
 import { zonedInstantSchema } from "./iso-date";
 import {
@@ -1063,7 +1063,7 @@ export const importMappingSchema = z
     create: z
       .object({
         label: columnLabelSchema,
-        fieldType: z.enum(CREATABLE_TYPES),
+        fieldType: z.enum(IMPORTED_TYPES),
       })
       .strict()
       .optional(),

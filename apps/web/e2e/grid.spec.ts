@@ -1166,6 +1166,23 @@ test.describe("a file of more rows than one batch", () => {
     });
     await expect(main.getByLabel("Destination of Twice")).toHaveValue("");
     await expect(main.getByText("Calculated: not imported")).toBeVisible();
+    // Kept as a field of its own, it needs a name the table does not have.
+    const preview = main.getByRole("button", { name: "See the preview" });
+    await main
+      .getByLabel("Destination of Twice")
+      .selectOption({ label: "New field" });
+    const named = main.getByLabel("Field name");
+    await expect(named).toHaveValue("Twice");
+    await expect(named).toHaveAccessibleDescription(
+      "A field already has this name",
+    );
+    await expect(preview).toBeDisabled();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await named.fill("Twice, then");
+    await expect(preview).toBeEnabled();
+    await main
+      .getByLabel("Destination of Twice")
+      .selectOption({ label: "Skip" });
     await main.getByRole("button", { name: "See the preview" }).click();
     await main
       .getByLabel("Existing rows")
