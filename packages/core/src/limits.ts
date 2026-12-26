@@ -343,6 +343,7 @@ export const LIMITS = {
   "auth.email_code_attempts": fixed("attempts", 5, "session"),
   "auth.email_codes_per_hour": fixed("items", 5, "account"),
   "auth.pending_sign_ups": fixed("items", 3, "address"),
+  "auth.reset_links_per_hour": fixed("items", 3, "account"),
   "auth.waiting_guesses": fixed("items", 4, "account"),
   "link.password_attempts": fixed("attempts", 10, "link"),
   "link.lock_minutes": fixed("minutes", 15, "link"),

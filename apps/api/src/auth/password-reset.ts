@@ -12,7 +12,7 @@ import { withAudit } from "../data/audit-context.js";
 import { dropAccountTokens } from "./tokens.js";
 import { createHash, randomBytes } from "node:crypto";
 import { AppError, type InstanceSettings, ceilingOf } from "@tableurdb/core";
-import type { Database } from "@tableurdb/db";
+import type { Database, Tx } from "@tableurdb/db";
 import { sql } from "kysely";
 import { hashPassword } from "./argon2.js";
 import { assertPasswordPolicy } from "./password-policy.js";
@@ -23,6 +23,9 @@ export const SELF_RESET_TTL_MS = ceilingOf("protocol.reset_link_ms");
 export const ADMIN_RESET_TTL_MS = ceilingOf("protocol.admin_reset_link_ms");
 /** The first link of an account an administrator creates: a week. */
 export const ACCOUNT_LINK_TTL_MS = ceilingOf("protocol.account_link_ms");
+
+/** Past this, a request answers the same and mails nothing. */
+export const MAX_RESET_LINKS_PER_HOUR = ceilingOf("auth.reset_links_per_hour");
 
 const RESET_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -73,6 +76,8 @@ export async function passwordState(
   return row.signOn || row.scimUserName !== null ? "provider" : "unset";
 }
 
+type ResetLink = { token: string; expiresAt: Date };
+
 /**
  * A new link for an account, replacing any other it had. An account that
  * signs in through its identity provider has no password to set: no link.
@@ -80,28 +85,73 @@ export async function passwordState(
 export async function createResetLink(
   db: Database,
   input: { userId: string; createdBy: string | null; ttlMs: number },
-): Promise<{ token: string; expiresAt: Date }> {
+): Promise<ResetLink> {
   if ((await passwordState(db, input.userId)) === "provider") {
     throw new AppError("sso_account");
   }
-  const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + input.ttlMs);
-  await db.transaction().execute(async (tx) => {
-    await tx
-      .deleteFrom("passwordResets")
-      .where("userId", "=", input.userId)
-      .where("usedAt", "is", null)
+  return db.transaction().execute((tx) => writeResetLink(tx, input));
+}
+
+/**
+ * The link a person asks for, by whoever types their address, or null:
+ * nothing is mailed to an account that keeps no password here, nor past a
+ * few links in an hour while the last one still works, so that nobody can
+ * flood a mailbox, or go on ending the link its holder is about to open.
+ */
+export async function createAskedResetLink(
+  db: Database,
+  userId: string,
+): Promise<ResetLink | null> {
+  if ((await passwordState(db, userId)) === "provider") return null;
+  return db.transaction().execute(async (tx) => {
+    // Requests racing for one account wait for each other.
+    await sql`select pg_advisory_xact_lock(hashtext(${`tableurdb_reset:${userId}`}))`.execute(
+      tx,
+    );
+    const now = new Date();
+    const asked = await tx
+      .selectFrom("passwordResets")
+      .select(["expiresAt", "usedAt"])
+      .where("userId", "=", userId)
+      .where("createdBy", "is", null)
+      .where("createdAt", ">", new Date(now.getTime() - 3_600_000))
       .execute();
-    await tx
-      .insertInto("passwordResets")
-      .values({
-        userId: input.userId,
-        tokenHash: hashResetToken(token),
-        createdBy: input.createdBy,
-        expiresAt,
-      })
-      .execute();
+    const works = asked.some(
+      (link) => link.usedAt === null && link.expiresAt > now,
+    );
+    if (works && asked.length >= MAX_RESET_LINKS_PER_HOUR) return null;
+    return writeResetLink(tx, {
+      userId,
+      createdBy: null,
+      ttlMs: SELF_RESET_TTL_MS,
+    });
   });
+}
+
+/** Ends the links an account has, kept for the record, and writes one. */
+async function writeResetLink(
+  tx: Tx,
+  input: { userId: string; createdBy: string | null; ttlMs: number },
+): Promise<ResetLink> {
+  const token = randomBytes(32).toString("base64url");
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + input.ttlMs);
+  await tx
+    .updateTable("passwordResets")
+    .set({ expiresAt: now })
+    .where("userId", "=", input.userId)
+    .where("usedAt", "is", null)
+    .where("expiresAt", ">", now)
+    .execute();
+  await tx
+    .insertInto("passwordResets")
+    .values({
+      userId: input.userId,
+      tokenHash: hashResetToken(token),
+      createdBy: input.createdBy,
+      expiresAt,
+    })
+    .execute();
   return { token, expiresAt };
 }
 
@@ -191,7 +241,8 @@ export async function resetPassword(
 /**
  * The person changes their own password: every other session of theirs
  * ends, every API token of theirs ends, and so does any link sent to
- * reset it.
+ * reset it, and any sign-in the old one began, waiting for its second
+ * factor.
  */
 export async function changePassword(
   db: Database,
@@ -214,6 +265,10 @@ export async function changePassword(
       )
       .execute();
     await dropAccountTokens(tx, input.userId);
+    await tx
+      .deleteFrom("loginChallenges")
+      .where("userId", "=", input.userId)
+      .execute();
     await tx
       .deleteFrom("passwordResets")
       .where("userId", "=", input.userId)

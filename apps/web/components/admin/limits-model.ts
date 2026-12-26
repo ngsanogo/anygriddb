@@ -104,6 +104,7 @@ export const FAMILY_OF = {
   "auth.email_code_attempts": "access",
   "auth.email_codes_per_hour": "access",
   "auth.pending_sign_ups": "access",
+  "auth.reset_links_per_hour": "access",
   "auth.waiting_guesses": "access",
   "link.password_attempts": "access",
   "link.lock_minutes": "access",

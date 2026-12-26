@@ -243,12 +243,22 @@ describe("sign-up", () => {
       }),
     ).toEqual({ status: "verify" });
     expect(mailText(await smtp.next(email))).toContain("already has one");
-    expect(await pending(email)).toBe(0);
     expect((await accountOf(email))?.displayName).toBe("Ben");
+    // The same work was done as for an address nobody has.
+    expect(await pending(email)).toBe(1);
   });
 
-  it("mails no more than a few links to one address", async () => {
-    const email = `flood-${suffix}@example.org`;
+  it.each([
+    ["one address", false],
+    ["an address that has an account", true],
+  ])("mails no more than a few times to %s", async (_, taken) => {
+    const email = `flood-${String(taken)}-${suffix}@example.org`;
+    if (taken) {
+      await db
+        .insertInto("users")
+        .values({ email, displayName: "Taken" })
+        .execute();
+    }
     for (let index = 0; index <= MAX_PENDING_PER_ADDRESS; index += 1) {
       expect(
         await browser().call().auth.signup({
@@ -260,7 +270,11 @@ describe("sign-up", () => {
     }
     expect(await pending(email)).toBe(MAX_PENDING_PER_ADDRESS);
     for (let index = 0; index < MAX_PENDING_PER_ADDRESS; index += 1) {
-      await linkFor(email);
+      if (taken) {
+        expect(mailText(await smtp.next(email))).not.toMatch(LINK);
+      } else {
+        await linkFor(email);
+      }
     }
     await expect(smtp.next(email, 300)).rejects.toThrow("no mail");
   });

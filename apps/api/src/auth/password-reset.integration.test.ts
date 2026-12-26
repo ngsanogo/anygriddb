@@ -9,7 +9,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import {
   changePassword,
+  createAskedResetLink,
   createResetLink,
+  findResetLink,
+  MAX_RESET_LINKS_PER_HOUR,
   passwordState,
   purgeResetLinks,
   resetPassword,
@@ -89,6 +92,62 @@ describe("a password given by a link or changed", () => {
       changePassword(db, { userId: bound, password: strong() }),
     ).rejects.toMatchObject({ code: "sso_account" });
     expect(await passwordState(db, bound)).toBe("provider");
+  });
+
+  it("ends a sign-in the old password began, waiting for its second factor", async () => {
+    const [mine, other] = [await someone("changes"), await someone("other")];
+    for (const userId of [mine, other]) {
+      await db
+        .insertInto("passwordHashes")
+        .values({ userId, hash: "not-a-hash" })
+        .execute();
+      await db
+        .insertInto("loginChallenges")
+        .values({
+          userId,
+          tokenHash: randomBytes(32).toString("hex"),
+          expiresAt: new Date(Date.now() + 300_000),
+        })
+        .execute();
+    }
+    await changePassword(db, { userId: mine, password: strong() });
+    const waiting = await db
+      .selectFrom("loginChallenges")
+      .select("userId")
+      .where("userId", "in", [mine, other])
+      .execute();
+    expect(waiting.map((step) => step.userId)).toEqual([other]);
+  });
+
+  it("gives a few links an hour to whoever asks, the last one going on working", async () => {
+    const userId = await someone("asked-for");
+    const ask = () => createAskedResetLink(db, userId);
+    const made = await Promise.all(
+      Array.from({ length: MAX_RESET_LINKS_PER_HOUR + 3 }, ask),
+    );
+    const links = made.filter((link) => link !== null);
+    expect(links).toHaveLength(MAX_RESET_LINKS_PER_HOUR);
+    const working = await Promise.all(
+      links.map(({ token }) => findResetLink(db, token)),
+    );
+    const kept = links.filter((_, index) => working[index] !== null);
+    expect(kept).toHaveLength(1);
+    // Someone else's account has its own count.
+    const other = await someone("asked-for-too");
+    expect(await createAskedResetLink(db, other)).not.toBeNull();
+    // Once it is spent, its holder may ask again.
+    await resetPassword(db, kept[0]?.token ?? "", strong(), POLICY);
+    expect(await ask()).not.toBeNull();
+    // An hour later the count starts over.
+    expect(await ask()).toBeNull();
+    await db
+      .updateTable("passwordResets")
+      .set({ createdAt: new Date(Date.now() - 3_700_000) })
+      .where("userId", "=", userId)
+      .execute();
+    expect(await ask()).not.toBeNull();
+    await bindToProvider(other);
+    expect(await createAskedResetLink(db, other)).toBeNull();
   });
 
   it("keeps a link a week after it ends, then deletes it", async () => {

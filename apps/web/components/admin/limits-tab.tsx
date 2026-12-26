@@ -126,6 +126,7 @@ function useLimitNames(): Record<LimitId, string> {
     "auth.email_code_attempts": t`Tries at a code by email`,
     "auth.email_codes_per_hour": t`Codes by email an hour`,
     "auth.pending_sign_ups": t`Sign-ups waiting at one address`,
+    "auth.reset_links_per_hour": t`Reset links an hour`,
     "auth.waiting_guesses": t`Sign-ins waiting their turn`,
     "link.password_attempts": t`Tries at a link's password`,
     "link.lock_minutes": t`A link locked after too many tries`,
