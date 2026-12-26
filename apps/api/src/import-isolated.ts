@@ -7,11 +7,13 @@ import {
   IMPORT_FORMATS,
   type ImportFormat,
   type InferredField,
+  type StrayValues,
   ceilingOf,
   isFieldType,
   isWritableType,
   isIsoDate,
 } from "@tableurdb/core";
+import { EVENT_REFUSALS } from "./calendar-file.js";
 import { confinedArgs } from "./confined-process.js";
 import { folderPrefix } from "./files/local-folder.js";
 import {
@@ -278,6 +280,38 @@ function counts(value: unknown): number[] | undefined {
   return out;
 }
 
+/** The values that kept a column from a type; null when they are not that. */
+function strayOf(value: unknown): StrayValues | undefined | null {
+  if (value === undefined) return undefined;
+  if (value === null || typeof value !== "object") return null;
+  const { fieldType, count, of, first } = value as Record<string, unknown>;
+  const misses = whole(count, 1_000_000_000);
+  const seen = whole(of, 1_000_000_000);
+  if (
+    (fieldType !== "number" &&
+      fieldType !== "date" &&
+      fieldType !== "datetime") ||
+    misses === undefined ||
+    seen === undefined ||
+    typeof first !== "string" ||
+    first.length > 200
+  ) {
+    return null;
+  }
+  return { fieldType, count: misses, of: seen, first };
+}
+
+/** What a calendar's preview says of it; null when it is not that. */
+function calendarOf(value: unknown): ImportPreview["calendar"] | null {
+  if (value === undefined) return undefined;
+  if (value === null || typeof value !== "object") return null;
+  const { until, tasks } = value as Record<string, unknown>;
+  const left = whole(tasks, 1_000_000_000);
+  return typeof until === "string" && isIsoDate(until) && left !== undefined
+    ? { until, tasks: left }
+    : null;
+}
+
 /** The sample, rebuilt. A text, a number, or a key the answer does not have is none. */
 function previewOf(value: unknown): ImportPreview | undefined {
   if (
@@ -319,7 +353,9 @@ function previewOf(value: unknown): ImportPreview | undefined {
       ) {
         return undefined;
       }
-      inferred.push({ fieldType: named });
+      const stray = strayOf((item as { stray?: unknown }).stray);
+      if (stray === null) return undefined;
+      inferred.push({ fieldType: named, ...(stray ? { stray } : {}) });
     }
   }
   const encoding =
@@ -338,8 +374,10 @@ function previewOf(value: unknown): ImportPreview | undefined {
   // A workbook's worksheets; any other file has none.
   const sheets = raw.sheets === undefined ? [] : texts(raw.sheets, 10_000);
   const sheet = raw.sheet === undefined ? "" : raw.sheet;
+  const calendar = calendarOf(raw.calendar);
   if (
     !sheets ||
+    calendar === null ||
     typeof sheet !== "string" ||
     encoding === undefined ||
     ambiguousNumbers === undefined ||
@@ -366,6 +404,7 @@ function previewOf(value: unknown): ImportPreview | undefined {
     bare,
     emptyFormulas,
     ...(sheets.length > 0 ? { sheet, sheets } : {}),
+    ...(calendar ? { calendar } : {}),
   };
 }
 
@@ -404,6 +443,11 @@ function sheetRow(value: unknown): SheetRow | undefined {
     const columns = counts(row.unreadable);
     if (!columns) return undefined;
     built.unreadable = columns;
+  }
+  if (row.why !== undefined) {
+    const why = EVENT_REFUSALS.find((code) => code === row.why);
+    if (!why) return undefined;
+    built.why = why;
   }
   if (row.lists !== undefined) {
     const lists = listsOf(row.lists);

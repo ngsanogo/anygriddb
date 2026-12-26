@@ -395,11 +395,16 @@ function escapeCell(value: unknown): string {
   return guarded;
 }
 
+/** One record of a CSV, each cell guarded and quoted where it must be. */
+export function csvLine(cells: readonly unknown[]): string {
+  return cells.map(escapeCell).join(",");
+}
+
 export function toCsv(
   headers: readonly string[],
   rows: readonly Record<string, unknown>[],
 ): string {
-  const header = headers.map(escapeCell).join(",");
+  const header = csvLine(headers);
   const records = toCsvRows(headers, rows);
   return rows.length === 0 ? header : `${header}\n${records}`;
 }
@@ -416,6 +421,6 @@ export function toCsvRows(
     throw new AppError("invalid_csv");
   }
   return rows
-    .map((row) => headers.map((header) => escapeCell(row[header])).join(","))
+    .map((row) => csvLine(headers.map((header) => row[header])))
     .join("\n");
 }

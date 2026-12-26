@@ -1932,10 +1932,7 @@ function AutomationEditor(props: {
                 at={`a${String(index)}`}
                 types={ACTIONS.filter(
                   (type) =>
-                    type === action.type ||
-                    (type === "import_file"
-                      ? triggerRow(trigger.type) === "none"
-                      : !rowless || !ROW_ACTIONS.has(type)),
+                    type === action.type || !rowless || !ROW_ACTIONS.has(type),
                 )}
                 value={action.type}
                 className="h-8 w-60 text-xs"

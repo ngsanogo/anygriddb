@@ -4,6 +4,7 @@ import {
   type CellValue,
   type EngineCatalog,
   type EngineColumn,
+  EVENT_COLUMNS,
   isBlankCell,
   MAX_READ_LIMIT,
   ownValue,
@@ -23,6 +24,9 @@ import type { ImportRequest } from "./import-request.js";
 import { outsideSelection } from "./link-selection.js";
 import { rulesOwner } from "./acting-context.js";
 import { readByIds, rowsNotWritable, visibleFields } from "./rows.js";
+
+const TITLE = EVENT_COLUMNS.indexOf("title");
+const IDENTIFIER = EVENT_COLUMNS.indexOf("identifier");
 
 /** A line of the file, read as its columns hold it. */
 type ReadLine = { line: number; values: Record<string, CellValue> };
@@ -129,6 +133,17 @@ export function readLines(
   return rows.flatMap((row) => {
     const values: Record<string, CellValue> = {};
     const refusals: Refusal[] = [];
+    // An event with no date to keep is named, and why it has none said once.
+    if (row.why && row.unreadable?.some((at) => columns.targets.has(at))) {
+      const at = row.cells[TITLE]?.trim() ? TITLE : IDENTIFIER;
+      report.refuse(row.line, {
+        column: source.headers[at] ?? "",
+        value: (row.cells[at] ?? "").slice(0, 80),
+        message: "Refused",
+        code: row.why,
+      });
+      return [];
+    }
     const refuse = (index: number, why: Partial<Refusal> = {}) => {
       refusals.push({
         column: source.headers[index] ?? "",
@@ -299,7 +314,7 @@ function refuseBlanks(
   });
 }
 
-function labelOf(columns: ImportColumns, name: string): string {
+export function labelOf(columns: ImportColumns, name: string): string {
   return columns.own.find((column) => column.name === name)?.label ?? name;
 }
 

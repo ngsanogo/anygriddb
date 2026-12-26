@@ -828,7 +828,8 @@ export function jobReadableBy(
     job.tableId
       ? effectiveTableRole(bindings, job.tableId, job.baseId)
       : roleFor(bindings, "base", job.baseId),
-    "data.export",
+    // An import's file holds lines of the file its author gave.
+    job.kind === "import" ? "data.import" : "data.export",
   );
 }
 

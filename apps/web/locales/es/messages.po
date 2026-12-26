@@ -721,6 +721,11 @@ msgstr "{0, plural, one {y # motivo más} other {y # motivos más}}"
 msgid "{0, plural, one {Delete # row} other {Delete # rows}}"
 msgstr "{0, plural, one {Eliminar # fila} other {Eliminar # filas}}"
 
+#. placeholder {0}: refused.lines
+#: components/table/import-report.tsx
+msgid "{0, plural, one {Download the rejected row} other {Download the # rejected rows}}"
+msgstr "{0, plural, one {Descargar la fila rechazada} other {Descargar las # filas rechazadas}}"
+
 #. placeholder {0}: props.count
 #: components/grid/grid-menu.tsx
 msgid "{0, plural, one {Duplicate # row} other {Duplicate # rows}}"
@@ -760,6 +765,11 @@ msgstr "{0, plural, one {Revocar también su token de API: un token nunca se tra
 #: components/grid/replace-dialog.tsx
 msgid "{0, plural, one {The # cell selected} other {The # cells selected}}"
 msgstr "{0, plural, one {La # celda seleccionada} other {Las # celdas seleccionadas}}"
+
+#. placeholder {0}: preview.calendar.tasks
+#: components/table/import-page.tsx
+msgid "{0, plural, one {The file also holds # task: it is no event, and is left out.} other {The file also holds # tasks: they are no events, and are left out.}}"
+msgstr "{0, plural, one {El archivo contiene también # tarea: no es un evento y se deja fuera.} other {El archivo contiene también # tareas: no son eventos y se dejan fuera.}}"
 
 #. placeholder {0}: preview.ambiguousPoints
 #: components/table/import-page.tsx
@@ -926,6 +936,14 @@ msgstr "{count, plural, one {# día} other {# días}}"
 msgid "{count, plural, one {# link was not put back: the row on its other side is locked or signed.} other {# links were not put back: the rows on their other side are locked or signed.}}"
 msgstr "{count, plural, one {# vínculo no se ha restaurado: la fila del otro lado está bloqueada o firmada.} other {# vínculos no se han restaurado: las filas del otro lado están bloqueadas o firmadas.}}"
 
+#: components/table/import-page.tsx
+msgid "{count, plural, one {# of the {of} values read is not a date: “{first}”} other {# of the {of} values read are not dates, such as “{first}”}}"
+msgstr "{count, plural, one {# de los {of} valores leídos no es una fecha: «{first}»} other {# de los {of} valores leídos no son fechas, como «{first}»}}"
+
+#: components/table/import-page.tsx
+msgid "{count, plural, one {# of the {of} values read is not a number: “{first}”} other {# of the {of} values read are not numbers, such as “{first}”}}"
+msgstr "{count, plural, one {# de los {of} valores leídos no es un número: «{first}»} other {# de los {of} valores leídos no son números, como «{first}»}}"
+
 #: components/shell/notification-items.ts
 #: components/shell/reviews-to-answer.tsx
 msgid "{count, plural, one {# role} other {# roles}}"
@@ -1075,7 +1093,6 @@ msgstr "{hours, plural, one {# hora} other {# horas}}"
 msgid "{hours} h"
 msgstr "{hours} h"
 
-#: components/shell/jobs-menu.tsx
 #: components/table/import-report.tsx
 msgid "{inserted, plural, one {# row added, {updated} updated, {failed} rejected.} other {# rows added, {updated} updated, {failed} rejected.}}"
 msgstr "{inserted, plural, one {# fila añadida, {updated} actualizadas, {failed} rechazadas.} other {# filas añadidas, {updated} actualizadas, {failed} rechazadas.}}"
@@ -7157,6 +7174,10 @@ msgstr "Los eventos de día completo se guardan a medianoche, en esta zona horar
 #: components/admin/integrations-tab.tsx
 msgid "Events stop going to it. One the instance's environment names stays in force."
 msgstr "Deja de recibir eventos. El que indique el entorno de la instancia sigue en vigor."
+
+#: components/table/import-page.tsx
+msgid "Events that repeat are read up to {day}."
+msgstr "Los eventos que se repiten se leen hasta el {day}."
 
 #: components/admin/sources-tab.tsx
 msgid "every"
@@ -13410,6 +13431,14 @@ msgstr "Registre esta instancia en el proveedor como aplicación web, con esta d
 msgid "Reject"
 msgstr "Rechazar"
 
+#: components/table/import-report.tsx
+msgid "rejected rows"
+msgstr "filas rechazadas"
+
+#: components/admin/limits-tab.tsx
+msgid "Rejected rows an import gives back"
+msgstr "Filas rechazadas que devuelve una importación"
+
 #: components/fields/field-meta.tsx
 msgid "Relations"
 msgstr "Relaciones"
@@ -18079,6 +18108,10 @@ msgstr "Estas opciones son los valores del campo. Eliminar o cambiar el nombre d
 msgid "These permissions bind each member of the group who holds nothing more on this table. A role of their own, or another group's, adds to them. To see the table as one of them reads it, choose them under People."
 msgstr "Estos permisos se aplican a cada miembro del grupo que no tiene nada más en esta tabla. Un rol propio, o el de otro grupo, se suma a ellos. Para ver la tabla como la lee uno de ellos, elíjalo en Personas."
 
+#: components/table/import-report.tsx
+msgid "These rows are no longer kept."
+msgstr "Estas filas ya no se conservan."
+
 #: components/grid/use-range-edits.ts
 msgid "These rows are ready now: copy them again."
 msgstr "Estas filas ya están listas: cópielas de nuevo."
@@ -18395,6 +18428,18 @@ msgstr "Esta entrega no se puede reenviar"
 #: lib/errors.ts
 msgid "This engine is not supported yet"
 msgstr "Este motor todavía no es compatible"
+
+#: lib/errors.ts
+msgid "This event has a date or a time that does not exist"
+msgstr "Este evento tiene una fecha o una hora que no existe"
+
+#: lib/errors.ts
+msgid "This event has no date"
+msgstr "Este evento no tiene fecha"
+
+#: lib/errors.ts
+msgid "This event repeats by a rule that an import cannot follow"
+msgstr "Este evento se repite según una regla que una importación no puede seguir"
 
 #: lib/errors.ts
 msgid "This Excel file is of the older format (.xls), or has a password. Save it as .xlsx, without a password"

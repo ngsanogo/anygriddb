@@ -5,6 +5,7 @@ import {
   type DayOrder,
   IMPORTED_TYPES,
   NAME_CHARS,
+  type StrayValues,
 } from "@tableurdb/core";
 import {
   Button,
@@ -41,6 +42,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { readingIn } from "../../lib/cell-reading";
 import { refusedAs, useErrorText } from "../../lib/errors";
+import { formatDate } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { raw } from "../../lib/known-text";
 import { reach } from "../../lib/reach";
@@ -61,6 +63,7 @@ import {
   importSentence,
   ImportTables,
   keptSentence,
+  RefusedLines,
 } from "./import-report";
 import { FollowAddress } from "./follow-address";
 import { pastedFile } from "./pasted-data";
@@ -78,7 +81,7 @@ type Preview = {
   headers: string[];
   sample: string[][];
   total: number;
-  inferred: Array<{ fieldType: string }>;
+  inferred: Array<{ fieldType: string; stray?: StrayValues }>;
   /** Cells whose number reads two ways until the file's mark is known. */
   ambiguousNumbers: number;
   /** Cells like `1.234`, refused if the file's mark is a comma. */
@@ -95,6 +98,8 @@ type Preview = {
   bare: number;
   /** Formula cells with no stored value, which stay empty. */
   emptyFormulas: number;
+  /** A calendar's: until when it is read, and its tasks left out. */
+  calendar?: { until: string; tasks: number };
 };
 
 type Started = RouterOutputs["rows"]["importCommit"];
@@ -114,6 +119,57 @@ const ACCEPT = ".csv,.tsv,.txt,.json,.xlsx,.ics";
 
 const IMPORT_STEPS = ["file", "fields", "preview", "result"] as const;
 export type ImportStep = (typeof IMPORT_STEPS)[number];
+
+/**
+ * The type of a field the import makes. Where a few values alone kept the
+ * column from a number or a date, it says so until another is chosen.
+ */
+function NewFieldType(props: {
+  header: string;
+  fieldType: string;
+  guess: { fieldType: string; stray?: StrayValues } | undefined;
+  onChange: (fieldType: string) => void;
+}) {
+  const { t } = useLingui();
+  const hint = useId();
+  const { guess } = props;
+  const stray = guess?.fieldType === props.fieldType ? guess.stray : undefined;
+  return (
+    <div className="flex flex-col gap-1">
+      <Select
+        aria-label={t`Type of ${{ name: props.header }}`}
+        aria-describedby={stray ? hint : undefined}
+        className="h-7 min-w-32 text-xs"
+        value={props.fieldType}
+        onChange={(event) => props.onChange(event.target.value)}
+      >
+        {IMPORTED_TYPES.map((type) => (
+          <option key={type} value={type}>
+            {t(FIELD_LABELS[type] ?? raw(type))}
+          </option>
+        ))}
+      </Select>
+      {stray ? (
+        <p id={hint} className="max-w-48 text-warning">
+          {strayText(stray)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Which values kept a column from the type of all the others. */
+function strayText({ fieldType, count, of, first }: StrayValues): string {
+  return fieldType === "number"
+    ? plural(count, {
+        one: `# of the ${of} values read is not a number: “${first}”`,
+        other: `# of the ${of} values read are not numbers, such as “${first}”`,
+      })
+    : plural(count, {
+        one: `# of the ${of} values read is not a date: “${first}”`,
+        other: `# of the ${of} values read are not dates, such as “${first}”`,
+      });
+}
 
 /** What a field the import makes is called, and whether that name is free. */
 function NewFieldName(props: {
@@ -187,6 +243,8 @@ export function ImportPage(props: {
   const [dayOrder, setDayOrder] = useState<"" | DayOrder>("");
   const [reason, setReason] = useState("");
   const [result, setResult] = useState<ImportReport | null>(null);
+  /** The job that keeps the lines it refused, while it does. */
+  const [refusedIn, setRefusedIn] = useState<string | null>(null);
   /** The field each column of the file went to, once it is in. */
   const [fields, setFields] = useState<
     Array<{ header: string; column: string }>
@@ -474,6 +532,7 @@ export function ImportPage(props: {
       setRunning(null);
       if (job.status === "done") {
         setResult(importReport(job.result));
+        setRefusedIn(job.download ? job.id : null);
         setFields(
           importedFields(
             job.result,
@@ -605,6 +664,13 @@ export function ImportPage(props: {
             </p>
           ))}
           <ImportTables result={result} />
+          {refusedIn && result.refused ? (
+            <RefusedLines
+              jobId={refusedIn}
+              refused={result.refused}
+              className="self-start"
+            />
+          ) : null}
           {props.mayFollow && from && !noHeader && made ? (
             <FollowAddress
               tableId={made}
@@ -747,6 +813,18 @@ export function ImportPage(props: {
           <p className="text-muted-foreground">
             {t`${{ file: preview.filename }}: ${plural(preview.total, { one: "# row found", other: "# rows found" })}.`}
           </p>
+          {preview.calendar ? (
+            <p className="text-xs text-muted-foreground">
+              {t`Events that repeat are read up to ${{ day: formatDate(preview.calendar.until, locale) }}.`}
+              {preview.calendar.tasks > 0
+                ? ` ${plural(preview.calendar.tasks, {
+                    one: "The file also holds # task: it is no event, and is left out.",
+                    other:
+                      "The file also holds # tasks: they are no events, and are left out.",
+                  })}`
+                : ""}
+            </p>
+          ) : null}
           {(preview.sheets?.length ?? 0) > 1 ? (
             <div className="flex flex-col gap-1">
               <Label htmlFor="import-sheet">{t`Sheet`}</Label>
@@ -879,20 +957,14 @@ export function ImportPage(props: {
                       </td>
                       <td className="px-2 py-1.5">
                         {choice.target === "new" ? (
-                          <Select
-                            aria-label={t`Type of ${{ name: header }}`}
-                            className="h-7 min-w-32 text-xs"
-                            value={choice.fieldType}
-                            onChange={(event) =>
-                              update(index, { fieldType: event.target.value })
+                          <NewFieldType
+                            header={header}
+                            fieldType={choice.fieldType}
+                            guess={preview.inferred[index]}
+                            onChange={(fieldType) =>
+                              update(index, { fieldType })
                             }
-                          >
-                            {IMPORTED_TYPES.map((type) => (
-                              <option key={type} value={type}>
-                                {t(FIELD_LABELS[type] ?? raw(type))}
-                              </option>
-                            ))}
-                          </Select>
+                          />
                         ) : (
                           <span className="text-muted-foreground">
                             {choice.target

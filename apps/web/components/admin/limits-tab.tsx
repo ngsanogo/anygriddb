@@ -181,6 +181,7 @@ function useLimitNames(): Record<LimitId, string> {
     "chart.categories": t`Categories of a chart`,
     "formula.lookup_hops": t`Links a lookup follows`,
     "import.errors_listed": t`Errors an import lists`,
+    "import.refused_kept": t`Rejected rows an import gives back`,
     "import.options_added": t`Options an import adds to a field`,
     "conversion.options_added": t`Options a conversion adds to a field`,
     "review.lines": t`Roles one access review lists`,

@@ -349,6 +349,22 @@ first.
 - A calendar imported again into its table added every event a second time
   unless its importer chose "Update when Identifier matches", the last of the
   list: that choice is now the one the page starts on for a calendar.
+- An import tells more of what it left out. **"Download the rejected rows"**,
+  on its result and in the tasks menu, gives a CSV to correct and import
+  again: the file's own columns, the rows rejected (the first 10,000) and what
+  is wrong with each. It is kept as long as an export, for who made the import
+  alone. An event of a calendar is named by its title, with its reason (no
+  date, a date that does not exist, a rule of repetition an import cannot
+  follow); the lines are listed in the file's order; a value another row holds
+  is shown.
+- Before a calendar is imported, the page says until which day its repeated
+  events are read, and how many tasks the file holds, which are left out.
+- A column of numbers or dates that a few values alone made a text says so
+  beside its type ("1 of the 60 values read is not a number"), and is no longer
+  offered as a list of choices.
+- The tasks menu says how many rows an import left as they were, as its page
+  does. "Import a file from an address" is in a new automation's list of
+  actions whatever its trigger, with the triggers it takes.
 - An import by a column into a table of more rows than it can match (100,000)
   failed with "Too many rows (100,000 at most)", which read as the file's,
   and offered a Retry that met the same refusal. It says that the table is

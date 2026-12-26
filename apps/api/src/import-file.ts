@@ -30,7 +30,12 @@ import {
   EVENT_COLUMNS,
 } from "@tableurdb/core";
 import ExcelJS from "exceljs";
-import { calendarRows, datesUntil, EVENT_TYPES } from "./calendar-file.js";
+import {
+  datesUntil,
+  type EventRow,
+  EVENT_TYPES,
+  readCalendar,
+} from "./calendar-file.js";
 import { dateText, ShownNumbers } from "./workbook-format.js";
 
 export const IMPORT_LIMITS = {
@@ -59,6 +64,8 @@ export type SheetRow = {
   emptyFormulas?: number;
   /** Columns whose value the file cannot state: refused on this line. */
   unreadable?: number[];
+  /** A calendar's: why its event has no date, said once for the line. */
+  why?: EventRow["why"];
   /**
    * Columns whose value the file holds as a list (a JSON array), with its
    * items: a list field takes them as they are, where `cells` joins them.
@@ -125,6 +132,8 @@ export type ImportPreview = {
   bare: number;
   /** Formula cells with no stored value, which stay empty. */
   emptyFormulas: number;
+  /** A calendar's: until when it is read, and its tasks left out. */
+  calendar?: { until: string; tasks: number };
 };
 
 const EXTENSIONS: Record<string, ImportFormat> = {
@@ -673,23 +682,22 @@ function jsonKeys(records: ReadonlyArray<Record<string, unknown>>): string[] {
 /** A character a workbook's XML cannot hold, as the format escapes it. */
 const EXCEL_ESCAPE = /_x([0-9A-Fa-f]{4})_/g;
 
-/** A calendar's rows. The format is UTF-8, as JSON is. */
+/** What a calendar holds. The format is UTF-8, as JSON is. */
 async function calendarRecords(
   path: string,
   until: string,
-): Promise<ReturnType<typeof calendarRows>> {
+): Promise<ReturnType<typeof readCalendar>> {
   const bytes = await readFile(path);
   if (bytes.length > IMPORT_LIMITS.maxJsonBytes) {
     throw new AppError("invalid_import");
   }
+  let source: string;
   try {
-    return calendarRows(
-      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-      until,
-    );
+    source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch (error) {
     throw new AppError("import_encoding", { cause: error });
   }
+  return readCalendar(source, until);
 }
 
 /**
@@ -1262,7 +1270,8 @@ export async function scanImportFile(
       const found = { ...nothingFound(), headerLine: 1 };
       found.rawHeader = EVENT_COLUMNS.map((column) => names.event[column]);
       found.width = EVENT_COLUMNS.length;
-      for (const { cells } of await calendarRecords(path, until)) {
+      const { rows, tasks } = await calendarRecords(path, until);
+      for (const { cells } of rows) {
         keepRow(found, cells.map(clip), count, INFER_SAMPLE);
       }
       if (found.total === 0) throw new AppError("import_file_empty");
@@ -1271,7 +1280,10 @@ export async function scanImportFile(
         const column = EVENT_COLUMNS[index];
         return (column && EVENT_TYPES[column]) ?? guess;
       });
-      return { shape: { ...shape, until }, preview: { ...preview, inferred } };
+      return {
+        shape: { ...shape, until },
+        preview: { ...preview, inferred, calendar: { until, tasks } },
+      };
     }
   }
 }
@@ -1379,7 +1391,7 @@ export async function* readImportFile(
   const take = (
     line: number,
     cells: string[],
-    about: Pick<SheetRow, "emptyFormulas" | "unreadable" | "lists"> = {},
+    about: Omit<SheetRow, "line" | "cells"> = {},
   ): SheetRow[] | undefined => {
     if (isBlank(cells) && !about.emptyFormulas) return undefined;
     total += 1;
@@ -1438,7 +1450,8 @@ export async function* readImportFile(
     case "ics": {
       const until = shape.until ?? datesUntil(new Date());
       let line = 1;
-      for (const { cells, ...about } of await calendarRecords(path, until)) {
+      const { rows } = await calendarRecords(path, until);
+      for (const { cells, ...about } of rows) {
         line += 1;
         const full = take(line, cells, about);
         if (full) yield full;

@@ -147,6 +147,7 @@ export {
   listText,
   parseDelimited,
   toCsv,
+  csvLine,
   toCsvRows,
   unguarded,
 } from "./csv";
@@ -284,6 +285,7 @@ export {
   inferFieldType,
   isDigitCode,
   type InferredField,
+  type StrayValues,
 } from "./import-infer";
 
 export {
