@@ -12,6 +12,7 @@ import {
   createClient,
   goesAlone,
   isLinkCall,
+  isLongRead,
   outlivingFetch,
 } from "./trpc";
 import { hasUnsentChanges } from "./unsent-changes";
@@ -108,6 +109,48 @@ describe("a read its page waits for", () => {
       ),
     );
     expect(own).toHaveLength(1);
+  });
+
+  it("is asked in a body once its input is too long for an address", async () => {
+    const asked = browser();
+    const client = createClient();
+    const read = (count: number) =>
+      client.rows.read
+        .query({
+          tableId: "00000000-0000-4000-8000-000000000001",
+          limit: 100,
+          filter: {
+            conjunction: "or",
+            conditions: Array.from({ length: count }, (_, index) => ({
+              column: "city",
+              op: "contains" as const,
+              value: `Saint-Étienne ${String(index)}`,
+            })),
+          },
+        })
+        .catch(() => undefined);
+    await read(2);
+    expect(asked[0]?.url).toContain("/trpc/rows.read?batch=1");
+    // As many conditions as a filter takes.
+    await read(100);
+    expect(asked).toHaveLength(2);
+    expect(asked[1]?.url).toBe("/trpc/rows.read");
+    expect(asked[1]?.init?.method).toBe("POST");
+    expect(asked[1]?.init?.priority).toBe("high");
+    const sent = JSON.parse(asked[1]?.init?.body as string) as {
+      filter: { conditions: unknown[] };
+    };
+    expect(sent.filter.conditions).toHaveLength(100);
+  });
+
+  it("is measured as an address writes it, and a change never is one", () => {
+    const input = { search: "é".repeat(1_000) };
+    expect(isLongRead({ type: "query", input })).toBe(true);
+    expect(isLongRead({ type: "mutation", input })).toBe(false);
+    expect(
+      isLongRead({ type: "query", input: { search: "e".repeat(1_000) } }),
+    ).toBe(false);
+    expect(isLongRead({ type: "query", input: undefined })).toBe(false);
   });
 
   it("knows a public link's calls by their name", () => {

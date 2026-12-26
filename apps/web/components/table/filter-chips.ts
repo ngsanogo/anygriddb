@@ -4,7 +4,8 @@ import {
   type FilterCondition,
   type FilterGroup,
 } from "@tableurdb/core";
-import { countApplied } from "./filter-values";
+import type { CatalogColumn } from "../../lib/types";
+import { countApplied, namesPeople } from "./filter-values";
 
 /**
  * What the bar under the toolbar shows of a view's filter: one chip per
@@ -53,31 +54,39 @@ export type ChipWords = {
   me: string;
   checked: string;
   unchecked: string;
-  /** A date period by its mode, `N` standing for its days. */
-  period: (mode: string) => string;
+  /** A date period by its mode and its operator, `N` standing for its days. */
+  period: (mode: string, op: FilterCondition["op"]) => string;
   /** A person's name by id, or undefined when unknown. */
   person: (id: string) => string | undefined;
+  /** A row's state by its key. */
+  state: (key: string) => string;
 };
 
-/** A condition's value as a person reads it: names, periods, not ids. */
+/**
+ * A condition's value as a person reads it: names, periods, not ids. A text
+ * or a choice called "me" is that word, and not the reader.
+ */
 export function chipValueText(
-  value: FilterCondition["value"],
+  { op, value }: Pick<FilterCondition, "op" | "value">,
+  column: Pick<CatalogColumn, "kind" | "fieldType" | "holds"> | undefined,
   words: ChipWords,
 ): string {
+  const named = (item: string) => {
+    if (column?.fieldType === "row_state") return words.state(item);
+    if (!column || !namesPeople(column)) return item;
+    return item === "me" ? words.me : (words.person(item) ?? item);
+  };
   if (value === undefined || value === null || value === "") return "";
   if (typeof value === "boolean")
     return value ? words.checked : words.unchecked;
   if (Array.isArray(value)) {
-    return value
-      .map((item) => (item === "me" ? words.me : (words.person(item) ?? item)))
-      .join(", ");
+    return value.map(named).join(", ");
   }
   if (typeof value === "object") {
     // Only a rule names one (ADR 0142), and a rule is no chip.
     if ("attribute" in value) return value.attribute;
     if (value.mode === "exact") return value.date ?? "";
-    return words.period(value.mode).replace("N", String(value.days ?? ""));
+    return words.period(value.mode, op).replace("N", String(value.days ?? 0));
   }
-  if (value === "me") return words.me;
-  return String(value);
+  return named(String(value));
 }

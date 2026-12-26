@@ -99,6 +99,20 @@ describe("the estimated total of a large table", () => {
     expect(last).toMatchObject({ total: 12_000, totalEstimated: true });
   });
 
+  it("says no more rows than a page past the end has skipped", async () => {
+    const { total } = await page(0);
+    // The statistics', not the offset: nothing says the table goes so far.
+    expect(await page(1_000_000)).toMatchObject({
+      rows: [],
+      total,
+      totalEstimated: true,
+    });
+    expect(await page(1_000_000, true)).toMatchObject({
+      total: 12_000,
+      totalEstimated: false,
+    });
+  });
+
   it("is counted for a program that reads by the total, and said when it is not", async () => {
     const deps = {
       db,

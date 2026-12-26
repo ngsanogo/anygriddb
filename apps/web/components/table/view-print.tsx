@@ -11,7 +11,7 @@ import type { RouterOutputs } from "../../lib/trpc";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { rowStateWord } from "../fields/use-row-states";
 import { formatClass } from "./cell-format";
-import { DATE_MODE_LABELS, OPERATOR_LABELS } from "./filter-builder";
+import { OPERATOR_LABELS, periodLabel } from "./filter-builder";
 import { shownFilterValue } from "./filter-values";
 import { useTable } from "./table-context";
 import { groupLevels } from "../grid/group-layout";
@@ -64,12 +64,14 @@ export function PrintedView(props: {
     me: t`Me`,
     checked: t`checked`,
     unchecked: t`unchecked`,
-    period: (mode) => t(DATE_MODE_LABELS[mode] ?? raw(mode)),
+    period: (mode, op) => t(periodLabel(mode, op)),
     person: (id) => table.people.get(id)?.displayName,
     and: t`and`,
     or: t`or`,
     field: label,
     operator: (op) => t(OPERATOR_LABELS[op]),
+    state: (key) => rowStateWord(table.states, key, i18n),
+    column: byName,
     value: (condition) =>
       shownFilterValue(condition.value, byName(condition.column), table.locale),
   });

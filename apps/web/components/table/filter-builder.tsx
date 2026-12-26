@@ -5,6 +5,7 @@ import {
   COMPARING_OPERATORS,
   filterOperatorsFor,
   MAX_FILTER_CONDITIONS,
+  MAX_FILTER_DAYS,
   MAX_FILTER_DEPTH,
   REMOVED_FIELD,
   WITHIN_MODES,
@@ -13,7 +14,7 @@ import {
   type FilterOperator,
   type FilterValue,
 } from "@tableurdb/core";
-import { Button, Checkbox, cn, Input, Select } from "@tableurdb/ui";
+import { Button, Checkbox, cn, Input, Select, Textarea } from "@tableurdb/ui";
 import { Plus, Trash2 } from "lucide-react";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { optionsOf } from "../fields/cell-value";
@@ -23,13 +24,19 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useRefusedText } from "../../lib/cell-reading";
+import { formatNumber } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { raw } from "../../lib/known-text";
+import { useCatalog } from "../../lib/session";
 import {
   carriedValue,
   filterNumberText,
+  lookedUpOptions,
+  namesPeople,
+  takenDays,
   typedAs,
   typedFilterNumber,
+  typedLines,
 } from "./filter-values";
 
 export const OPERATOR_LABELS: Record<FilterOperator, MessageDescriptor> = {
@@ -59,7 +66,7 @@ export const OPERATOR_LABELS: Record<FilterOperator, MessageDescriptor> = {
   is_between: msg`is between`,
 };
 
-export const DATE_MODE_LABELS: Record<string, MessageDescriptor> = {
+const DATE_MODE_LABELS: Record<string, MessageDescriptor> = {
   today: msg`today`,
   yesterday: msg`yesterday`,
   tomorrow: msg`tomorrow`,
@@ -82,6 +89,25 @@ export const DATE_MODE_LABELS: Record<string, MessageDescriptor> = {
   next_days: msg`the next N days`,
 };
 
+/**
+ * The same names under "is within", where they count from today: "next
+ * month" is there the month that begins today, and not the calendar's.
+ */
+const WITHIN_LABELS: Record<string, MessageDescriptor> = {
+  next_week: msg`the next 7 days`,
+  next_month: msg`a month from today`,
+  next_year: msg`a year from today`,
+};
+
+/** A period of a condition, `N` standing for its days. */
+export function periodLabel(
+  mode: string,
+  op: FilterOperator,
+): MessageDescriptor {
+  const within = op === "is_within" ? WITHIN_LABELS[mode] : undefined;
+  return within ?? DATE_MODE_LABELS[mode] ?? raw(mode);
+}
+
 const SET_OPS = new Set<FilterOperator>([
   "is_any_of",
   "is_none_of",
@@ -101,6 +127,10 @@ const STATE_OPERATORS: ReadonlySet<FilterOperator> = new Set([
 export function operatorsFor(column: CatalogColumn): FilterOperator[] {
   const ops = filterOperatorsFor(column.kind);
   if (column.kind === "links") return ops.filter((op) => !SET_OPS.has(op));
+  // A person a lookup brings is a key: a part of a text finds none of them.
+  if (column.kind === "array" && namesPeople(column)) {
+    return ops.filter((op) => op !== "contains" && op !== "not_contains");
+  }
   // Long text its database holds apart: a pattern reads it, "is" cannot.
   if (column.noCompare) {
     return ops.filter((op) => !COMPARING_OPERATORS.has(op));
@@ -113,6 +143,15 @@ export function operatorsFor(column: CatalogColumn): FilterOperator[] {
     return ops.filter((op) => op !== "is_any_of" && op !== "is_none_of");
   }
   return [...ops];
+}
+
+/** Those operators, and the one a condition kept from before holds. */
+function operatorsWith(
+  column: CatalogColumn,
+  held: FilterOperator,
+): FilterOperator[] {
+  const ops = operatorsFor(column);
+  return ops.includes(held) ? ops : [...ops, held];
 }
 
 function defaultValue(
@@ -217,6 +256,62 @@ function NumberInput(props: {
   );
 }
 
+/** How many days from today a condition counts, and why not when it cannot. */
+function DaysInput(props: { days: number; onChange: (days: number) => void }) {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  const noteId = useId();
+  const refused = !takenDays(props.days);
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <Input
+        type="number"
+        min={0}
+        max={MAX_FILTER_DAYS}
+        aria-label={t`Days`}
+        aria-invalid={refused || undefined}
+        aria-describedby={refused ? noteId : undefined}
+        className="h-8 w-24"
+        value={props.days}
+        onChange={(event) =>
+          props.onChange(Math.max(0, Number(event.target.value) || 0))
+        }
+      />
+      {refused ? (
+        <span id={noteId} className="max-w-60 text-xs text-danger">
+          {t`Write a whole number of days, ${{ max: formatNumber(MAX_FILTER_DAYS, locale) }} at most.`}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** Values that no list offers, typed one a line. */
+function ValueLines(props: {
+  values: readonly string[];
+  onChange: (values: string[]) => void;
+}) {
+  const { t } = useLingui();
+  // What was typed last, while it still says the values: a line just begun
+  // is not taken away.
+  const [typed, setTyped] = useState("");
+  const said = props.values.join("\n");
+  const text = typedLines(typed).join("\n") === said ? typed : said;
+  return (
+    <Textarea
+      aria-label={t`Values, one per line`}
+      placeholder={t`One value per line`}
+      rows={2}
+      className="min-h-16 w-48 text-sm"
+      value={text}
+      onChange={(event) => {
+        setTyped(event.target.value);
+        props.onChange(typedLines(event.target.value));
+      }}
+    />
+  );
+}
+
 /**
  * What a rule's condition compares with: a value, or an attribute of the
  * reader (ADR 0142). One the instance no longer knows stays chosen, and
@@ -276,6 +371,7 @@ function ValueInput({
 }) {
   const { t } = useLingui();
   const states = useRowStates();
+  const catalog = useCatalog(column.computed !== null);
   const { op, value } = condition;
   if (op === "is_empty" || op === "is_not_empty") return null;
   // The reader's attribute stands for the value (ADR 0142).
@@ -319,7 +415,7 @@ function ValueInput({
       );
     };
     return (
-      <div className="flex items-start gap-1 text-sm">
+      <div className="flex flex-wrap items-start gap-1 text-sm">
         {end(0, t`From`)}
         <span className="pt-1.5 text-muted-foreground">{t`and`}</span>
         {end(1, t`To`)}
@@ -336,7 +432,7 @@ function ValueInput({
         : { mode: "today" as const };
     const modes = op === "is_within" ? WITHIN_MODES : DATE_MODES;
     return (
-      <div className="flex gap-1">
+      <div className="flex flex-wrap items-start gap-1">
         <Select
           aria-label={t`Period`}
           className="h-8 w-44"
@@ -347,7 +443,7 @@ function ValueInput({
         >
           {modes.map((mode) => (
             <option key={mode} value={mode}>
-              {t(DATE_MODE_LABELS[mode] ?? raw(mode))}
+              {t(periodLabel(mode, op))}
             </option>
           ))}
         </Select>
@@ -365,18 +461,9 @@ function ValueInput({
         {spec.mode.endsWith("_days") ||
         spec.mode === "days_ago" ||
         spec.mode === "days_from_now" ? (
-          <Input
-            type="number"
-            min={0}
-            aria-label={t`Days`}
-            className="h-8 w-20"
-            value={spec.days ?? 0}
-            onChange={(event) =>
-              onChange({
-                ...spec,
-                days: Math.max(0, Number(event.target.value) || 0),
-              })
-            }
+          <DaysInput
+            days={spec.days ?? 0}
+            onChange={(days) => onChange({ ...spec, days })}
           />
         ) : null}
       </div>
@@ -391,21 +478,30 @@ function ValueInput({
       : typeof value === "string" && value
         ? [value]
         : [];
-    const choices =
-      column.kind === "users" || column.kind === "user"
-        ? [
-            { value: "me", label: t`Me` },
-            ...[...people.values()].map((person) => ({
-              value: person.id,
-              label: person.displayName,
-            })),
-          ]
-        : column.fieldType === "row_state"
-          ? states.map((state) => ({ value: state.key, label: state.label }))
-          : optionsOf(column).map((option) => ({
-              value: option.name,
-              label: option.name,
-            }));
+    const brought =
+      column.kind === "array" && !namesPeople(column)
+        ? lookedUpOptions(
+            column,
+            (catalog.data ?? []).flatMap((base) => base.tables),
+          )
+        : undefined;
+    // A lookup of texts or numbers has no list: its values are typed.
+    if (brought?.length === 0) {
+      return <ValueLines values={items} onChange={onChange} />;
+    }
+    const choices = namesPeople(column)
+      ? [
+          { value: "me", label: t`Me` },
+          ...[...people.values()].map((person) => ({
+            value: person.id,
+            label: person.displayName,
+          })),
+        ]
+      : column.fieldType === "row_state"
+        ? states.map((state) => ({ value: state.key, label: state.label }))
+        : (brought ?? optionsOf(column).map((option) => option.name)).map(
+            (name) => ({ value: name, label: name }),
+          );
     return (
       <div className="flex max-h-28 min-w-40 flex-col gap-0.5 overflow-y-auto rounded-md border border-border p-1">
         {choices.map((choice) => (
@@ -618,7 +714,7 @@ export function FilterBuilder({
                       });
                     }}
                   >
-                    {operatorsFor(column).map((op) => (
+                    {operatorsWith(column, node.op).map((op) => (
                       <option key={op} value={op}>
                         {t(OPERATOR_LABELS[op])}
                       </option>

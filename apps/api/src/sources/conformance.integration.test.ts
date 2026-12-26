@@ -234,6 +234,9 @@ const LIST_FILTERS: Array<
   ["contains", { column: "L_s", op: "contains", value: "world" }],
   ["has any", { column: "L_s", op: "has_any_of", value: ["Élan vital"] }],
   ["empty", { column: "L_n", op: "is_empty", value: null }],
+  // Beta's one case holds a blank there: its cell shows nothing.
+  ["empty of blanks", { column: "L_b", op: "is_empty", value: null }],
+  ["empty of texts", { column: "L_s", op: "is_not_empty", value: null }],
 ];
 
 /** Filters on `cases`, by the ids of the rows they keep. */

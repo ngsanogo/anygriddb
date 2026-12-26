@@ -1,7 +1,9 @@
+import { DATE_MODES, WITHIN_MODES } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn } from "../../lib/types";
 import {
   operatorsFor,
+  periodLabel,
   removedAttribute,
   takesAttribute,
 } from "./filter-builder";
@@ -52,6 +54,48 @@ describe("operatorsFor", () => {
         column({ name: "state", kind: "text", fieldType: "row_state" }),
       ),
     ).toEqual(["is", "is_not", "is_any_of", "is_none_of"]);
+  });
+});
+
+describe("a condition on a field looked up", () => {
+  it("is never a part of a text where the values are people", () => {
+    const brought = column({ name: "their_tags", kind: "array" });
+    expect(operatorsFor(brought)).toContain("contains");
+    const people = column({
+      name: "their_owners",
+      kind: "array",
+      holds: "people",
+    });
+    expect(operatorsFor(people)).toEqual([
+      "has_any_of",
+      "has_none_of",
+      "is_empty",
+      "is_not_empty",
+    ]);
+  });
+});
+
+describe("periodLabel", () => {
+  const said = (mode: string, op: "is" | "is_within") =>
+    periodLabel(mode, op).message;
+
+  it("tells a period of the calendar from one that starts today", () => {
+    expect(said("next_month", "is")).toBe("next month");
+    expect(said("next_month", "is_within")).toBe("a month from today");
+    expect(said("next_week", "is_within")).toBe("the next 7 days");
+    expect(said("next_year", "is_within")).toBe("a year from today");
+    // The same period under either: the calendar's.
+    expect(said("this_month", "is_within")).toBe(said("this_month", "is"));
+  });
+
+  it("gives no two periods of one list the same name", () => {
+    for (const [op, modes] of [
+      ["is", DATE_MODES],
+      ["is_within", WITHIN_MODES],
+    ] as const) {
+      const names = modes.map((mode) => said(mode, op));
+      expect(new Set(names).size).toBe(names.length);
+    }
   });
 });
 

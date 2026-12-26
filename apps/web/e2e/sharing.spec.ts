@@ -1093,6 +1093,13 @@ test("a kanban's link shows its columns, each card in its own, and opens a row's
   reader.on("response", (response) => {
     if (response.status() >= 400) refused.push(response.url());
   });
+  // Nor for the code of pages a visitor never opens: a change of what two
+  // pages share once doubled the files asked for here.
+  const scripts: string[] = [];
+  reader.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (/^\/assets\/[^/]+\.js$/.test(pathname)) scripts.push(pathname);
+  });
   await reader.goto(`/s/${token}`);
   await expect(reader.getByRole("heading", { name: "Board" })).toBeVisible();
   const column = (name: string) =>
@@ -1103,6 +1110,7 @@ test("a kanban's link shows its columns, each card in its own, and opens a row's
   await expect(
     column("In progress").getByRole("button", { name: "Build" }),
   ).toBeVisible();
+  expect(scripts.length, scripts.join(" ")).toBeLessThanOrEqual(20);
   await expect(
     column("Done").getByRole("button", { name: "Ship" }),
   ).toBeVisible();

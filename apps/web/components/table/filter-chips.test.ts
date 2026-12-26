@@ -1,5 +1,6 @@
-import type { FilterGroup } from "@tableurdb/core";
+import type { FilterCondition, FilterGroup } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
+import type { CatalogColumn } from "../../lib/types";
 import {
   chipValueText,
   filterChips,
@@ -11,9 +12,16 @@ const words: ChipWords = {
   me: "me",
   checked: "checked",
   unchecked: "unchecked",
-  period: (mode) => (mode === "days_ago" ? "N days ago" : mode),
+  period: (mode, op) =>
+    mode === "days_ago" ? "N days ago" : op === "is_within" ? "rolling" : mode,
   person: (id) => (id === "u1" ? "Ada" : undefined),
+  state: (key) => (key === "draft" ? "Draft" : key),
 };
+
+const field = (
+  kind: CatalogColumn["kind"],
+  more: Partial<CatalogColumn> = {},
+) => ({ kind, fieldType: "text", holds: null, ...more }) as CatalogColumn;
 
 const filter: FilterGroup = {
   conjunction: "or",
@@ -64,20 +72,49 @@ describe("filterChips", () => {
 });
 
 describe("chipValueText", () => {
+  const said = (
+    value: FilterCondition["value"],
+    column: CatalogColumn | undefined,
+    op: FilterCondition["op"] = "is",
+  ) => chipValueText({ op, value }, column, words);
+
   it("names people and periods instead of ids and modes", () => {
-    expect(chipValueText(["u1", "me", "u9"], words)).toBe("Ada, me, u9");
-    expect(chipValueText({ mode: "days_ago", days: 3 }, words)).toBe(
-      "3 days ago",
-    );
-    expect(chipValueText({ mode: "exact", date: "2026-11-10" }, words)).toBe(
-      "2026-11-10",
-    );
-    expect(chipValueText(true, words)).toBe("checked");
+    const owner = field("user");
+    const due = field("date");
+    expect(said(["u1", "me", "u9"], owner)).toBe("Ada, me, u9");
+    expect(said("me", owner)).toBe("me");
+    expect(said({ mode: "days_ago", days: 3 }, due)).toBe("3 days ago");
+    expect(said({ mode: "days_ago" }, due)).toBe("0 days ago");
+    expect(said({ mode: "exact", date: "2026-11-10" }, due)).toBe("2026-11-10");
+    expect(said(true, field("boolean"))).toBe("checked");
+  });
+
+  it("names a looked-up person, and a row's state by its word", () => {
+    expect(said(["u1"], field("array", { holds: "people" }))).toBe("Ada");
+    const state = field("text", { fieldType: "row_state" });
+    expect(said("draft", state)).toBe("Draft");
+    expect(said(["draft", "gone"], state)).toBe("Draft, gone");
+  });
+
+  it("leaves a text and a choice as they are, whatever they are called", () => {
+    const own = { ...words, me: "Moi" };
+    const text = (column: CatalogColumn) =>
+      chipValueText({ op: "is_any_of", value: ["me", "u1"] }, column, own);
+    expect(text(field("text"))).toBe("me, u1");
+    expect(text(field("options"))).toBe("me, u1");
+    expect(text(field("array"))).toBe("me, u1");
+    expect(text(field("users"))).toBe("Moi, Ada");
+  });
+
+  it("says a period as its operator reads it", () => {
+    const next = { mode: "next_month" } as const;
+    expect(said(next, field("date"))).toBe("next_month");
+    expect(said(next, field("date"), "is_within")).toBe("rolling");
   });
 
   it("says nothing for an empty value", () => {
-    expect(chipValueText(null, words)).toBe("");
-    expect(chipValueText("", words)).toBe("");
-    expect(chipValueText(undefined, words)).toBe("");
+    expect(said(null, undefined)).toBe("");
+    expect(said("", undefined)).toBe("");
+    expect(said(undefined, undefined)).toBe("");
   });
 });

@@ -38,6 +38,7 @@ import {
   orderPatch,
   widthPatch,
 } from "./field-menu";
+import { rowContext } from "./filter-values";
 import { NewRowDialog } from "./new-row-dialog";
 import { ReasonDialog } from "./reason-dialog";
 import { templateOfRow, valuesOfTemplate } from "./row-template-model";
@@ -232,11 +233,11 @@ function OpenTable({
   const visible = visibleColumns(ordered, config.hiddenFields);
   const groupBy = isGrid ? (config.groupBy ?? []) : [];
   // A field the view does not show still colours its rows: the rows hold it.
-  const tintContext = {
-    kinds: new Map(allColumns.map((column) => [column.name, column.kind])),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    me: session.data?.id,
-  };
+  const tintContext = rowContext(
+    allColumns,
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+    session.data?.id,
+  );
   const read = useViewRows({
     baseId,
     tableId,

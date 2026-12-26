@@ -4,9 +4,11 @@ import {
   DATE_MODES,
   filterNumber,
   isFilterGroup,
+  MAX_FILTER_DAYS,
   readCellValue,
   WITHIN_MODES,
   type FilterCondition,
+  type FilterEvalContext,
   type FilterGroup,
   type FilterOperator,
   type FilterValue,
@@ -16,6 +18,31 @@ import { editableNumber, readingIn } from "../../lib/cell-reading";
 import { durationFormatOf } from "../../lib/format";
 import type { CatalogColumn } from "../../lib/types";
 import { durationText } from "../fields/field-editing";
+
+/** Whether a field's values are people: "me", among them, is the reader. */
+export function namesPeople(
+  column: Pick<CatalogColumn, "kind" | "holds">,
+): boolean {
+  return (
+    column.kind === "user" ||
+    column.kind === "users" ||
+    column.holds === "people"
+  );
+}
+
+/** What a view's rules of colour read the rows of `columns` with. */
+export function rowContext(
+  columns: readonly Pick<CatalogColumn, "name" | "kind" | "holds">[],
+  timeZone: string,
+  me: string | undefined,
+): FilterEvalContext {
+  return {
+    kinds: new Map(columns.map((column) => [column.name, column.kind])),
+    people: new Set(columns.filter(namesPeople).map((column) => column.name)),
+    timeZone,
+    me,
+  };
+}
 
 /** The field type a condition's number is typed as: its field's own writing. */
 export function typedAs(column: CatalogColumn): "duration" | "number" {
@@ -68,19 +95,38 @@ export function shownFilterValue(
     : value;
 }
 
-/** The first condition whose number cannot be read: its field's name. */
-export function unreadNumber(
+/** Whether a condition's days are a number the filter takes. */
+export function takenDays(days: number): boolean {
+  return Number.isInteger(days) && days >= 0 && days <= MAX_FILTER_DAYS;
+}
+
+/**
+ * The first condition whose number, or whose days, cannot be read: its
+ * field's name.
+ */
+export function unreadValue(
   group: FilterGroup,
   columns: readonly CatalogColumn[],
 ): string | undefined {
   for (const node of group.conditions) {
     if (isFilterGroup(node)) {
-      const inner = unreadNumber(node, columns);
+      const inner = unreadValue(node, columns);
       if (inner !== undefined) return inner;
       continue;
     }
+    // "is empty" compares with nothing: there is no value to read.
+    if (node.value === undefined || awaitsValue(node)) continue;
+    const { value } = node;
+    if (
+      value !== null &&
+      typeof value === "object" &&
+      "days" in value &&
+      !takenDays(value.days ?? 0)
+    ) {
+      return node.column;
+    }
     const kind = columns.find((column) => column.name === node.column)?.kind;
-    if (kind !== "number" || awaitsValue(node)) continue;
+    if (kind !== "number") continue;
     const ends = Array.isArray(node.value) ? node.value : [node.value];
     if (ends.some((end) => end !== "" && filterNumber(end) === undefined)) {
       return node.column;
@@ -112,6 +158,43 @@ export function countApplied(group: FilterGroup | undefined): number {
       (isFilterGroup(node) ? countApplied(node) : awaitsValue(node) ? 0 : 1),
     0,
   );
+}
+
+/**
+ * The choices of the field a lookup brings, found through its link among
+ * the tables its reader sees; none where the field has no choices, or is
+ * not theirs to see.
+ */
+export function lookedUpOptions(
+  column: CatalogColumn,
+  tables: ReadonlyArray<{ id: string; columns: readonly CatalogColumn[] }>,
+): readonly string[] {
+  let at = column;
+  let beside =
+    tables.find((table) => table.columns.some((item) => item.id === column.id))
+      ?.columns ?? [];
+  // As deep as a lookup of a lookup may go.
+  for (let depth = 0; depth <= 5; depth += 1) {
+    const { computed } = at;
+    if (!computed) return at.options ?? [];
+    const through = beside.find((item) => item.name === computed.relation);
+    const table = tables.find(
+      (item) => item.id === through?.relation?.targetTableId,
+    );
+    const target = table?.columns.find((item) => item.name === computed.target);
+    if (!table || !target) return [];
+    at = target;
+    beside = table.columns;
+  }
+  return [];
+}
+
+/** The values typed one a line, blank lines left out. */
+export function typedLines(text: string): string[] {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
 }
 
 /** The operators that compare with one of a field's choices, or several. */

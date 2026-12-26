@@ -2208,6 +2208,10 @@ msgstr "Hay un mensaje en camino a {awaiting}. Abra el enlace que contiene para 
 msgid "A minute"
 msgstr "Por minuto"
 
+#: components/table/filter-builder.tsx
+msgid "a month from today"
+msgstr "un mes a partir de hoy"
+
 #: components/admin/security-tab.tsx
 msgid "A new link or feed lives this long unless a shorter time is chosen. A shorter choice also ends the tokens already made that are older."
 msgstr "Un enlace o una suscripción nuevos duran este tiempo, salvo que se elija uno más corto. Una opción más corta también pone fin a los tokens ya creados que sean más antiguos."
@@ -2774,6 +2778,10 @@ msgstr "Un año"
 #: components/admin/security-tab.tsx
 msgid "A year at least: the trash restores a deleted row from this trail. What a shorter choice deletes cannot be brought back; signatures are never deleted."
 msgstr "Un año como mínimo: la papelera restaura una fila eliminada a partir de este registro. Lo que elimina una opción más corta no se puede recuperar; las firmas nunca se eliminan."
+
+#: components/table/filter-builder.tsx
+msgid "a year from today"
+msgstr "un año a partir de hoy"
 
 #: components/auth/auth-frame.tsx
 #: components/shell/about-dialog.tsx
@@ -6055,6 +6063,10 @@ msgstr "Días futuros que abarca una suscripción de calendario"
 #: components/admin/limits-tab.tsx
 msgid "Days a calendar feed reaches back"
 msgstr "Días pasados que abarca una suscripción de calendario"
+
+#: components/admin/limits-tab.tsx
+msgid "Days a filter counts from today"
+msgstr "Días que cuenta un filtro a partir de hoy"
 
 #: components/admin/limits-tab.tsx
 msgid "Days an account counts as active"
@@ -12053,6 +12065,10 @@ msgstr "Un valor por línea"
 msgid "One value or the other, by the condition."
 msgstr "Un valor u otro, según la condición."
 
+#: components/table/filter-builder.tsx
+msgid "One value per line"
+msgstr "Un valor por línea"
+
 #: lib/errors.ts
 msgid "Only a public HTTPS address can be read. Send a file from a private network instead."
 msgstr "Solo se puede leer una dirección HTTPS pública. Para una red privada, envíe el archivo."
@@ -17443,6 +17459,10 @@ msgstr "El nombre que ven los demás y la dirección con la que inicia sesión. 
 msgid "The name this instance goes by at the provider, the same on both sides. It is also the audience of the provider's answers."
 msgstr "El nombre con el que el proveedor conoce esta instancia, el mismo en ambos lados. Es también la audiencia de las respuestas del proveedor."
 
+#: components/table/filter-builder.tsx
+msgid "the next 7 days"
+msgstr "los próximos 7 días"
+
 #: components/fields/formula-docs.ts
 msgid "The next even number, away from zero."
 msgstr "El siguiente número par, alejándose de cero."
@@ -19841,6 +19861,10 @@ msgstr "Valores de un atributo que tiene una cuenta"
 msgid "Values you can use in texts:"
 msgstr "Valores que puede usar en los textos:"
 
+#: components/table/filter-builder.tsx
+msgid "Values, one per line"
+msgstr "Valores, uno por línea"
+
 #: components/fields/field-link-settings.tsx
 msgid "Variance (population)"
 msgstr "Varianza (población)"
@@ -20513,6 +20537,10 @@ msgstr "Escriba un día como AAAA-MM-DD, o déjelo vacío."
 #: components/fields/field-settings.tsx
 msgid "Write a number, or leave it empty."
 msgstr "Escriba un número, o déjelo vacío."
+
+#: components/table/filter-builder.tsx
+msgid "Write a whole number of days, {max} at most."
+msgstr "Escriba un número entero de días, {max} como máximo."
 
 #: components/fields/field-settings.tsx
 msgid "Write an instant with its zone, as 2026-01-01T00:00:00Z, or leave it empty."

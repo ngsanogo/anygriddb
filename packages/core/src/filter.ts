@@ -102,13 +102,16 @@ export function calendarPeriod(
   return CALENDAR_PERIODS[mode];
 }
 
+/** The most days a condition counts from today: a hundred years. */
+export const MAX_FILTER_DAYS = ceilingOf("filter.days");
+
 const dateFilterValueSchema = z
   .object({
     mode: z.enum([...new Set([...DATE_MODES, ...WITHIN_MODES])] as [
       DateMode | WithinMode,
       ...(DateMode | WithinMode)[],
     ]),
-    days: z.int().min(0).max(36_500).optional(),
+    days: z.int().min(0).max(MAX_FILTER_DAYS).optional(),
     date: z.string().refine(isIsoDate).optional(),
   })
   .strict();

@@ -696,7 +696,11 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
       "4": "2026-01-10T14:30:00.000Z",
     });
     // A day is the reader's: 18:30 in New York is past midnight in Paris.
-    const onDay = async (op: "is" | "is_before") =>
+    const onDay = async (
+      op: "is" | "is_before",
+      timeZone = "Europe/Paris",
+      date = "1955-03-11",
+    ) =>
       (
         await readPage(
           db,
@@ -708,19 +712,25 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
                 {
                   column: "at",
                   op,
-                  value: { mode: "exact", date: "1955-03-11" },
+                  value: { mode: "exact", date },
                 },
               ],
             },
             sort: [{ column: "f_id", direction: "asc" }],
             limit: 10,
-            timeZone: "Europe/Paris",
+            timeZone,
           },
           { total: false },
         )
       ).rows.map((row) => row.id);
     expect(await onDay("is")).toEqual(["2"]);
     expect(await onDay("is_before")).toEqual(["1"]);
+    // A zone by the name a browser still has for it: 22:00 in Kolkata, and
+    // 21:30 in Kyiv, whose new name a server's own tables may not know.
+    for (const zone of ["Asia/Calcutta", "Europe/Kiev", "Europe/Kyiv"]) {
+      expect(await onDay("is", zone, "2050-07-01"), zone).toEqual(["3"]);
+      expect(await onDay("is", zone, "2026-01-10"), zone).toEqual(["4"]);
+    }
 
     // Formulas read in the reader's zone: an hour, a format, a text with
     // its offset, a text without, and a day as its midnight; a text in a

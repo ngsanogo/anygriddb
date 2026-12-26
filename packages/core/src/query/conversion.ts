@@ -1,4 +1,5 @@
 import { AppError } from "../errors";
+import { currentZone } from "../time-zones";
 import {
   hasPhysicalColumn,
   isWritableType,
@@ -169,7 +170,7 @@ export function buildConversionRead(input: {
     if (input.timeZone === undefined) {
       throw new AppError("conversion_needs_time_zone");
     }
-    value = `to_char(${column} at time zone ${params.bind(input.timeZone)}::text, 'YYYY-MM-DD')`;
+    value = `to_char(${column} at time zone ${params.bind(currentZone(input.timeZone))}::text, 'YYYY-MM-DD')`;
   } else {
     value =
       fromSql === "text[]" || fromSql === "boolean"

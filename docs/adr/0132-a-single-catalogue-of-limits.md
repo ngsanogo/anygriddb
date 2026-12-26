@@ -198,6 +198,7 @@ as read-only facts when the catalogue lists retention of transient files.
 | `view.frozen_columns`    |         10 |   — |   — | instance | no    | enforce | Same                                                            |
 | `filter.depth`           |          5 |   — |   — | instance | no    | enforce | Query shape                                                     |
 | `filter.conditions`      |        100 |   — |   — | instance | no    | enforce | Same                                                            |
+| `filter.days`            |     36_500 |   — |   — | instance | no    | enforce | Same                                                            |
 
 ### Retention and security policy numbers
 

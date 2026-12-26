@@ -304,6 +304,21 @@ function groupRows(
  */
 const COUNTED_UP_TO = 10_000;
 
+/**
+ * A page's total where nothing counted it: the statistics', which may be
+ * old. The page knows better on one side: there are at least the rows it
+ * has passed, and no more than those it skipped once it finds none.
+ */
+export function likelyTotal(
+  estimate: number | null,
+  seen: number,
+  read: number,
+): number {
+  return read > 0
+    ? Math.max(estimate ?? 0, seen)
+    : Math.min(estimate ?? seen, seen);
+}
+
 function parseEstimate(
   row: Record<string, unknown> | undefined,
 ): number | null {
@@ -457,7 +472,7 @@ export async function readPage(
     if (estimate !== null && estimate >= countUpTo) {
       return {
         rows,
-        total: Math.max(estimate, seen),
+        total: likelyTotal(estimate, seen, rows.length),
         totalEstimated: true,
         groups,
       };
@@ -480,7 +495,7 @@ export async function readPage(
       }
       return {
         rows,
-        total: Math.max(estimate ?? 0, seen),
+        total: likelyTotal(estimate, seen, rows.length),
         totalEstimated: true,
         groups,
       };
@@ -666,11 +681,10 @@ async function readExternalPage(
   const estimate = readsEveryRow(engine, clientSpec)
     ? await estimateRows(db, engine)
     : null;
-  // At least the rows already seen, whatever the estimate says.
   if (estimate !== null && estimate >= (options.countUpTo ?? COUNTED_UP_TO)) {
     return {
       rows: merged,
-      total: Math.max(estimate, seen),
+      total: likelyTotal(estimate, seen, merged.length),
       totalEstimated: true,
       groups,
     };
@@ -692,7 +706,7 @@ async function readExternalPage(
     }
     return {
       rows: merged,
-      total: Math.max(estimate ?? 0, seen),
+      total: likelyTotal(estimate, seen, merged.length),
       totalEstimated: true,
       groups,
     };

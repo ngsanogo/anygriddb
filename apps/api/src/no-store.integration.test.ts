@@ -136,6 +136,41 @@ describe("what a session or a token reads", () => {
       ]),
     );
 
+  it("is read by a body too, and nothing is changed by an address", async () => {
+    const cookie = { cookie: `${SESSION_COOKIE}=${session}` };
+    const json = { "content-type": "application/json" };
+    // A hundred conditions, as many as a filter takes: some 9 KB, which the
+    // page sends in a body, an address being cut on its way at such a size.
+    const payload = JSON.stringify({
+      tableId,
+      limit: 10,
+      filter: {
+        conjunction: "or",
+        conditions: Array.from({ length: 100 }, (_, index) => ({
+          column: "title",
+          op: "is",
+          value: index === 99 ? "signed" : `Contract no. ${String(index)}`,
+        })),
+      },
+    });
+    const post = (url: string, headers: Record<string, string>) =>
+      app.inject({ method: "POST", url, headers, payload });
+    const read = await post("/trpc/rows.read", { ...cookie, ...json });
+    expect(read.statusCode).toBe(200);
+    expect(read.headers["cache-control"]).toBe("no-store");
+    expect(
+      read.json<{ result: { data: { rows: { title: string }[] } } }>().result
+        .data.rows,
+    ).toMatchObject([{ title: "Signed" }]);
+    expect((await post("/trpc/rows.read", json)).statusCode).toBe(401);
+    const insert = { tableId, values: { title: "By an address" } };
+    const written = await get(
+      `/trpc/rows.insert?input=${encodeURIComponent(JSON.stringify(insert))}`,
+      cookie,
+    );
+    expect(written.statusCode).toBe(405);
+  });
+
   it("is answered with no-store, whichever way it is read", async () => {
     const bearer = { authorization: `Bearer ${token}` };
     const answers = {

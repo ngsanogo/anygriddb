@@ -1,4 +1,4 @@
-import type { FilterGroup, RowSort } from "@tableurdb/core";
+import type { FilterCondition, FilterGroup, RowSort } from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -20,13 +20,9 @@ import { EyeOff, Filter, Palette, Pencil, Plus, Rows3, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { useLocale } from "../../lib/i18n";
-import { raw } from "../../lib/known-text";
 import { FieldIcon } from "../fields/field-meta";
-import {
-  DATE_MODE_LABELS,
-  FilterBuilder,
-  OPERATOR_LABELS,
-} from "./filter-builder";
+import { rowStateWord, useRowStates } from "../fields/use-row-states";
+import { FilterBuilder, OPERATOR_LABELS, periodLabel } from "./filter-builder";
 import {
   chipValueText,
   type ChipWords,
@@ -38,7 +34,7 @@ import {
   countApplied,
   draftAfter,
   shownFilterValue,
-  unreadNumber,
+  unreadValue,
 } from "./filter-values";
 
 /** A button of the view's bar, marked while what it sets is in use. */
@@ -211,9 +207,10 @@ export function FilterControl(props: {
   const { draft } = props;
   const filterCount = countApplied(props.filter);
   // What was typed for a number and is none keeps the filter open, where
-  // the condition says so: applied, it would show every row.
+  // the condition says so: applied, it would show every row. So do more
+  // days than a condition counts, which the server refuses.
   const apply = () => {
-    if (unreadNumber(draft, props.columns) !== undefined) return;
+    if (unreadValue(draft, props.columns) !== undefined) return;
     props.onFilter(appliedFilter(draft));
     props.onOpenChange(false);
   };
@@ -301,19 +298,35 @@ export function ActiveFilters(props: {
   onOpen: () => void;
   onFilter: (filter: FilterGroup | null) => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { locale } = useLocale();
+  const states = useRowStates();
   const { conjunction: joined, chips } = filterChips(props.filter);
   if (chips.length === 0) return null;
   const chipWords: ChipWords = {
     me: t`Me`,
     checked: t`checked`,
     unchecked: t`unchecked`,
-    period: (mode) => t(DATE_MODE_LABELS[mode] ?? raw(mode)),
+    period: (mode, op) => t(periodLabel(mode, op)),
     person: (id) => props.people.get(id)?.displayName,
+    state: (key) => rowStateWord(states, key, i18n),
   };
-  const columnLabel = (name: string) =>
-    props.columns.find((column) => column.name === name)?.label ?? name;
+  const columnOf = (name: string) =>
+    props.columns.find((column) => column.name === name);
+  const said = ({ column: name, op, value }: FilterCondition) => {
+    const column = columnOf(name);
+    return [
+      column?.label ?? name,
+      t(OPERATOR_LABELS[op]),
+      chipValueText(
+        { op, value: shownFilterValue(value, column, locale) },
+        column,
+        chipWords,
+      ),
+    ]
+      .filter(Boolean)
+      .join(" ");
+  };
   return (
     <div
       className="flex flex-wrap items-center gap-1.5 px-2 pb-1.5"
@@ -338,22 +351,7 @@ export function ActiveFilters(props: {
                     one: "# grouped condition",
                     other: "# grouped conditions",
                   })
-                : [
-                    columnLabel(chip.condition.column),
-                    t(OPERATOR_LABELS[chip.condition.op]),
-                    chipValueText(
-                      shownFilterValue(
-                        chip.condition.value,
-                        props.columns.find(
-                          (column) => column.name === chip.condition.column,
-                        ),
-                        locale,
-                      ),
-                      chipWords,
-                    ),
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
+                : said(chip.condition)}
             </button>
             <button
               type="button"

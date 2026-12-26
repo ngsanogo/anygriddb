@@ -14,6 +14,7 @@ import { numberToDecimal } from "../decimal";
 import { AppError } from "../errors";
 import { MAX_TABLE_FIELDS } from "../limits";
 import { isTimeZone } from "../field-config";
+import { currentZone } from "../time-zones";
 import { dialectOf, type DialectName } from "./dialect";
 import { FIELD_SQL, sideColumnType, type SideFieldType } from "./field-sql";
 import { windowsZone } from "./dialect-sqlserver";
@@ -22,7 +23,12 @@ import { parseIsoInstant } from "./iso-instant";
 import { quoteExternalIdent, SqlParams, type ParameterizedSql } from "./params";
 import { keyColumns, keyType, tableSql } from "./storage";
 import { cutAt, trimEndRun } from "../plain-text";
-import { insideConvertedSpan, offsetAt, zoneHistory } from "./zone-history";
+import {
+  insideConvertedSpan,
+  offsetAt,
+  throughZone,
+  zoneHistory,
+} from "./zone-history";
 
 /** A client column, with where and how it is stored. */
 export type StoredColumn = EngineColumn & { physical: PhysicalColumn };
@@ -332,9 +338,10 @@ function wallClockOutsideSpan(utc: string, zone: string): string | undefined {
   return `${local.slice(0, 10)} ${local.slice(11, 19)}${fraction ? `.${fraction}` : ""}`;
 }
 
-function zoneName(zone: string): string {
+/** A zone as `dialect` names it: Oracle's own files keep every former name. */
+function zoneName(dialect: DialectName, zone: string): string {
   if (!isTimeZone(zone)) throw new AppError("invalid_input");
-  return zone;
+  return dialect === "oracle" ? zone : currentZone(zone);
 }
 
 /** A number as an exact decimal string, refused where its column would round it. */
@@ -407,7 +414,7 @@ function writeValue(
     case "instant": {
       if (typeof value !== "string") throw new AppError("invalid_cell");
       const utc = utcTimestamp(value);
-      const zone = zoneName(physical.zone);
+      const zone = zoneName(dialect, physical.zone);
       if (dialect === "postgres") {
         const instant = `${params.bind(`${utc}Z`)}::timestamptz`;
         return type === "timestamp without time zone" || type === "timestamp"
@@ -442,7 +449,10 @@ function writeValue(
       if (type === "datetime" && zone !== "UTC") {
         const local = wallClockOutsideSpan(utc, zone);
         return local === undefined
-          ? `convert_tz(${params.bind(utc)}, '+00:00', '${zone}')`
+          ? throughZone(
+              zone,
+              (named) => `convert_tz(${params.bind(utc)}, '+00:00', ${named})`,
+            )
           : params.bind(local);
       }
       return params.bind(utc);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DateMode, FilterKind, WithinMode } from "./filter";
 import { evaluateFilter } from "./filter-eval";
+import type { FilterCondition } from "./filter";
 
 const context = {
   kinds: new Map<string, FilterKind>([["due", "date"]]),
@@ -330,6 +331,48 @@ describe("a group read in the application", () => {
     ).toBe(false);
     expect(
       read("and", [x("a"), { conjunction: "or", conditions: [x("")] }]),
+    ).toBe(true);
+  });
+});
+
+describe("a condition on a field that holds several values", () => {
+  const held = (
+    condition: FilterCondition,
+    value: unknown,
+    kind: FilterKind = "array",
+  ) =>
+    evaluateFilter(
+      { conjunction: "and", conditions: [condition] },
+      { [condition.column]: value },
+      {
+        kinds: new Map([[condition.column, kind]]),
+        people: new Set(["their_owners"]),
+        timeZone: "UTC",
+        me: "u-1",
+      },
+    );
+
+  it("finds a lookup of blanks empty, as its cell shows it", () => {
+    const empty = { column: "city", op: "is_empty" } as const;
+    expect(held(empty, [])).toBe(true);
+    expect(held(empty, [null, ""])).toBe(true);
+    expect(held(empty, [null, "Lyon"])).toBe(false);
+    expect(held(empty, [false])).toBe(false);
+    expect(held({ column: "city", op: "is_not_empty" }, [null])).toBe(false);
+  });
+
+  it("reads `me` as the reader among people alone", () => {
+    const mine: Omit<FilterCondition, "column"> = {
+      op: "has_any_of",
+      value: ["me"],
+    };
+    expect(held({ column: "their_owners", ...mine }, ["u-1"])).toBe(true);
+    expect(held({ column: "team", ...mine }, ["u-1"], "users")).toBe(true);
+    expect(held({ column: "their_tags", ...mine }, ["u-1"])).toBe(false);
+    expect(held({ column: "their_tags", ...mine }, ["me"])).toBe(true);
+    expect(held({ column: "tags", ...mine }, ["me"], "options")).toBe(true);
+    expect(
+      held({ column: "name", op: "is_any_of", value: ["me"] }, "me", "text"),
     ).toBe(true);
   });
 });

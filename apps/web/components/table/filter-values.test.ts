@@ -7,10 +7,13 @@ import {
   countApplied,
   draftAfter,
   filterNumberText,
+  lookedUpOptions,
+  rowContext,
   sameFilter,
   shownFilterValue,
   typedFilterNumber,
-  unreadNumber,
+  typedLines,
+  unreadValue,
 } from "./filter-values";
 
 function column(
@@ -66,7 +69,7 @@ describe("a condition's number as it is shown", () => {
   });
 });
 
-describe("unreadNumber", () => {
+describe("unreadValue", () => {
   const group = (...conditions: FilterGroup["conditions"]): FilterGroup => ({
     conjunction: "and",
     conditions,
@@ -75,10 +78,10 @@ describe("unreadNumber", () => {
 
   it("names the field whose number does not read, at any depth", () => {
     const bad = group({ column: "cost", op: "gt", value: "ten" });
-    expect(unreadNumber(bad, columns)).toBe("cost");
-    expect(unreadNumber(group(bad), columns)).toBe("cost");
+    expect(unreadValue(bad, columns)).toBe("cost");
+    expect(unreadValue(group(bad), columns)).toBe("cost");
     expect(
-      unreadNumber(
+      unreadValue(
         group({ column: "cost", op: "is_between", value: ["1", "x"] }),
         columns,
       ),
@@ -87,7 +90,7 @@ describe("unreadNumber", () => {
 
   it("passes a number, a blank one, and a text", () => {
     expect(
-      unreadNumber(
+      unreadValue(
         group(
           { column: "cost", op: "gt", value: "11.5" },
           { column: "cost", op: "gt", value: "" },
@@ -97,6 +100,37 @@ describe("unreadNumber", () => {
         columns,
       ),
     ).toBeUndefined();
+  });
+
+  it("passes a number asked to be empty, which compares with nothing", () => {
+    for (const op of ["is_empty", "is_not_empty"] as const) {
+      expect(unreadValue(group({ column: "cost", op }), columns)).toBe(
+        undefined,
+      );
+      expect(
+        unreadValue(group({ column: "cost", op, value: undefined }), columns),
+      ).toBeUndefined();
+    }
+  });
+
+  it("names a date counted in more days than a condition takes, or in part of one", () => {
+    const inDays = (days?: number) =>
+      unreadValue(
+        group({
+          column: "due",
+          op: "is",
+          value: {
+            mode: "days_from_now",
+            ...(days === undefined ? {} : { days }),
+          },
+        }),
+        [column({ name: "due", kind: "date" })],
+      );
+    expect(inDays(40_000)).toBe("due");
+    expect(inDays(1.5)).toBe("due");
+    expect(inDays(36_500)).toBeUndefined();
+    expect(inDays(0)).toBeUndefined();
+    expect(inDays()).toBeUndefined();
   });
 
   it("applies the conditions given a value, and no group left empty", () => {
@@ -222,5 +256,86 @@ describe("draftAfter", () => {
       conjunction: "and",
       conditions: [],
     });
+  });
+});
+
+describe("the choices of a field looked up", () => {
+  const status = column({
+    id: "status",
+    name: "status",
+    kind: "text",
+    fieldType: "single_select",
+    options: ["Open", "Done"],
+    computed: null,
+  });
+  const link = (id: string, to: string) =>
+    column({
+      id,
+      name: "order",
+      kind: "links",
+      computed: null,
+      relation: { targetTableId: to } as CatalogColumn["relation"],
+    });
+  const lookup = (id: string, target: string) =>
+    column({
+      id,
+      name: "order_status",
+      kind: "array",
+      computed: { relation: "order", target, fn: null },
+    });
+  const orders = { id: "orders", columns: [status] };
+  const lines = {
+    id: "lines",
+    columns: [link("l1", "orders"), lookup("s1", "status")],
+  };
+  const notes = {
+    id: "notes",
+    columns: [link("l2", "lines"), lookup("s2", "order_status")],
+  };
+
+  it("are those of the field it brings, through as many links as it takes", () => {
+    const tables = [orders, lines, notes];
+    expect(lookedUpOptions(lookup("s1", "status"), tables)).toEqual([
+      "Open",
+      "Done",
+    ]);
+    expect(lookedUpOptions(lookup("s2", "order_status"), tables)).toEqual([
+      "Open",
+      "Done",
+    ]);
+  });
+
+  it("are none where the reader does not see that field, nor where it has none", () => {
+    expect(lookedUpOptions(lookup("s1", "status"), [lines])).toEqual([]);
+    expect(lookedUpOptions(lookup("s1", "gone"), [orders, lines])).toEqual([]);
+    expect(lookedUpOptions(lookup("s1", "status"), [])).toEqual([]);
+    const plain = { id: "orders", columns: [{ ...status, options: null }] };
+    expect(lookedUpOptions(lookup("s1", "status"), [plain, lines])).toEqual([]);
+  });
+
+  it("are typed one a line otherwise, blank lines left out", () => {
+    expect(typedLines("Lyon\n\n  Saint-Étienne \n")).toEqual([
+      "Lyon",
+      "Saint-Étienne",
+    ]);
+    expect(typedLines(" \n")).toEqual([]);
+  });
+});
+
+describe("rowContext", () => {
+  it("tells which fields hold people, looked up or not", () => {
+    const context = rowContext(
+      [
+        column({ name: "owner", kind: "user" }),
+        column({ name: "their_owners", kind: "array", holds: "people" }),
+        column({ name: "their_files", kind: "array", holds: "files" }),
+        title,
+      ],
+      "UTC",
+      "u1",
+    );
+    expect([...(context.people ?? [])]).toEqual(["owner", "their_owners"]);
+    expect(context.kinds.get("title")).toBe("text");
+    expect(context.me).toBe("u1");
   });
 });

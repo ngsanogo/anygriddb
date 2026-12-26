@@ -6,7 +6,7 @@ import {
   printLines,
   type FilterWords,
 } from "./view-print-model";
-import type { RowItem } from "../../lib/types";
+import type { CatalogColumn, RowItem } from "../../lib/types";
 
 const rows = [
   { id: "1", received: "2026-11-29T08:00:00Z", city: "Lille" },
@@ -61,6 +61,9 @@ const words: FilterWords = {
   unchecked: "unchecked",
   period: (mode) => mode,
   person: (id) => (id === "u1" ? "Ada" : undefined),
+  state: (key) => key,
+  column: (name) =>
+    ({ kind: name === "owner" ? "user" : "text" }) as CatalogColumn,
   and: "and",
   or: "or",
   field: (name) => name.toUpperCase(),
