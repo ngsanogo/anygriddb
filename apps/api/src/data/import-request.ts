@@ -9,7 +9,7 @@ import type { Database } from "@tableurdb/db";
 import type { SheetRow } from "../import-file.js";
 import type { AuditTx } from "./audit-context.js";
 import type { TableRow } from "./engine.js";
-import type { ImportCheckpoint } from "./import-report.js";
+import type { ImportCheckpoint, RefusedLine } from "./import-report.js";
 
 /** Rows read, checked, and written together. */
 export const IMPORT_BATCH = 500;
@@ -105,6 +105,8 @@ export type ImportRequest = {
     lines: ImportCheckpoint;
     writes: readonly string[];
   }) => Promise<void>;
+  /** Called after each batch with the lines it refused, as the file holds them. */
+  onRefused?: (lines: readonly RefusedLine[]) => Promise<void>;
   /** Called after each batch with the lines read so far. */
   onProgress?: (done: number, total: number) => Promise<void>;
   /** Called once rows are committed, with how many so far. */

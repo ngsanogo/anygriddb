@@ -2,11 +2,18 @@ import { AppError, cellText, ownValue } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { MAX_COPY_ROWS, readAll } from "./data-ops.js";
 import { type ImportColumns, prepareColumns } from "./import-columns.js";
-import { type ImportCounts, ImportReport } from "./import-report.js";
+import type { SheetRow } from "../import-file.js";
+import {
+  type ImportCheckpoint,
+  type ImportCounts,
+  ImportReport,
+  type RefusedLine,
+} from "./import-report.js";
 import type { ImportRequest } from "./import-request.js";
 import {
   allowedRows,
   FileKeys,
+  labelOf,
   type KnownRow,
   matchKeys,
   readLines,
@@ -23,6 +30,17 @@ type ImportResult = ImportCounts & {
   /** The rows whose key left the file, for whoever asked (`findGone`). */
   gone?: string[];
 };
+
+/** The lines of a batch that an import taken up again had listed as refused. */
+function refusedBefore(
+  lines: readonly SheetRow[],
+  { errors }: ImportCheckpoint,
+): RefusedLine[] {
+  return lines.flatMap(({ line, cells }) => {
+    const refusals = errors.filter((error) => error.line === line);
+    return refusals.length > 0 ? [{ line, cells, refusals }] : [];
+  });
+}
 
 /** A client table's rows in a state that takes no change (ADR 0137). */
 async function sealedRows(
@@ -105,7 +123,13 @@ export async function importIntoTable(
   // Only an import that adds rows says, line by line, what it kept: one
   // by key is taken up from its start.
   const resume = keyName ? undefined : input.resume;
-  const report = new ImportReport(resume);
+  const places = new Map(
+    [...columns.targets].map(([at, name]) => [labelOf(columns, name), at]),
+  );
+  const report = new ImportReport(resume, (row, label) => {
+    const at = places.get(label);
+    return at === undefined ? "" : (row.cells[at] ?? "");
+  });
   const write = external ? writeToClientTable : writeToTable;
   const keyColumn = keyName ? columns.importable.get(keyName) : undefined;
   const keys =
@@ -118,6 +142,8 @@ export async function importIntoTable(
     const batch = resume
       ? lines.filter((row) => row.line > resume.line)
       : lines;
+    // Refused by an earlier attempt, whose file of them went with it.
+    if (resume) await input.onRefused?.(refusedBefore(lines, resume));
     report.startBatch(batch);
     keys?.read(batch);
     const valid = readLines(input, columns, batch, report);
@@ -146,6 +172,7 @@ export async function importIntoTable(
       }
     });
     report.settleKeys(rows.keyed);
+    await input.onRefused?.(report.refusedLines());
     await input.onProgress?.(read, source.total);
   }
   return {

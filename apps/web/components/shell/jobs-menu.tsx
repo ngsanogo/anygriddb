@@ -48,7 +48,10 @@ import { tableAddress } from "../../lib/table-address";
 import {
   ImportRefusals,
   importReport,
+  importSentence,
   keptSentence,
+  leftAsTheyWere,
+  RefusedLines,
 } from "../table/import-report";
 import { sayAndReport } from "../../lib/act";
 
@@ -116,6 +119,23 @@ function SnapshotGapsReport({ gaps }: { gaps: string[] }) {
         ))}
       </ul>
     </details>
+  );
+}
+
+/** What an import refused, and the way to have its lines back. */
+function ImportOutcome({ job }: { job: Job }) {
+  const report = importReport(job.result);
+  return (
+    <>
+      <ImportRefusals result={report} />
+      {job.download && report.refused ? (
+        <RefusedLines
+          jobId={job.id}
+          refused={report.refused}
+          className="mt-1 text-xs"
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -208,13 +228,10 @@ export function JobsMenu() {
     }
     switch (job.kind) {
       case "import": {
-        const inserted = resultNumber(job, "inserted");
-        const updated = resultNumber(job, "updated");
-        const failed = resultNumber(job, "failed");
-        return plural(inserted, {
-          one: `# row added, ${updated} updated, ${failed} rejected.`,
-          other: `# rows added, ${updated} updated, ${failed} rejected.`,
-        });
+        const report = importReport(job.result);
+        return [importSentence(report), leftAsTheyWere(report)]
+          .filter(Boolean)
+          .join(" ");
       }
       case "export":
         return job.download
@@ -485,7 +502,7 @@ export function JobsMenu() {
                     </span>
                   </div>
                   {isFinished(job.status) && job.kind === "import" ? (
-                    <ImportRefusals result={importReport(job.result)} />
+                    <ImportOutcome job={job} />
                   ) : null}
                   {job.status === "done" && job.kind === "import_airtable" ? (
                     <AirtableReport report={job.result?.report} />

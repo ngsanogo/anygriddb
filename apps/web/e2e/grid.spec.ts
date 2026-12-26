@@ -810,6 +810,10 @@ test.describe("a file of more rows than one batch", () => {
             ...lines,
             "END:VEVENT",
           ]),
+          "BEGIN:VTODO",
+          "UID:buy",
+          "SUMMARY:Buy chairs",
+          "END:VTODO",
           "END:VCALENDAR",
           "",
         ].join("\r\n"),
@@ -826,6 +830,11 @@ test.describe("a file of more rows than one batch", () => {
     const main = page.getByRole("main");
     await main.locator('input[type="file"]').setInputFiles(calendar(weekly));
     await expect(main.getByText("team.ics: 6 rows found.")).toBeVisible();
+    await expect(
+      main.getByText(
+        /^Events that repeat are read up to \d\d\/\d\d\/\d{4}\. The file also holds 1 task: /,
+      ),
+    ).toBeVisible();
     await main.getByRole("button", { name: "See the preview" }).click();
     await expect(
       main.getByText(/^Events of whole days are kept at midnight, .+: .+\.$/),
@@ -1033,6 +1042,60 @@ test.describe("a file of more rows than one batch", () => {
     });
     await preview(dialog);
     await expect(strip).not.toBeChecked();
+  });
+
+  test("gives back the rows it rejected, to correct and import again", async ({
+    page,
+  }) => {
+    await signUpWithTable(page, "Rita Refused");
+    await page.goto(page.url().replace(/\/t\/.*$/, "/import"));
+    const main = page.getByRole("main");
+    const counted = Array.from({ length: 19 }, (_, at) => `Shelf ${at},${at}`);
+    await main.locator('input[type="file"]').setInputFiles({
+      name: "stock.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        `Place,Chairs\n${counted.join("\n")}\n"Hall, upstairs",a dozen\n`,
+      ),
+    });
+    // One value alone made a text of it, and no list of choices.
+    const type = main.getByLabel("Type of Chairs");
+    await expect(type).toHaveValue("text");
+    await expect(type).toHaveAccessibleDescription(
+      "1 of the 20 values read is not a number: “a dozen”",
+    );
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await type.selectOption({ label: "Number" });
+    await expect(type).toHaveAccessibleDescription("");
+    await main.getByRole("button", { name: "See the preview" }).click();
+    await main.getByRole("button", { name: /^Import 20 rows/ }).click();
+    await expect(
+      main.getByText("19 rows added, 0 updated, 1 rejected."),
+    ).toBeVisible({ timeout: 30_000 });
+    expect(await accessibilityViolations(page)).toEqual([]);
+
+    const downloaded = async (from: Locator) => {
+      const download = page.waitForEvent("download");
+      await from
+        .getByRole("button", { name: "Download the rejected row" })
+        .click();
+      const file = await download;
+      expect(file.suggestedFilename()).toBe("stock - rejected rows.csv");
+      return readFile(await file.path(), "utf8");
+    };
+    const csv = await downloaded(main);
+    expect(csv).toBe(
+      '\uFEFFPlace,Chairs,Problem\n"Hall, upstairs",a dozen,Chairs: Invalid value for this type',
+    );
+    // Away from the import's page, the tasks menu gives it still.
+    await main.getByRole("button", { name: "Open the table" }).click();
+    await page.getByRole("button", { name: "Tasks", exact: true }).click();
+    const tasks = page.getByRole("dialog");
+    await expect(
+      tasks.getByText("19 rows added, 0 updated, 1 rejected."),
+    ).toBeVisible();
+    expect(await downloaded(tasks)).toBe(csv);
+    expect(await accessibilityViolations(page)).toEqual([]);
   });
 
   test("asks what a comma is and what comes first in a date, or refuses", async ({

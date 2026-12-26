@@ -1,8 +1,15 @@
-import { TableScroll } from "@tableurdb/ui";
+import { cn, TableScroll, textLink } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { Download } from "lucide-react";
+import { toast } from "sonner";
+import { sayAndReport } from "../../lib/act";
+import { downloadCsv } from "../../lib/download";
 import { useErrorText } from "../../lib/errors";
-import type { Job } from "../../lib/jobs";
+import { jobFileUrl, type Job } from "../../lib/jobs";
+import { nameFromFile } from "../../lib/name-from-file";
+import { reach } from "../../lib/reach";
+import { refusedCsv, type RefusedFile } from "./refused-csv";
 
 /**
  * What an import did, as the job that ran it says it: read on the import's
@@ -32,7 +39,21 @@ export type ImportReport = {
   replacedLines: Array<{ line: number; by: number; key: string }>;
   /** Formula cells with no stored value, left empty. */
   emptyFormulas: number;
+  /** The refused lines the job keeps for a while, and the file they were in. */
+  refused?: { lines: number; filename: string };
 };
+
+/** The refused lines a job says it keeps, when it does. */
+function refusedOf(
+  result: Record<string, unknown> | null,
+): ImportReport["refused"] {
+  const refused = result?.refused;
+  if (typeof refused !== "object" || refused === null) return undefined;
+  const { lines, filename } = refused as Record<string, unknown>;
+  return typeof lines === "number" && typeof filename === "string"
+    ? { lines, filename }
+    : undefined;
+}
 
 /** The report an import job ends with; missing parts read as empty. */
 export function importReport(
@@ -57,6 +78,7 @@ export function importReport(
     replaced: number("replaced"),
     replacedLines,
     emptyFormulas: number("emptyFormulas"),
+    refused: refusedOf(result),
   };
 }
 
@@ -84,27 +106,32 @@ export function importSentence({
   });
 }
 
+/** The rows an import found as its lines say, when it did. */
+export function leftAsTheyWere({ unchanged }: ImportReport): string {
+  return unchanged > 0
+    ? plural(unchanged, {
+        one: "# row already held what the file says: it was left as it is.",
+        other:
+          "# rows already held what the file says: they were left as they are.",
+      })
+    : "";
+}
+
 /** What an import left out without refusing it, when it did. */
-export function importNotes({
-  unchanged,
-  trashed,
-  kept,
-  replaced,
-  replacedLines,
-  emptyFormulas,
-  failed,
-  errors,
-}: ImportReport): string[] {
+export function importNotes(report: ImportReport): string[] {
+  const {
+    trashed,
+    kept,
+    replaced,
+    replacedLines,
+    emptyFormulas,
+    failed,
+    errors,
+  } = report;
   const unlistedErrors = Math.max(0, failed - errors.length);
   const unlistedReplaced = Math.max(0, replaced - replacedLines.length);
   return [
-    unchanged > 0
-      ? plural(unchanged, {
-          one: "# row already held what the file says: it was left as it is.",
-          other:
-            "# rows already held what the file says: they were left as they are.",
-        })
-      : "",
+    leftAsTheyWere(report),
     trashed > 0
       ? plural(trashed, {
           one: "# row gone from the file was put in the trash.",
@@ -160,7 +187,7 @@ export function keptSentence(job: Job): string | undefined {
 function useLineProblem() {
   const { t } = useLingui();
   const errorText = useErrorText();
-  return (error: ImportReport["errors"][number]) =>
+  return (error: { code?: string; detail?: string }) =>
     error.code
       ? // Stable code from the job (row_locked) or a client's database
         // refusal (ADR 0028).
@@ -168,6 +195,50 @@ function useLineProblem() {
           data: { reason: { code: error.code, detail: error.detail } },
         })
       : t`Invalid value for this type`;
+}
+
+/** Gives back the lines an import refused, while its job keeps them. */
+export function RefusedLines({
+  jobId,
+  refused,
+  className,
+}: {
+  jobId: string;
+  refused: { lines: number; filename: string };
+  className?: string;
+}) {
+  const { t } = useLingui();
+  const problem = useLineProblem();
+  const errorText = useErrorText();
+  async function download() {
+    try {
+      const response = await reach(jobFileUrl(jobId));
+      if (!response.ok) {
+        toast.error(t`These rows are no longer kept.`);
+        return;
+      }
+      const file = (await response.json()) as RefusedFile;
+      downloadCsv(
+        `${nameFromFile(refused.filename)} - ${t`rejected rows`}.csv`,
+        `\uFEFF${refusedCsv(file, t`Problem`, problem)}`,
+      );
+    } catch (cause) {
+      sayAndReport(cause, errorText);
+    }
+  }
+  return (
+    <button
+      type="button"
+      className={textLink(cn("inline-flex items-center gap-1", className))}
+      onClick={() => void download()}
+    >
+      <Download className="h-3.5 w-3.5" aria-hidden />
+      {plural(refused.lines, {
+        one: "Download the rejected row",
+        other: "Download the # rejected rows",
+      })}
+    </button>
+  );
 }
 
 /** The lines replaced by a later one, and those refused, as tables. */

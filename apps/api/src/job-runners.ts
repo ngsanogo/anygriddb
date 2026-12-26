@@ -1,5 +1,6 @@
 import type { KeyRing } from "./auth/key-ring.js";
 import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
   type Permission,
@@ -106,6 +107,7 @@ import { type FileStore, readFile as readStoredFile } from "./files/index.js";
 import { localFolder } from "./files/local-folder.js";
 import { ZipReader } from "./data/zip.js";
 import { readImportFileIsolated } from "./import-isolated.js";
+import { RefusedLines } from "./data/refused-lines.js";
 import { exportKey } from "./storage.js";
 import { readAirtableBase } from "./data/airtable-import.js";
 import { decryptSecret } from "./auth/crypto.js";
@@ -342,6 +344,8 @@ const runImport =
     );
     const people = await listCollaborators(deps.db, table.baseId);
     const folder = await localFolder("import");
+    const refusedPath = join(folder.path, "refused");
+    const refused = new RefusedLines(refusedPath, staged.shape.headers);
     let read = 0;
     // Taken up after its lines, it already kept these.
     let written = {
@@ -418,6 +422,7 @@ const runImport =
         onWritten: (counts) => {
           written = counts;
         },
+        onRefused: (lines) => refused.add(lines),
         ...(input.stripTextGuard ? { stripTextGuard: true } : {}),
         eventKey: `job:${job.id}`,
         rowScope: engine,
@@ -427,7 +432,27 @@ const runImport =
       if (input.created || result.createdColumns > 0) {
         await catalogChanged(deps, table.baseId);
       }
-      return { result: { ...result } };
+      const kept = await refused.end();
+      if (kept === 0) return { result: { ...result } };
+      const fileKey = exportKey(job.id);
+      try {
+        await deps.files.putFile(fileKey, {
+          body: createReadStream(refusedPath),
+          size: (await stat(refusedPath)).size,
+          contentType: "application/json; charset=utf-8",
+        });
+      } catch (error) {
+        // Its rows are in: only the way to have the others back is lost.
+        deps.log(error, "import's refused lines not kept");
+        return { result: { ...result } };
+      }
+      return {
+        fileKey,
+        result: {
+          ...result,
+          refused: { lines: kept, filename: staged.filename },
+        },
+      };
     } catch (error) {
       // The same file would meet the same table: nothing to try again.
       if (error instanceof AppError && error.code === "key_too_many_rows") {
@@ -438,6 +463,7 @@ const runImport =
       if (written.inserted + written.updated === 0) throw error;
       throw new JobStoppedAfter(error, { ...written });
     } finally {
+      await refused.close();
       await folder.remove();
       // A cancelled import keeps the batches it wrote: tabs reload them.
       if (read > 0) {

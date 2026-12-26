@@ -27,7 +27,8 @@ the day after its last.
   one date (taken out, moved, renamed) is followed. A series of more than
   50,000 dates is refused.
 - **An event whose dates cannot be told is left out by name:** no start, a day
-  no month has, or a rule by week numbers, which the library gets wrong. The import's report gives its line, as for any value it cannot read.
+  no month has, or a rule by week numbers, which the library gets wrong. The
+  import's report gives its line, its title and which of the three it is.
 - **The columns are always the same twelve**, whatever the events hold:
   title, start, end, all day, location, description, status, organizer,
   attendees, categories, link, identifier. They are named in the language of
@@ -49,7 +50,8 @@ the day after its last.
 - **A reader of our own.** Rules of repetition and zones are where such
   readers are wrong; this one is maintained and tested on real calendars.
 - **Tasks, journals and free or busy times** (`VTODO`, `VJOURNAL`,
-  `VFREEBUSY`). They have other columns, and few services publish them.
+  `VFREEBUSY`). They have other columns, and few services publish them. The
+  page that imports says how many tasks a file holds.
 
 ## Consequences
 

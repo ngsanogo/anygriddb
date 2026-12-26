@@ -1,6 +1,6 @@
 import { EVENT_COLUMNS } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
-import { calendarRows, datesUntil, type EventRow } from "./calendar-file.js";
+import { datesUntil, type EventRow, readCalendar } from "./calendar-file.js";
 
 const UNTIL = "2027-06-30";
 
@@ -42,7 +42,7 @@ function named({ cells }: EventRow): Read {
 }
 
 function read(...parts: string[]): Read[] {
-  return [...calendarRows(calendar(...parts), UNTIL)].map(named);
+  return [...readCalendar(calendar(...parts), UNTIL).rows].map(named);
 }
 
 describe("an event of a calendar file", () => {
@@ -136,9 +136,13 @@ describe("an event of a calendar file", () => {
 
   it("without a start keeps its row, whose dates are said unreadable", () => {
     const [row] = [
-      ...calendarRows(calendar(event("UID:a", "SUMMARY:Sans date")), UNTIL),
+      ...readCalendar(calendar(event("UID:a", "SUMMARY:Sans date")), UNTIL)
+        .rows,
     ];
-    expect(row?.unreadable).toEqual([1, 2]);
+    expect(row).toMatchObject({
+      unreadable: [1, 2],
+      why: "event_without_date",
+    });
     expect(row && named(row)).toEqual({ title: "Sans date", identifier: "a" });
   });
 
@@ -150,9 +154,12 @@ describe("an event of a calendar file", () => {
       ["DTSTART;VALUE=DATE:20270227", "DTEND;VALUE=DATE:20270230"],
     ]) {
       const [row] = [
-        ...calendarRows(calendar(event("UID:a", ...lines)), UNTIL),
+        ...readCalendar(calendar(event("UID:a", ...lines)), UNTIL).rows,
       ];
-      expect(row?.unreadable, lines.join()).toEqual([1, 2]);
+      expect(row, lines.join()).toMatchObject({
+        unreadable: [1, 2],
+        why: "event_date_wrong",
+      });
     }
   });
 
@@ -272,7 +279,7 @@ describe("an event that repeats", () => {
 
   it("by week numbers, which cannot be followed, is said unreadable once", () => {
     const rows = [
-      ...calendarRows(
+      ...readCalendar(
         calendar(
           event(
             "UID:x",
@@ -282,11 +289,13 @@ describe("an event that repeats", () => {
           event("UID:y", "DTSTART:20270101T000000Z"),
         ),
         UNTIL,
-      ),
+      ).rows,
     ];
-    expect(rows.map((row) => [named(row).identifier, row.unreadable])).toEqual([
-      ["x", [1, 2]],
-      ["y", undefined],
+    expect(
+      rows.map((row) => [named(row).identifier, row.unreadable, row.why]),
+    ).toEqual([
+      ["x", [1, 2], "event_rule_unread"],
+      ["y", undefined, undefined],
     ]);
   });
 
@@ -305,14 +314,15 @@ describe("an event that repeats", () => {
 });
 
 describe("a calendar file", () => {
-  it("may hold several calendars, and more than events", () => {
+  it("may hold several calendars, and tasks, which are counted", () => {
     const one = (uid: string) =>
       calendar(
         "BEGIN:VTODO\nUID:t\nSUMMARY:Tâche\nEND:VTODO",
         event(`UID:${uid}`, "DTSTART:20270105T090000Z"),
       );
-    const rows = [...calendarRows(one("a") + one("b"), UNTIL)].map(named);
-    expect(rows.map(({ identifier }) => identifier)).toEqual(["a", "b"]);
+    const { tasks, rows } = readCalendar(one("a") + one("b"), UNTIL);
+    expect([...rows].map((row) => named(row).identifier)).toEqual(["a", "b"]);
+    expect(tasks).toBe(2);
   });
 
   it("is refused when it is something else, or cut short", () => {
@@ -324,7 +334,7 @@ describe("a calendar file", () => {
       "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\n",
       calendar(event("UID:a", "RRULE:FREQ=NONSENSE")),
     ]) {
-      expect(() => [...calendarRows(source, UNTIL)], source).toThrow(
+      expect(() => readCalendar(source, UNTIL), source).toThrow(
         expect.objectContaining({ code: "invalid_import" }),
       );
     }

@@ -8,6 +8,7 @@
 import {
   AppError,
   ceilingOf,
+  type ErrorCode,
   EVENT_COLUMNS,
   type EventColumn,
   isIsoDate,
@@ -35,10 +36,20 @@ export const EVENT_TYPES: Partial<Record<EventColumn, InferredField>> = {
 const START = EVENT_COLUMNS.indexOf("start");
 const END = EVENT_COLUMNS.indexOf("end");
 
+/** Why an event has no moment to keep, as a refusal's code. */
+export const EVENT_REFUSALS = [
+  "event_without_date",
+  "event_date_wrong",
+  "event_rule_unread",
+] as const satisfies readonly ErrorCode[];
+type EventRefusal = (typeof EVENT_REFUSALS)[number];
+
 export type EventRow = {
   cells: string[];
   /** Columns whose date the file does not state: refused on its line. */
   unreadable?: number[];
+  /** Why, said once for the event. */
+  why?: EventRefusal;
 };
 
 /** Dates of one series: a rule of every second is no calendar. */
@@ -146,8 +157,9 @@ function endText(event: Component, start: Time, end: Time): string {
 function rowOf(
   event: Component,
   identifier: string,
-  moment: { start: Time; end: Time } | undefined,
+  read: { start: Time; end: Time } | EventRefusal,
 ): EventRow {
+  const moment = typeof read === "string" ? undefined : read;
   const about: Record<EventColumn, string> = {
     title: text(event, "summary"),
     start: moment ? momentText(moment.start, tzidOf(event, "dtstart")) : "",
@@ -164,7 +176,9 @@ function rowOf(
   };
   return {
     cells: EVENT_COLUMNS.map((column) => about[column]),
-    ...(moment ? {} : { unreadable: [START, END] }),
+    ...(typeof read === "string"
+      ? { unreadable: [START, END], why: read }
+      : {}),
   };
 }
 
@@ -224,7 +238,7 @@ function* seriesRows(
   for (let passed = 1; ; passed += 1) {
     const found = next?.();
     if (found === undefined) {
-      yield rowOf(event.component, uid, undefined);
+      yield rowOf(event.component, uid, "event_rule_unread");
       return;
     }
     if (found === "end" || dayText(found.date) > until) return;
@@ -252,23 +266,26 @@ function isWrittenRight(event: Component, name: string): boolean {
   );
 }
 
-/** The moment of an event alone; undefined when the file states none. */
+/** The moment of an event alone, or why the file states none. */
 function momentOf(
   event: InstanceType<typeof ICAL.Event>,
-): { start: Time; end: Time } | undefined {
+): { start: Time; end: Time } | EventRefusal {
   const { component } = event;
+  if (!component.hasProperty("dtstart")) return "event_without_date";
   if (
     !isWrittenRight(component, "dtstart") ||
     !isWrittenRight(component, "dtend")
   ) {
-    return undefined;
+    return "event_date_wrong";
   }
   try {
     const start = event.startDate as Time | null;
-    if (!start || !Number.isFinite(start.toUnixTime())) return undefined;
+    if (!start || !Number.isFinite(start.toUnixTime())) {
+      return "event_date_wrong";
+    }
     return { start, end: event.endDate };
   } catch {
-    return undefined;
+    return "event_date_wrong";
   }
 }
 
@@ -291,15 +308,8 @@ function eventsByUid(
   return events;
 }
 
-/**
- * The rows of a calendar file. The dates of an event that repeats are read
- * up to `until` (`datesUntil`): most repeat without an end. The file's own
- * moves, changes and cancellations of a date are followed.
- */
-export function* calendarRows(
-  source: string,
-  until: string,
-): Generator<EventRow> {
+/** The calendars of a file, or its refusal. */
+function calendarsOf(source: string): Component[] {
   let calendars: Component[];
   try {
     const parsed = ICAL.parse(source) as unknown[];
@@ -311,6 +321,33 @@ export function* calendarRows(
   if (calendars.some((calendar) => calendar.name !== "vcalendar")) {
     throw new AppError("invalid_import");
   }
+  return calendars;
+}
+
+/**
+ * What a calendar file holds: its events as rows, and how many tasks,
+ * which are no event and are left out. The dates of an event that repeats
+ * are read up to `until` (`datesUntil`): most repeat without an end. The
+ * file's own moves, changes and cancellations of a date are followed.
+ */
+export function readCalendar(
+  source: string,
+  until: string,
+): { tasks: number; rows: Generator<EventRow> } {
+  const calendars = calendarsOf(source);
+  return {
+    tasks: calendars.reduce(
+      (sum, calendar) => sum + calendar.getAllSubcomponents("vtodo").length,
+      0,
+    ),
+    rows: eventRows(calendars, until),
+  };
+}
+
+function* eventRows(
+  calendars: readonly Component[],
+  until: string,
+): Generator<EventRow> {
   for (const [key, events] of eventsByUid(calendars)) {
     const uid = key.startsWith("\0") ? "" : key;
     const changed = events.filter((event) =>
@@ -319,9 +356,10 @@ export function* calendarRows(
     const whole = events.filter((event) => !event.hasProperty("recurrence-id"));
     for (const component of whole) {
       const event = new ICAL.Event(component, { exceptions: changed });
-      if (event.isRecurring() && momentOf(event)) {
+      const moment = momentOf(event);
+      if (event.isRecurring() && typeof moment !== "string") {
         yield* seriesRows(event, uid, until);
-      } else yield rowOf(component, uid, momentOf(event));
+      } else yield rowOf(component, uid, moment);
     }
     if (whole.length > 0) continue;
     // A date changed in a series the file does not hold.

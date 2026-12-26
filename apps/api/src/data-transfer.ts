@@ -503,11 +503,11 @@ const jobFileParams = z.object({ jobId: z.uuid() });
 
 /** Table export or base snapshot file metadata on a finished job. */
 const jobFileResultSchema = z.object({
-  rows: z.int().min(0).nullable().optional(),
   format: z.enum([...EXPORT_FORMATS, "json", "zip"] as const),
   filename: z.string().min(1).max(255),
-  size: z.int().min(0),
 });
+/** An import's job tells its rows: its file is always this one. */
+const REFUSED_LINES = { format: "json", filename: "refused-lines.json" };
 /**
  * The direct download's query: the page's own settings come as JSON, the
  * one value a link's address cannot spell flat.
@@ -1162,12 +1162,15 @@ export function registerDataTransferRoutes(
     },
   );
 
-  /** The file of a finished export or snapshot job, for its author, 24 hours. */
+  /**
+   * The file of a finished export or snapshot job, or the lines an import
+   * refused, for the job's author, as long as an export is kept.
+   */
   app.get(
     "/api/jobs/:jobId/file",
     declaredRoute({
       exception: "ownAccount",
-      also: ["data.export", "base.manage"],
+      also: ["data.export", "data.import", "base.manage"],
     }),
     async (request, reply) => {
       const params = jobFileParams.safeParse(request.params);
@@ -1186,9 +1189,12 @@ export function registerDataTransferRoutes(
         request.log.warn({ err: error }, "job file denied");
         return deny(reply, 404);
       }
-      const result = jobFileResultSchema.safeParse(job.result);
+      const result = jobFileResultSchema.safeParse(
+        job.kind === "import" ? REFUSED_LINES : job.result,
+      );
       if (
         (job.kind !== "export" &&
+          job.kind !== "import" &&
           job.kind !== "export_snapshot" &&
           job.kind !== "account_export") ||
         job.status !== "done" ||

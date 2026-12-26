@@ -159,6 +159,7 @@ export const FAMILY_OF = {
   "chart.categories": "reads",
   "formula.lookup_hops": "content",
   "import.errors_listed": "files",
+  "import.refused_kept": "files",
   "import.options_added": "files",
   "conversion.options_added": "content",
   "review.lines": "access",

@@ -60,7 +60,7 @@ became of a transaction that stopped as it committed.
 
 ## Consequences
 
-- A restart, a failure or a cancel in the middle of a long import into a
+- A restart or a failure in the middle of a long import into a
   client's table no longer leaves its author to sort the file by hand.
 - Each transaction of such an import, a hundred rows at most, writes two more
   notes to its task.

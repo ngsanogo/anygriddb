@@ -6506,8 +6506,8 @@ describe("conformance of formulas across engines", () => {
         updated: 0,
         failed: 2,
         errors: [
-          [4, "Invalid value", null],
           [3, "Refused", "source_value_reference"],
+          [4, "Invalid value", null],
         ],
       },
       {

@@ -91,4 +91,40 @@ describe("what an import reports", () => {
     report.refuse(2, bad("Text", "a\0b\ud83d"));
     expect(report.counts().errors[0]?.value).toBe("a\u2400b\ufffd");
   });
+
+  it("gives a batch's refused lines as the file holds them, in its order", () => {
+    const report = new ImportReport();
+    const cells = (line: number) => ({ line, cells: [`k${String(line)}`] });
+    report.startBatch([cells(2), cells(3), cells(4)]);
+    // The cells at fault are found first, then what the write refuses.
+    report.refuse(4, bad("Qty"));
+    report.refuse(4, bad("Day"));
+    report.refuse(2, bad("Qty"));
+    expect(report.refusedLines()).toEqual([
+      { ...cells(2), refusals: [bad("Qty")] },
+      { ...cells(4), refusals: [bad("Qty"), bad("Day")] },
+    ]);
+    expect(report.counts().errors.map(({ line }) => line)).toEqual([2, 4, 4]);
+    expect(report.stateAt(4, 1).errors.map(({ line }) => line)).toEqual([
+      2, 4, 4,
+    ]);
+    report.startBatch([cells(5)]);
+    expect(report.refusedLines()).toEqual([]);
+  });
+
+  it("shows the value another row holds, and none of a refusal about something else", () => {
+    const report = new ImportReport(undefined, ({ cells }, label) =>
+      label === "Code" ? (cells[0] ?? "") : "",
+    );
+    report.startBatch([
+      { line: 2, cells: ["k".repeat(100)] },
+      { line: 3, cells: ["k3"] },
+    ]);
+    report.refuseWrite(2, new AppError("value_duplicate", "Code"));
+    report.refuseWrite(3, new AppError("row_locked", "Code"));
+    expect(report.counts().errors).toMatchObject([
+      { line: 2, column: "Code", value: "k".repeat(80) },
+      { line: 3, column: "Code", value: "" },
+    ]);
+  });
 });

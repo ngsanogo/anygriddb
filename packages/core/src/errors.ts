@@ -392,6 +392,16 @@ export const ERRORS = {
   import_too_many_sheets: [BAD, "Too many sheets to import"],
   invalid_mapping: [BAD, "Invalid mapping"],
   unknown_import: [BAD, "Unknown import"],
+  /** Events of a calendar that an import leaves out. */
+  event_without_date: [BAD, "This event has no date"],
+  event_date_wrong: [
+    BAD,
+    "This event has a date or a time that does not exist",
+  ],
+  event_rule_unread: [
+    BAD,
+    "This event repeats by a rule an import cannot follow",
+  ],
   /** An import tried again whose file went: what it had added is in. */
   import_file_gone: [
     BAD,

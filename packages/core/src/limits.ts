@@ -261,6 +261,7 @@ export const LIMITS = {
   // More of files, imports and snapshots.
   "export.account_list_rows": fixed("rows", 10_000, "account"),
   "import.errors_listed": fixed("items", 200, "view", "code", "display"),
+  "import.refused_kept": fixed("items", 10_000, "view", "code", "display"),
   "import.options_added": fixed("items", 200, "request"),
   "logo.bytes": fixed("bytes", 262_144, "instance"),
   "snapshot.link_pairs": fixed("items", 5000, "request"),

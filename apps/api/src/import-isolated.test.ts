@@ -241,6 +241,10 @@ describe("isolated import reading", () => {
       "UID:b",
       "SUMMARY:Sans date",
       "END:VEVENT",
+      "BEGIN:VTODO",
+      "UID:c",
+      "SUMMARY:Une tâche",
+      "END:VTODO",
       "END:VCALENDAR",
     ].join("\r\n");
     await onDisk(bytes, async (path) => {
@@ -259,6 +263,7 @@ describe("isolated import reading", () => {
       ]);
       expect(shape.total).toBe(4);
       expect(shape.until).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(preview.calendar).toEqual({ until: shape.until, tasks: 1 });
       expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
         "text",
         "date",
@@ -277,7 +282,7 @@ describe("isolated import reading", () => {
       for await (const batch of readImportFileIsolated(
         shape,
         path,
-        bytes.length,
+        Buffer.byteLength(bytes),
         100,
         BUNDLED,
       )) {
@@ -289,7 +294,11 @@ describe("isolated import reading", () => {
         ["=Point", "2020-01-20"],
         ["Sans date", ""],
       ]);
-      expect(rows.at(-1)).toMatchObject({ line: 5, unreadable: [1, 2] });
+      expect(rows.at(-1)).toMatchObject({
+        line: 5,
+        unreadable: [1, 2],
+        why: "event_without_date",
+      });
       await expect(
         scanImportFileIsolated("ics", path, 3, madeNames(), BUNDLED),
       ).rejects.toMatchObject({ code: "import_too_large" });
@@ -505,6 +514,56 @@ describe("a reply from the reader", () => {
     expect(kept?.kind).toBe("scan");
     if (kept?.kind === "scan") {
       expect(kept.preview.inferred).toEqual([{ fieldType: "text" }]);
+    }
+  });
+
+  it("keeps why an event is left out, and what kept a column from a type", () => {
+    const row = { line: 2, cells: ["A"], unreadable: [0] };
+    const batch = (why: unknown) =>
+      readerReply({ kind: "batch", rows: [{ ...row, why }] });
+    expect(batch("event_rule_unread")).toEqual({
+      kind: "batch",
+      rows: [{ ...row, why: "event_rule_unread" }],
+    });
+    for (const why of ["access_denied", 3, null]) {
+      expect(batch(why)).toBeUndefined();
+    }
+
+    const preview = { headers: ["Name"], sample: [["A"]], total: 1 };
+    const scan = (more: object) =>
+      readerReply({ kind: "scan", shape, preview: { ...preview, ...more } });
+    const stray = { fieldType: "number", count: 1, of: 60, first: "a dozen" };
+    const calendar = { until: "2028-12-26", tasks: 2 };
+    expect(
+      scan({
+        inferred: [{ fieldType: "text", stray: { ...stray, run: "x" } }],
+        calendar: { ...calendar, run: "x" },
+      }),
+    ).toMatchObject({
+      preview: { inferred: [{ fieldType: "text", stray }], calendar },
+    });
+    for (const wrong of [
+      null,
+      "x",
+      { ...stray, fieldType: "formula" },
+      { ...stray, count: -1 },
+      { ...stray, of: "60" },
+      { ...stray, first: "x".repeat(201) },
+      { ...stray, first: undefined },
+    ]) {
+      expect(
+        scan({ inferred: [{ fieldType: "text", stray: wrong }] }),
+        JSON.stringify(wrong),
+      ).toBeUndefined();
+    }
+    for (const wrong of [
+      null,
+      "x",
+      { ...calendar, until: "soon" },
+      { ...calendar, tasks: 1.5 },
+      { until: "2028-12-26" },
+    ]) {
+      expect(scan({ calendar: wrong }), JSON.stringify(wrong)).toBeUndefined();
     }
   });
 

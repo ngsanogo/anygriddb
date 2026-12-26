@@ -33,11 +33,12 @@ export const jobsRouter = t.router({
   /**
    * The caller's recent jobs, newest first. A file still in date is
    * offered only if today's rights still give it (`presentJob`):
-   * data.export, and base.manage for a base's snapshot.
+   * data.export, data.import for an import's rejected rows, and
+   * base.manage for a base's snapshot.
    */
   list: asking({
     exception: "ownAccount",
-    also: ["data.export", "base.manage"],
+    also: ["data.export", "data.import", "base.manage"],
   })
     .input(listJobsInputSchema)
     .query(({ ctx, input }) =>
@@ -56,7 +57,7 @@ export const jobsRouter = t.router({
     ),
   get: asking({
     exception: "ownAccount",
-    also: ["data.export", "base.manage"],
+    also: ["data.export", "data.import", "base.manage"],
   })
     .input(jobIdInputSchema)
     .query(({ ctx, input }) =>

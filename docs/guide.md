@@ -158,9 +158,16 @@ shows durations, percentages and amounts as the grid does, in cells that
 still add up. CSV and JSON carry the stored value, a duration in seconds.
 
 A calendar gives one row per date: a meeting held every week is a row for
-each of its weeks, up to a year ahead. Its columns are always the same, the
-last one an identifier. Import the calendar again with that field as the key,
-and the rows already there are updated instead of added twice.
+each of its weeks, up to a year ahead. The tasks the file may also hold are
+left out. Its columns are always the same, the last one an identifier. Import
+the calendar again with that field as the key, and the rows already there are
+updated instead of added twice.
+
+A row with a value its field cannot take is rejected, and the others are
+written. **Download the rejected rows** gives them back as a CSV, with the
+file's own columns and what is wrong with each: correct it, and import it
+again. It is on the import's result and in the tasks menu for a day, unless an
+administrator set another time, for who made the import alone.
 
 A table can follow a file or a calendar that has an address. Import it from its
 link: once its rows are in, choose the column that finds each row again, and how

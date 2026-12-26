@@ -4,14 +4,30 @@ import type { WritableType } from "./field-types";
 import { isIsoDateTime } from "./iso-date";
 import { isAmbiguousDate, readInstantText } from "./typed-text";
 
+/** The few values that kept a column from the type of all its others. */
+export type StrayValues = {
+  fieldType: "number" | "date" | "datetime";
+  count: number;
+  /** The values looked at, the blank ones left out. */
+  of: number;
+  /** The first of them, cut short. */
+  first: string;
+};
+
 export type InferredField = {
   fieldType: WritableType;
   options?: SelectOption[];
+  stray?: StrayValues;
 };
 
 const SAMPLE = 2_000;
 /** The options a single select is guessed with, at most. */
 const SELECT_OPTIONS = 25;
+
+/** The stray values a guess names: past so many, or one in ten, they are no slip. */
+const STRAY_VALUES = 20;
+/** What it quotes of the first of them. */
+const STRAY_CHARS = 40;
 
 const PLAIN = { config: {} };
 /** An instant at midnight in UTC: a day, as many files write one. */
@@ -27,6 +43,45 @@ export function isDigitCode(value: string): boolean {
   return /^[+-]?0\s?\d/.test(text) || /^\+\d[\d\s]{6,}$/.test(text);
 }
 
+/** A type all of a column's values fit, or all but a few. */
+class Candidate {
+  private misses = 0;
+  private first = "";
+  private open = true;
+
+  /** Whether another value may still tell something of it. */
+  get asked(): boolean {
+    return this.open;
+  }
+
+  get fitsAll(): boolean {
+    return this.open && this.misses === 0;
+  }
+
+  miss(value: string): void {
+    if (this.misses === 0) this.first = value;
+    this.misses += 1;
+    if (this.misses > STRAY_VALUES) this.close();
+  }
+
+  close(): void {
+    this.open = false;
+  }
+
+  strays(seen: number): Omit<StrayValues, "fieldType"> | undefined {
+    return this.open && this.misses > 0 && this.misses * 10 <= seen
+      ? {
+          count: this.misses,
+          of: seen,
+          first:
+            this.first.length > STRAY_CHARS
+              ? `${this.first.slice(0, STRAY_CHARS)}…`
+              : this.first,
+        }
+      : undefined;
+  }
+}
+
 /**
  * A field type guessed from text values seen one at a time, as many as
  * come: the same guess as `inferFieldType` makes of them all, holding
@@ -35,11 +90,10 @@ export function isDigitCode(value: string): boolean {
 export class FieldGuess {
   private seen = 0;
   private boolean = true;
-  private number = true;
-  /** Every value names an instant or a day, and one at least its time. */
-  private datetime = true;
+  private readonly numbers = new Candidate();
+  /** Values that name a day or an instant; `timed`: one at least its time. */
+  private readonly moments = new Candidate();
   private timed = false;
-  private date = true;
   private email = true;
   private url = true;
   private long = false;
@@ -68,24 +122,23 @@ export class FieldGuess {
         this.lowered.add(value.toLowerCase());
       }
     }
-    if (
-      this.number &&
-      (isDigitCode(value) ||
+    if (this.numbers.asked) {
+      // One code among numbers makes them codes: none is a slip.
+      if (isDigitCode(value)) this.numbers.close();
+      else if (
         coerceCellValue(
           { fieldType: "number", ...PLAIN },
           value,
           this.asked ? { decimalMark: "." } : {},
-        ) === undefined)
-    ) {
-      this.number = false;
+        ) === undefined
+      ) {
+        this.numbers.miss(value);
+      }
     }
-    if (this.datetime || this.date) {
-      const day = this.isDay(value);
-      if (!day) this.date = false;
-      if (day || !this.datetime) {
-        // A day among times is the one at midnight, as a workbook holds it.
-      } else if (this.isInstant(value)) this.timed = true;
-      else this.datetime = false;
+    // A day among times is the one at midnight, as a workbook holds it.
+    if (this.moments.asked && !this.isDay(value)) {
+      if (this.isInstant(value)) this.timed = true;
+      else this.moments.miss(value);
     }
     if (this.email && !isEmail(value)) this.email = false;
     if (this.url && !isHttpUrl(value)) this.url = false;
@@ -118,18 +171,32 @@ export class FieldGuess {
     );
   }
 
+  /** The values that alone kept the column from a number or a date. */
+  private stray(): StrayValues | undefined {
+    const number = this.numbers.strays(this.seen);
+    const moment = this.moments.strays(this.seen);
+    if (number && (!moment || number.count <= moment.count)) {
+      return { fieldType: "number", ...number };
+    }
+    return moment && { fieldType: this.timed ? "datetime" : "date", ...moment };
+  }
+
   /**
    * The guess so far. A short list of repeated values becomes a single
-   * select with options.
+   * select with options; numbers or dates but for a few values are a text
+   * that names the first of them, never a list of choices.
    */
   result(): InferredField {
     if (this.seen === 0) return { fieldType: "text" };
     if (this.boolean && this.lowered.size <= 4) return { fieldType: "boolean" };
-    if (this.number) return { fieldType: "number" };
-    if (this.datetime && this.timed) return { fieldType: "datetime" };
-    if (this.date) return { fieldType: "date" };
+    if (this.numbers.fitsAll) return { fieldType: "number" };
+    if (this.moments.fitsAll) {
+      return { fieldType: this.timed ? "datetime" : "date" };
+    }
     if (this.email) return { fieldType: "email" };
     if (this.url) return { fieldType: "url" };
+    const stray = this.stray();
+    if (stray) return { fieldType: this.long ? "long_text" : "text", stray };
     if (this.long) return { fieldType: "long_text" };
     const repeated =
       this.seen >= 5 &&

@@ -251,3 +251,71 @@ describe("a column's guess, at its edges", () => {
     expect(asked.result().fieldType).toBe("number");
   });
 });
+
+describe("a column a few values keep from a type", () => {
+  const guessed = (values: string[]) => {
+    const guess = new FieldGuess();
+    for (const value of values) guess.add(value);
+    return guess.result();
+  };
+  const numbers = (count: number) =>
+    Array.from({ length: count }, (_, index) => String(index + 1));
+  const days = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, index) => `2027-01-${String((index % 28) + 1).padStart(2, "0")}`,
+    );
+
+  it("is a text that names the first of them", () => {
+    expect(guessed([...numbers(59), "a dozen"])).toEqual({
+      fieldType: "text",
+      stray: { fieldType: "number", count: 1, of: 60, first: "a dozen" },
+    });
+    expect(guessed([...days(18), "soon", "", "later"])).toEqual({
+      fieldType: "text",
+      stray: { fieldType: "date", count: 2, of: 20, first: "soon" },
+    });
+    expect(guessed([...days(18), "2027-02-01T09:30:00Z", "soon"])).toEqual({
+      fieldType: "text",
+      stray: { fieldType: "datetime", count: 1, of: 20, first: "soon" },
+    });
+  });
+
+  it("is never made a list of choices, nor cut short of its long text", () => {
+    const amounts = [...numbers(10), ...numbers(10), ...numbers(10), "free"];
+    expect(guessed(amounts)).toMatchObject({
+      fieldType: "text",
+      stray: { count: 1, first: "free" },
+    });
+    const note = "n".repeat(300);
+    expect(guessed([...numbers(30), note])).toEqual({
+      fieldType: "long_text",
+      stray: {
+        fieldType: "number",
+        count: 1,
+        of: 31,
+        first: `${note.slice(0, 40)}…`,
+      },
+    });
+  });
+
+  it("says nothing past one value in ten, past twenty, or among codes", () => {
+    expect(guessed([...numbers(9), "x"]).stray).toMatchObject({ count: 1 });
+    expect(guessed([...numbers(8), "x"]).stray).toBeUndefined();
+    const some = (count: number) =>
+      Array.from({ length: count }, (_, index) => `x${String(index)}`);
+    expect(guessed([...numbers(400), ...some(20)]).stray).toMatchObject({
+      count: 20,
+      of: 420,
+    });
+    expect(guessed([...numbers(400), ...some(21)]).stray).toBeUndefined();
+    expect(guessed([...numbers(30), "007", "x"])).toEqual({
+      fieldType: "text",
+    });
+  });
+
+  it("says nothing of a column that has a type", () => {
+    expect(guessed(numbers(30))).toEqual({ fieldType: "number" });
+    expect(guessed(days(30))).toEqual({ fieldType: "date" });
+  });
+});

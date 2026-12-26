@@ -490,8 +490,8 @@ describe("an import read as it is written", () => {
     );
     expect(result).toMatchObject({ inserted: 1_198, failed: 2 });
     expect(result.errors).toMatchObject([
-      { line: 9, column: "Code", code: "value_duplicate" },
-      { line: 902, column: "Code", code: "value_duplicate" },
+      { line: 9, column: "Code", value: "u7", code: "value_duplicate" },
+      { line: 902, column: "Code", value: "u1", code: "value_duplicate" },
     ]);
     expect(await stored(target, ["code"])).toHaveLength(1_199);
     // A line is found by halves: some ten writes each, not five hundred.
