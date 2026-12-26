@@ -66,6 +66,8 @@ const PASSWORD = "correct horse battery staple";
 describe("the security policy", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
+  /** The tables' owner, who may lock them. */
+  let owner: Awaited<ReturnType<typeof createTestDatabase>>["owner"]["pool"];
   let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
   let mails: ReturnType<typeof queuedMailOf>;
   const hub = {
@@ -120,6 +122,7 @@ describe("the security policy", () => {
     const created = await createTestDatabase("policy");
     db = created.db;
     close = created.close;
+    owner = created.owner.pool;
     smtp = await fakeSmtp();
     env.SMTP_HOST = "127.0.0.1";
     env.SMTP_PORT = smtp.port;
@@ -700,6 +703,26 @@ describe("the security policy", () => {
       } finally {
         env.SMTP_HOST = host;
       }
+    });
+
+    it("answers a request for a link before the account is looked up", async () => {
+      const person = await account("Timed");
+      const held = await owner.connect();
+      try {
+        await held.query("begin");
+        await held.query("lock table password_resets in access exclusive mode");
+        // The answer waits for nothing an account alone would have it read.
+        expect(
+          await browser()
+            .call()
+            .auth.requestPasswordReset({ email: person.email }),
+        ).toEqual({ ok: true });
+        await expect(smtp.next(person.email, 100)).rejects.toThrow("no mail");
+      } finally {
+        await held.query("rollback");
+        held.release();
+      }
+      expect(mailText(await smtp.next(person.email))).toMatch(/\/reset\//);
     });
 
     it("lets only an administrator start a reset when the policy says so", async () => {

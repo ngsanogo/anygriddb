@@ -141,6 +141,14 @@ first.
   which runs the migrations there: an upgrade that may be accepted (ADR 0131)
   stayed refused. The variable is passed, at a start and to
   `run … app tableurdb database prepare`.
+- Changing one's password left open a sign-in begun with the old one and
+  waiting for its second factor: whoever held both could still finish it,
+  for five minutes. It ends with the other sessions.
+- What a stranger may have mailed to an address by typing it is bounded for
+  one that has an account too: three mails a day from sign-ups, and three
+  reset links an hour while the last one works. The answer to a reset
+  request, and to a sign-up, takes the same time whether the address has an
+  account or not.
 - A proposed change that waited on a field of options kept an option's old
   name once the option was renamed, and could then only be declined
   (`invalid_cell` on accepting it). It follows the new name, as the rows and
