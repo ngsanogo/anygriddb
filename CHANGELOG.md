@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **On a phone, a first visit by a row's link answers.** The row's panel and
+  the product tour opened together, each closing the other to every key and
+  finger, "Skip" included, and a reload changed nothing. The tour now waits
+  until the row is closed.
+
 ## 0.36.0 - 2026-12-26
 
 **Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
