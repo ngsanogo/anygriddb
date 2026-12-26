@@ -7,6 +7,7 @@
  * comes from this process's IANA data, read once a zone.
  */
 import { isTimeZone } from "../field-config";
+import { currentZone, earlierZone } from "../time-zones";
 
 /** The span CONVERT_TZ converts on every version, in UTC as in any wall clock. */
 export const CONVERTED_SPAN = {
@@ -124,6 +125,24 @@ export function zoneHistory(zone: string): ZoneHistory | undefined {
   };
   histories.set(zone, history);
   return history;
+}
+
+/**
+ * A CONVERT_TZ written by `through` with the zone as SQL names it. A
+ * server's zone tables are often those of its install: one that does not
+ * know a zone's new name answers nothing, and is then asked by the one it
+ * had. `named` is the SQL of the name, its literal unless it is bound.
+ */
+export function throughZone(
+  zone: string,
+  through: (named: string) => string,
+  named?: string,
+): string {
+  const asked = through(named ?? `'${currentZone(zone)}'`);
+  const earlier = earlierZone(zone);
+  return earlier === undefined
+    ? asked
+    : `coalesce(${asked}, ${through(`'${earlier}'`)})`;
 }
 
 /** The offset `history` gives at the instant `at` (UTC, in milliseconds). */

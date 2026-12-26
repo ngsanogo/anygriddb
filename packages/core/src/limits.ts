@@ -319,6 +319,7 @@ export const LIMITS = {
   "cell.files": fixed("items", 20, "cell"),
   "filter.depth": fixed("levels", 5, "view"),
   "filter.conditions": fixed("items", 100, "view"),
+  "filter.days": fixed("days", 36_500, "view"),
   "formula.nodes": fixed("items", 500, "request"),
   "formula.depth": fixed("levels", 40, "request"),
   "formula.source_chars": fixed("characters", 4000, "request"),

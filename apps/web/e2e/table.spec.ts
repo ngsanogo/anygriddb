@@ -282,6 +282,15 @@ test.describe("a field's menu", () => {
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(names).toHaveCount(5);
 
+    // A number asked to be empty compares with nothing, and applies.
+    await fieldMenu(page, "Amount", "Filter by this field");
+    await page.getByLabel("Operator").selectOption({ label: "is empty" });
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(page.getByRole("button", { name: "1 filter" })).toBeVisible();
+    await expect(names).toHaveCount(2);
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(names).toHaveCount(5);
+
     // A field added beside another lands there.
     await fieldMenu(page, "Name", "Insert right");
     const dialog = page.getByRole("dialog", { name: "New field" });

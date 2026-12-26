@@ -8,6 +8,7 @@ import {
   describeColumns,
   evaluateFilter,
   filterOperatorsFor,
+  heldIn,
   parseFormula,
   type EngineCatalog,
   type EngineColumn,
@@ -33,6 +34,7 @@ const ME = "bbbbbbbb-0000-4000-8000-000000000001";
 const OTHER = "bbbbbbbb-0000-4000-8000-000000000002";
 const ACME = "cccccccc-0000-4000-8000-000000000001";
 const BETA = "cccccccc-0000-4000-8000-000000000002";
+const BLANK = "cccccccc-0000-4000-8000-000000000003";
 const ZONE = "Pacific/Auckland";
 
 const stored = (
@@ -63,6 +65,8 @@ const target: EngineTable = {
     stored("born", "date"),
     stored("active", "boolean"),
     stored("met", "datetime"),
+    stored("holders", "user"),
+    stored("labels", "multi_select"),
   ],
 };
 
@@ -107,6 +111,8 @@ const table: EngineTable = {
     partners("partner_births", "born"),
     partners("partner_active", "active"),
     partners("partner_met", "met"),
+    partners("partner_holders", "holders"),
+    partners("partner_labels", "labels"),
     {
       ...stored("double", "formula"),
       config: {
@@ -160,6 +166,9 @@ const TEXTS: FilterValue[] = [
   "50%",
   "vip",
   "VIP",
+  "me",
+  ["me"],
+  [ME],
   7,
   ["Acme", "vip"],
   ["acme"],
@@ -213,6 +222,7 @@ const VALUES: Record<string, FilterValue[]> = {
     ["true"],
     ["true", "false"],
     "08:30:15.25",
+    ...IDS,
   ],
 };
 
@@ -289,9 +299,10 @@ describe("a filter read in the application keeps the rows PostgreSQL keeps", () 
     }
     await write(
       targetId,
-      `insert into "${target.physicalName}" (id, name, score, born, active, met) values
-        ('${ACME}', 'Acme', 5, '2026-02-28', true, '2026-02-28T11:00:00Z'),
-        ('${BETA}', 'BETA 50%', 7.5, null, false, '2026-01-05T08:30:15.25Z')`,
+      `insert into "${target.physicalName}" (id, name, score, born, active, met, holders, labels) values
+        ('${ACME}', 'Acme', 5, '2026-02-28', true, '2026-02-28T11:00:00Z', '{${ME}}', '{me}'),
+        ('${BETA}', 'BETA 50%', 7.5, null, false, '2026-01-05T08:30:15.25Z', '{${OTHER}}', '{vip,new}'),
+        ('${BLANK}', '', null, null, null, null, null, null)`,
     );
     await write(
       tableId,
@@ -309,7 +320,9 @@ describe("a filter read in the application keeps the rows PostgreSQL keeps", () 
         ('a_b\\c', -1, false, '2026-12-31', now(), '{Acme,new}', '{${OTHER}}',
           null, '${ME}'),
         ('7', 0.0000001, true, '2026-01-01', '2027-01-01T00:00:00Z',
-          '{50%}', null, null, null)
+          '{50%}', null, null, null),
+        ('me', 1, true, '2026-01-01', '2027-01-01T00:00:00Z',
+          '{me}', null, null, null)
       ) v`,
     );
     // A row on each day around today, and on the days its periods turn.
@@ -327,7 +340,8 @@ describe("a filter read in the application keeps the rows PostgreSQL keeps", () 
       `insert into "j_filtered_${suffix}"
       select r.id, t.id from "${table.physicalName}" r, "${target.physicalName}" t
       where (r.title = 'Acme' and t.id = '${ACME}')
-        or (r.title = 'ACME 50%')`,
+        or (r.title = 'ACME 50%')
+        or (r.title = 'a_b\\c' and t.id = '${BLANK}')`,
     );
   });
 
@@ -338,7 +352,16 @@ describe("a filter read in the application keeps the rows PostgreSQL keeps", () 
   it("over every operator of every kind, and every value an editor leaves", async () => {
     const columns = describeColumns(catalog);
     const kinds = new Map(columns.map((item) => [item.name, item.kind]));
+    const people = new Set(
+      table.columns
+        .filter((column) => heldIn(catalog, column)?.keys === "people")
+        .map((column) => column.name),
+    );
+    expect(people).toContain("partner_holders");
     const rows = await read();
+    // Blanks alone are nothing: the row says so, and so does its cell.
+    const blanks = rows.find((row) => row.title === "a_b\\c");
+    expect(blanks?.partner_scores).toEqual([null]);
     // Every row is on the page: none is compared against a cut page.
     expect(rows.length).toBeGreaterThan(300);
     expect(rows.length).toBeLessThan(1000);
@@ -357,6 +380,7 @@ describe("a filter read in the application keeps the rows PostgreSQL keeps", () 
           const off = rows.filter((row) => {
             const read = evaluateFilter(alone, row, {
               kinds,
+              people,
               timeZone: ZONE,
               me: ME,
               now,

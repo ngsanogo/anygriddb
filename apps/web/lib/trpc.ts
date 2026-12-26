@@ -71,6 +71,23 @@ export function isLinkCall(call: { path: string }): boolean {
   return call.path.startsWith("share.");
 }
 
+/** The longest address a read is asked by, its batch's included. */
+const MAX_URL = 6_000;
+
+/**
+ * A read whose input is too long for an address: a filter of a hundred
+ * conditions. Asked by its address it was never sent at all; it goes as a
+ * request of its own, its input in the body.
+ */
+export function isLongRead(call: { type: string; input: unknown }): boolean {
+  if (call.type !== "query" || call.input === undefined) return false;
+  const input = JSON.stringify(call.input);
+  // Room for the procedure's name and what a batch writes around its input.
+  const room = MAX_URL - 500;
+  // Most reads are short however each of their characters is written.
+  return input.length * 9 > room && encodeURIComponent(input).length > room;
+}
+
 /**
  * A fetch that asks the browser to finish a change even when its page is
  * left before the answer: the person saw it saved. A change too large to
@@ -123,28 +140,37 @@ export function createClient() {
     links: [
       proofLink(),
       splitLink({
-        condition: goesAlone,
+        condition: isLongRead,
         true: httpLink({
           url: "/trpc",
+          methodOverride: "POST",
           headers,
-          fetch: outlivingFetch(send),
+          fetch: awaitedFetch(send),
         }),
         false: splitLink({
-          condition: isLinkCall,
-          true: httpBatchLink({
+          condition: goesAlone,
+          true: httpLink({
             url: "/trpc",
-            maxURLLength: 6_000,
-            maxItems: ceilingOf("request.link_calls"),
             headers,
-            fetch: awaitedFetch(send),
+            fetch: outlivingFetch(send),
           }),
-          // The API takes 100 calls a request at most (`maxBatchSize`).
-          false: httpBatchLink({
-            url: "/trpc",
-            maxURLLength: 6_000,
-            maxItems: 50,
-            headers,
-            fetch: awaitedFetch(send),
+          false: splitLink({
+            condition: isLinkCall,
+            true: httpBatchLink({
+              url: "/trpc",
+              maxURLLength: MAX_URL,
+              maxItems: ceilingOf("request.link_calls"),
+              headers,
+              fetch: awaitedFetch(send),
+            }),
+            // The API takes 100 calls a request at most (`maxBatchSize`).
+            false: httpBatchLink({
+              url: "/trpc",
+              maxURLLength: MAX_URL,
+              maxItems: 50,
+              headers,
+              fetch: awaitedFetch(send),
+            }),
           }),
         }),
       }),

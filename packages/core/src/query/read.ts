@@ -466,6 +466,10 @@ function projectColumn(
       ...(dateFormat ? { dateFormat } : {}),
       ...(linked && linked.reads > reads ? { linked: true as const } : {}),
       ...(typed.kind === "null" ? { blank: true as const } : {}),
+      ...(isComputedType(column.fieldType) &&
+      heldIn(ctx.catalog, column)?.keys === "people"
+        ? { people: true as const }
+        : {}),
     };
     return typed.kind === "array" ? { ...base, elem: typed.elem } : base;
   } catch (error) {

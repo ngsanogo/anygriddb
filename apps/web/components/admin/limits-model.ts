@@ -188,6 +188,7 @@ export const FAMILY_OF = {
   "link.embed_origins": "access",
   "filter.depth": "content",
   "filter.conditions": "content",
+  "filter.days": "content",
   "formula.nodes": "content",
   "formula.depth": "content",
   "formula.source_chars": "content",

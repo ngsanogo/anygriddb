@@ -15,6 +15,7 @@ import { AppError } from "../errors";
 import { jsonPathText, jsonSteps, type JsonStep } from "./json-path";
 import type { PortableRegex, ReplacementPart } from "./regex";
 import { isTimeZone } from "../field-config";
+import { currentZone } from "../time-zones";
 import {
   isWritableType,
   physicalSqlType,
@@ -31,6 +32,7 @@ import {
   CONVERTED_SPAN,
   HISTORY_ORIGIN,
   historySeconds,
+  throughZone,
   zoneHistory,
 } from "./zone-history";
 
@@ -610,7 +612,7 @@ function typeName(type: string): string {
 
 function zoneLiteral(zone: string): string {
   if (!isTimeZone(zone)) throw new AppError("invalid_input");
-  return `'${zone}'`;
+  return `'${currentZone(zone)}'`;
 }
 
 /** What ENCODE_URL_COMPONENT leaves as it is; the rest is %-encoded UTF-8. */
@@ -681,7 +683,7 @@ export const POSTGRES: SqlDialect = {
   boolValue: (condition) => condition,
   truth: (condition) => `coalesce(${condition}, false)`,
   bitOf: (sql) => `(${sql} = 1)`,
-  zone: (iana) => iana,
+  zone: currentZone,
   nullOf: (kind) => `null::${PG_SCALAR[kind]}`,
   numberParam: (placeholder) => `${placeholder}::numeric`,
   textParam: (placeholder) => `${placeholder}::text`,
@@ -1156,10 +1158,13 @@ function mysqlZoned(
   zone: string | undefined,
   direction: "toUtc" | "fromUtc",
 ): string {
-  const converted = (value: string) =>
-    direction === "toUtc"
-      ? `convert_tz(${value}, ${tz}, '+00:00')`
-      : `convert_tz(${value}, '+00:00', ${tz})`;
+  const converted = (value: string) => {
+    const through = (named: string) =>
+      direction === "toUtc"
+        ? `convert_tz(${value}, ${named}, '+00:00')`
+        : `convert_tz(${value}, '+00:00', ${named})`;
+    return zone === undefined ? through(tz) : throughZone(zone, through, tz);
+  };
   const history = zone === undefined ? undefined : zoneHistory(zone);
   if (!history) return converted(sql);
   const shifted = (value: string) => {
@@ -1434,7 +1439,12 @@ function firstMysqlRead(
   // TIMESTAMP reads in the session's zone, UTC; DATETIME has none:
   // it is in the source's.
   if (type !== "datetime" || physical.zone === "UTC") return ref;
-  return `convert_tz(${ref}, ${zoneLiteral(physical.zone)}, '+00:00')`;
+  const { zone } = physical;
+  return throughZone(
+    zone,
+    (named) => `convert_tz(${ref}, ${named}, '+00:00')`,
+    zoneLiteral(zone),
+  );
 }
 
 /**
@@ -1498,7 +1508,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
     boolValue: (condition) => condition,
     truth: (condition) => `coalesce(${condition}, false)`,
     bitOf: (sql) => sql,
-    zone: (iana) => iana,
+    zone: currentZone,
     // A blank text is typed: in a prepared statement, CASE over NULL and a
     // bound text is binary, which JSON_OBJECT writes as base64. And typed
     // as a literal is: a cast has the connection's collation as firmly as

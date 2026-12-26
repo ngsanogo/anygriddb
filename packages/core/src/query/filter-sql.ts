@@ -27,6 +27,8 @@ export type ColumnRef = {
    */
   expression?: string;
   elem?: ScalarKind;
+  /** A computed field whose values are people's keys: "me" names one. */
+  people?: true;
   /** Held as a large object: a pattern reads it, an equality does not. */
   noCompare?: boolean;
   /** Option names in display order, for single and multi selects. */
@@ -140,8 +142,10 @@ export function emptySql(ref: ColumnRef, d: SqlDialect = POSTGRES): string {
     case "options":
     case "users":
     case "files":
-    case "array":
       return `(coalesce(${d.listLength(x)}, 0) = 0)`;
+    // The values a lookup brings: blanks alone show nothing in the cell.
+    case "array":
+      return `(coalesce(${d.listLength(d.listCompact(x, ref.elem ?? "text"))}, 0) = 0)`;
     default:
       return ref.unread
         ? `(${x} is null and ${ref.unread} is null)`
@@ -171,9 +175,13 @@ function textValue(value: FilterValue | undefined): string | undefined {
   return undefined;
 }
 
+/**
+ * A condition's values. `me`, given for a field of people alone, is who the
+ * word "me" stands for: a text or a choice may be called so.
+ */
 function listValue(
   value: FilterValue | undefined,
-  me: string | undefined,
+  me?: string,
 ): string[] | undefined {
   const items = Array.isArray(value)
     ? value
@@ -489,7 +497,7 @@ export function compileCondition(
     }
     case "text": {
       if (op === "is_any_of" || op === "is_none_of") {
-        const items = listValue(value, ctx.me);
+        const items = listValue(value);
         if (!items) return unusable(ctx, condition);
         assertOptionsHeld(ctx, ref, condition, items);
         const list = d.textList(items, (item) => ctx.params.bind(item));
@@ -597,7 +605,7 @@ export function compileCondition(
           : d.linksLabelLike(x, pattern);
         return op === "contains" ? exists : `(not ${exists})`;
       }
-      const items = listValue(value, ctx.me);
+      const items = listValue(value);
       if (!items) return unusable(ctx, condition);
       const list = d.textList(items, (item) => ctx.params.bind(item));
       const exists = ref.links ? ref.links.idIn(list) : d.linksIdIn(x, list);
@@ -619,7 +627,7 @@ export function compileCondition(
           );
           return op === "contains" ? like : `(not ${like})`;
         }
-        const items = listValue(value, ctx.me);
+        const items = listValue(value, ref.people ? ctx.me : undefined);
         if (!items) return unusable(ctx, condition);
         assertOptionsHeld(ctx, ref, condition, items);
         const test = {
@@ -644,7 +652,10 @@ export function compileCondition(
         const exists = `exists (select 1 from unnest(${asText}) v where v ilike ${pattern} escape '\\')`;
         return op === "contains" ? exists : `(not ${exists})`;
       }
-      const items = listValue(value, ctx.me);
+      const items = listValue(
+        value,
+        ref.kind === "users" || ref.people ? ctx.me : undefined,
+      );
       if (!items) return unusable(ctx, condition);
       assertOptionsHeld(ctx, ref, condition, items);
       const list = ctx.params.bindTextArray(items);

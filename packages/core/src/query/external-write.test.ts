@@ -805,6 +805,16 @@ describe("a value written in its client column's type", () => {
       });
       expect(written(dialect, at("datetime", "UTC"), instant).sql).toBe("$1");
     }
+    // A source set to a zone's former name is written under the current one.
+    expect(
+      written("postgres", at("timestamp", "Asia/Calcutta"), instant).sql,
+    ).toBe("($1::timestamptz at time zone 'Asia/Kolkata')");
+    expect(written("mysql", at("datetime", "US/Eastern"), instant).sql).toBe(
+      "convert_tz($1, '+00:00', 'America/New_York')",
+    );
+    expect(written("oracle", at("date", "Asia/Calcutta"), instant).sql).toBe(
+      `cast(from_tz(cast(${tz} as timestamp), '+00:00') at time zone 'Asia/Calcutta' as timestamp(6))`,
+    );
     expect(
       refusal(() =>
         written("postgres", at("timestamptz", "Mars/Olympus"), instant),

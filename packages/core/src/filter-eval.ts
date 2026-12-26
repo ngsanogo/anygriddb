@@ -27,8 +27,10 @@ export type FilterEvalContext = {
   kinds: ReadonlyMap<string, FilterKind>;
   /** The reader's time zone, for relative dates and a time's day. */
   timeZone: string;
-  /** The reader's id, for `me`. */
+  /** The reader's id, for `me` on a field of people. */
   me?: string;
+  /** The computed fields among them whose values are people's keys. */
+  people?: ReadonlySet<string>;
   /** Now, for tests; the clock otherwise. */
   now?: Date;
 };
@@ -75,7 +77,7 @@ function evaluateCondition(
     case "boolean":
       return typeof value === "boolean" ? (x === true) === value : null;
     case "text":
-      return textCondition(op, textOf(x), value, context.me);
+      return textCondition(op, textOf(x), value);
     case "number":
       return numberCondition(op, numberOf(x), value);
     case "date":
@@ -89,16 +91,22 @@ function evaluateCondition(
       return op === "is" || op === "is_any_of" ? found : !found;
     }
     case "options":
+      return listCondition(op, x, value);
     case "users":
-    case "array":
       return listCondition(op, x, value, context.me);
+    case "array":
+      return listCondition(
+        op,
+        x,
+        value,
+        context.people?.has(condition.column) ? context.me : undefined,
+      );
     case "links":
       // Rows linked are named by their ids, or by a part of their labels.
       return listCondition(
         op,
         linksRead(x, op === "has_any_of" || op === "has_none_of"),
         value,
-        context.me,
       );
     case "files":
       return null;
@@ -118,6 +126,10 @@ function linksRead(x: unknown, ids: boolean): unknown[] {
 function isEmpty(x: unknown, kind: FilterKind): boolean {
   if (x === null || x === undefined) return true;
   if (kind === "text") return x === "";
+  // The values a lookup brings: blanks alone show nothing in the cell.
+  if (kind === "array" && Array.isArray(x)) {
+    return x.every((item) => item === null || item === "");
+  }
   if (Array.isArray(x)) return x.length === 0;
   return x === "";
 }
@@ -134,9 +146,10 @@ function textValue(value: FilterValue | undefined): string | undefined {
   return undefined;
 }
 
+/** A condition's values; `me` where the field is one of people alone. */
 function listValue(
   value: FilterValue | undefined,
-  me: string | undefined,
+  me?: string,
 ): string[] | undefined {
   const items = Array.isArray(value)
     ? value
@@ -151,10 +164,9 @@ function textCondition(
   op: FilterCondition["op"],
   x: string | null,
   value: FilterValue | undefined,
-  me: string | undefined,
 ): boolean | null {
   if (op === "is_any_of" || op === "is_none_of") {
-    const items = listValue(value, me);
+    const items = listValue(value);
     if (!items) return null;
     const found = x !== null && items.includes(x);
     return op === "is_any_of" ? found : !found;
@@ -433,7 +445,7 @@ function listCondition(
   op: FilterCondition["op"],
   x: unknown,
   value: FilterValue | undefined,
-  me: string | undefined,
+  me?: string,
 ): boolean | null {
   const have = Array.isArray(x)
     ? x.flatMap((item: unknown) => listedText(item) ?? [])

@@ -103,6 +103,14 @@ describe("the conditions a rule keeps rows by, compiled", () => {
     ["paid", { name: "paid", kind: "boolean" }],
     ["day", { name: "day", kind: "date" }],
     ["at", { name: "at", kind: "datetime" }],
+    ["owner", { name: "owner", kind: "user" }],
+    ["team", { name: "team", kind: "users" }],
+    ["tags", { name: "tags", kind: "options" }],
+    ["their_tags", { name: "their_tags", kind: "array", elem: "text" }],
+    [
+      "their_owners",
+      { name: "their_owners", kind: "array", elem: "text", people: true },
+    ],
   ]);
   const run = (condition: FilterCondition) => {
     const params = new SqlParams();
@@ -115,12 +123,12 @@ describe("the conditions a rule keeps rows by, compiled", () => {
   const today = "(now() at time zone $1)::date";
   const list = "array(select jsonb_array_elements_text($2::text::jsonb))";
 
-  it("keeps the rows a list names, `me` as the reader, or the others", () => {
+  it("keeps the rows a list names, or the others, `me` a word in a text", () => {
     expect(
       run({ column: "region", op: "is_any_of", value: ["north", "me"] }),
     ).toEqual({
       sql: `(q."region" = any(${list}))`,
-      values: [JSON.stringify(["north", "u-1"])],
+      values: [JSON.stringify(["north", "me"])],
     });
     expect(
       run({ column: "region", op: "is_none_of", value: ["north"] }),
@@ -128,6 +136,16 @@ describe("the conditions a rule keeps rows by, compiled", () => {
       sql: `(q."region" is null or not (q."region" = any(${list})))`,
       values: [JSON.stringify(["north"])],
     });
+  });
+
+  it("reads `me` as the reader in a field of people, looked up or not", () => {
+    const bound = (column: string, op: FilterCondition["op"]) =>
+      run({ column, op, value: ["me"] }).values;
+    expect(bound("owner", "is_any_of")).toEqual(['["u-1"]']);
+    expect(bound("team", "has_any_of")).toEqual(['["u-1"]']);
+    expect(bound("their_owners", "has_none_of")).toEqual(['["u-1"]']);
+    expect(bound("tags", "has_any_of")).toEqual(['["me"]']);
+    expect(bound("their_tags", "has_none_of")).toEqual(['["me"]']);
   });
 
   it("reads an empty check box as unchecked, and skips what is no answer", () => {

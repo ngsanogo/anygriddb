@@ -167,6 +167,7 @@ describe("the catalogue of limits", () => {
       "filter.depth": 5,
       "find.hits": 20,
       "filter.conditions": 100,
+      "filter.days": 36_500,
       "formula.nodes": 500,
       "formula.depth": 40,
       "formula.source_chars": 4000,

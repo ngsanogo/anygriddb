@@ -11,6 +11,7 @@
 import { AppError } from "../errors";
 import { cutAt } from "../plain-text";
 import { isTimeZone } from "../field-config";
+import { currentZone } from "../time-zones";
 import type { FieldType } from "../field-types";
 import type { PhysicalColumn } from "./engine";
 import type { ScalarKind } from "./expressions";
@@ -54,17 +55,24 @@ const unavailable = (what: string): never => {
   throw new AppError("function_unavailable", what);
 };
 
-/** Zones IANA renamed since the CLDR list was made. */
-const RENAMED: Readonly<Record<string, string>> = {
-  "Europe/Kyiv": "Europe/Kiev",
+/** Zones IANA split from another since the CLDR list was made. */
+const SINCE: Readonly<Record<string, string>> = {
   "America/Ciudad_Juarez": "America/Ojinaga",
-  "Pacific/Kanton": "Pacific/Enderbury",
 };
+
+/** The list by each zone's current name: it names some as they were. */
+const BY_CURRENT_NAME: ReadonlyMap<string, string> = new Map(
+  Object.entries(WINDOWS_ZONES).map(([iana, name]) => [
+    currentZone(iana),
+    name,
+  ]),
+);
 
 /** The Windows name of an IANA zone, which AT TIME ZONE reads. */
 export function windowsZone(iana: string): string {
   if (iana === "UTC" || iana === "Etc/UTC") return "UTC";
-  const name = WINDOWS_ZONES[iana] ?? WINDOWS_ZONES[RENAMED[iana] ?? ""];
+  const current = currentZone(iana);
+  const name = BY_CURRENT_NAME.get(SINCE[current] ?? current);
   if (!name || !isTimeZone(iana)) return unavailable(`time zone ${iana}`);
   return name;
 }

@@ -14,6 +14,7 @@ import {
 import { type FieldType } from "./field-types";
 import { AppError } from "./errors";
 import { fitsMask, isMask } from "./text-mask";
+import { isFormerZone } from "./time-zones";
 import {
   filterColumnNames,
   filterGroupSchema,
@@ -56,7 +57,7 @@ const COLUMN_REF = /^[a-z_][a-z0-9_]*$/;
 const columnRefSchema = z.string().regex(COLUMN_REF).max(63);
 
 export function isTimeZone(value: string): boolean {
-  if (value === "UTC") {
+  if (value === "UTC" || isFormerZone(value)) {
     return true;
   }
   try {

@@ -3029,6 +3029,10 @@ test("a table takes another status circuit, and a row moves along it", async ({
   await filters.getByRole("button", { name: "Apply" }).click();
   await expect(states).toHaveCount(1);
   await expect(states.first()).toContainText("Approved");
+  // Said by its word under the bar too, not by its key.
+  await expect(
+    page.getByRole("group", { name: "Active filters" }),
+  ).toContainText("State is Approved");
   expect(blocked).toEqual([]);
 });
 

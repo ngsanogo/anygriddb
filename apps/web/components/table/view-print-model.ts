@@ -5,7 +5,7 @@ import {
   isFilterGroup,
   MAX_GROUPS,
 } from "@tableurdb/core";
-import type { RowItem } from "../../lib/types";
+import type { CatalogColumn, RowItem } from "../../lib/types";
 import { type GroupLevel, viewItems } from "../grid/group-layout";
 import type { Groups } from "../grid/use-rows";
 import { chipValueText, type ChipWords } from "./filter-chips";
@@ -54,6 +54,7 @@ export type FilterWords = ChipWords & {
   and: string;
   or: string;
   field: (name: string) => string;
+  column: (name: string) => CatalogColumn | undefined;
   operator: (op: FilterCondition["op"]) => string;
   /** The condition's value, its numbers as the reader's language writes them. */
   value: (condition: FilterCondition) => FilterCondition["value"];
@@ -79,7 +80,11 @@ export function filterSentence(
       return [
         words.field(node.column),
         words.operator(node.op),
-        chipValueText(words.value(node), words),
+        chipValueText(
+          { op: node.op, value: words.value(node) },
+          words.column(node.column),
+          words,
+        ),
       ]
         .filter(Boolean)
         .join(" ");

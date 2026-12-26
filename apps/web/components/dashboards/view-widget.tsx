@@ -22,6 +22,7 @@ import { useTRPC } from "../../lib/trpc";
 import type { Collaborator, RowItem } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
 import { orderColumns, visibleColumns } from "../table/column-layout";
+import { rowContext } from "../table/filter-values";
 import { WidgetFaultNote } from "./widget-fault-note";
 import { rowsLeftOut, WIDGET_ROWS, widgetFault } from "./widget-view";
 
@@ -75,13 +76,10 @@ export function ViewWidget(props: {
     ? new Map(collaborators.data.users.map((person) => [person.id, person]))
     : NO_PEOPLE;
   const session = useSession();
-  const formatOf = cellFormatter(view?.config.format, {
-    kinds: new Map(
-      (table?.columns ?? []).map((column) => [column.name, column.kind]),
-    ),
-    timeZone,
-    me: session.data?.id,
-  });
+  const formatOf = cellFormatter(
+    view?.config.format,
+    rowContext(table?.columns ?? [], timeZone, session.data?.id),
+  );
   const open = {
     to: "/b/$baseId/t/$tableId/{-$viewId}",
     params: {

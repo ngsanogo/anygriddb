@@ -65,6 +65,26 @@ first.
   many databases write for a date with no end) was refused at import as a
   number: it is read. In a workbook that counts its days from 1904, a number
   past that day is a number.
+- A filter on a date, a report or a day's count failed for a reader whose
+  browser names their zone as it was once called: India, Ukraine, Argentina,
+  Vietnam, Nepal and some others (`Asia/Calcutta`, `Europe/Kiev`). `CET` and
+  its like had no summer time. Each is read under the zone's current name, on
+  PostgreSQL, MySQL, MariaDB and SQL Server.
+- A filter on a text or a choice called "me" looked for the reader's account.
+  The word stands for the reader in a field of people, and in a lookup of one.
+- "Is empty" left out a looked-up field whose linked rows hold nothing there,
+  though its cell shows nothing.
+- Past the end of a table of more than 10,000 rows, a page said its offset as
+  the table's total.
+- In the filter of a view: "is empty" on a number did nothing; a filter of
+  some sixty conditions or more was never sent, and the page said the server
+  could not be reached; a field looked up offered no choice and no place to
+  write one; more than 36,500 days closed the filter on the name of a field of
+  the request; the chip of a filter on a row's state said its key; and on a
+  phone a range of dates ran off the panel.
+- "Next month" meant the calendar's under "is" and the month that starts today
+  under "is within". The second says "a month from today", and the same for a
+  week and a year.
 - An account's backup codes, once all used, were never given again to who
   signs in with a passkey or a code by email: a factor set up next gives new
   ones, and the account's page says how many are left and makes new ones
