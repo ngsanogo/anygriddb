@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **The smallest and the largest of a list.** A rollup's `Minimum` and
+  `Maximum` over a multiple select, or over a lookup that brings texts, days,
+  instants or checkboxes, were always empty on TableurDB's own tables, and
+  the `Earliest` and `Latest` of a lookup's instants gave the day without the
+  hour. They are now what a client's MySQL or MariaDB already gave.
+
 ## 0.36.0 - 2026-12-26
 
 **Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
