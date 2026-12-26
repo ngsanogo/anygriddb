@@ -383,7 +383,10 @@ export const catalogSharingProcedures = {
         );
       }),
     ),
-  webhookDeliveries: asking({ asks: ["webhooks.manage"] })
+  webhookDeliveries: asking({
+    asks: ["webhooks.manage"],
+    filters: ["rows.read"],
+  })
     .input(webhookDeliveriesInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
@@ -408,11 +411,10 @@ export const catalogSharingProcedures = {
         return {
           // A delivery about a row their rule keeps from them does not
           // say which.
-          deliveries: deliveries.map((delivery) =>
-            delivery.rowId === null || read.has(delivery.rowId)
-              ? delivery
-              : { ...delivery, rowId: null },
-          ),
+          deliveries: deliveries.map(({ rowId, ...delivery }) => ({
+            ...delivery,
+            row: rowId === null ? null : (read.get(rowId) ?? null),
+          })),
         };
       }),
     ),

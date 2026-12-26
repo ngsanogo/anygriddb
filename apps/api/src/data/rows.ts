@@ -730,6 +730,34 @@ export async function readByIds(
   return mergeControlPlane(db, engine, rows, fields);
 }
 
+/** The most a list says of a row by its title. */
+const TITLE_CHARS = 200;
+
+/**
+ * What a list names a row by: its primary field, or its identifier when
+ * that is empty, as the engine gives it to a reader who is not shown it.
+ */
+export function rowTitle(
+  engine: EngineCatalog,
+  row: Readonly<Record<string, unknown>> & { id: string },
+): string {
+  const named = engine.table.primaryColumn;
+  const title = named ? cellText(ownValue(row, named)) : "";
+  return title.slice(0, TITLE_CHARS) || row.id;
+}
+
+/** Of these rows, those this engine's reader reads, each with its title. */
+export async function rowTitles(
+  db: Database,
+  engine: EngineCatalog,
+  rowIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (rowIds.length === 0) return new Map();
+  const named = engine.table.primaryColumn;
+  const rows = await readByIds(db, engine, rowIds, "UTC", named ? [named] : []);
+  return new Map(rows.map((row) => [row.id, rowTitle(engine, row)]));
+}
+
 /**
  * The fields of the engine's table the reader may see, in order, or
  * `requested` unchanged when no field rule applies. Responses leave hidden
@@ -2085,6 +2113,22 @@ export async function listTrash(
 }
 
 /**
+ * A row as its table stores it, by field, as the trail keeps one deleted:
+ * no formula nor lookup, and a link by its key. Empty once it is gone.
+ */
+export async function storedRow(
+  db: Database | AuditTx,
+  physicalName: string,
+  rowId: string,
+): Promise<Record<string, unknown>> {
+  const { rows } = await sql<{ row: Record<string, unknown> }>`
+    select to_jsonb(t) as row from ${sql.table(physicalName)} t
+     where t.id = ${rowId}
+  `.execute(db);
+  return rows[0]?.row ?? {};
+}
+
+/**
  * Brings deleted rows back from their audit snapshot, as drafts, then their
  * links. `linksNotRestored` counts those left out because the row on the
  * other side was locked or signed meanwhile.
@@ -2318,11 +2362,11 @@ export async function transitionRow(
       if (transition.requireFields.length > 0) {
         // What the row holds now, under its lock: the step's fields are
         // filled there, or the step waits for them.
-        const { rows: held } = await sql<{ row: Record<string, unknown> }>`
-          select to_jsonb(t) as row from ${sql.table(input.table.physicalName)} t
-           where t.id = ${input.rowId}
-        `.execute(tx);
-        const values = held[0]?.row ?? {};
+        const values = await storedRow(
+          tx,
+          input.table.physicalName,
+          input.rowId,
+        );
         const blank = transition.requireFields.filter((field) =>
           isBlankCell(ownValue(values, field)),
         );

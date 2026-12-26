@@ -1946,6 +1946,9 @@ test("an automation keeps its actions, says what they lack, and tells its author
   await expect(steps.getByText(/Update the row/)).toBeVisible();
   await expect(steps.getByText(/Failed/)).toBeVisible();
   await expect(steps.getByText(/Invalid value.*amount/)).toBeVisible();
+  // On which row, and the list says it too, before anything is opened.
+  await expect(main.getByRole("link", { name: "Bravo" })).toBeVisible();
+  await expect(main.getByText(/^Failed \d/)).toBeVisible();
 });
 
 test("an automation keeps a call's headers and a secret's name", async ({
@@ -1979,7 +1982,7 @@ test("an automation keeps a call's headers and a secret's name", async ({
   await expect(main.getByText("never-shown")).toHaveCount(0);
 });
 
-test("a trial of an automation that would write leaves the grid as it is", async ({
+test("a trial says what the automation on screen would write, and leaves the grid as it is", async ({
   page,
 }) => {
   await signUpWithTable(page, "Trial Author");
@@ -2008,18 +2011,26 @@ test("a trial of an automation that would write leaves the grid as it is", async
   await expect(cells(page, "amount")).toHaveText("3");
   await page.getByRole("button", { name: "Rules", exact: true }).click();
   await page.getByRole("menuitem", { name: "Automations" }).click();
-  await main.getByRole("button", { name: "Try: Raise the amount" }).click();
-  const trial = main
-    .getByRole("status")
-    .filter({ hasText: "Trial of Raise the amount" });
-  await expect(trial).toContainText("Trial of Raise the amount: Succeeded");
-  await expect(trial.getByRole("listitem")).toHaveText([
-    "1. Update the row · Succeeded",
+  await main.getByRole("link", { name: "Raise the amount" }).click();
+  // What is tried is what is on screen, not what was saved.
+  await main.getByLabel("Value", { exact: true }).fill("98");
+  await main.getByRole("button", { name: "Try", exact: true }).click();
+  const trial = main.getByRole("region", { name: "Trial" });
+  await expect(
+    trial.getByRole("heading", {
+      name: "Trial: nothing was written, sent, or called",
+    }),
+  ).toBeVisible();
+  await expect(trial.getByRole("link", { name: "Bravo" })).toBeVisible();
+  await expect(trial.getByRole("listitem")).toContainText([
+    /^1\. Update the row.*Amount.*98/,
   ]);
+  expect(await accessibilityViolations(page)).toEqual([]);
   await page
     .getByRole("navigation", { name: "Bases" })
     .getByRole("link", { name: "Samples" })
     .click();
+  await page.getByRole("button", { name: "Leave" }).click();
   await page.getByRole("grid").waitFor();
   await expect(cells(page, "amount")).toHaveText("3");
 });

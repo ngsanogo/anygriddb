@@ -334,7 +334,7 @@ export {
   type MadeNames,
   type NameLocale,
 } from "./made-names";
-export { isHeaderValue } from "./http-header";
+export { callHeaderRefusal, isHeaderValue } from "./http-header";
 export { ownValue } from "./own-value";
 
 export {
@@ -366,6 +366,7 @@ export {
   automationFilters,
   tablesNamed,
   tablesTakenOut,
+  tryAutomationInputSchema,
   updateAutomationInputSchema,
   webhookTemplateValues,
   slackEscaped,

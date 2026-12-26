@@ -1,15 +1,15 @@
 import { MCP_TOOLS } from "@tableurdb/core";
-import { Button, cn, partHeading, TableScroll, textLink } from "@tableurdb/ui";
-import { Copy, ExternalLink } from "lucide-react";
+import { cn, partHeading, TableScroll, textLink } from "@tableurdb/ui";
+import { ExternalLink } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useCopy } from "../../lib/clipboard";
 import { useCatalog } from "../../lib/session";
 import type { CatalogColumn } from "../../lib/types";
 import { FIELD_LABELS, FieldIcon } from "../fields/field-meta";
 import { useLingui } from "@lingui/react/macro";
 import { raw } from "../../lib/known-text";
 import { sortRows } from "../../lib/sort-rows";
+import { CodeSample } from "../shell/code-sample";
 import { useColumnSort } from "../sort-header";
 import { NotebookPage, PageTabs, RuledSection } from "../shell/notebook-page";
 import { ApiConsole } from "./api-console";
@@ -17,32 +17,6 @@ import { apiBody, apiExample, apiOffers } from "./api-offers";
 import { useChangesRefusal } from "./use-changes-refusal";
 
 type Tab = "guide" | "try" | "mcp";
-
-function Code({ text }: { text: string }) {
-  const { t } = useLingui();
-  const copy = useCopy();
-  return (
-    // The button stands beside the sample, never over a line of it.
-    <div className="flex items-start gap-2 rounded-sm bg-foreground/95 py-2 pr-2">
-      {/* Focusable: a line wider than the column scrolls by keyboard too. */}
-      <pre
-        tabIndex={0} // NOSONAR: scrollable sample takes the keyboard
-        className="min-w-0 flex-1 overflow-x-auto rounded-sm px-3 py-1 text-xs text-background focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {text}
-      </pre>
-      <Button
-        size="xs"
-        variant="outline"
-        className="shrink-0"
-        aria-label={t`Copy`}
-        onClick={() => copy(text)}
-      >
-        <Copy className="h-3.5 w-3.5" aria-hidden />
-      </Button>
-    </div>
-  );
-}
 
 export function ApiDocs({ baseId }: { baseId: string }) {
   const { t } = useLingui();
@@ -227,10 +201,10 @@ export function ApiDocs({ baseId }: { baseId: string }) {
               title={t`Read rows`}
               description={t`Parameters: limit (1000 at most), after, offset, view, sort (list, - for descending), fields, search, fieldKey=label, filter (JSON tree). To read every row, send back the next of each page as after, until it is null: without a sort, none is missed when others are deleted meanwhile.`}
             >
-              <Code
+              <CodeSample
                 text={`curl -H "Authorization: Bearer $TABLEURDB_TOKEN" \\\n  "${origin}/api/v1/tables/${table.id}/records?limit=50&sort=-${table.columns[0]?.name ?? "id"}"`}
               />
-              <Code
+              <CodeSample
                 text={`curl -G -H "Authorization: Bearer $TABLEURDB_TOKEN" "${origin}/api/v1/tables/${table.id}/records" \\\n  --data-urlencode 'filter={"conjunction":"and","conditions":[{"column":"${table.columns[0]?.name ?? "id"}","op":"is_not_empty"}]}'`}
               />
             </RuledSection>
@@ -244,10 +218,10 @@ export function ApiDocs({ baseId }: { baseId: string }) {
               >
                 {changesRefusal ? null : (
                   <>
-                    <Code
+                    <CodeSample
                       text={`${call} \\\n  "${origin}/api/v1/tables/${table.id}/changes"`}
                     />
-                    <Code
+                    <CodeSample
                       text={`${call} \\\n  "${origin}/api/v1/tables/${table.id}/changes?since=$NEXT"`}
                     />
                   </>
@@ -263,7 +237,7 @@ export function ApiDocs({ baseId }: { baseId: string }) {
               }
             >
               {offers.added.length > 0 ? (
-                <Code
+                <CodeSample
                   text={sent(
                     "POST",
                     "records",
@@ -272,7 +246,7 @@ export function ApiDocs({ baseId }: { baseId: string }) {
                 />
               ) : null}
               {offers.changed.length > 0 ? (
-                <Code
+                <CodeSample
                   text={sent(
                     "PATCH",
                     "records",
@@ -281,7 +255,7 @@ export function ApiDocs({ baseId }: { baseId: string }) {
                 />
               ) : null}
               {offers.removes ? (
-                <Code
+                <CodeSample
                   text={`${call} -X DELETE \\\n  "${origin}/api/v1/tables/${table.id}/records?records=$ID1,$ID2"`}
                 />
               ) : null}
@@ -290,7 +264,7 @@ export function ApiDocs({ baseId }: { baseId: string }) {
                   <p className="text-sm text-muted-foreground">
                     {t`To keep a table in step with another system, POST to records/by-key and name in key a field of unique values: the row that holds each value is changed, and one is created where none does. Every row is written, or none is.`}
                   </p>
-                  <Code
+                  <CodeSample
                     text={sent(
                       "POST",
                       "records/by-key",
@@ -311,17 +285,17 @@ export function ApiDocs({ baseId }: { baseId: string }) {
               >
                 {filled ? (
                   <>
-                    <Code
+                    <CodeSample
                       text={`${call} -F "file=@photo.jpg" \\\n  "${origin}/api/attachments?tableId=${table.id}"`}
                     />
-                    <Code
+                    <CodeSample
                       text={JSON.stringify({
                         fields: { [filled.name]: ["$KEY"] },
                       })}
                     />
                   </>
                 ) : null}
-                <Code
+                <CodeSample
                   text={`${call} -o photo.jpg \\\n  "${origin}/api/attachments/$KEY"`}
                 />
               </RuledSection>
@@ -343,15 +317,15 @@ function McpGuide({ origin }: { origin: string }) {
         {t`TableurDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked.`}
       </p>
       <h3 className={partHeading()}>{t`Address (Streamable HTTP)`}</h3>
-      <Code text={`${endpoint}\nAuthorization: Bearer tdb_…`} />
+      <CodeSample text={`${endpoint}\nAuthorization: Bearer tdb_…`} />
       <h3 className={partHeading()}>Claude Code</h3>
-      <Code
+      <CodeSample
         text={`claude mcp add --transport http tableurdb ${endpoint} \\\n  --header "Authorization: Bearer tdb_…"`}
       />
       <h3
         className={partHeading()}
       >{t`Cursor, and other clients that take an address`}</h3>
-      <Code
+      <CodeSample
         text={JSON.stringify(
           {
             mcpServers: {
@@ -371,7 +345,7 @@ function McpGuide({ origin }: { origin: string }) {
       <p className="text-xs text-muted-foreground">
         {t`Their file takes no address: mcp-remote, which needs Node.js, connects them to this instance.`}
       </p>
-      <Code
+      <CodeSample
         text={JSON.stringify(
           {
             mcpServers: {

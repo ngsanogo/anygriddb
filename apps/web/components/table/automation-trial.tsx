@@ -1,0 +1,183 @@
+import { partHeading } from "@tableurdb/ui";
+import type { AutomationTrigger } from "@tableurdb/core";
+import { plural } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
+import { useErrorText } from "../../lib/errors";
+import type { RouterOutputs } from "../../lib/trpc";
+import { ScriptLog, useStepName } from "./automation-runs";
+import { RowLink } from "./row-link";
+import { loopSizes, stepPlaceAndKind } from "./run-steps";
+import { useTableFrame } from "./table-page";
+
+export type Trial = RouterOutputs["automations"]["try"];
+type Would = NonNullable<Trial["steps"][number]["would"]>;
+
+/** Brings the trial into view once, as it comes under the buttons that asked for it. */
+const showOnce = (node: HTMLElement | null) =>
+  node?.scrollIntoView({ block: "nearest" });
+
+/**
+ * What a trial would have done, step by step, on which row, and how far it
+ * went. Drawn anew at each trial: its caller gives it a key of its own.
+ */
+export function TrialResult(props: {
+  trial: Trial;
+  trigger: AutomationTrigger["type"];
+  /** Whether the automation on screen is no longer the one tried. */
+  changed: boolean;
+}) {
+  const { t } = useLingui();
+  const errorText = useErrorText();
+  const stepName = useStepName();
+  const table = useTableFrame();
+  const { trial, trigger } = props;
+  const sizes = loopSizes(trial.steps);
+  return (
+    <section
+      ref={showOnce}
+      aria-label={t`Trial`}
+      className="flex flex-col gap-2 border-t border-rule pt-4"
+    >
+      <h3 className={partHeading()}>
+        {t`Trial: nothing was written, sent, or called`}
+      </h3>
+      {trial.row ? (
+        <p>
+          {trial.row.meets
+            ? t`On this row:`
+            : t`No row meets the condition now, so it was tried on this one:`}{" "}
+          <RowLink
+            baseId={table.baseId}
+            tableId={table.table.id}
+            row={trial.row}
+          />
+        </p>
+      ) : null}
+      {trigger === "row_deleted" && trial.row ? (
+        <p className="text-muted-foreground">
+          {t`The row is still there: it was tried as if just deleted.`}
+        </p>
+      ) : null}
+      {trigger === "webhook" ? (
+        <p className="text-muted-foreground">
+          {t`No call was received: the values its body would give are empty.`}
+        </p>
+      ) : null}
+      <p className={trial.status === "failed" ? "text-danger" : undefined}>
+        {trial.status === "success"
+          ? t`Every step would succeed.`
+          : trial.steps.length > 0
+            ? t`It would stop at the step that fails.`
+            : errorText(trial.error ?? "")}
+      </p>
+      {trial.steps.length > 0 ? (
+        <ol aria-label={t`Steps of the trial`} className="flex flex-col gap-3">
+          {trial.steps.map((step, index) => (
+            <li
+              key={`${step.type}:${String(index)}`}
+              className="flex flex-col gap-1"
+            >
+              <p className="font-medium">
+                {stepName(step.type, sizes)}
+                {step.ok ? null : (
+                  <span className="text-danger">{` · ${t`Failed`}`}</span>
+                )}
+              </p>
+              {step.row ? (
+                <p className="text-xs">
+                  <RowLink
+                    baseId={table.baseId}
+                    tableId={step.row.tableId}
+                    row={{ id: step.row.id, title: step.row.title ?? null }}
+                  />
+                </p>
+              ) : null}
+              {step.error ? (
+                <p className="text-xs text-danger">{errorText(step.error)}</p>
+              ) : null}
+              {step.would ? (
+                <WouldDo
+                  kind={stepPlaceAndKind(step.type).kind}
+                  would={step.would}
+                />
+              ) : null}
+              <ScriptLog steps={[step]} />
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {trial.more > 0 ? (
+        <p className="text-muted-foreground">
+          {plural(trial.more, {
+            one: "# more step would succeed, not listed here.",
+            other: "# more steps would succeed, not listed here.",
+          })}
+        </p>
+      ) : null}
+      {props.changed ? (
+        <p className="text-warning">
+          {t`The automation has changed since this trial.`}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/** What one step would have written, sent or called, line by line. */
+function WouldDo({ kind, would }: { kind: string; would: Would }) {
+  const { t } = useLingui();
+  const lines: Array<{ label: string; value: ReactNode }> = [
+    ...(would.table === undefined
+      ? []
+      : [{ label: t`Table`, value: would.table }]),
+    ...(would.address === undefined
+      ? []
+      : [{ label: t`Address`, value: would.address }]),
+    ...(would.headers?.length
+      ? [
+          {
+            label: t`HTTP headers (their names)`,
+            value: would.headers.join(", "),
+          },
+        ]
+      : []),
+    ...(would.to === undefined
+      ? []
+      : [{ label: t`Recipients`, value: would.to.join(", ") || t`nobody` }]),
+    ...(would.subject === undefined
+      ? []
+      : [
+          {
+            label: kind === "send_email" ? t`Subject` : t`Title`,
+            value: would.subject,
+          },
+        ]),
+    ...(would.text === undefined
+      ? []
+      : [
+          {
+            label: kind === "call_webhook" ? t`Request body` : t`Message`,
+            value: would.text,
+          },
+        ]),
+    ...(would.values ?? []).map(({ field, value }) => ({
+      label: field,
+      value,
+    })),
+  ];
+  return (
+    <dl className="grid grid-cols-1 gap-x-3 gap-y-1 border-l-2 border-rule pl-3 text-xs sm:grid-cols-[10rem_minmax(0,1fr)]">
+      {lines.map((line, index) => (
+        <div key={index} className="contents">
+          <dt className="break-words text-muted-foreground">{line.label}</dt>
+          <dd className="break-words whitespace-pre-wrap">
+            {line.value || (
+              <span className="text-muted-foreground">{t`empty`}</span>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

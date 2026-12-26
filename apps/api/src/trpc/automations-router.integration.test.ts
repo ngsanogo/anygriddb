@@ -8,6 +8,7 @@
 import type { AutomationAction, AutomationTrigger } from "@tableurdb/core";
 import { randomBytes } from "node:crypto";
 import type { Database } from "@tableurdb/db";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
@@ -145,7 +146,7 @@ describe("an automation run, listed, turned off, deleted, and pressed", () => {
     ).toEqual({ status: "failed", error: "Field gone" });
     expect(await runsOf(id)).toMatchObject([
       {
-        rowId,
+        row: { id: rowId, title: "Write the report" },
         trigger: "manual",
         status: "failed",
         error: "Field gone",
@@ -252,11 +253,132 @@ describe("an automation run, listed, turned off, deleted, and pressed", () => {
     await press(tableId, rowId, button);
     await press(tableId, later, button);
     await press(tableId, rowId, otherButton);
-    expect((await runsOf(id)).map((run) => run.rowId)).toEqual([later, rowId]);
+    expect((await runsOf(id)).map((run) => run.row?.id)).toEqual([
+      later,
+      rowId,
+    ]);
     const newest = await owner
       .call()
       .automations.runs({ automationId: id, limit: 1 });
-    expect(newest.runs.map((run) => run.rowId)).toEqual([later]);
+    expect(newest.runs.map((run) => run.row?.id)).toEqual([later]);
+  });
+
+  it("tells how an automation's last run ended, and nothing before one", async () => {
+    const { tableId, rowId } = await table();
+    const id = await automation(tableId, { type: "row_created" });
+    const health = async () =>
+      (await listed(tableId)).map((item) => item.lastRunStatus);
+    const run = () =>
+      owner.call().automations.runNow({ automationId: id, rowId });
+    expect(await health()).toEqual([null]);
+    await run();
+    expect(await health()).toEqual(["success"]);
+    await owner.call().catalog.deleteColumn({ tableId, name: "state" });
+    await run();
+    expect(await health()).toEqual(["failed"]);
+  });
+
+  it("names a run's row by its title, and says that it was deleted since", async () => {
+    const { tableId, rowId } = await table();
+    const id = await automation(tableId, { type: "row_created" });
+    await owner.call().automations.runNow({ automationId: id, rowId });
+    const rows = async () => (await runsOf(id)).map((run) => run.row);
+    expect(await rows()).toEqual([{ id: rowId, title: "Write the report" }]);
+    await owner.call().rows.deleteMany({ tableId, rowIds: [rowId] });
+    expect(await rows()).toEqual([{ id: rowId, title: null }]);
+  });
+
+  it("names the row of another table a loop stopped at, and keeps its id alone", async () => {
+    const { tableId } = await table();
+    const { id: orders } = await owner.call().catalog.createTable({
+      baseId,
+      name: `Orders ${String(serial)}`,
+      columns: [
+        { name: "title", label: "Title", fieldType: "text" },
+        { name: "typed", label: "Typed", fieldType: "text" },
+        { name: "amount", label: "Amount", fieldType: "number" },
+      ],
+    });
+    await owner.call().rows.insertMany({
+      tableId: orders,
+      rows: [
+        { title: "First", typed: "12" },
+        { title: "Second", typed: "twelve" },
+        { title: "Third", typed: "7" },
+      ],
+    });
+    const second = (
+      await owner.call().rows.read({ tableId: orders, limit: 10 })
+    ).rows.find((row) => row.title === "Second")?.id;
+    const { id } = await owner.call().automations.create({
+      tableId,
+      name: "Read the amounts",
+      enabled: true,
+      trigger: { type: "webhook" },
+      actions: [
+        {
+          type: "for_each",
+          tableId: orders,
+          limit: 100,
+          actions: [{ type: "update_record", values: { amount: "{{typed}}" } }],
+        },
+      ],
+    });
+    await owner.call().automations.runNow({ automationId: id });
+    const stopped = { tableId: orders, id: second };
+    const steps = async () => (await runsOf(id))[0]?.steps;
+    expect(await steps()).toEqual([
+      { type: "1.for_each:3", ok: true },
+      { type: "1[1].1.update_record", ok: true },
+      {
+        type: "1[2].1.update_record",
+        ok: false,
+        error: "Invalid value: amount",
+        row: { ...stopped, title: "Second" },
+      },
+    ]);
+    const { steps: kept } = await db
+      .selectFrom("automationRuns")
+      .select("steps")
+      .where("automationId", "=", id)
+      .executeTakeFirstOrThrow();
+    expect(kept?.at(-1)).toHaveProperty("row", stopped);
+    await owner.call().rows.deleteMany({
+      tableId: orders,
+      rowIds: [second ?? ""],
+    });
+    expect((await steps())?.at(-1)).toHaveProperty("row", {
+      ...stopped,
+      title: null,
+    });
+
+    // Of the automation's base alone: what its log names in another one,
+    // which its reader owns too, was not asked of that base.
+    const elsewhere = (
+      await owner.call().catalog.createBase({ name: "Elsewhere" })
+    ).id;
+    const { id: far } = await owner.call().catalog.createTable({
+      baseId: elsewhere,
+      name: "Far",
+      columns: [{ name: "title", label: "Title", fieldType: "text" }],
+    });
+    const { id: farRow } = await owner
+      .call()
+      .rows.insert({ tableId: far, values: { title: "Far away" } });
+    await db
+      .updateTable("automationRuns")
+      .set({
+        steps: sql`${JSON.stringify([{ ...kept?.at(-1), row: { tableId: far, id: farRow } }])}::jsonb`,
+      })
+      .where("automationId", "=", id)
+      .execute();
+    expect(await steps()).toEqual([
+      {
+        type: "1[2].1.update_record",
+        ok: false,
+        error: "Invalid value: amount",
+      },
+    ]);
   });
 
   it("shows no run to whoever may not manage the table's automations", async () => {
@@ -354,7 +476,7 @@ describe("an automation run, listed, turned off, deleted, and pressed", () => {
     const runs = await runsOf(id);
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({
-      rowId,
+      row: { id: rowId },
       trigger: "button",
       triggeredBy: "Ed Editor",
     });

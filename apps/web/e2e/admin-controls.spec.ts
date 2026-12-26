@@ -2021,7 +2021,7 @@ test("an administrator allows scripts, and an automation runs one", async ({
     await dialog.getByLabel("URL").fill("https://127.0.0.1/hook");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog.getByRole("alert")).toContainText(
-      "a public HTTPS address or an email is required",
+      "An automation calls public HTTPS addresses only",
     );
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     expect(await accessibilityViolations(page)).toEqual([]);

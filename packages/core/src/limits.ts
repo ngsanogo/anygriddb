@@ -530,6 +530,9 @@ export const LIMITS = {
   "automation.script_error_chars": fixed("characters", 300, "automation"),
   "automation.email_recipients": fixed("items", 10, "automation"),
   "automation.notified_people": fixed("accounts", 50, "automation"),
+  // What a trial shows of what it would have done.
+  "automation.trial_steps": display("items", 50),
+  "automation.trial_text_chars": display("characters", 2_000),
   "automation.event_depth": fixed("levels", 3, "automation"),
   "automation.script_answer_bytes": fixed("bytes", 1_048_576, "automation"),
   // The last ceilings found outside the catalogue.

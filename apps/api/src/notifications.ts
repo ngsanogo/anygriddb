@@ -46,7 +46,7 @@ const READ_RETENTION_DAYS = ceilingOf("retention.notifications_read_days");
 const UNREAD_RETENTION_DAYS = ceilingOf("retention.notifications_unread_days");
 
 /** Who among `userIds` can still read the table: nobody is told about rows they cannot see. */
-async function readersOf(
+export async function readersOf(
   db: Database,
   table: { id: string; baseId: string },
   userIds: readonly string[],

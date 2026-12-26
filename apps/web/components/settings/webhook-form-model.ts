@@ -1,4 +1,5 @@
 import {
+  callHeaderRefusal,
   filterInputSchema,
   type FilterCondition,
   type FilterGroup,
@@ -83,6 +84,16 @@ export function draftHeaders(
   return draft.kind === "http" && name
     ? { [name]: draft.headerValue }
     : undefined;
+}
+
+/** Why the header a draft gives is refused, if it is: its value alone names none. */
+export function draftHeaderRefusal(
+  draft: WebhookDraft,
+): "name" | "reserved" | null {
+  const { headerName, headerValue, kind, keepHeaders } = draft;
+  return kind === "http" && !keepHeaders && (headerName || headerValue)
+    ? callHeaderRefusal(headerName.trim())
+    : null;
 }
 
 /** Whether two lists hold the same names, in whatever order. */
