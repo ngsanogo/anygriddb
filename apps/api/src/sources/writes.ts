@@ -76,6 +76,7 @@ import {
 } from "./pools.js";
 import { watchForWrites } from "./watch.js";
 import { assertWritable, forgetStatuses } from "./statuses.js";
+import { changedColumns } from "../queue/row-events.js";
 import { readSettings } from "../settings.js";
 
 export type ExternalWriteContext = {
@@ -481,6 +482,11 @@ async function recordApplied(
       await queueSummaryEvent(tx, context.summary);
     }
     for (const item of context.summary ? [] : applied) {
+      // A write that left every field as it was is no event, as on a table
+      // TableurDB keeps (`transactionEvents`).
+      if (item.intent.action === "update" && item.columns?.length === 0) {
+        continue;
+      }
       const event: RowEvent = {
         tableId: context.table.id,
         event: item.intent.action,
@@ -869,17 +875,18 @@ export async function updateExternalRows(
     context,
     intents.map((intent) => {
       const rowId = intent.rowId ?? "";
+      const row = pick(
+        {
+          ...stored.get(rowId),
+          ...enrichmentRow(keptAfter.get(rowId), table.columns, keptNames),
+        },
+        Object.keys(intent.newValue ?? {}),
+      );
       return {
         intent,
         rowId,
-        row: pick(
-          {
-            ...stored.get(rowId),
-            ...enrichmentRow(keptAfter.get(rowId), table.columns, keptNames),
-          },
-          Object.keys(intent.newValue ?? {}),
-        ),
-        columns: Object.keys(intent.newValue ?? {}),
+        row,
+        columns: changedColumns(intent.oldValue, row),
         mark: marks.get(rowId),
       };
     }),
