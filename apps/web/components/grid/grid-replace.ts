@@ -27,7 +27,10 @@ type CellChange = {
 export type ReplacePlan = {
   updates: CellUpdate[];
   changes: CellChange[];
-  /** Cells that hold the text and cannot change: the row's state, a rule. */
+  /**
+   * Cells that hold the text and cannot change: the row's state, a rule, a
+   * field that can only be read.
+   */
   locked: number;
   /** Cells whose field would not take the new text. */
   refused: number;
@@ -43,9 +46,14 @@ const TEXT_FIELDS = new Set([
   "single_select",
 ]);
 
+/** Whether a replacement looks for its text in this field. */
+export function isSearchable(column: CatalogColumn): boolean {
+  return TEXT_FIELDS.has(column.fieldType);
+}
+
 /** Whether a replacement may write this field. */
 export function isReplaceable(column: CatalogColumn): boolean {
-  return TEXT_FIELDS.has(column.fieldType) && isEditableColumn(column);
+  return isSearchable(column) && isEditableColumn(column);
 }
 
 /** What was typed, looked for as it is: none of it is a pattern. */
@@ -74,7 +82,7 @@ export function planReplace(input: {
   const { replacement, states } = input;
   if (replacement.find === "") return plan;
   const pattern = patternOf(replacement);
-  const columns = input.columns.filter(isReplaceable);
+  const columns = input.columns.filter(isSearchable);
   for (const row of input.rows) {
     const values: CellUpdate["values"] = {};
     const seen: NonNullable<CellUpdate["seen"]> = {};

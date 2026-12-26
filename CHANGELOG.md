@@ -351,6 +351,23 @@ first.
   what the server takes, and a name hold a brace, which only formulas use:
   each was refused on saving as "Invalid", without a word of which. The
   dialog now stops at the server's lengths, and says of a brace why not.
+- A batch refused by a rule of the rows, or for a value already used, did
+  not say which of its rows was at fault. The API and the MCP tools name it
+  in `record`, its place in what was sent, from 0, and the grid says "Row
+  13 is the one refused" after a paste, a fill or a replacement.
+- A step of a row's circuit that the server refused closed its dialog and
+  lost the reason or the meaning just typed. The dialog stays open, says
+  why, and asks for the proof alone again; a field the step wants filled is
+  named before anything is asked. A draft submitted from its panel's menu
+  is asked for the reason or the signature its first step requires, where
+  that step was always refused.
+- A row's history names a row that is no longer linked, if its reader may
+  read it, where it only counted it. The panel writes the row's own number
+  as "No. 5", and "Row 5" is its place in the view everywhere.
+- "Find and replace" counts the cells of the fields its reader may only
+  read, where it said "Nothing to replace". "What you typed", on a change
+  that was refused, is written as its cell writes it: a percentage, a
+  duration, a date.
 - A workbook's number computed from decimals came in with the seventeen
   digits the file keeps under it (3 × 1.1 as 3.3000000000000003), which the
   grid rounded on screen while a filter, a field of unique values and the API

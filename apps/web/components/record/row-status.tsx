@@ -5,9 +5,8 @@ import { useLingui } from "@lingui/react/macro";
 import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { AlertTriangle, Lock, PenLine, Unlock } from "lucide-react";
-import { useErrorText } from "../../lib/errors";
+import type { ReactNode } from "react";
 import { cellDisplay, formatInstant } from "../../lib/format";
-import { trpc } from "../../lib/trpc";
 import { grants, type RowItem } from "../../lib/types";
 import { useTable } from "../table/table-context";
 import {
@@ -19,7 +18,6 @@ import {
 import { circuitWord } from "./circuit-labels";
 import { useTableCircuit } from "./use-table-circuit";
 import { useTakeStep } from "./take-step";
-import { sayAndReport } from "../../lib/act";
 
 const STATUS_LABELS: Record<string, MessageDescriptor> = {
   draft: msg`Draft`,
@@ -28,47 +26,33 @@ const STATUS_LABELS: Record<string, MessageDescriptor> = {
   signed: msg`Signed`,
 };
 
-/** Submits a draft row: the first allowed transition from the initial state. */
-export function useSubmitRow(): (rowId: string) => Promise<void> {
-  const table = useTable();
-  const circuit = useTableCircuit(table.table.id);
-  const errorText = useErrorText();
-  return async (rowId) => {
-    try {
-      const data = circuit.data;
-      if (data) {
-        const transition = submitTransition(data, table.role);
-        if (!transition) return;
-        await trpc.rows.transition.mutate({
-          tableId: table.table.id,
-          rowId,
-          transitionKey: transition.key,
-        });
-      } else {
-        await trpc.rows.setStatus.mutate({
-          tableId: table.table.id,
-          rowId,
-          status: "submitted",
-        });
-      }
-    } catch (error: unknown) {
-      sayAndReport(error, errorText);
-    }
-  };
-}
-
-/** Label for the panel menu's submit action. */
-export function useSubmitRowLabel(): string | null {
+/**
+ * Submits a draft row, from its panel's menu: the first step its reader may
+ * take from the circuit's first state, with what that step asks (`dialogs`).
+ * No `label` while the circuit is not read, or offers them none.
+ */
+export function useSubmitRow(): {
+  label: string | null;
+  submit: (row: RowItem) => void;
+  dialogs: ReactNode;
+} {
   const { t, i18n } = useLingui();
   const table = useTable();
-  const circuit = useTableCircuit(table.table.id);
-  const transition = circuit.data
-    ? submitTransition(circuit.data, table.role)
-    : undefined;
-  // In a menu, "Submit" alone says too little.
-  if (transition?.key === "submit") return t`Submit the row for review`;
-  if (transition) return circuitWord(i18n, "transition", transition);
-  return circuit.data ? null : t`Submit the row for review`;
+  const circuit = useTableCircuit(table.table.id).data;
+  const steps = useTakeStep();
+  const step = circuit && submitTransition(circuit, table.role);
+  return {
+    label: !step
+      ? null
+      : // In a menu, "Submit" alone says too little.
+        step.key === "submit"
+        ? t`Submit the row for review`
+        : circuitWord(i18n, "transition", step),
+    submit: (row) => {
+      if (step) steps.take(row, circuit, step);
+    },
+    dialogs: steps.dialogs,
+  };
 }
 
 /**

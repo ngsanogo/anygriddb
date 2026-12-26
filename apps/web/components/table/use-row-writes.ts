@@ -11,7 +11,9 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import type { UndoEntry } from "../../lib/undo-stack";
 import { whileUnsent } from "../../lib/unsent-changes";
 import { unsentWords } from "../../lib/unsent-words";
-import type { CatalogColumn, RowItem } from "../../lib/types";
+import { cellDisplay } from "../../lib/format";
+import { useLocale } from "../../lib/i18n";
+import type { CatalogColumn, Collaborator, RowItem } from "../../lib/types";
 import type { RowsState } from "../grid/use-rows";
 import { useUndo } from "../grid/use-undo";
 import { CellSaves } from "./cell-saves";
@@ -23,6 +25,7 @@ import {
   linkedIds,
   rowCopies,
   sentValues,
+  refusedPlace,
   touchedFields,
   typedText,
   valuesBefore,
@@ -33,6 +36,7 @@ import {
   type PartsWritten,
   WRITE_BATCH,
 } from "./row-writes";
+import { rowRefused, sentences } from "./refusal-notice";
 import { sayLinksLeft, sayValuesCleared } from "./restored-links";
 import type { CellValue } from "./table-context";
 import type { Reason } from "./use-reason";
@@ -65,6 +69,8 @@ export function useRowWrites(input: {
   columns: readonly CatalogColumn[];
   rows: RowsState;
   rowsById: ReadonlyMap<string, RowItem>;
+  /** Names the people a cell holds, where a notice writes what was typed. */
+  people: ReadonlyMap<string, Collaborator>;
   /** A client's table: a row deleted there has no trash to come back from. */
   external: boolean;
   /** A kanban's stacks: a card changed may belong to another stack. */
@@ -76,10 +82,22 @@ export function useRowWrites(input: {
   reason: Reason;
 }) {
   const { tableId, columns, rows, rowsById, external, stacked, byHand } = input;
+  const { people } = input;
   const { ask, askForStep, everyField } = input.reason;
   const { t } = useLingui();
+  const { locale } = useLocale();
   const errorText = useErrorText();
   const copy = useCopy();
+  // A value as its cell writes it: a percentage, a date in its own order.
+  const shown = useCallback(
+    (value: string | number, field: string) => {
+      const column = columns.find(({ name }) => name === field);
+      return column
+        ? cellDisplay(value, column, locale, people)
+        : String(value);
+    },
+    [columns, locale, people],
+  );
   const { push, undo, undoStep, redo, canUndo, canRedo } = useUndo();
   // Sends again a change the server never answered, from its notice.
   const resend = useRef<
@@ -197,7 +215,14 @@ export function useRowWrites(input: {
       void rows.refetchIds(rowIds);
       setSaveStatus("error");
       const lost = updates.slice(written);
-      const text = typedText(lost);
+      const text = typedText(lost, shown);
+      // Alone, the row is the one the person has just changed.
+      const place = updates.length > 1 ? refusedPlace(outcome) : undefined;
+      const at =
+        place === undefined
+          ? undefined
+          : rows.indexOfRow(updates[place]?.rowId ?? "");
+      const number = at === undefined ? undefined : at + 1;
       if (refusedAs(cause, "unauthenticated")) {
         // The session is over: the page leaves for the sign-in, and what
         // was typed waits for its writer there.
@@ -219,15 +244,15 @@ export function useRowWrites(input: {
         toast.error(said, {
           // Something to act on stays until the person does, or closes it.
           duration: action ? Number.POSITIVE_INFINITY : undefined,
-          description:
+          description: sentences(
+            rowRefused(number),
             written > 0
               ? plural(written, {
                   one: "The first row was saved, the others were not.",
                   other: "The first # rows were saved, the others were not.",
                 })
-              : text === undefined
-                ? undefined
-                : t`What you typed: ${text}`,
+              : text !== undefined && t`What you typed: ${text}`,
+          ),
           action,
         }),
       );
@@ -244,6 +269,7 @@ export function useRowWrites(input: {
       copy,
       queryClient,
       api,
+      shown,
     ],
   );
 
@@ -343,7 +369,7 @@ export function useRowWrites(input: {
       if (reason === false) {
         // The question closed, the cell is as it was: what was typed there
         // is nowhere else.
-        const text = typedText(updates);
+        const text = typedText(updates, shown);
         if (text !== undefined) {
           const id = toast.info(t`Not saved: this field asks for a reason.`, {
             description: t`What you typed: ${text}`,
@@ -363,7 +389,7 @@ export function useRowWrites(input: {
       }
       return keepCells(updates, given, reason);
     },
-    [ask, columns, keepCells, t],
+    [ask, columns, keepCells, shown, t],
   );
   useEffect(() => {
     again.current = updateCells;
@@ -454,19 +480,28 @@ export function useRowWrites(input: {
     [rows],
   );
 
-  /** Says why rows were refused, and how many went before them. */
+  /**
+   * Says why rows were refused, and how many went before them. `numberOf`
+   * gives the number of the one a refusal names, where it has one.
+   */
   const sayRefused = useCallback(
-    ({ written, cause }: { written: number; cause: unknown }) => {
+    (
+      outcome: { written: number; cause: unknown },
+      numberOf: (place: number) => number | undefined = () => undefined,
+    ) => {
+      const { written, cause } = outcome;
+      const place = refusedPlace(outcome);
       setSaveStatus("error");
       sayAndReport(cause, errorText, (said) =>
         toast.error(said, {
-          description:
-            written > 0
-              ? plural(written, {
-                  one: "Done for the first row, not for the others.",
-                  other: "Done for the first # rows, not for the others.",
-                })
-              : undefined,
+          description: sentences(
+            rowRefused(place === undefined ? undefined : numberOf(place)),
+            written > 0 &&
+              plural(written, {
+                one: "Done for the first row, not for the others.",
+                other: "Done for the first # rows, not for the others.",
+              }),
+          ),
         }),
       );
     },
@@ -528,6 +563,8 @@ export function useRowWrites(input: {
       list: Array<Record<string, CellValue>>,
       reason: string | undefined,
       place?: RowPlace,
+      /** The number the view gives the first of them, when it does. */
+      firstNumber?: number,
     ): Promise<string[]> => {
       const ids: string[] = [];
       const outcome = await inParts(list, async (part) => {
@@ -541,8 +578,11 @@ export function useRowWrites(input: {
         });
         ids.push(...created.ids);
       });
-      if (outcome.refused) sayRefused(outcome);
-      else {
+      if (outcome.refused) {
+        sayRefused(outcome, (at) =>
+          firstNumber === undefined ? undefined : firstNumber + at,
+        );
+      } else {
         setSavedAt(new Date());
         setSaveStatus("saved");
       }
@@ -556,13 +596,14 @@ export function useRowWrites(input: {
     async (
       list: Array<Record<string, CellValue>>,
       place?: RowPlace,
+      firstNumber?: number,
     ): Promise<string[]> => {
       const reason = await ask(fieldsIn(list)).catch((cause: unknown) => {
         sayRefused({ written: 0, cause });
         return false as const;
       });
       if (reason === false) return [];
-      const ids = await addRows(list, reason, place);
+      const ids = await addRows(list, reason, place, firstNumber);
       // A client's row has no trash to come back from: no undo there.
       if (!external && ids.length > 0) {
         push({
@@ -580,16 +621,18 @@ export function useRowWrites(input: {
    * A paste: the cells it writes over, then the rows it adds past the last
    * one, asked for one reason and kept as one step to undo. Rows added to a
    * client's table are out of it: they have no trash to come back from. A
-   * paste whose cells were not all saved adds no row.
+   * paste whose cells were not all saved adds no row. `firstNumber` is the
+   * number the first row added takes in the view.
    */
   const pasteCells = useCallback(
     async (
       given: CellUpdate[],
       list: Array<Record<string, CellValue>>,
+      firstNumber: number,
     ): Promise<boolean> => {
       if (external || given.length === 0 || list.length === 0) {
         if (!(await updateCells(given))) return false;
-        if (list.length > 0) await insertRows(list);
+        if (list.length > 0) await insertRows(list, undefined, firstNumber);
         return true;
       }
       const updates = writeValues(given, columns);
@@ -598,7 +641,7 @@ export function useRowWrites(input: {
       const ids: string[] = [];
       return keepCells(updates, given, reason, {
         save: async (why) => {
-          ids.push(...(await addRows(list, why)));
+          ids.push(...(await addRows(list, why, undefined, firstNumber)));
         },
         undo: (why) => removeAsStep(ids, why),
         redo: (why) => restoreAsStep(ids, why),

@@ -42,7 +42,7 @@ import { announceRows, type AnnounceDeps } from "../data/announce.js";
 import type { CatalogRows, TableRow } from "../data/engine.js";
 import { liveBase, liveTable } from "../data/live.js";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
-import { valueTaken } from "../data/pg-error.js";
+import { refusedUnique, valueTaken } from "../data/pg-error.js";
 import { setLinks } from "../data/relations.js";
 import {
   LinkLists,
@@ -958,6 +958,43 @@ async function assertPlace(
   );
 }
 
+/**
+ * What a write is refused for, when a field of unique values refused it: the
+ * field, and which record of the batch gives a value another row holds. The
+ * index says neither, so the values are looked for once the write has gone
+ * back; where none is held any more, the record is left unsaid.
+ */
+async function takenValue(
+  deps: RowServiceDeps,
+  scope: RowScope,
+  error: unknown,
+  records: ReadonlyArray<{ rowId?: string; values: RowInput["values"] }>,
+): Promise<unknown> {
+  const refusal = valueTaken(scope.engine.table, error);
+  const column = refusedUnique(scope.engine.table, error);
+  if (!(refusal instanceof AppError) || !column) return refusal;
+  if (refusal.code !== "value_duplicate") return refusal;
+  const given = records.flatMap(({ rowId, values }, record) => {
+    const value = ownValue(values, column.name);
+    return (typeof value === "string" && value !== "") ||
+      typeof value === "number"
+      ? [{ record, rowId: rowId?.toLowerCase(), value }]
+      : [];
+  });
+  if (given.length === 0) return refusal;
+  const held = await matchKeys(deps.db, scope.engine, {
+    column,
+    values: given.map(({ value }) => value),
+  });
+  const at = held.findIndex(
+    ({ rowId, first }, index) =>
+      first !== index ||
+      (rowId !== null && rowId.toLowerCase() !== given[index]?.rowId),
+  );
+  refusal.record = given[at]?.record;
+  return refusal;
+}
+
 /** New rows, at the end of the table, or together beside a row. */
 export async function createRows(
   deps: RowServiceDeps,
@@ -1010,8 +1047,8 @@ export async function createRows(
     },
     rows.map((row) => row.values),
     place,
-  ).catch((error: unknown) => {
-    throw valueTaken(scope.engine.table, error);
+  ).catch(async (error: unknown) => {
+    throw await takenValue(deps, scope, error, rows);
   });
   const extra = deferRule
     ? await linkNewRows(deps, scope, rows, ids, checked, reason, meta)
@@ -1209,8 +1246,8 @@ export async function updateRows(
       ...(update.expected ? { expected: update.expected } : {}),
       ...(update.storedNow ? { storedNow: update.storedNow } : {}),
     })),
-  ).catch((error: unknown) => {
-    throw valueTaken(scope.engine.table, error);
+  ).catch(async (error: unknown) => {
+    throw await takenValue(deps, scope, error, updates);
   });
   const extra: string[] = [];
   for (const update of updates) {
@@ -1422,8 +1459,9 @@ async function writeByKey(
       inserts: touchedColumns(inserts.rows),
     },
   };
-  // From here a refusal names a record by its place among those found.
-  const ids = await inPlaces(found.places, () =>
+  // From here a refusal names a record among those found, then the others.
+  const places = [...found.places, ...missing.places];
+  const ids = await inPlaces(places, () =>
     saveRowRecords(
       deps.db,
       scope.engine,
@@ -1455,10 +1493,10 @@ async function writeByKey(
         }
         await held.lists.write(tx);
       },
-    ),
-  ).catch((error: unknown) => {
-    throw valueTaken(scope.engine.table, error);
-  });
+    ).catch(async (error: unknown) => {
+      throw await takenValue(deps, scope, error, all);
+    }),
+  );
   const changed = updates.rows
     .filter((row) => Object.keys(row.values).length > 0 || row.links?.length)
     .map((row) => row.rowId);

@@ -47,16 +47,14 @@ export function allowedTransitions(
 export function canSubmitRow(
   row: WithStatus,
   role: Grant | null,
-  circuit?: StatusCircuit | null,
+  circuit: StatusCircuit | undefined,
 ): boolean {
-  if (!grants(role, "rows.transition")) return false;
-  if (typeof row.tableurdb_status !== "string") return false;
-  const initial = circuitInitial(circuit ?? undefined);
-  if (row.tableurdb_status !== initial) return false;
-  if (circuit) {
-    return allowedTransitions(circuit, initial, role).length > 0;
-  }
-  return true;
+  return (
+    circuit !== undefined &&
+    grants(role, "rows.transition") &&
+    row.tableurdb_status === initialState(circuit).key &&
+    submitTransition(circuit, role) !== undefined
+  );
 }
 
 /** The first transition an editor or owner may take from the initial state. */

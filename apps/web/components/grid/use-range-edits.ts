@@ -36,6 +36,8 @@ import type { RowsState } from "./use-rows";
 export type PasteCells = (
   updates: CellUpdate[],
   added: Array<Record<string, CellValue>>,
+  /** The number the view gives the first row added. */
+  firstNumber: number,
 ) => Promise<boolean>;
 
 /** How many rows of a long selection are read at once, ten pages. */
@@ -385,6 +387,7 @@ export function useRangeEdits(input: {
     const saved = await input.onPasteCells(
       plan.updates,
       plan.inserts.map(sentValues),
+      start.r + loadedRows.length + 1,
     );
     if (!saved) return;
     // What the paste before could not do gives way to this one's.

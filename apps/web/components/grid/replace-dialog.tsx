@@ -19,6 +19,7 @@ import { useTable } from "../table/table-context";
 import { MAX_RANGE_ROWS } from "./grid-edits";
 import {
   excerpt,
+  isReplaceable,
   planReplace,
   type Replacement,
   type ReplacePlan,
@@ -28,7 +29,7 @@ import {
 export type RowsToReplace = RowItem[] | "too_many" | "unread";
 
 type ReplaceProps = {
-  /** The fields a replacement may write, in the view's order. */
+  /** The view's fields, in its order: those it cannot write are counted. */
   columns: readonly CatalogColumn[];
   /** The selected cells, when they are more than one. */
   selected: { cells: number; columns: readonly CatalogColumn[] } | null;
@@ -168,7 +169,7 @@ function ReplaceForm(props: ReplaceProps) {
             </option>
           ) : null}
           <option value={EVERY}>{t`Every text field of this view`}</option>
-          {props.columns.map((column) => (
+          {props.columns.filter(isReplaceable).map((column) => (
             <option key={column.name} value={`${FIELD}${column.name}`}>
               {column.label}
             </option>

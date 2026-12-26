@@ -107,6 +107,10 @@ describe("canSubmitRow", () => {
     expect(
       canSubmitRow({ tableurdb_status: "draft" }, "viewer", compliance),
     ).toBe(false);
+    // Nor before the circuit says what its first step asks.
+    expect(
+      canSubmitRow({ tableurdb_status: "draft" }, "owner", undefined),
+    ).toBe(false);
   });
 });
 

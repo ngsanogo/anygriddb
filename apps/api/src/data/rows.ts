@@ -1144,12 +1144,15 @@ export async function assertRowsStayInRule(
  * compiles, refuses nothing. `written` names the fields an update set, and
  * only the rules that read one of them are asked; absent, the rows are new
  * and every rule is. A copy's rows are written before its formulas are made
- * again: they come as they were, those a rule would refuse today too.
+ * again: they come as they were, those a rule would refuse today too. The
+ * refusal names the first row at fault, by the place in its batch that
+ * `placeOf` gives for its place here.
  */
 async function assertChecksHold(
   tx: AuditTx,
   engine: EngineCatalog,
   rowIds: readonly string[],
+  placeOf: (index: number) => number,
   written?: readonly string[],
 ): Promise<void> {
   if (rowIds.length === 0) return;
@@ -1159,6 +1162,11 @@ async function assertChecksHold(
   );
   if (asked.length === 0) return;
   const { access, ...whole } = engine;
+  // As the database writes an id, whatever the case it was given in.
+  const places = new Map<unknown, number>();
+  for (const [index, id] of rowIds.entries()) {
+    if (!places.has(id.toLowerCase())) places.set(id.toLowerCase(), index);
+  }
   const unique = [...new Set(rowIds)];
   for (let start = 0; start < unique.length; start += MAX_READ_LIMIT) {
     const chunk = unique.slice(start, start + MAX_READ_LIMIT);
@@ -1171,14 +1179,23 @@ async function assertChecksHold(
         fields: asked.map(({ field }) => field.name),
       }),
     );
-    for (const { field } of asked) {
-      if (rows.some((row) => ownValue(row, field.name) === false)) {
-        // Named to whoever may see it; to the others, a rule refuses.
-        throw access?.hidden(engine.table.id, field.name)
-          ? new AppError("row_check_failed")
-          : new AppError("row_check_failed", field.label);
-      }
-    }
+    const broken = rows.flatMap((row) => {
+      const rule = asked.find(
+        ({ field }) => ownValue(row, field.name) === false,
+      );
+      return rule
+        ? [{ field: rule.field, index: places.get(row.id) ?? 0 }]
+        : [];
+    });
+    const [first] = broken.sort((one, other) => one.index - other.index);
+    if (!first) continue;
+    // Named to whoever may see it; to the others, a rule refuses.
+    const { name, label } = first.field;
+    const refusal = access?.hidden(engine.table.id, name)
+      ? new AppError("row_check_failed")
+      : new AppError("row_check_failed", label);
+    refusal.record = placeOf(first.index);
+    throw refusal;
   }
 }
 
@@ -1559,7 +1576,7 @@ export async function insertRows(
       seqs: kept?.seqs,
       stamps: kept?.stamps,
     });
-    await assertChecksHold(tx, engine, ids);
+    await assertChecksHold(tx, engine, ids, (index) => index);
     if (!context.deferRule) {
       await assertOwnRowsStayInRule(
         tx,
@@ -1628,17 +1645,22 @@ export async function updateRows(
     columns,
     updates.map((update) => update.values),
   );
-  const statements = updates
-    .filter((update) => Object.keys(update.values).length > 0)
-    .map((update) => ({
-      rowId: update.rowId,
-      statement: buildUpdate({
-        table: context.physicalName,
-        columns,
-        id: update.rowId,
-        values: update.values,
-      }),
-    }));
+  const statements = updates.flatMap((update, record) =>
+    Object.keys(update.values).length > 0
+      ? [
+          {
+            rowId: update.rowId,
+            record,
+            statement: buildUpdate({
+              table: context.physicalName,
+              columns,
+              id: update.rowId,
+              values: update.values,
+            }),
+          },
+        ]
+      : [],
+  );
   await withAudit(db, auditContext(context), async (tx) => {
     await holdFieldTypes(
       tx,
@@ -1656,6 +1678,7 @@ export async function updateRows(
       tx,
       engine,
       statements.map((item) => item.rowId),
+      (index) => statements[index]?.record ?? index,
       updates.flatMap((update) => Object.keys(update.values)),
     );
     await assertOwnRowsStayInRule(
@@ -1716,7 +1739,8 @@ export async function matchKeys(
  * the same row, and a value no row held by none, or nothing is written
  * (`row_conflict`). A row added meanwhile with a value of these is refused
  * by the field's index. `then` writes what goes with the rows, their links,
- * before the writer's rules are asked of what the rows have become.
+ * before the writer's rules are asked of what the rows have become. A refusal
+ * names a record by its place among the changes, then the rows added.
  */
 export async function saveRows(
   db: Database,
@@ -1775,9 +1799,10 @@ export async function saveRows(
       tx,
       engine,
       updates.map((update) => update.rowId),
+      (index) => index,
       fields.updates,
     );
-    await assertChecksHold(tx, engine, ids);
+    await assertChecksHold(tx, engine, ids, (index) => updates.length + index);
     await assertOwnRowsStayInRule(
       tx,
       engine,

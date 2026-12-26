@@ -10,12 +10,20 @@ import {
 } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useState, type ReactNode, type SubmitEvent } from "react";
-import { reasonOf, useErrorText } from "../../lib/errors";
+import { toast } from "sonner";
+import { refusedAs, useErrorText } from "../../lib/errors";
 import { useSession } from "../../lib/session";
 import { trpc } from "../../lib/trpc";
 import type { RowItem } from "../../lib/types";
-import { PromptDialog, Refusal, useRefusal } from "../shell/dialogs";
+import {
+  backToDialog,
+  ConfirmDialog,
+  PromptDialog,
+  Refusal,
+  useRefusal,
+} from "../shell/dialogs";
 import { useTable } from "../table/table-context";
+import { blankFields } from "./blank-fields";
 import { circuitWord } from "./circuit-labels";
 import { signatureAsks, type SignatureAsks } from "./signature-asks";
 import { sayAndReport } from "../../lib/act";
@@ -42,9 +50,11 @@ function reopens(step: Step): boolean {
 
 /**
  * Takes a step of a row's circuit with what the step asks (ADR 0124,
- * 0130): a reason, a signature, a confirmation when it makes a sealed row
- * writable again. `take` starts it, from the row's panel or a kanban's
- * drop; `dialogs` draws what it asks, where the caller puts it.
+ * 0130): the fields it wants filled, a reason, a signature, a confirmation
+ * when it makes a sealed row writable again. What the server refuses is
+ * said in the dialog that asked, which keeps what was typed. `take` starts
+ * it, from the row's panel or a kanban's drop; `dialogs` draws what it
+ * asks, where the caller puts it.
  */
 export function useTakeStep(): {
   take: (
@@ -62,25 +72,18 @@ export function useTakeStep(): {
   const [asking, setAsking] = useState<"reason" | "sign" | "confirm" | null>(
     null,
   );
-  const [pendingReason, setPendingReason] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
   async function run(current: Step, input: Signed = {}): Promise<void> {
     setBusy(true);
-    const sent = {
-      tableId: table.table.id,
-      rowId: current.row.id,
-      transitionKey: current.transition.key,
-      reason: input.reason ?? pendingReason,
-      meaning: input.meaning,
-      password: input.password,
-      factorCode: input.factorCode,
-    };
     try {
-      await trpc.rows.transition.mutate(sent);
-      setPendingReason(undefined);
+      await trpc.rows.transition.mutate({
+        tableId: table.table.id,
+        rowId: current.row.id,
+        transitionKey: current.transition.key,
+        ...input,
+      });
     } catch (error: unknown) {
-      sayAndReport(error, errorText);
       setBusy(false);
       throw error;
     }
@@ -93,102 +96,61 @@ export function useTakeStep(): {
     transition: StatusTransition,
   ) {
     const next = { row, circuit, transition };
+    const blank = blankFields(row, transition, table.table.columns);
+    if (blank.length > 0) {
+      // Known here: nobody writes a reason or signs for a step that waits.
+      const name = circuitWord(i18n, "transition", transition);
+      const fields = blank.join(", ");
+      toast.error(t`“${name}” needs a value in: ${fields}`);
+      return;
+    }
     setStep(next);
     // A signed step asks its reason, when it needs one, with the proof.
-    if (transition.signature !== "none") {
-      setAsking("sign");
-      return;
-    }
-    if (transition.requireReason) {
-      setAsking("reason");
-      return;
-    }
-    if (reopens(next)) {
-      setAsking("confirm");
-      return;
-    }
-    // Refused, it is said by a toast: nothing more to do here.
-    run(next).catch(() => undefined);
+    if (transition.signature !== "none") setAsking("sign");
+    else if (transition.requireReason) setAsking("reason");
+    else if (reopens(next)) setAsking("confirm");
+    else run(next).catch((cause: unknown) => sayAndReport(cause, errorText));
   }
 
+  const close = () => setAsking(null);
   const label = step ? circuitWord(i18n, "transition", step.transition) : "";
+  const reopening = !step
+    ? ""
+    : step.row.tableurdb_status === "signed"
+      ? t`The row goes back to a writable state and can be changed again. Its signature stays in the history.`
+      : t`The row goes back to a writable state and can be changed again.`;
   const dialogs = step ? (
     <>
-      {asking === "reason" ? (
-        <PromptDialog
-          open
-          onOpenChange={(open) => !open && setAsking(null)}
-          title={label}
-          label={t`This transition needs a reason, kept in the audit trail.`}
-          submitLabel={t`Confirm`}
-          onSubmit={(reason) => {
-            if (!reason.trim()) return false;
-            if (reopens(step)) {
-              setPendingReason(reason);
-              setAsking("confirm");
-              return true;
-            }
-            setAsking(null);
-            run(step, { reason }).catch(() => undefined);
-            return true;
-          }}
-        />
-      ) : null}
+      <PromptDialog
+        open={asking === "reason"}
+        onOpenChange={close}
+        title={label}
+        label={t`This transition needs a reason, kept in the audit trail.`}
+        submitLabel={t`Confirm`}
+        maxLength={500}
+        onSubmit={(reason) => run(step, { reason })}
+      >
+        {reopens(step) ? (
+          <p className="text-sm text-muted-foreground">{reopening}</p>
+        ) : null}
+      </PromptDialog>
       <SignDialog
         open={asking === "sign"}
-        onOpenChange={(open) => setAsking(open ? "sign" : null)}
+        onOpenChange={close}
         transition={step.transition}
-        onConfirm={async (signed) => {
-          await run(step, signed);
-          setAsking(null);
-        }}
+        onConfirm={(signed) => run(step, signed)}
       />
-      <UnlockDialog
+      <ConfirmDialog
         open={asking === "confirm"}
-        onOpenChange={(open) => setAsking(open ? "confirm" : null)}
-        hadSignature={step.row.tableurdb_status === "signed"}
-        transitionLabel={label}
+        onOpenChange={close}
+        title={label}
+        description={reopening}
+        confirmLabel={label}
         onConfirm={() => run(step)}
       />
     </>
   ) : null;
   return { take, busy, dialogs };
-}
-
-function UnlockDialog(props: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  hadSignature: boolean;
-  transitionLabel: string;
-  onConfirm: () => Promise<void>;
-}) {
-  const { t } = useLingui();
-  return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent
-        title={props.transitionLabel}
-        description={
-          props.hadSignature
-            ? t`The row goes back to a writable state and can be changed again. Its signature stays in the history.`
-            : t`The row goes back to a writable state and can be changed again.`
-        }
-      >
-        <DialogFooter className="mt-0">
-          <Button variant="ghost" onClick={() => props.onOpenChange(false)}>
-            {t`Cancel`}
-          </Button>
-          <Button
-            onClick={async () => {
-              await props.onConfirm();
-              props.onOpenChange(false);
-            }}
-          >
-            {props.transitionLabel}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 /** What a signed step sends: its meaning, its proof, and its reason. */
@@ -243,7 +205,6 @@ function SignForm(props: {
   onConfirm: (signed: Signed) => Promise<void>;
 }) {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const [meaning, setMeaning] = useState("");
   const [reason, setReason] = useState("");
   const [password, setPassword] = useState("");
@@ -278,14 +239,16 @@ function SignForm(props: {
       await props.onConfirm(signed);
       props.onOpenChange(false);
     } catch (error: unknown) {
-      // A wrong password is tried again here; anything else ends the dialog.
+      // Its meaning and its reason stay; its proof is given again.
+      setPassword("");
+      setCode("");
       // The account is known here: the sentence for signing in names an email.
-      if (reasonOf(error).code === "invalid_credentials") {
+      if (refusedAs(error, "invalid_credentials")) {
         refusal.show(t`Wrong password or code`);
       } else {
-        sayAndReport(error, errorText);
-        props.onOpenChange(false);
+        refusal.say(error);
       }
+      backToDialog();
     }
     setBusy(false);
   }
