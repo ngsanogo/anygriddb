@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- **A job cut by a restart goes on by itself** (ADR 0242): an export, a copy,
+  a restore, a restore point, or an import that can be taken up goes back on
+  the queue once the instance is back, where it was said to have failed and its
+  author had to start it again. Three runs in all, so that a job which ends its
+  own process stops ending it. A field's conversion still waits for its author.
+
 ## 0.36.0 - 2026-12-26
 
 **Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
