@@ -13,6 +13,7 @@ import { cutAt } from "../plain-text";
 import { isTimeZone } from "../field-config";
 import { currentZone } from "../time-zones";
 import type { FieldType } from "../field-types";
+import { staysInCalendar } from "./calendar";
 import type { PhysicalColumn } from "./engine";
 import type { ScalarKind } from "./expressions";
 import type { Bind, JsonKind, SqlDialect, TimeUnit } from "./dialect";
@@ -651,7 +652,18 @@ export const SQLSERVER: SqlDialect = {
     }
   },
   monthsBetween,
-  addUnit: (sql, amount, unit) => `dateadd(${unit}, ${amount}, ${sql})`,
+  addUnit: (sql, amount, unit) => {
+    const stays = staysInCalendar(
+      {
+        year: `year(${sql})`,
+        month: `month(${sql})`,
+        seconds: `datediff_big(second, cast('00010101' as date), ${sql})`,
+      },
+      `cast(${amount} as bigint)`,
+      unit,
+    );
+    return `(case when ${stays} then dateadd(${unit}, ${amount}, ${sql}) end)`;
+  },
   sameUnit,
   formatTimestamp,
   concatAll: (parts) => `concat(${parts.join(", ")}, '')`,

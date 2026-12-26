@@ -97,7 +97,7 @@ reader's date. Units for a duration are `years`, `months`, `weeks`,
 | ---------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `TODAY()`                                | Today's date, in the reader's time zone.                                          | `TODAY()`                                        |
 | `NOW()`                                  | The date and time now.                                                            | `NOW()`                                          |
-| `DATE_ADD(date, number, "unit")`         | Adds a duration in years, months, weeks, days, hours, minutes, or seconds.        | `DATE_ADD({Start}, 30, "days")`                  |
+| `DATE_ADD(date, number, "unit")`         | Adds years, months, weeks, days, hours, minutes or seconds; blank past year 9999. | `DATE_ADD({Start}, 30, "days")`                  |
 | `DATETIME_DIFF(date1, date2, ["unit"])`  | `date1` minus `date2`, in days by default; negative when `date1` comes first.     | `DATETIME_DIFF({End}, {Start}, "days")`          |
 | `DATETIME_FORMAT(date, "format")`        | The date as text, with `YYYY`, `MM`, `DD`, `HH`, `mm`, `dddd`, `MMMM`…            | `DATETIME_FORMAT({Start}, "DD/MM/YYYY")`         |
 | `DATETIME_PARSE(text, ["format"])`       | Reads text as a date, in the given format (`YYYY`, `MM`, `DD`, `HH`, `mm`, `ss`). | `DATETIME_PARSE({Code}, "DD/MM/YYYY")`           |

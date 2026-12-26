@@ -49,6 +49,7 @@ import {
   automationOptionsRenamed,
   type AutomationParts,
   forgetFieldInAutomation,
+  viewConfigColumns,
   filterNamesGone,
   filterOptionsRenamed,
   filterRenaming,
@@ -1030,6 +1031,85 @@ async function forgetColumn(
     .where("tableId", "=", tableId)
     .where(sqlTag<boolean>`field_values = '{}'::jsonb`)
     .execute();
+}
+
+/**
+ * Whether something of the base reads a field by its name, and would be
+ * left asking what the field no longer answers were its type to change: a
+ * formula, a lookup or a rollup, a view's filter, order or layout, a
+ * webhook, a rule of rows or of fields, an automation, a template of rows,
+ * a change that waits, a dashboard. How a view shows it (its place, its
+ * width) reads nothing of it. What gives the table's rows out of the base,
+ * a view's link or a webhook that sends its values, reads every field: it
+ * was made of what they held then (ADR 0198). `rows` is the base's live
+ * catalog (`loadBaseRows`): a field in the trash counts as read.
+ */
+export async function fieldIsRead(
+  tx: AuditTx,
+  rows: CatalogRows,
+  table: { id: string; baseId: string },
+  name: string,
+): Promise<boolean> {
+  const column = ownColumns(rows, table.id).find((item) => item.name === name);
+  if (!column || dependents(rows, table.id, column).length > 0) return true;
+  // Each setting is handed back as it is, so that nothing is written.
+  const found = { read: false };
+  await rewriteSettings(tx, table.id, name, {
+    view: (config) => {
+      found.read ||= viewConfigColumns(config).includes(name);
+      return config;
+    },
+    filter: (filter) => {
+      found.read = true;
+      return filter;
+    },
+    automation: (parts) => {
+      found.read ||= forgetFieldInAutomation(parts, table.id, name) !== null;
+      return null;
+    },
+  });
+  if (found.read) return true;
+  for (const kept of ["rowTemplates", "rowProposals"] as const) {
+    const held = await tx
+      .selectFrom(kept)
+      .select("id")
+      .where("tableId", "=", table.id)
+      .where(sqlTag<boolean>`field_values ? ${name}`)
+      .limit(1)
+      .executeTakeFirst();
+    if (held) return true;
+  }
+  const opened = await tx
+    .selectFrom("delegatedAccesses as a")
+    .innerJoin("views as v", "v.id", "a.viewId")
+    .select("a.id")
+    .where("v.tableId", "=", table.id)
+    .where("a.kind", "in", ["link", "feed"])
+    .where("a.revokedAt", "is", null)
+    .where((eb) =>
+      eb.or([eb("a.endsAt", "is", null), eb("a.endsAt", ">", new Date())]),
+    )
+    .limit(1)
+    .executeTakeFirst();
+  const sent = await tx
+    .selectFrom("webhooks")
+    .select("id")
+    .where("tableId", "=", table.id)
+    .where("includeValues", "=", true)
+    .limit(1)
+    .executeTakeFirst();
+  if (opened || sent) return true;
+  const drawn = await tx
+    .selectFrom("dashboardWidgets as w")
+    .innerJoin("dashboards as d", "d.id", "w.dashboardId")
+    .select("w.config")
+    .where("d.baseId", "=", table.baseId)
+    .execute();
+  // A widget names its table and its fields in one object, or beside each
+  // other: any that holds the name is taken for one that reads it.
+  return drawn.some((widget) =>
+    JSON.stringify(widget.config).includes(JSON.stringify(name)),
+  );
 }
 
 /**

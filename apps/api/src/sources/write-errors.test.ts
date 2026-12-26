@@ -74,6 +74,33 @@ describe("writeError", () => {
     ).toMatchObject({ code: "source_value_required", detail: "name" });
   });
 
+  it("names the rule a value broke, on MySQL and on MariaDB", () => {
+    for (const [engine, errno, message] of [
+      ["mysql", 3819, "Check constraint 'stock_positive' is violated."],
+      ["mariadb", 4025, "CONSTRAINT `stock_positive` failed for `erp`.`goods`"],
+    ] as const) {
+      expect(writeError(engine, failure({ errno, message }))).toMatchObject({
+        code: "source_value_check",
+        detail: "stock_positive",
+      });
+    }
+  });
+
+  it("says that MySQL's column cannot hold the characters given", () => {
+    for (const errno of [3854, 3988]) {
+      expect(
+        writeError(
+          "mysql",
+          failure({
+            errno,
+            message:
+              "Conversion from collation utf8mb4_0900_ai_ci into latin1_swedish_ci impossible for parameter",
+          }),
+        )?.code,
+      ).toBe("source_value_invalid");
+    }
+  });
+
   it("reads Oracle's error numbers and the names its messages quote", () => {
     const ora = (errorNum: number, message: string) =>
       writeError("oracle", failure({ errorNum, message }));

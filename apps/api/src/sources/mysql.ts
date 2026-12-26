@@ -11,6 +11,7 @@ import {
   addressRefused,
   certificateCode,
   connectionError,
+  oldTlsCode,
 } from "./connection-error.js";
 
 /**
@@ -305,8 +306,12 @@ export function mysqlSourceError(error: unknown): AppError {
     return new AppError("source_timeout", { cause: error });
   if (code === "HANDSHAKE_NO_SSL_SUPPORT" || /secure connection/i.test(message))
     return new AppError("source_tls_unavailable");
-  // mysql2 writes its own code over that of a certificate it refuses.
+  // mysql2 writes its own code over that of any handshake that failed: a
+  // TLS too old to be taken, or a certificate it refuses.
   if (code === "HANDSHAKE_SSL_ERROR") {
+    const old = oldTlsCode(message);
+    if (old)
+      return new AppError("source_tls_unavailable", old, { cause: error });
     return new AppError("source_tls_failed", certificateCode(message) ?? code, {
       cause: error,
     });

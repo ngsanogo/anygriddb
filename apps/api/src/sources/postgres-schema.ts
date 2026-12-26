@@ -79,7 +79,15 @@ async function readSchema(
         and n.nspname <> 'information_schema'
         and n.nspname not like 'pg\\_%'
         and not c.relispartition
-        and has_table_privilege(c.oid, 'SELECT')
+        -- Its columns may be granted apart, the others kept from the
+        -- account. The key must be among them: a row without one is named
+        -- by all it holds.
+        and (has_table_privilege(c.oid, 'SELECT') or exists (
+              select from pg_constraint k
+               where k.conrelid = c.oid and k.contype = 'p'
+                 and not exists (
+                       select from unnest(k.conkey) as part(num)
+                        where not has_column_privilege(c.oid, part.num, 'SELECT'))))
         and ($2::text[] is null or (n.nspname::text, c.relname::text) in
               (select * from unnest($2::text[], $3::text[])))
         and ($4::text is null or
@@ -146,6 +154,7 @@ async function readSchema(
     const own = columns.rows.filter((column) => column.table_oid === table.oid);
     const tableKeys = keys.rows.filter((key) => key.table_oid === table.oid);
     const view = table.kind === "v" || table.kind === "m";
+    const readable = own.filter((column) => column.can_select);
     return {
       schema: table.schema,
       name: table.name,
@@ -158,24 +167,22 @@ async function readSchema(
         update: !view && table.can_update,
         delete: !view && table.can_delete,
       },
-      columns: own
-        .filter((column) => column.can_select)
-        .map((column) => ({
-          name: column.name,
-          type: column.type,
-          nullable: !column.not_null,
-          comment: column.comment,
-          canUpdate: !view && column.can_update && !column.generated,
-          canInsert: !column.generated && !column.identity_always,
-          field: withChoices(
-            mapPostgresType({
-              type: column.base_type,
-              category: column.category,
-              enumValues: column.enum_values ?? undefined,
-            }),
-            checkChoices(column.check_def, column.name),
-          ),
-        })),
+      columns: readable.map((column) => ({
+        name: column.name,
+        type: column.type,
+        nullable: !column.not_null,
+        comment: column.comment,
+        canUpdate: !view && column.can_update && !column.generated,
+        canInsert: !column.generated && !column.identity_always,
+        field: withChoices(
+          mapPostgresType({
+            type: column.base_type,
+            category: column.category,
+            enumValues: column.enum_values ?? undefined,
+          }),
+          checkChoices(column.check_def, column.name),
+        ),
+      })),
       foreignKeys: tableKeys
         .filter((key) => key.kind === "f")
         .map((key) => ({

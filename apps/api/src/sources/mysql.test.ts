@@ -146,6 +146,13 @@ describe("mysqlSourceError", () => {
       code: "source_tls_failed",
       detail: "HANDSHAKE_SSL_ERROR",
     });
+    // Nor is a TLS older than 1.2 a certificate to paste.
+    expect(
+      handshake("error:0A:SSL routines::tlsv1 alert protocol version"),
+    ).toMatchObject({
+      code: "source_tls_unavailable",
+      detail: "ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION",
+    });
   });
 
   it("tells a host the server does not let in from a wrong password", () => {

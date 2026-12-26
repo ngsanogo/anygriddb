@@ -3092,14 +3092,15 @@ function weekdayIndex(d: SqlDialect, date: string): string {
  * Saturdays and Sundays skipped, `start` itself not counted: in closed
  * form, from the Monday of its week. A weekend start counts from the
  * Friday before going forward, and from the Monday after going back.
- * Zero days is `start`, a weekend included.
+ * Zero days is `start`, a weekend included. Out of the years 1 to 9999 is a
+ * blank, as DATE_ADD's (`SqlDialect.addUnit`).
  */
 function workdaySql(d: SqlDialect, start: string, days: string): string {
   const [s, n] = ["wd.s", "wd.n"];
   const w = weekdayIndex(d, s);
   const weekend = `${w} >= 5`;
   const from = `(case when ${weekend} then (case when ${n} > 0 then 4 else 0 end) else ${w} end)`;
-  const monday = `(case when ${weekend} and ${n} < 0 then ${d.addDays(s, `7 - ${w}`)} else ${d.addDays(s, `-${w}`)} end)`;
+  const monday = `(case when ${weekend} and ${n} < 0 then 7 - ${w} else -${w} end)`;
   const total = `(${n} + ${from})`;
   const weeks = d.toInt(`floor(${total} / 5.0)`);
   // Each value is named once: inlined, they would repeat beyond what SQL
@@ -3111,7 +3112,13 @@ function workdaySql(d: SqlDialect, start: string, days: string): string {
     ],
     "wd",
   );
-  return `(select case when ${n} = 0 then ${s} else ${d.addDays(monday, `${total} + 2 * ${weeks}`)} end from ${row})`;
+  const moved = d.addUnit(
+    s,
+    `(${monday} + ${total} + 2 * ${weeks})`,
+    "day",
+    true,
+  );
+  return `(select case when ${n} = 0 then ${s} else ${moved} end from ${row})`;
 }
 
 /** Working days from `a` to `b`, both counted, `a` not after `b`. */
