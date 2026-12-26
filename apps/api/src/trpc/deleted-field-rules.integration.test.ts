@@ -8,12 +8,15 @@ import { readFile } from "node:fs/promises";
 import { REMOVED_FIELD } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApiToken } from "../auth/tokens.js";
 import { withAudit } from "../data/audit-context.js";
 import { insertBase, insertTable, purgeColumn } from "../data/schema-ops.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
-import { plainBrowsers, sessionCalls } from "./caller.test-helpers.js";
+import {
+  makeTokenHolders,
+  plainBrowsers,
+  sessionCalls,
+} from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 
@@ -48,18 +51,7 @@ describe("a deleted field under a rule", () => {
       }
     };
     close = created.close;
-    for (const name of Object.keys(ids) as Array<keyof typeof ids>) {
-      ids[name] = (
-        await db
-          .insertInto("users")
-          .values({ email: `${name}-${suffix}@example.org`, displayName: name })
-          .returning("id")
-          .executeTakeFirstOrThrow()
-      ).id;
-      tokens[name] = (
-        await createApiToken(db, ids[name], name, { days: 1 })
-      ).token;
-    }
+    await makeTokenHolders(db, ids, tokens, suffix);
     await writeSettings(db, ids.owner, { mfaScope: "admins" });
     baseId = (await insertBase(db, ids.owner, { name: "Hospital" })).id;
   }, 120_000);

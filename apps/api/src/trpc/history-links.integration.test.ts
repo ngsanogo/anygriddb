@@ -6,13 +6,16 @@
 import { randomBytes } from "node:crypto";
 import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApiToken } from "../auth/tokens.js";
 import { addRelation } from "../data/relations.js";
 import { narrowOn } from "../data/rules.test-helpers.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
-import { joinBase, plainBrowsers } from "./caller.test-helpers.js";
+import {
+  joinBase,
+  makeTokenHolders,
+  plainBrowsers,
+} from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 
@@ -41,18 +44,7 @@ describe("the rows a history names", () => {
     const created = await createTestDatabase("history_links");
     db = created.db;
     close = created.close;
-    for (const name of Object.keys(ids) as Array<keyof typeof ids>) {
-      ids[name] = (
-        await db
-          .insertInto("users")
-          .values({ email: `${name}-${suffix}@example.org`, displayName: name })
-          .returning("id")
-          .executeTakeFirstOrThrow()
-      ).id;
-      tokens[name] = (
-        await createApiToken(db, ids[name], name, { days: 1 })
-      ).token;
-    }
+    await makeTokenHolders(db, ids, tokens, suffix);
     await writeSettings(db, ids.owner, { mfaScope: "admins" });
     const baseId = (await insertBase(db, ids.owner, { name: "Fair" })).id;
     const table = async (name: string) =>
