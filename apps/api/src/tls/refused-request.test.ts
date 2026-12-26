@@ -102,7 +102,10 @@ describe.each(Object.entries(connections))(
       open.push(() => client.destroy());
       // Cut, its next word fails: an error, then the end.
       client.on("error", () => undefined);
-      client.resume();
+      let answer = "";
+      client.on("data", (chunk: Buffer) => {
+        answer += String(chunk);
+      });
       const closed = new Promise((resolve) => client.on("close", resolve));
       client.write(LONG);
       const more = setInterval(() => client.write("0".repeat(100)), 10);
@@ -110,6 +113,7 @@ describe.each(Object.entries(connections))(
         clearInterval(more);
       });
       await closed;
+      expect(answer).toMatch(/^HTTP\/1\.1 431 /);
     });
 
     it("is told it is not HTTP, and one that is, is served", async () => {
