@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A row kept in the trash because another took its unique value is refused with
+  the field's name (`value_duplicate`), as any other write; it was told by an
+  index's. One brought back by two people at once is `unknown_row` for the
+  second.
+- Restoring a table, a field or a view asks who calls first: an account with no
+  role there is answered as for an id that names nothing.
+
 ## 0.36.0 - 2026-12-26
 
 **Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
