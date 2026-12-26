@@ -764,6 +764,17 @@ describe("reading a client's table", () => {
       expect(sum("decimal(12,2)")).not.toContain("rtrim(");
     });
 
+    it("writes SQL Server's deviation as a number, or not at all", () => {
+      const spread = buildAggregates(
+        numberColumn("sqlserver", "decimal(12,2)"),
+        {},
+        [{ column: "amount", fn: "std_dev" }],
+      ).text;
+      // No exponent: a float's own text has one from a million on.
+      expect(spread).toMatch(/when abs\(f\.v\) < 9\.9e19 then .+rtrim\(/);
+      expect(spread).toContain("when abs(f.v) < 1e28 then");
+    });
+
     it("counts texts apart as groups do, and bytes as they are", () => {
       const unique = (
         dialect: "mysql" | "sqlserver" | "oracle",

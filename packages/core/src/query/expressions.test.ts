@@ -203,6 +203,12 @@ describe("compileFormula", () => {
     expect(sql("{Amount} * 2")).not.toContain('cast(r."amount"');
   });
 
+  it("blanks a float no decimal of SQL Server holds, and keeps the row", () => {
+    expect(compileOn(SQLSERVER, "POWER({Amount}, 9)").typed.sql).toContain(
+      "case when abs(f.v) < 9.9e19 then",
+    );
+  });
+
   it("blanks a repeated text its engine would cut", () => {
     const sql = (d: SqlDialect) => compileOn(d, 'REPT("x", {Qty})').typed.sql;
     expect(sql(ORACLE)).toContain("lengthb(");
