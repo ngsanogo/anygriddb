@@ -33,6 +33,20 @@ roles a nurse, or two groups and two rules a ward, kept in step by hand.
    rows. A version before this one reads such an entry as a hidden
    field: a step back narrows, never widens. Restore points and copies
    of a base keep it, as they keep the rule.
+5. **A deleted field stays under its rule** (amended 2026-12-26). In the
+   trash, its past is told on the rows it was shown on and on no other.
+   Deleted for good, it is told to no reader whose rules keep a field from
+   them, and what the rule said of its access goes to a name no field can
+   take: a field made later under the old name is hidden until the rule
+   gives it, as any field added since is.
+6. **What leaves the application is held to it too** (amended
+   2026-12-26). A webhook names no field hidden from its maker on that row,
+   and is not sent when nothing else changed; under a rule of rows, it is
+   told of no deletion, since a row that is gone is compared with no rule,
+   as an automation does not run for one. A notice made by what was done on
+   a row reaches nobody whose rules keep the row, or the field it tells of,
+   from them. The trash names a row by its primary field only to who sees
+   that field on every row.
 
 ## Consequences
 

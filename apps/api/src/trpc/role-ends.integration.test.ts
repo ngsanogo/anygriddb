@@ -10,7 +10,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApiToken } from "../auth/tokens.js";
 import { withAudit } from "../data/audit-context.js";
 import { importBaseSnapshot } from "../data/base-snapshot.js";
 import { createMadeRole } from "../data/made-roles.js";
@@ -23,6 +22,7 @@ import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   errorCode,
+  makeTokenHolders,
   plainBrowsers,
   sessionCalls,
 } from "./caller.test-helpers.js";
@@ -65,18 +65,7 @@ describe("a role given until a date", () => {
     db = created.db;
     close = created.close;
     files = new DiskStore(await mkdtemp(join(tmpdir(), "role-ends-")));
-    for (const name of Object.keys(ids) as Array<keyof typeof ids>) {
-      ids[name] = (
-        await db
-          .insertInto("users")
-          .values({ email: `${name}-${suffix}@example.org`, displayName: name })
-          .returning("id")
-          .executeTakeFirstOrThrow()
-      ).id;
-      tokens[name] = (
-        await createApiToken(db, ids[name], name, { days: 1 })
-      ).token;
-    }
+    await makeTokenHolders(db, ids, tokens, suffix);
     await writeSettings(db, ids.owner, { mfaScope: "admins" });
     baseId = (await insertBase(db, ids.owner, { name: "Ward" })).id;
     tableId = (

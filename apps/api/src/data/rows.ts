@@ -974,26 +974,27 @@ export async function assertFieldsInScope(
 }
 
 /**
- * The fields the reader sees on some rows and not on this one (ADR 0144):
- * what its history leaves out, as the row's page does.
+ * Of these fields, those the reader sees on some rows and not on this one
+ * (ADR 0144).
  */
 export async function fieldsHiddenOnRow(
   db: Database,
   engine: EngineCatalog,
   rowId: string,
+  fields: Iterable<string> = engine.table.columns.map((column) => column.name),
 ): Promise<ReadonlySet<string>> {
   const access = engine.access;
   const hidden = new Set<string>();
   if (!access?.shownOn) return hidden;
   const id = engine.table.id;
   const byRule = new Map<string, { rule: FilterGroup; names: string[] }>();
-  for (const column of engine.table.columns) {
-    if (access.hidden(id, column.name)) continue;
-    const rule = access.shownOn(id, column.name);
+  for (const name of fields) {
+    if (access.hidden(id, name)) continue;
+    const rule = access.shownOn(id, name);
     if (!rule) continue;
     const key = JSON.stringify(rule);
     const entry = byRule.get(key) ?? { rule, names: [] };
-    entry.names.push(column.name);
+    entry.names.push(name);
     byRule.set(key, entry);
   }
   for (const { rule, names } of byRule.values()) {
@@ -1004,6 +1005,37 @@ export async function fieldsHiddenOnRow(
     if (!shown) for (const name of names) hidden.add(name);
   }
   return hidden;
+}
+
+/**
+ * Whether the reader's rules keep a field of this row's past from them, as
+ * the row's page does: one hidden from them, or shown on other rows only. A
+ * field in the trash is held to what they say of it still. One deleted for
+ * good, of which they say nothing any more, is told only to a reader whose
+ * rules keep no field from them, and who is not `limited` to some views
+ * (ADR 0211): what one hid is forgotten with the field.
+ */
+export async function hiddenInPast(
+  db: Database,
+  engine: EngineCatalog,
+  rowId: string,
+  limited = false,
+): Promise<(name: string) => boolean> {
+  const { access, table } = engine;
+  if (!limited && !access?.narrowsFields?.(table.id)) return () => false;
+  const fields = await db
+    .selectFrom("dataColumns")
+    .select("name")
+    .where("tableId", "=", table.id)
+    .execute();
+  const known = new Set(fields.map((field) => field.name));
+  const onRow = await fieldsHiddenOnRow(db, engine, rowId, known);
+  return (name) =>
+    name !== "id" &&
+    !name.startsWith("tableurdb_") &&
+    (!known.has(name) ||
+      access?.hidden(table.id, name) === true ||
+      onRow.has(name));
 }
 
 /** Refuses an act on rows outside what the actor's rules let them act on. */
@@ -2123,14 +2155,18 @@ export async function listTrash(
   limit: number,
   /**
    * A collaborator with field or row rules: only the rows they deleted,
-   * named by their primary field when they may see it.
+   * named by their primary field when they see it on every row. A deleted
+   * row is compared with no rule any more.
    */
   deletedBy?: string,
   offset = 0,
 ) {
-  const primary = engine.table.primaryColumn;
+  const { access, table } = engine;
+  const primary = table.primaryColumn;
   const named =
-    primary && !engine.access?.hidden(engine.table.id, primary)
+    primary &&
+    !access?.hidden(table.id, primary) &&
+    access?.shownOn?.(table.id, primary) === undefined
       ? primary
       : undefined;
   const deleted = await deletedSnapshots(

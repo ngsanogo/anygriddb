@@ -162,7 +162,10 @@ describe("the rules of a base brought back", () => {
       tableId,
       groupId,
       rowFilter: null,
-      columns: [{ column: "title", access: "read", rows: orEmpty("ward") }],
+      columns: [
+        { column: "title", access: "read", rows: orEmpty("ward") },
+        { column: "ward", access: "read" },
+      ],
     });
     expect(await titles(ada, tableId)).toEqual(["A"]);
     expect(await titles(bob, tableId)).toEqual(["B"]);
@@ -193,6 +196,14 @@ describe("the rules of a base brought back", () => {
     expect(
       rules.find((rule) => "userId" in rule && rule.userId === bob),
     ).toEqual(expect.objectContaining({ rowFilter: large }));
+    expect(
+      rules
+        .find((rule) => "groupId" in rule)
+        ?.columns.map((entry) => [entry.column, entry.access]),
+    ).toEqual([
+      [REMOVED_FIELD, "hide"],
+      ["title", "read"],
+    ]);
 
     await addColumn(db, owner, copy, {
       name: "ward",

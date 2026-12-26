@@ -36,6 +36,7 @@ import {
   updateCommentInputSchema,
   withdrawRowProposalInputSchema,
   updateRowsInputSchema,
+  viewAllowance,
   viewFilter,
   takingOut,
   ownValue,
@@ -77,7 +78,7 @@ import {
   assertFieldsWritable,
   assertRowExists,
   assertRowsInScope,
-  fieldsHiddenOnRow,
+  hiddenInPast,
   attachSignatures,
   listTrash,
   readAudit,
@@ -759,14 +760,17 @@ export const rowsRouter = t.router({
         const access = await guardTableRows(ctx, input.tableId);
         const { engine } = await engineFor(ctx, access);
         await assertRowsInScope(ctx.db, engine, [input.recordId], "rows.read");
-        const rules = engine.access;
-        // A field shown on other rows only is hidden from this one's past.
-        const onRow = await fieldsHiddenOnRow(ctx.db, engine, input.recordId);
-        const hidden = (name: string) =>
-          rules !== undefined &&
-          name !== "id" &&
-          !name.startsWith("tableurdb_") &&
-          (rules.hidden(input.tableId, name) || onRow.has(name));
+        const views = viewAllowance(
+          access.bindings,
+          access.table.id,
+          access.table.baseId,
+        );
+        const hidden = await hiddenInPast(
+          ctx.db,
+          engine,
+          input.recordId,
+          views !== null,
+        );
         // A client's row: its latest events only, said when earlier exist.
         if (access.table.storage === "external") {
           const history = await readClientHistory(
