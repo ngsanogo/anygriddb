@@ -12,6 +12,7 @@ import { hashPassword } from "../auth/argon2.js";
 import { keyRing } from "../auth/key-ring.js";
 import { mintInstallToken } from "../auth/installation-token.js";
 import { createSession, SESSION_COOKIE } from "../auth/session.js";
+import { createApiToken } from "../auth/tokens.js";
 import { decodeBase32, totpCode } from "../auth/totp-code.js";
 import { setMemberRole } from "../data/members.js";
 import type { Env } from "../env.js";
@@ -136,6 +137,27 @@ export async function signUpProved(
     .call()
     .auth.login({ email: input.email, password: input.password });
   return id;
+}
+
+/**
+ * Makes an account for each name `ids` holds, `<name>-<suffix>@example.org`,
+ * with a token of a day, and writes both where a file's tests read them.
+ */
+export async function makeTokenHolders<Name extends string>(
+  db: Database,
+  ids: Record<Name, string>,
+  tokens: Record<Name, string>,
+  suffix: string,
+): Promise<void> {
+  for (const name of Object.keys(ids) as Name[]) {
+    const { id } = await db
+      .insertInto("users")
+      .values({ email: `${name}-${suffix}@example.org`, displayName: name })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    ids[name] = id;
+    tokens[name] = (await createApiToken(db, id, name, { days: 1 })).token;
+  }
 }
 
 /**
