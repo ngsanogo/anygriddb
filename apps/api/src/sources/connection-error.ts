@@ -53,6 +53,21 @@ const NETWORK_CODES = new Set([
   "ETIMEDOUT",
 ]);
 
+/**
+ * OpenSSL's words for it, and the code for each: where the server's answer
+ * arrives while the driver writes, Node names the write (`EPROTO`), and a
+ * driver may write a code of its own over Node's.
+ */
+const OLD_TLS_MESSAGES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/alert protocol version/i, "ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION"],
+  [/unsupported protocol/i, "ERR_SSL_UNSUPPORTED_PROTOCOL"],
+];
+
+/** The code of a TLS too old to be taken, read from an error's message. */
+export function oldTlsCode(message: string): string | undefined {
+  return OLD_TLS_MESSAGES.find(([words]) => words.test(message))?.[1];
+}
+
 /** Node's words for a TLS hello a server cut short: it speaks none. */
 const NO_TLS_MESSAGE = "before secure TLS connection was established";
 
@@ -76,7 +91,9 @@ export function codesOf(error: unknown): string[] {
           ? "ERR_SSL_UNEXPECTED_EOF_WHILE_READING"
           : item.code === "UNSPECIFIED"
             ? (certificateCode(message) ?? item.code)
-            : item.code,
+            : item.code === "EPROTO"
+              ? (oldTlsCode(message) ?? item.code)
+              : item.code,
       );
     }
     current = "cause" in current ? current.cause : undefined;

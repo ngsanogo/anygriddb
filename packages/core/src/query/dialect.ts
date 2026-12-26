@@ -21,6 +21,7 @@ import {
   physicalSqlType,
   type FieldType,
 } from "../field-types";
+import { staysInCalendar } from "./calendar";
 import type { EngineTable, PhysicalColumn } from "./engine";
 import type { ScalarKind } from "./expressions";
 import { ORACLE } from "./dialect-oracle";
@@ -333,7 +334,11 @@ export interface SqlDialect {
   datePart(part: DatePart, sql: string): string;
   /** Whole months from `start` to `end`, two instants. */
   monthsBetween(end: string, start: string): string;
-  /** An instant or a date moved by a whole amount of a unit. */
+  /**
+   * An instant or a date moved by a whole amount of a unit; a blank where
+   * that leaves the years 1 to 9999. MySQL and MariaDB answer so by
+   * themselves; elsewhere the sum is asked for first (`calendar.ts`).
+   */
   addUnit(sql: string, amount: string, unit: TimeUnit, date: boolean): string;
   /** True when two wall-clock timestamps fall in the same unit. */
   sameUnit(a: string, b: string, unit: TimeUnit): string;
@@ -805,8 +810,20 @@ export const POSTGRES: SqlDialect = {
     return `(extract(year from ${age}) * 12 + extract(month from ${age}))`;
   },
   addUnit: (sql, amount, unit, date) => {
+    const stays = staysInCalendar(
+      {
+        year: `extract(year from ${sql})`,
+        month: `extract(month from ${sql})`,
+        seconds: `floor(extract(epoch from ${sql})) + 62135596800`,
+      },
+      `${amount}::bigint`,
+      unit,
+    );
     const interval = `make_interval(${unit === "minute" ? "mins" : unit === "second" ? "secs" : `${unit}s`} => ${amount})`;
-    return date ? `(${sql} + ${interval})::date` : `(${sql} + ${interval})`;
+    const sum = date
+      ? `(${sql} + ${interval})::date`
+      : `(${sql} + ${interval})`;
+    return `(case when ${stays} then ${sum} end)`;
   },
   sameUnit: (a, b, unit) =>
     `(date_trunc('${unit}', ${a}) = date_trunc('${unit}', ${b}))`,

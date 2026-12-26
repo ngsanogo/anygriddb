@@ -76,6 +76,23 @@ describe("why a store could not be reached", () => {
       code: "source_tls_unavailable",
       detail: "ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION",
     });
+    // The server's answer came while the driver wrote: Node names the write.
+    for (const [words, detail] of [
+      [
+        "tlsv1 alert protocol version:ssl/record/rec_layer_s3.c:912:SSL alert number 70",
+        "ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION",
+      ],
+      [
+        "unsupported protocol:ssl/statem/statem_lib.c:2094:",
+        "ERR_SSL_UNSUPPORTED_PROTOCOL",
+      ],
+    ] as const) {
+      expect(
+        connectionError(coded("EPROTO", `write EPROTO 1A:error:0A:${words}`)),
+      ).toMatchObject({ code: "source_tls_unavailable", detail });
+    }
+    // Any other failure of a write says nothing of it.
+    expect(connectionError(coded("EPROTO", "write EPROTO"))).toBeNull();
   });
 
   it("is told from any of the addresses tried, when a name has several", () => {

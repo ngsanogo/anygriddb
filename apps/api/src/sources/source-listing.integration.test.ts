@@ -10,6 +10,8 @@ import type { Database } from "@tableurdb/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
+import { loadEngine } from "../data/engine.js";
+import { readPage } from "../data/rows.js";
 import { insertBase } from "../data/schema-ops.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
@@ -142,6 +144,51 @@ describe("a source of more than 2,000 tables", () => {
         ])
       ).map((table) => table.name),
     ).toEqual(["zz_past"]);
+  });
+
+  it("lists a table by the columns its account may read", async () => {
+    await erp.query(`
+      create table zz_staff (id int primary key, name text, salary int);
+      create table zz_payroll (id int primary key, amount int);
+      grant select (id, name) on zz_staff to ${reader};
+      grant select (amount) on zz_payroll to ${reader};
+    `);
+    try {
+      const { tables } = await listSourceTables(deps(), sourceId, {
+        scope: { search: "zz_" },
+      });
+      const staff = tables.find((table) => table.name === "zz_staff");
+      expect(staff?.columns.map((column) => column.name)).toEqual([
+        "id",
+        "name",
+      ]);
+      expect(staff?.primaryKey).toEqual(["id"]);
+      // Without its key, no row of it could be named.
+      expect(tables.map((table) => table.name)).not.toContain("zz_payroll");
+      // What is exposed is read, and nothing of the column kept away.
+      await erp.query("insert into zz_staff values (1, 'Ada', 5000)");
+      const home = (await insertBase(db, actor, { name: "Staff" })).id;
+      const { tableIds } = await exposeTables(deps(), actor, {
+        sourceId,
+        baseId: home,
+        tables: [{ schema: "public", name: "zz_staff" }],
+      });
+      const { engine } = await loadEngine(db, tableIds[0] ?? "", () => true);
+      expect(engine.table.columns.map((column) => column.name)).not.toContain(
+        "salary",
+      );
+      for (const search of [undefined, "ada"]) {
+        const page = await readPage(
+          db,
+          engine,
+          { limit: 10, ...(search ? { search } : {}) },
+          { total: false },
+        );
+        expect(page.rows).toMatchObject([{ name: "Ada" }]);
+      }
+    } finally {
+      await erp.query("drop table zz_staff, zz_payroll");
+    }
   });
 
   it("takes a search as text, whatever it holds", async () => {

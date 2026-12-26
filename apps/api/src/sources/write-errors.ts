@@ -83,18 +83,24 @@ function mysql(error: unknown): Mapped | undefined {
     case 1451:
     case 1452:
       return { code: "source_value_reference" };
+    // A failed check: MySQL's number, then MariaDB's, which quotes the
+    // rule's name its own way ("CONSTRAINT `positive` failed for …").
     case 3819:
+    case 4025:
       return {
         code: "source_value_check",
-        detail: quoted(message, /constraint '([^']+)'/i),
+        detail: quoted(message, /constraint ['`]([^'`]+)['`]/i),
       };
     case 1406:
       return { code: "source_value_too_long", detail: column };
+    // The last two, MySQL's: characters the column's own set cannot hold.
     case 1264:
     case 1265:
     case 1292:
     case 1366:
     case 1367:
+    case 3854:
+    case 3988:
       return { code: "source_value_invalid", detail: column };
     case 1142:
     case 1143:

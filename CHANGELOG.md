@@ -85,6 +85,21 @@ first.
 - "Next month" meant the calendar's under "is" and the month that starts today
   under "is within". The second says "a month from today", and the same for a
   week and a year.
+- One row whose `DATE_ADD` or `WORKDAY` left the calendar (a number of years
+  typed wrong) refused the whole table to everyone, on PostgreSQL, SQL Server
+  and Oracle. That row shows a blank, as on MySQL and MariaDB.
+- A client's foreign key became a link only when the table it names was in the
+  base first. The order no longer counts, and **Refresh fields** makes the
+  links missed until now. A field that a filter, a rule or a formula reads
+  stays as it is, as do those of a table that a public link or a webhook
+  gives out.
+- A PostgreSQL table granted by some of its columns was not offered. It is,
+  with those columns, when its primary key is among them.
+- A value that a rule of a MariaDB database refuses, or characters a MySQL
+  column cannot keep, were told as a query that failed. The rule is named, and
+  the value said to be at fault.
+- A client's server whose TLS is older than 1.2 was said to be unreachable, or
+  to have a certificate not trusted. The page says that its TLS is too old.
 - An account's backup codes, once all used, were never given again to who
   signs in with a passkey or a code by email: a factor set up next gives new
   ones, and the account's page says how many are left and makes new ones

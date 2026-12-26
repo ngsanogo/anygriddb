@@ -18,8 +18,13 @@ import { randomBytes } from "node:crypto";
 import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
+import type { CatalogRows } from "../data/engine.js";
 import { uniqueLabel } from "../data/relations.js";
-import { isUniqueViolation } from "../data/schema-ops.js";
+import {
+  fieldIsRead,
+  isUniqueViolation,
+  loadBaseRows,
+} from "../data/schema-ops.js";
 import { followedField } from "./follow-field.js";
 import { namedSourceTables, type SourceDeps } from "./sources.js";
 import { refreshCopy } from "./sync.js";
@@ -269,6 +274,137 @@ async function linkBack(tx: AuditTx, link: ClientLink): Promise<void> {
     .execute();
 }
 
+/** The fields of a table as the catalog holds them, the trash included. */
+function storedFields(tx: AuditTx, tableId: string) {
+  return tx
+    .selectFrom("dataColumns")
+    .select([
+      "id",
+      "name",
+      "label",
+      "physicalName",
+      "fieldType",
+      "config",
+      "externalType",
+      "externalWritable",
+      "externalInsertable",
+      "position",
+      "deletedAt",
+      "externalSide",
+    ])
+    .where("tableId", "=", tableId)
+    .execute();
+}
+
+type StoredField = Awaited<ReturnType<typeof storedFields>>[number];
+
+/**
+ * Whether a field is a column of the client's: TableurDB's own live in the
+ * side table (ADR 0032), not in the client's.
+ */
+const ofClient = (field: StoredField) =>
+  field.externalType !== null && !field.externalSide;
+
+/**
+ * Fields whose column's foreign key names a table exposed since, made
+ * links: a key is one whichever of the two tables came first. One whose
+ * type was chosen in TableurDB keeps it, and one that something reads (a
+ * filter, a rule, a formula, a public link) stays as it is: that would ask
+ * it for what it no longer holds, or give a stranger the name of the row
+ * it points to. Returns the links, whose other side is still to make, by
+ * field.
+ */
+async function linkFields(
+  tx: AuditTx,
+  table: { id: string; baseId: string },
+  client: SourceTable,
+  fields: Iterable<StoredField>,
+  links: ReadonlyMap<string, string>,
+): Promise<Map<string, ClientLink>> {
+  const made = new Map<string, ClientLink>();
+  let rows: CatalogRows | undefined;
+  for (const field of fields) {
+    const target = links.get(field.physicalName);
+    const column = client.columns.find(
+      (item) => item.name === field.physicalName,
+    );
+    if (
+      !target ||
+      !column ||
+      field.deletedAt !== null ||
+      field.fieldType !== column.field.fieldType
+    ) {
+      continue;
+    }
+    rows ??= await loadBaseRows(tx, table.baseId);
+    if (await fieldIsRead(tx, rows, table, field.name)) continue;
+    await tx
+      .updateTable("dataColumns")
+      .set({
+        fieldType: "relation_one_to_many",
+        config: clientConfig(client, column, "relation_one_to_many"),
+        externalType: column.type,
+        externalWritable: writable(column),
+        externalInsertable: !column.field.readOnly && column.canInsert,
+        isPrimary: false,
+      })
+      .where("id", "=", field.id)
+      .execute();
+    made.set(field.id, {
+      fieldId: field.id,
+      tableId: table.id,
+      table: client,
+      column,
+      position: field.position,
+      target,
+    });
+  }
+  return made;
+}
+
+/**
+ * Picks the field that names the table's rows again, where the one that did
+ * is in the trash or became a link.
+ */
+async function electPrimary(
+  tx: AuditTx,
+  tableId: string,
+  client: SourceTable,
+  links: ReadonlyMap<string, string>,
+): Promise<void> {
+  const live = (
+    await tx
+      .selectFrom("dataColumns")
+      .select([
+        "id",
+        "physicalName",
+        "isPrimary",
+        "externalType",
+        "externalSide",
+      ])
+      .where("tableId", "=", tableId)
+      .where("deletedAt", "is", null)
+      .execute()
+  ).filter((column) => column.externalType !== null && !column.externalSide);
+  if (live.some((column) => column.isPrimary)) return;
+  const elected = primaryColumn(client, links);
+  const match = elected
+    ? live.find((column) => column.physicalName === elected.name)
+    : undefined;
+  if (!match) return;
+  await tx
+    .updateTable("dataColumns")
+    .set({ isPrimary: false })
+    .where("tableId", "=", tableId)
+    .where("deletedAt", "is", null)
+    .execute();
+  await tx
+    .updateTable("dataColumns")
+    .set({ isPrimary: true })
+    .where("id", "=", match.id)
+    .execute();
+}
+
 /** The exposed tables a table's foreign keys of one column point to, by column. */
 function linksOf(
   table: SourceTable,
@@ -425,16 +561,40 @@ export async function exposeTables(
     .where("id", "=", input.sourceId)
     .executeTakeFirst();
   if (!source) throw new AppError("unknown_source");
+  // Those the base has of this source: their keys may name one that comes.
+  const earlier = (
+    await deps.db
+      .selectFrom("dataTables")
+      .select([
+        "id",
+        "baseId",
+        "storage",
+        "physicalName",
+        "externalSchema as schema",
+        "externalName as name",
+      ])
+      .where("baseId", "=", input.baseId)
+      .where("sourceId", "=", input.sourceId)
+      .where("deletedAt", "is", null)
+      .execute()
+  ).flatMap(({ schema, name, ...table }) =>
+    schema && name && !isHomeTable(table) ? [{ ...table, schema, name }] : [],
+  );
   // What the account sees now, never what the request says it sees.
-  const found = await withLinkTargets(deps, input.sourceId, input.tables);
+  const found = await withLinkTargets(deps, input.sourceId, [
+    ...input.tables,
+    ...earlier,
+  ]);
   const chosen: SourceTable[] = input.tables.map((wanted) => {
     const table = found.get(keyOf(wanted));
     if (!table)
       throw new AppError("unknown_table", `${wanted.schema}.${wanted.name}`);
     return table;
   });
+  // The tables here already that a new one gave a link.
+  const linkedNow: string[] = [];
   try {
-    return await withAudit(
+    const exposing = await withAudit(
       deps.db,
       { userId: actorId, source: "web" },
       async (tx) => {
@@ -532,12 +692,36 @@ export async function exposeTables(
             })
             .execute();
         }
+        const arrived = new Set(created.map((item) => keyOf(item.table)));
+        for (const table of earlier) {
+          const client = found.get(keyOf(table));
+          if (
+            !client?.foreignKeys.some((key) => arrived.has(keyOf(key.target)))
+          ) {
+            continue;
+          }
+          const links = linksOf(client, exposed, found);
+          const linked = await linkFields(
+            tx,
+            table,
+            client,
+            (await storedFields(tx, table.id)).filter(ofClient),
+            links,
+          );
+          if (linked.size === 0) continue;
+          made.push(...linked.values());
+          await electPrimary(tx, table.id, client, links);
+          linkedNow.push(table.id);
+        }
         // Once every table has its own fields: a list of linking rows
         // takes a name they leave free.
         for (const link of made) await linkBack(tx, link);
         return { tableIds: created.map((item) => item.id) };
       },
     );
+    // A copy holds the values the field had as a number: made again.
+    for (const id of linkedNow) await refreshCopy(deps.db, id);
+    return exposing;
   } catch (error) {
     if (isUniqueViolation(error)) {
       throw new AppError("table_already_exists", { cause: error });
@@ -780,40 +964,18 @@ async function refreshOne(
         }
       }
       const links = linksOf(client, exposed, found);
-      const stored = await tx
-        .selectFrom("dataColumns")
-        .select([
-          "id",
-          "name",
-          "label",
-          "physicalName",
-          "fieldType",
-          "config",
-          "externalType",
-          "externalWritable",
-          "externalInsertable",
-          "position",
-          "deletedAt",
-          "externalSide",
-        ])
-        .where("tableId", "=", table.id)
-        .execute();
-      // The client's columns only: TableurDB's own fields live in the side
-      // table (ADR 0032), not in the client's.
+      const stored = await storedFields(tx, table.id);
       const byPhysical = new Map(
-        stored
-          .filter(
-            (column) => column.externalType !== null && !column.externalSide,
-          )
-          .map((column) => [column.physicalName, column]),
+        stored.filter(ofClient).map((column) => [column.physicalName, column]),
       );
       const taken = new Set(stored.map((column) => column.name));
       const labelled = stored.filter(
-        (column) =>
-          column.deletedAt === null &&
-          (column.externalType === null || column.externalSide),
+        (column) => column.deletedAt === null && !ofClient(column),
       );
-      const made: ClientLink[] = [];
+      const linked = isHomeTable(table)
+        ? new Map<string, ClientLink>()
+        : await linkFields(tx, table, client, byPhysical.values(), links);
+      const made: ClientLink[] = [...linked.values()];
       // Lists of linking rows sit at 10,000 and past; fields before them.
       let position = Math.max(
         -1,
@@ -848,6 +1010,10 @@ async function refreshOne(
         if (homeKey.has(column.name)) continue;
         // A field an administrator put in the trash stays there.
         if (field.deletedAt !== null) continue;
+        if (linked.has(field.id)) {
+          result.changed.push(field.label);
+          continue;
+        }
         const followed = followedField({
           link: field.fieldType === "relation_one_to_many",
           currentType: field.fieldType,
@@ -911,42 +1077,7 @@ async function refreshOne(
           .execute();
         result.removed.push(field.label);
       }
-      // Soft-deleting the primary left no live label: pick one again.
-      const liveClient = (
-        await tx
-          .selectFrom("dataColumns")
-          .select([
-            "id",
-            "physicalName",
-            "isPrimary",
-            "externalType",
-            "externalSide",
-          ])
-          .where("tableId", "=", table.id)
-          .where("deletedAt", "is", null)
-          .execute()
-      ).filter(
-        (column) => column.externalType !== null && !column.externalSide,
-      );
-      if (!liveClient.some((column) => column.isPrimary)) {
-        const elected = primaryColumn(client, links);
-        const match = elected
-          ? liveClient.find((column) => column.physicalName === elected.name)
-          : undefined;
-        if (match) {
-          await tx
-            .updateTable("dataColumns")
-            .set({ isPrimary: false })
-            .where("tableId", "=", table.id)
-            .where("deletedAt", "is", null)
-            .execute();
-          await tx
-            .updateTable("dataColumns")
-            .set({ isPrimary: true })
-            .where("id", "=", match.id)
-            .execute();
-        }
-      }
+      await electPrimary(tx, table.id, client, links);
       const key = client.primaryKey;
       if (JSON.stringify(key) !== JSON.stringify(table.externalKey ?? [])) {
         await tx

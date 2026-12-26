@@ -49,7 +49,10 @@ instance, and whoever administers the database, called the DBA here.
 5. **The administrator, or the source manager, chooses the tables**: **Tables** on the source's line,
    tick the ones to show, choose the base, **Expose**. Their rows stay in the
    database. The list holds what the account may read, up to 2,000 tables; a
-   search reaches the others.
+   search reaches the others. Tick a table before or after those its foreign
+   keys name: each key becomes a link once both are in the base, unless
+   something reads its field already: a filter, a rule, a formula, or a public
+   link or a webhook that gives the table's values out.
 
 ## PostgreSQL (13 or later)
 
@@ -69,6 +72,9 @@ alter default privileges in schema public grant select on tables to tableurdb;
 
 The default privileges hold for tables made by the role that runs the
 statement.
+
+To keep a column from TableurDB, grant the others by name, the primary key
+among them: `grant select (id, name) on public.staff to tableurdb;`.
 
 TLS: `ssl = on` in `postgresql.conf`, with `ssl_cert_file` and
 `ssl_key_file`. Then a line in `pg_hba.conf` for where TableurDB calls from,
@@ -121,8 +127,8 @@ TableurDB reads or writes.
 - A text is filtered and sorted by its column's collation: the usual ones
   take `e` for `É`. Use a `_bin` or `_as_cs` collation to tell them apart.
   Formulas always compare by code point.
-- A link between tables needs `FOREIGN KEY … REFERENCES`: an inline
-  `REFERENCES` is ignored by the engine.
+- On MySQL a link between tables needs `FOREIGN KEY … REFERENCES`: it
+  ignores an inline `REFERENCES`, which MariaDB applies.
 - MariaDB's `JSON` shows as a long text to a read-only account. It is a
   `LONGTEXT` in `utf8mb4_bin`, filtered and sorted by bytes. MySQL's `JSON`
   is filtered and sorted by `utf8mb4_unicode_ci`; joined to a text field by a
@@ -386,7 +392,8 @@ first copy is made.
 
 **Refresh fields**, under the table in the source's **Tables**, or in the
 grid that says the table changed. A new column becomes a field, and a link
-when the table its foreign key names is exposed. A column whose type changed
+when the table its foreign key names is exposed; a field nothing reads yet
+becomes one too when its column gains such a key. A column whose type changed
 changes its field; the lists of an enumeration or a check constraint follow.
 A dropped column's field goes to the trash, in the table and in those it
 reads through its links, however far. A new primary key is followed; without

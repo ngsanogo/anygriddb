@@ -11,6 +11,7 @@
 import { AppError } from "../errors";
 import { isTimeZone } from "../field-config";
 import type { FieldType } from "../field-types";
+import { staysInCalendar } from "./calendar";
 import type { PhysicalColumn } from "./engine";
 import type { ScalarKind } from "./expressions";
 import type {
@@ -653,26 +654,27 @@ export const ORACLE: SqlDialect = {
   monthsBetween: (end, start) =>
     `(select case when m.e >= m.s then m.d - (case when m.oe < m.os then 1 else 0 end) else m.d + (case when m.oe > m.os then 1 else 0 end) end from (select x.e, x.s, (extract(year from x.e) * 12 + extract(month from x.e)) - (extract(year from x.s) * 12 + extract(month from x.s)) as d, x.e - cast(trunc(x.e, 'MM') as timestamp(6)) as oe, x.s - cast(trunc(x.s, 'MM') as timestamp(6)) as os from (select cast(${end} as timestamp(6)) as e, cast(${start} as timestamp(6)) as s from dual) x) m)`,
   addUnit: (sql, amount, unit, date) => {
-    const interval =
-      unit === "second"
-        ? `numtodsinterval(${amount}, 'SECOND')`
-        : unit === "minute"
-          ? `numtodsinterval(${amount}, 'MINUTE')`
-          : unit === "hour"
-            ? `numtodsinterval(${amount}, 'HOUR')`
-            : unit === "day"
-              ? `numtodsinterval(${amount}, 'DAY')`
-              : `numtodsinterval(7 * ${amount}, 'DAY')`;
+    const stays = staysInCalendar(
+      {
+        year: `extract(year from ${sql})`,
+        month: `extract(month from ${sql})`,
+        seconds: `round((cast(${sql} as date) - date '0001-01-01') * 86400)`,
+      },
+      amount,
+      unit,
+    );
+    const held = (moved: string) => `(case when ${stays} then ${moved} end)`;
     if (unit === "month" || unit === "year") {
-      return monthsLater(
-        sql,
-        unit === "month" ? amount : `12 * ${amount}`,
-        date,
-      );
+      const months = unit === "month" ? amount : `12 * ${amount}`;
+      return held(monthsLater(sql, months, date));
     }
-    return date
-      ? `cast((${sql} + ${interval}) as date)`
-      : `(${sql} + ${interval})`;
+    const interval =
+      unit === "week"
+        ? `numtodsinterval(7 * ${amount}, 'DAY')`
+        : `numtodsinterval(${amount}, '${unit.toUpperCase()}')`;
+    return held(
+      date ? `cast((${sql} + ${interval}) as date)` : `(${sql} + ${interval})`,
+    );
   },
   sameUnit: (a, b, unit: TimeUnit) => {
     const fmt =
