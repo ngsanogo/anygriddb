@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **Fields added to a client's table, once it is read from a copy**: where the
+  source names no schema for them, TableurDB keeps their values in its own
+  database, and all of them read empty as soon as the table was synced. They
+  show, and a view's filter finds them, as beside a live table. No value was
+  lost. As there, a view neither sorts nor groups by one.
+
 ## 0.36.0 - 2026-12-26
 
 **Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
