@@ -8,6 +8,17 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A grouped view's file holds its rows in the order of its groups**, then of
+  its sort, as the screen and a print do: it had left the groups aside.
+- **A file takes the whole of its table's name.** "Sales 2025/2026" gave
+  `2026.csv`; it gives `Sales 2025-2026.csv`. The same for the export of an
+  account's data.
+- **A workbook opens without a repair** when its table is called "History" or
+  has an apostrophe at an end: spreadsheet programs refuse a sheet named so.
+- **A file sent with a name past 200 characters keeps its extension.**
+
 ## 0.36.0 - 2026-12-26
 
 **Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
