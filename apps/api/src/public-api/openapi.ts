@@ -957,8 +957,9 @@ function filePaths(
                 "200": {
                   description:
                     "The file's bytes, its type and its name in the headers",
+                  // A picture, a text or a PDF is given its own type.
                   content: {
-                    "application/octet-stream": {
+                    "*/*": {
                       schema: { type: "string", format: "binary" },
                     },
                   },
