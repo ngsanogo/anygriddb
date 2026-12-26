@@ -6,6 +6,7 @@
  * form saves what its lists show.
  */
 import {
+  aggregateAddsUp,
   canGroupBy,
   DEFAULT_HISTOGRAM_BINS,
   type InstalledExtension,
@@ -21,7 +22,6 @@ import {
   fieldShown,
   groupChoices,
   measurableFields,
-  measureAddsUp,
   measureShown,
   orderingFields,
 } from "./widget-view";
@@ -213,7 +213,7 @@ export function shownChoices(
     const kind = columns.find((item) => item.name === name)?.kind;
     return kind === "date" || kind === "datetime";
   };
-  // Shares are each of the whole, largest first: nothing to choose there.
+  // Shares are each of the whole, largest first: no order to choose there.
   const ordered =
     choice.chartType !== "pie" && choice.chartType !== "histogram";
   return {
@@ -237,8 +237,11 @@ export function shownChoices(
     dated: givesDates(grouped),
     seriesDated: givesDates(series),
     ordered,
+    /** How many categories: of shares, when the rest is one more of them. */
+    counted:
+      ordered || (choice.chartType === "pie" && aggregateAddsUp(measure)),
     /** Series that add up stand one on another, or side by side. */
-    stackable: ordered && Boolean(series) && measureAddsUp(measure),
+    stackable: ordered && Boolean(series) && aggregateAddsUp(measure),
     embedded: embeddedViewId(views ?? [], choice.viewId),
     /** The view a figure is filtered by, as its list shows it. */
     filterView: filterViewId(views, choice.viewId),
@@ -362,7 +365,7 @@ export function widgetConfig(
         ...(shown.series ? { seriesBy: shown.series } : {}),
         ...(shown.dated && period !== "day" ? { period } : {}),
         ...(shown.ordered && choice.byValue ? { order: "value" } : {}),
-        ...(shown.ordered && limit !== null ? { limit } : {}),
+        ...(shown.counted && limit !== null ? { limit } : {}),
         ...(shown.stackable && choice.sideBySide ? { sideBySide: true } : {}),
         ...view,
       };

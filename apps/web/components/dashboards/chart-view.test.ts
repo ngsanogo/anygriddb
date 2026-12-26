@@ -1,6 +1,11 @@
 import * as echarts from "echarts/core";
 import { describe, expect, it } from "vitest";
-import { chartOption, namesOnAxis, type NamedChart } from "./chart-view";
+import {
+  chartOption,
+  namesOnAxis,
+  type NamedChart,
+  shares,
+} from "./chart-view";
 
 // A chart is drawn by the library from what `chartOption` asks of it. A
 // request it cannot place is not refused: it writes "NaN" where a number
@@ -51,6 +56,7 @@ function data(patch: Partial<NamedChart>): NamedChart {
     categories: weeks,
     series: one,
     omitted: { categories: 0, series: 0 },
+    total: null,
     ...patch,
   };
 }
@@ -71,6 +77,43 @@ function drawn(chart: NamedChart, stacked = true): string {
   instance.dispose();
   return svg;
 }
+
+describe("shares of the total", () => {
+  const towns = data({
+    chartType: "pie",
+    fn: "sum",
+    categories: ["Lyon", "Nantes"],
+    series: [{ name: "", values: [30, 50] }],
+  });
+  const read = (chart: NamedChart) =>
+    chart.categories.map((name, index) => [
+      name,
+      chart.series[0]?.values[index],
+    ]);
+
+  it("are of what is drawn when nothing is left out", () => {
+    expect(read(shares({ ...towns, total: 80 }, "Others"))).toEqual([
+      ["Nantes", 62.5],
+      ["Lyon", 37.5],
+    ]);
+  });
+
+  it("count what is not drawn as one share, the last", () => {
+    const omitted = { categories: 3, series: 0 };
+    expect(
+      read(shares({ ...towns, omitted, total: 200 }, "Others (3)")),
+    ).toEqual([
+      ["Nantes", 25],
+      ["Lyon", 15],
+      ["Others (3)", 60],
+    ]);
+  });
+
+  it("name no rest for a figure that does not add up", () => {
+    const omitted = { categories: 3, series: 0 };
+    expect(read(shares({ ...towns, omitted }, "Others (3)"))).toHaveLength(2);
+  });
+});
 
 describe("chartOption", () => {
   it("places everything it draws, whatever the kind of chart", () => {
@@ -297,6 +340,26 @@ describe("chartOption", () => {
     );
   });
 
+  it("leaves room for the value written at a curve's end", () => {
+    const wide = 1234567.25;
+    const curve = (count: number) =>
+      drawn(
+        data({
+          chartType: "line",
+          series: Array.from({ length: count }, (_, index) => ({
+            name: `Series ${String(index)}`,
+            values: [1, 2, 3, wide + index],
+          })),
+        }),
+        false,
+      );
+    // Half of it past its point for one curve, the whole for several: in a
+    // drawing 350 pixels wide, at some 6 a figure.
+    const room = String(wide).length * 6;
+    expect(inkAt(curve(1), String(wide))?.x).toBeLessThan(350 - room / 2);
+    expect(inkAt(curve(3), String(wide))?.x).toBeLessThan(350 - room);
+  });
+
   it("writes the last value of a single curve above a rise and below a fall", () => {
     const place = (values: number[]) =>
       (
@@ -416,6 +479,25 @@ describe("the names on a chart's axis", () => {
       overflow: "truncate",
       interval: 0,
     });
+  });
+
+  it("names the others' share even where some names are left out", () => {
+    const towns = shares(
+      data({
+        chartType: "pie",
+        fn: "sum",
+        categories: Array.from({ length: 40 }, (_, at) => `Town ${String(at)}`),
+        series: [{ name: "", values: Array.from({ length: 40 }, () => 1) }],
+        omitted: { categories: 20, series: 0 },
+        total: 60,
+      }),
+      "Others (20)",
+    );
+    const names = textsOf(drawn(towns)).map((item) => item.text);
+    expect(names).toContain("Town 0");
+    expect(names).toContain("Others (20)");
+    // Not all of them: there is no room.
+    expect(names).not.toContain("Town 1");
   });
 
   it("leaves some out when there is no room to read them all", () => {
