@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A linked row searched from the keyboard is linked, not created again.**
+  While the search was under way the picker listed "Create" alone, and kept
+  it under Enter once the rows arrived: typing "bo" then Enter made a row
+  "bo" beside Bob. The rows already listed that match stay meanwhile, and a
+  new row is offered only once the search has found none of that name.
+
 ## 0.36.0 - 2026-12-26
 
 **Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
