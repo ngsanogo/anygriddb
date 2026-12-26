@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- **A sorted or grouped view is written to a file, printed or read whole many
+  times faster**: its rows are put in order once, where they were for each
+  thousand of them.
+
 ### Fixed
 
 - **Fields added to a client's table, once it is read from a copy**: where the
