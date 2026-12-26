@@ -31,7 +31,7 @@ import { holderOf, liveAttribution } from "./attributions.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
 import { liveBase, liveTable } from "./live.js";
 import { fieldRowsOf } from "./made-roles.js";
-import { postgresCode } from "./pg-error.js";
+import { violatedUnique } from "./pg-error.js";
 
 /** The most values an account holds of one attribute: two wards, three sites. */
 const MAX_VALUES = ceilingOf("account.attribute_values");
@@ -98,10 +98,13 @@ export async function listAttributes(db: Database): Promise<PersonAttribute[]> {
 }
 
 function rethrowTaken(error: unknown): never {
-  if (postgresCode(error) === "23505") {
-    throw new AppError("attribute_exists");
-  }
-  throw error;
+  const taken = violatedUnique(error);
+  if (taken === undefined) throw error;
+  throw new AppError(
+    taken === "person_attributes_scim_once"
+      ? "attribute_field_taken"
+      : "attribute_exists",
+  );
 }
 
 /** Adds an attribute to the catalogue. */

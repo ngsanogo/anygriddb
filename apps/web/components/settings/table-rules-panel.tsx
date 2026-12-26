@@ -1,4 +1,10 @@
-import { filterGap, type FilterGroup, ownValue } from "@tableurdb/core";
+import {
+  filterGap,
+  type FilterGroup,
+  ownValue,
+  rowError,
+  rowHidden,
+} from "@tableurdb/core";
 import {
   Button,
   Loading,
@@ -680,14 +686,21 @@ function MemberPreview(props: {
                       {fields.map((column) => (
                         <td key={column.name} className="max-w-56 px-2 py-1">
                           <span className="flex min-w-0">
-                            <CellValueView
-                              value={ownValue(row, column.name)}
-                              column={column}
-                              locale={locale}
-                              people={props.people}
-                              inColumn={false}
-                              oneLine
-                            />
+                            {rowHidden(row, column.name) ? (
+                              <span className="text-muted-foreground">
+                                {t`Hidden`}
+                              </span>
+                            ) : (
+                              <CellValueView
+                                value={ownValue(row, column.name)}
+                                error={rowError(row, column.name)}
+                                column={column}
+                                locale={locale}
+                                people={props.people}
+                                inColumn={false}
+                                oneLine
+                              />
+                            )}
                           </span>
                         </td>
                       ))}

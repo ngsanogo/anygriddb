@@ -29,7 +29,7 @@ import { assertKeepsPasswordAdmin } from "./auth/sso-only.js";
 import { listApiTokens } from "./auth/tokens.js";
 import { type AuditTx, withAudit } from "./data/audit-context.js";
 import { ERASED_USER_ID } from "./data/erasure.js";
-import { basesReached, liveBase } from "./data/live.js";
+import { basesReached, liveBase, liveTable } from "./data/live.js";
 import { bindRole } from "./data/members.js";
 import { givenOf, MADE_COLUMNS, resolveGiven } from "./data/made-roles.js";
 import { assertMemberDomain } from "./data/sharing.js";
@@ -580,78 +580,98 @@ export async function getAccountDetail(db: Database, userId: string) {
     .where("u.id", "=", userId)
     .executeTakeFirst();
   if (!account) throw new AppError("unknown_account");
-  const [policy, factors, identities, sessions, tokens, bases, signIns, ends] =
-    await Promise.all([
-      readSettings(db),
-      factorMethods(db, userId),
-      db
-        .selectFrom("ssoIdentities")
-        .select(["provider", "issuer", "lastSeenAt"])
-        .where("userId", "=", userId)
-        .orderBy("provider")
-        .execute(),
-      db
-        .selectFrom("sessions")
-        .select(["id", "createdAt", "expiresAt"])
-        .where("userId", "=", userId)
-        .where("expiresAt", ">", new Date())
-        .orderBy("createdAt", "desc")
-        .limit(50)
-        .execute(),
-      listApiTokens(db, userId),
-      db
-        .selectFrom("attributions as b")
-        .innerJoin("bases as base", "base.id", "b.scopeId")
-        .leftJoin("groups as g", "g.id", "b.groupId")
-        .leftJoin("madeRoles as m", "m.id", "b.madeRoleId")
-        .select([
-          "base.id",
-          "base.name",
-          "b.role",
-          "b.endsAt",
-          "g.displayName as viaGroup",
-          ...MADE_COLUMNS,
-        ])
-        .where((eb) =>
-          eb.or([
-            eb("b.userId", "=", userId),
-            eb(
-              "b.groupId",
-              "in",
-              eb
-                .selectFrom("groupMembers")
-                .select("groupId")
-                .where("userId", "=", userId),
-            ),
-          ]),
-        )
-        .where("b.scope", "=", "base")
-        .where((eb) =>
-          eb.or([
-            eb("b.endsAt", "is", null),
-            eb("b.endsAt", ">", sqlTag<Date>`now()`),
-          ]),
-        )
-        .where(liveBase("base"))
-        .orderBy("base.name", "asc")
-        .orderBy("g.displayName", "asc")
-        .execute(),
-      db
-        .selectFrom("authEvents")
-        .select(["id", "occurredAt", "action", "method", "detail", "ip"])
-        .where("userId", "=", userId)
-        .orderBy("occurredAt", "desc")
-        .limit(20)
-        .execute(),
-      // When each of its roles of Administration ends, those that do.
-      db
-        .selectFrom("attributions")
-        .select(["instanceRole", "endsAt"])
-        .where("userId", "=", userId)
-        .where("scope", "=", "instance")
-        .where("endsAt", ">", new Date())
-        .execute(),
-    ]);
+  const held = sqlTag<boolean>`(b.user_id = ${userId} or b.group_id in (
+    select group_id from group_members where user_id = ${userId}))`;
+  const [
+    policy,
+    factors,
+    identities,
+    sessions,
+    tokens,
+    bases,
+    onTables,
+    signIns,
+    ends,
+  ] = await Promise.all([
+    readSettings(db),
+    factorMethods(db, userId),
+    db
+      .selectFrom("ssoIdentities")
+      .select(["provider", "issuer", "lastSeenAt"])
+      .where("userId", "=", userId)
+      .orderBy("provider")
+      .execute(),
+    db
+      .selectFrom("sessions")
+      .select(["id", "createdAt", "expiresAt"])
+      .where("userId", "=", userId)
+      .where("expiresAt", ">", new Date())
+      .orderBy("createdAt", "desc")
+      .limit(50)
+      .execute(),
+    listApiTokens(db, userId),
+    db
+      .selectFrom("attributions as b")
+      .innerJoin("bases as base", "base.id", "b.scopeId")
+      .leftJoin("groups as g", "g.id", "b.groupId")
+      .leftJoin("madeRoles as m", "m.id", "b.madeRoleId")
+      .select([
+        "base.id",
+        "base.name",
+        "b.role",
+        "b.endsAt",
+        "g.displayName as viaGroup",
+        ...MADE_COLUMNS,
+      ])
+      .where(held)
+      .where("b.scope", "=", "base")
+      .where((eb) =>
+        eb.or([
+          eb("b.endsAt", "is", null),
+          eb("b.endsAt", ">", sqlTag<Date>`now()`),
+        ]),
+      )
+      .where(liveBase("base"))
+      .orderBy("base.name", "asc")
+      .orderBy("g.displayName", "asc")
+      .execute(),
+    // The bases it holds a role in on some tables, whatever it holds on
+    // the base (ADR 0131).
+    db
+      .selectFrom("attributions as b")
+      .innerJoin("dataTables as t", "t.id", "b.scopeId")
+      .innerJoin("bases as base", "base.id", "t.baseId")
+      .select(["base.id", "base.name"])
+      .select((eb) => eb.fn.count<string>("b.scopeId").distinct().as("tables"))
+      .where(held)
+      .where("b.scope", "=", "table")
+      .where((eb) =>
+        eb.or([
+          eb("b.endsAt", "is", null),
+          eb("b.endsAt", ">", sqlTag<Date>`now()`),
+        ]),
+      )
+      .where(liveTable("t"))
+      .where(liveBase("base"))
+      .groupBy(["base.id", "base.name"])
+      .orderBy("base.name", "asc")
+      .execute(),
+    db
+      .selectFrom("authEvents")
+      .select(["id", "occurredAt", "action", "method", "detail", "ip"])
+      .where("userId", "=", userId)
+      .orderBy("occurredAt", "desc")
+      .limit(20)
+      .execute(),
+    // When each of its roles of Administration ends, those that do.
+    db
+      .selectFrom("attributions")
+      .select(["instanceRole", "endsAt"])
+      .where("userId", "=", userId)
+      .where("scope", "=", "instance")
+      .where("endsAt", ">", new Date())
+      .execute(),
+  ]);
   const lock = lockState(account.lockedAt, policy, account.isAdmin);
   const origin: AccountOrigin =
     account.scimUserName !== null
@@ -702,6 +722,14 @@ export async function getAccountDetail(db: Database, userId: string) {
       viaGroup: row.viaGroup,
       endsAt: row.endsAt?.toISOString() ?? null,
     })),
+    /** The bases it reaches by a role on some of their tables alone. */
+    tableBases: onTables
+      .filter((row) => !bases.some((base) => base.id === row.id))
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        tables: Number(row.tables),
+      })),
     signIns: signIns.map((row) => ({
       id: row.id,
       occurredAt: row.occurredAt.toISOString(),

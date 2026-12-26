@@ -7,11 +7,13 @@
  * refused.
  */
 import { randomBytes } from "node:crypto";
+import type { FilterCondition } from "@tableurdb/core";
 import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import { createApiToken } from "../auth/tokens.js";
-import { setMemberRole } from "../data/members.js";
+import { withAudit } from "../data/audit-context.js";
+import { revokeMember, setMemberRole } from "../data/members.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import { restoreBase, trashBase } from "../data/trash.js";
 import type { Env } from "../env.js";
@@ -190,6 +192,17 @@ describe("a person's attributes in a row rule", () => {
         }),
       ),
     ).toBe("attribute_exists");
+    // A name of its own, and the field of SCIM another one has.
+    expect(
+      await errorCode(
+        admin.call().admin.attributes.create({
+          key: "branch",
+          label: "Branch",
+          scimField: "department",
+          claim: null,
+        }),
+      ),
+    ).toBe("attribute_field_taken");
     await setWard("nina", ["3"]);
     await setWard("nate", ["4"]);
     expect(
@@ -230,6 +243,75 @@ describe("a person's attributes in a row rule", () => {
     await setWard("nina", []);
     expect(await names("nina")).toEqual([]);
     await setWard("nina", ["3"]);
+  });
+
+  it("compares a member's value as the same one typed in the rule", async () => {
+    const own = await asPerson("admin");
+    const { id } = await insertTable(db, ids.admin, {
+      baseId,
+      name: "Beds",
+      columns: [{ name: "wing", label: "Wing", fieldType: "text" }],
+    });
+    await as("admin").rows.insertMany({
+      tableId: id,
+      rows: [{ wing: "North" }, { wing: "South" }],
+    });
+    await own.catalog.setTableRole({ tableId: id, groupId, role: "viewer" });
+    await setWard("nina", ["NORTH"]);
+    const read = async (
+      op: "is" | "is_any_of",
+      value: FilterCondition["value"],
+    ) => {
+      await own.catalog.setTableAcl({
+        tableId: id,
+        groupId,
+        rowFilter: {
+          conjunction: "and",
+          conditions: [{ column: "wing", op, value }],
+        },
+        columns: [],
+      });
+      return (await as("nina").rows.read({ tableId: id, limit: 10 })).rows.map(
+        (row) => row.wing,
+      );
+    };
+    expect(await read("is", "NORTH")).toEqual(["North"]);
+    expect(await read("is", { attribute: "ward" })).toEqual(["North"]);
+    expect(await read("is_any_of", ["NORTH"])).toEqual([]);
+    expect(await read("is_any_of", { attribute: "ward" })).toEqual([]);
+    await setWard("nina", ["3"]);
+  });
+
+  it("says on an account's page which bases it reaches by their tables alone", async () => {
+    const page = async () => {
+      const { bases, tableBases } = await admin
+        .call()
+        .admin.account({ userId: ids.nils });
+      return { bases: bases.map((base) => base.id), tableBases };
+    };
+    expect(await page()).toEqual({
+      bases: [],
+      tableBases: [{ id: baseId, name: "Hospital", tables: 2 }],
+    });
+    await setMemberRole(db, ids.admin, {
+      baseId,
+      userId: ids.nils,
+      role: "viewer",
+    });
+    expect(await page()).toEqual({ bases: [baseId], tableBases: [] });
+    await revokeMember(db, ids.admin, { baseId, userId: ids.nils });
+    // A role on a table that has ended reaches nothing.
+    await withAudit(db, { userId: ids.admin, source: "test" }, (tx) =>
+      tx
+        .updateTable("attributions")
+        .set({ endsAt: new Date(Date.now() - 1_000) })
+        .where("groupId", "=", groupId)
+        .where("scopeId", "<>", tableId)
+        .execute(),
+    );
+    expect((await page()).tableBases).toEqual([
+      { id: baseId, name: "Hospital", tables: 1 },
+    ]);
   });
 
   it("refuses a rule naming an attribute the instance does not know, or keeping rows out by one", async () => {

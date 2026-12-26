@@ -1,4 +1,5 @@
 import { Button, partHeading, Select } from "@tableurdb/ui";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { useState } from "react";
@@ -25,21 +26,53 @@ type Membership = {
   endsAt: string | null;
 };
 
+/** A base's name, which opens what the person may do in it. */
+function RightsToggle({
+  name,
+  open,
+  onToggle,
+}: {
+  name: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <button
+      type="button"
+      className="flex min-w-32 flex-1 items-center gap-1 text-left hover:underline"
+      aria-expanded={open}
+      onClick={onToggle}
+    >
+      <Chevron
+        className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+        aria-hidden
+      />
+      <span className="truncate">{name}</span>
+    </button>
+  );
+}
+
 /**
  * A person's bases and roles on their Administration page (ROADMAP #68).
  * An administrator gives a role on any live base, changes the person's
  * own roles, or takes one away, each on the change trail under their name
  * (ADR 0057); a role a group gives is shown, and changes with the group.
+ * A base they reach by its tables alone is shown with what they may do
+ * there: those roles, and their rules, are the base's owner's to change.
  */
 export function AccountBases({
   userId,
   name,
   bases,
+  tableBases,
   canChange,
 }: {
   userId: string;
   name: string;
   bases: readonly Membership[];
+  /** The bases they reach by a role on some tables alone (ADR 0131). */
+  tableBases: readonly { id: string; name: string; tables: number }[];
   canChange: boolean;
 }) {
   const { t } = useLingui();
@@ -70,7 +103,7 @@ export function AccountBases({
   return (
     <section className="flex flex-col gap-1.5 text-sm">
       <h3 className={partHeading()}>{t`Bases and roles`}</h3>
-      {bases.length === 0 ? (
+      {bases.length === 0 && tableBases.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           {canChange
             ? t`No base yet. Give them a role on one below.`
@@ -84,25 +117,11 @@ export function AccountBases({
             return (
               <li key={rowKey}>
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                  <button
-                    type="button"
-                    className="flex min-w-32 flex-1 items-center gap-1 text-left hover:underline"
-                    aria-expanded={rightsOpen}
-                    onClick={() => setOpenRights(rightsOpen ? null : rowKey)}
-                  >
-                    {rightsOpen ? (
-                      <ChevronDown
-                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                        aria-hidden
-                      />
-                    ) : (
-                      <ChevronRight
-                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                        aria-hidden
-                      />
-                    )}
-                    <span className="truncate">{base.name}</span>
-                  </button>
+                  <RightsToggle
+                    name={base.name}
+                    open={rightsOpen}
+                    onToggle={() => setOpenRights(rightsOpen ? null : rowKey)}
+                  />
                   {base.viaGroup !== null ? (
                     <span className="flex flex-col items-end text-xs text-muted-foreground">
                       {t`${{ role: roleLabel(base.role) }}, through the group ${{ group: base.viaGroup }}`}
@@ -153,6 +172,29 @@ export function AccountBases({
                       <RoleEndText endsAt={base.endsAt} />
                     </span>
                   )}
+                </div>
+                {rightsOpen ? (
+                  <EffectiveRights userId={userId} baseId={base.id} />
+                ) : null}
+              </li>
+            );
+          })}
+          {tableBases.map((base) => {
+            const rightsOpen = openRights === base.id;
+            return (
+              <li key={base.id}>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <RightsToggle
+                    name={base.name}
+                    open={rightsOpen}
+                    onToggle={() => setOpenRights(rightsOpen ? null : base.id)}
+                  />
+                  <span className="text-xs text-muted-foreground">
+                    {plural(base.tables, {
+                      one: "A role on # table alone",
+                      other: "A role on # tables alone",
+                    })}
+                  </span>
                 </div>
                 {rightsOpen ? (
                   <EffectiveRights userId={userId} baseId={base.id} />

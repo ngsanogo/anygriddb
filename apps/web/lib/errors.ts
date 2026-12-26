@@ -208,6 +208,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   value_required: msg`A value is required`,
   unknown_attribute: msg`This attribute is not one the instance knows`,
   attribute_exists: msg`Another attribute already has this name`,
+  attribute_field_taken: msg`Another attribute already takes its value from this field`,
   attribute_provisioned: msg`Your identity provider sends this value: change it there`,
   invalid_reason: msg`Invalid reason`,
   invalid_cell: msg`Invalid value`,
