@@ -340,6 +340,26 @@ describe("chartOption", () => {
     );
   });
 
+  it("leaves room for the value written at a curve's end", () => {
+    const wide = 1234567.25;
+    const curve = (count: number) =>
+      drawn(
+        data({
+          chartType: "line",
+          series: Array.from({ length: count }, (_, index) => ({
+            name: `Series ${String(index)}`,
+            values: [1, 2, 3, wide + index],
+          })),
+        }),
+        false,
+      );
+    // Half of it past its point for one curve, the whole for several: in a
+    // drawing 350 pixels wide, at some 6 a figure.
+    const room = String(wide).length * 6;
+    expect(inkAt(curve(1), String(wide))?.x).toBeLessThan(350 - room / 2);
+    expect(inkAt(curve(3), String(wide))?.x).toBeLessThan(350 - room);
+  });
+
   it("writes the last value of a single curve above a rise and below a fall", () => {
     const place = (values: number[]) =>
       (

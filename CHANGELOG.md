@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **How many shares a chart draws** is chosen, as for any other chart: the
+  largest, the rest being one more, "Others".
+
 ### Fixed
 
 - **A chart of more groups than a read holds gave wrong figures without a
@@ -24,6 +29,13 @@ first.
   oldest fifty: they keep the latest, in the order of time.
 - A chart by a number field put "1.5" before "1.25" and "-1.5" before
   "-20": numbers follow their value.
+- A dashboard given a name another one of its base has was refused with
+  "Duplicate values prevent uniqueness": the refusal says a dashboard
+  already has this name (`dashboard_already_exists`, 409, where the API
+  answered `duplicate_values`, 400).
+- The value written at the end of a chart's line was cut by the edge.
+- "Earlier", beside "Move earlier" in a widget's menu and in a view's, is
+  now "Earlier versions", which is what it opens.
 
 ## 0.36.0 - 2026-12-26
 
