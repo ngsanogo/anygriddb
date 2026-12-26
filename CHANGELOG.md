@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **In Firefox and Safari, the keyboard was lost with the button it was on:**
+  the last level of a sort or of the groups taken off from the keyboard left
+  the tool open, and Escape did nothing. In every dialog and popover, the
+  keyboard now goes to what stands where the button was.
+
 ## 0.36.0 - 2026-12-26
 
 **Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
