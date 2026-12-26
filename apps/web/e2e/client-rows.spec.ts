@@ -168,7 +168,12 @@ test("a client's rows: locked, signed, told when changed elsewhere, in a circuit
     await expect(
       page.getByText(/changed outside TableurDB since it was sealed/).first(),
     ).toBeVisible();
-    // The row cannot be signed now: the dialog closes by itself.
+    // The row cannot be signed now: said in the dialog, which keeps the
+    // meaning and never the password.
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(dialog.getByLabel("Meaning")).toHaveValue("Approuvé");
+    await expect(dialog.getByLabel("Password")).toHaveValue("");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
     await expect(status.getByRole("alert")).toContainText("amount", {
       timeout: 30_000,

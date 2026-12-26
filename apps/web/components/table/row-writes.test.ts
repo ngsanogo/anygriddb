@@ -4,6 +4,7 @@ import {
   lastInOrder,
   linkChange,
   linkedIds,
+  refusedPlace,
   rowCopies,
   touchedFields,
   typedText,
@@ -11,6 +12,7 @@ import {
   valuesSeen,
   writeInParts,
   writeValues,
+  type CellUpdate,
 } from "./row-writes";
 
 const columns = [
@@ -55,33 +57,43 @@ describe("touchedFields", () => {
 });
 
 describe("typedText", () => {
-  it("gives back the text or the number typed in the one cell refused", () => {
-    expect(typedText([{ rowId: "r1", values: { name: "Draft line" } }])).toBe(
-      "Draft line",
+  const typed = (...values: Array<CellUpdate["values"]>) =>
+    typedText(
+      values.map((cells, index) => ({ rowId: `r${index}`, values: cells })),
+      (value, field) => `${field}: ${value}`,
     );
-    expect(typedText([{ rowId: "r1", values: { total: 12.5 } }])).toBe("12.5");
+
+  it("gives back the text or the number typed in the one cell refused, as its field writes it", () => {
+    expect(typed({ name: "Draft line" })).toBe("name: Draft line");
+    expect(typed({ total: 12.5 })).toBe("total: 12.5");
+    expect(typed({ total: 0 })).toBe("total: 0");
   });
 
   it("gives back nothing for several cells, a blank, or a value nobody types", () => {
+    expect(typed({ name: "a" }, { name: "b" })).toBeUndefined();
+    expect(typed({ name: "a", tags: ["x"] })).toBeUndefined();
+    expect(typed({ name: "  " })).toBeUndefined();
+    expect(typed({ tags: ["x"] })).toBeUndefined();
+    expect(typed({ name: null })).toBeUndefined();
+    expect(typed()).toBeUndefined();
+  });
+});
+
+describe("refusedPlace", () => {
+  const refused = (record?: number) => ({
+    data: { reason: { code: "row_check_failed", record } },
+  });
+
+  it("counts the record a request names after those written before it", () => {
+    expect(refusedPlace({ written: 0, cause: refused(3) })).toBe(3);
+    expect(refusedPlace({ written: 500, cause: refused(0) })).toBe(500);
+  });
+
+  it("names none where the refusal is about no record", () => {
+    expect(refusedPlace({ written: 500, cause: refused() })).toBeUndefined();
     expect(
-      typedText([
-        { rowId: "r1", values: { name: "a" } },
-        { rowId: "r2", values: { name: "b" } },
-      ]),
+      refusedPlace({ written: 0, cause: new Error("offline") }),
     ).toBeUndefined();
-    expect(
-      typedText([{ rowId: "r1", values: { name: "a", tags: ["x"] } }]),
-    ).toBeUndefined();
-    expect(
-      typedText([{ rowId: "r1", values: { name: "  " } }]),
-    ).toBeUndefined();
-    expect(
-      typedText([{ rowId: "r1", values: { tags: ["x"] } }]),
-    ).toBeUndefined();
-    expect(
-      typedText([{ rowId: "r1", values: { name: null } }]),
-    ).toBeUndefined();
-    expect(typedText([])).toBeUndefined();
   });
 });
 

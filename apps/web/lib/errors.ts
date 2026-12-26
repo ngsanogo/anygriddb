@@ -475,7 +475,12 @@ const SAID_OF_INPUT: Readonly<Record<string, MessageDescriptor>> = {
   displayName: msg`A display name takes at most 80 characters, with a letter or a digit among them.`,
 };
 
-type Reason = { code: ErrorCode; detail?: string };
+type Reason = {
+  code: ErrorCode;
+  detail?: string;
+  /** The item of a batch it is about, by its place from 0. */
+  record?: number;
+};
 
 function asReason(value: unknown): Reason | undefined {
   if (!value || typeof value !== "object" || !("code" in value)) return;
@@ -484,7 +489,11 @@ function asReason(value: unknown): Reason | undefined {
     "detail" in value && typeof value.detail === "string"
       ? value.detail
       : undefined;
-  return { code: value.code, detail };
+  const record =
+    "record" in value && typeof value.record === "number"
+      ? value.record
+      : undefined;
+  return { code: value.code, detail, record };
 }
 
 /**

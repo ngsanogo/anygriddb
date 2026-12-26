@@ -1,4 +1,5 @@
 import { cellValueSchema, MAX_LINKS_WRITTEN } from "@tableurdb/core";
+import { reasonOf } from "../../lib/errors";
 import { isLinkArray, type LinkValue, toWriteValue } from "../../lib/format";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { isLinkField } from "../fields/field-meta";
@@ -70,17 +71,24 @@ export function fieldsIn(rows: readonly object[]): string[] {
 
 /**
  * What the person typed in the one cell a refused change was writing, to
- * give back: a text or a number. Nothing for a change of several cells,
- * nor for a value nobody types (a list's options, a file, a person).
+ * give back as `shown` writes that field: a text, a number, a date. Nothing
+ * for a change of several cells, nor for a value nobody types (a list's
+ * options, a file, a person).
  */
-export function typedText(lost: readonly CellUpdate[]): string | undefined {
+export function typedText(
+  lost: readonly CellUpdate[],
+  shown: (value: string | number, field: string) => string,
+): string | undefined {
   const [only, ...more] = lost;
   if (!only || more.length > 0) return;
-  const values = Object.values(only.values);
-  if (values.length !== 1) return;
-  const [value] = values;
-  if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  return typeof value === "string" && value.trim() !== "" ? value : undefined;
+  const cells = Object.entries(only.values);
+  const [cell] = cells;
+  if (!cell || cells.length !== 1) return;
+  const [field, value] = cell;
+  const typed =
+    (typeof value === "number" && Number.isFinite(value)) ||
+    (typeof value === "string" && value.trim() !== "");
+  return typed ? shown(value, field) : undefined;
 }
 
 /**
@@ -218,6 +226,18 @@ export function lastInOrder(
 export type PartsWritten =
   | { written: number; refused: false }
   | { written: number; refused: true; cause: unknown };
+
+/**
+ * Which of the items written was refused, by its place in all of them: a
+ * refusal names it by its place in its request.
+ */
+export function refusedPlace(outcome: {
+  written: number;
+  cause: unknown;
+}): number | undefined {
+  const { record } = reasonOf(outcome.cause);
+  return record === undefined ? undefined : outcome.written + record;
+}
 
 /** A long list of rows is written this many at a time: what a request takes. */
 export const WRITE_BATCH = 500;

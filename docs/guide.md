@@ -12,12 +12,13 @@ one, and a light or a dark theme, from the menu of your name.
 
 A base holds tables. Open a table and it is a grid: add a row, type in a
 cell, filter, sort, and group. Copy and paste with a spreadsheet, fill a
-value down a selection, and undo.
+value down a selection, and undo. A paste the table refuses says which row
+is at fault, by its number in the view.
 
 Ctrl H (⌘ ⇧ H on a Mac) replaces a text by another in the cells you
 selected, in one field, or in every text field of the view. It shows what
-it is about to change first, leaves the rows you may not edit, and is
-undone in one step.
+it is about to change first, counts the cells you may not change and
+leaves them, and is undone in one step.
 
 Rows that start alike take a template: the menu beside **Add a row** lists
 those of the table, and a row's own menu makes one from it. Everyone who adds
@@ -65,14 +66,16 @@ Open a row and its history. Each entry says who changed what, when, and
 through what: a person, the API, an import, or an automation, with the
 reason they gave.
 
-Putting an earlier value back writes a new change. It does not rewrite
-the history.
+A link that was taken away keeps the name of the row it led to, if you
+may read that row. Putting an earlier value back writes a new change. It
+does not rewrite the history.
 
 ## Review, lock, and sign
 
 Each table has a circuit: the states a row goes through, who may take
 each step, which fields that step needs filled, whether someone else must
-take it, and whether it asks for a signature.
+take it, and whether it asks for a signature. A step that is refused says
+why in the dialog that asked for it, which keeps your reason.
 
 TableurDB refuses a change to a sealed row. The signature stays on the
 row, with who signed it, when, and the meaning they gave.

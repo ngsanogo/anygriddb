@@ -62,6 +62,19 @@ function tooLongForUnique(error: unknown): boolean {
   return index ? index.startsWith("uq_") : /index row/.test(errorText(error));
 }
 
+/** The field of `table` whose index of unique values refused a write. */
+export function refusedUnique(
+  table: EngineTable,
+  error: unknown,
+): EngineTable["columns"][number] | undefined {
+  const index = tooLongForUnique(error)
+    ? constraintName(error)
+    : violatedUnique(error);
+  return table.columns.find(
+    (item) => indexName(table.physicalName, item.name, "uq") === index,
+  );
+}
+
 /**
  * A value another row of `table` already holds, in a field that keeps each
  * value once, or one too long to be kept so: said as that, naming the field.
@@ -70,12 +83,8 @@ function tooLongForUnique(error: unknown): boolean {
  * is given back as it is.
  */
 export function valueTaken(table: EngineTable, error: unknown): unknown {
-  const long = tooLongForUnique(error);
-  const index = long ? constraintName(error) : violatedUnique(error);
-  const column = table.columns.find(
-    (item) => indexName(table.physicalName, item.name, "uq") === index,
-  );
-  if (long) {
+  const column = refusedUnique(table, error);
+  if (tooLongForUnique(error)) {
     return new AppError("unique_value_too_long", column?.label, {
       cause: error,
     });

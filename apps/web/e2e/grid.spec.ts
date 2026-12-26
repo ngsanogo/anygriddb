@@ -2797,7 +2797,9 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await paste(lines.map((line, index) => (index === 549 ? "Taken" : line)));
     await refused;
     await expect(
-      page.getByText("The first 500 rows were saved, the others were not."),
+      page.getByText(
+        "Row 550 is the one refused. The first 500 rows were saved, the others were not.",
+      ),
     ).toBeVisible();
     await expect.poll(codes).toBe(501);
     await expect(firstCode).toHaveText("C1");
@@ -3034,6 +3036,128 @@ test("a table takes another status circuit, and a row moves along it", async ({
     page.getByRole("group", { name: "Active filters" }),
   ).toContainText("State is Approved");
   expect(blocked).toEqual([]);
+});
+
+// What the server refuses of a step is said where the step was asked, and a
+// row's history names the row a link led to once the link is gone.
+test("a step refused keeps what was typed, and a history names a link removed", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Step Refused");
+  const tableId = tableOf(page);
+  await call(page, "catalog.addRelation", {
+    tableId,
+    name: "partner",
+    label: "Partner",
+    kind: "one_to_many",
+    targetTableId: tableId,
+  });
+  const state = (key: string, label: string, initial: boolean) => ({
+    key,
+    label,
+    initial,
+    writable: true,
+    writableFields: null,
+    delete: true,
+    seal: false,
+  });
+  const step = (key: string, label: string, from: string, to: string) => ({
+    key,
+    label,
+    from,
+    to,
+    reason: false,
+    fields: [] as string[],
+    signature: "none",
+    fourEyes: false,
+    roles: ["owner"],
+    madeRoles: [],
+  });
+  await call(page, "catalog.saveCircuit", {
+    tableId,
+    circuit: {
+      name: "Two people",
+      states: [
+        state("draft", "Draft", true),
+        state("review", "In review", false),
+        state("approved", "Approved", false),
+      ],
+      steps: [
+        {
+          ...step("submit", "Submit", "draft", "review"),
+          fields: ["notes"],
+          reason: true,
+        },
+        {
+          ...step("approve", "Approve", "review", "approved"),
+          reason: true,
+          fourEyes: true,
+        },
+      ],
+    },
+  });
+  const first = await addRow(page, tableId, { name: "Opening" });
+  const partner = await addRow(page, tableId, { name: "Closing" });
+  const link = (targetIds: string[]) =>
+    call(page, "rows.setLinks", {
+      tableId,
+      rowId: first,
+      column: "partner",
+      targetIds,
+    });
+  await link([partner]);
+  await link([]);
+  await page.goto(`${page.url().split("?")[0]}?row=${first}`);
+  const panel = page.getByRole("complementary", { name: "Row details" });
+  const status = panel.getByRole("region", { name: "Row status" });
+  await expect(panel.getByText("No. 1", { exact: true })).toBeVisible();
+
+  // What the step wants filled is said before anything is asked or sent.
+  await panel.getByRole("button", { name: "More actions" }).click();
+  await page
+    .getByRole("menuitem", { name: "Submit the row for review" })
+    .click();
+  await expect(
+    page.getByText("“Submit” needs a value in: Notes"),
+  ).toBeVisible();
+  await expect(status).toHaveCount(0);
+  await call(page, "rows.updateMany", {
+    tableId,
+    updates: [{ rowId: first, values: { notes: "Checked" } }],
+  });
+  await expect(panel.getByText("Checked")).toBeVisible();
+  await panel.getByRole("button", { name: "More actions" }).click();
+  await page
+    .getByRole("menuitem", { name: "Submit the row for review" })
+    .click();
+  // The step from the menu asks for its reason as any other does.
+  const dialog = page.getByRole("dialog");
+  const reason = dialog.getByRole("textbox");
+  await reason.fill("Ready");
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+  await expect(status).toContainText("In review");
+  await expect(dialog).toHaveCount(0);
+
+  // Another person must take the next one: said in the dialog, the reason
+  // still there, and nowhere else.
+  await status.getByRole("button", { name: "Approve" }).click();
+  await expect(dialog).toHaveAccessibleName("Approve");
+  await reason.fill("Read twice");
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(reason).toHaveValue("Read twice");
+  await expect(
+    page.locator("[data-sonner-toast][data-type=error]"),
+  ).toHaveCount(1);
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(status).toContainText("In review");
+
+  await panel.getByRole("tab", { name: "History" }).click();
+  const history = panel.getByRole("tabpanel", { name: "History" });
+  await expect(history.getByText("Closing").first()).toBeVisible();
+  await expect(history).not.toContainText("no longer linked");
 });
 
 test("a value typed is kept when the page is left at once", async ({

@@ -501,9 +501,8 @@ export function GridView(props: GridProps) {
   const [replacing, setReplacing] = useState<{
     selected: ReturnType<typeof selectedCells>;
   } | null>(null);
-  const replaceable = props.canEdit ? columns.filter(isReplaceable) : [];
   const openReplace =
-    replaceable.length > 0
+    props.canEdit && columns.some(isReplaceable)
       ? () => setReplacing({ selected: selectedCells() })
       : undefined;
   useScreenActions(
@@ -989,7 +988,7 @@ export function GridView(props: GridProps) {
       ) : null}
       {replacing ? (
         <ReplaceDialog
-          columns={replaceable}
+          columns={columns}
           selected={replacing.selected}
           read={rowsToReplace}
           onReplace={(updates, cells) => {

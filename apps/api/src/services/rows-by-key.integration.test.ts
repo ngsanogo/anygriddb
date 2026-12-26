@@ -340,7 +340,7 @@ describe("records written by a key field", () => {
           { code: "C", size: 2 },
         ]),
       ),
-    ).toEqual(["value_duplicate", "Size", undefined]);
+    ).toEqual(["value_duplicate", "Size", 1]);
     // A link to a row that is not there is met once the rows are written.
     expect(
       await refused(

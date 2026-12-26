@@ -89,7 +89,7 @@ import { proposesOnly } from "./row-proposal-model";
 import { ProposeDialog, RowProposals } from "./row-proposals";
 import type { ReasonAnswer } from "../table/use-reason";
 import { printAlone } from "../../lib/print-alone";
-import { RowStatus, useSubmitRow, useSubmitRowLabel } from "./row-status";
+import { RowStatus, useSubmitRow } from "./row-status";
 import { canSubmitRow } from "./row-status-model";
 import { useTableCircuit } from "./use-table-circuit";
 import { useLingui } from "@lingui/react/macro";
@@ -658,20 +658,28 @@ function History({ row }: { row: RowItem }) {
   const byName = new Map(
     table.table.columns.map((column) => [column.name, column]),
   );
-  // Linked rows as the history writes them: by the titles of those linked
-  // now, the others counted, never by their ids.
+  const named = Object.assign(
+    {},
+    ...(audit.data?.pages ?? []).map((page) => page.linked),
+  ) as Record<string, string>;
+  // Linked rows as the history writes them: by their titles, those it cannot
+  // name counted, never by their ids. A client's rows are named while they
+  // are linked: nothing is asked of its database for the others.
   const linkNames = (key: string, value: unknown) => {
-    const links = linkedTitles(value, row[key as keyof RowItem]);
-    return links
-      ? [
-          ...links.titles,
-          ...(links.unlinked > 0
-            ? [
-                t`${plural(links.unlinked, { one: "# row no longer linked", other: "# rows no longer linked" })}`,
-              ]
-            : []),
-        ].join(", ")
-      : undefined;
+    const links = linkedTitles(value, row[key as keyof RowItem], named);
+    if (!links) return undefined;
+    const unnamed = table.table.external
+      ? plural(links.unnamed, {
+          one: "# row no longer linked",
+          other: "# rows no longer linked",
+        })
+      : plural(links.unnamed, {
+          one: "# row deleted or not shared with you",
+          other: "# rows deleted or not shared with you",
+        });
+    return [...links.titles, ...(links.unnamed > 0 ? [unnamed] : [])].join(
+      ", ",
+    );
   };
   // A list too long to be kept whole: its length, and what changed in it.
   const linkText = (key: string, value: unknown) => {
@@ -955,8 +963,7 @@ export function RecordPanel({
   const { t } = useLingui();
   const table = useTable();
   const copy = useCopy();
-  const submitRow = useSubmitRow();
-  const submitLabel = useSubmitRowLabel();
+  const review = useSubmitRow();
   const circuit = useTableCircuit(table.table.id);
   // While the print dialog is open, the record is rendered under <body>
   // for the print style to show alone.
@@ -1061,7 +1068,7 @@ export function RecordPanel({
         <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
           {row.tableurdb_seq === null || row.tableurdb_seq === undefined
             ? row.id
-            : t`Row ${{ number: cellText(row.tableurdb_seq) }}`}
+            : t`No. ${{ number: cellText(row.tableurdb_seq) }}`}
         </p>
         <Button
           size="icon"
@@ -1123,10 +1130,10 @@ export function RecordPanel({
                 {t`Propose a change…`}
               </DropdownMenuItem>
             ) : null}
-            {canSubmitRow(row, table.role, circuit.data) && submitLabel ? (
-              <DropdownMenuItem onSelect={() => void submitRow(row.id)}>
+            {canSubmitRow(row, table.role, circuit.data) && review.label ? (
+              <DropdownMenuItem onSelect={() => review.submit(row)}>
                 <Send className="h-4 w-4" aria-hidden />
-                {submitLabel}
+                {review.label}
               </DropdownMenuItem>
             ) : null}
             {onDelete ? (
@@ -1150,6 +1157,7 @@ export function RecordPanel({
         </Button>
       </header>
       <RowStatus row={row} />
+      {review.dialogs}
       <div className="flex-1 overflow-y-auto px-4">
         {/* The primary field is the title, edited where it is read; a
             view that hides it still names the row. */}
@@ -1290,7 +1298,7 @@ export function RecordPanel({
                 {table.table.name},{" "}
                 {row.tableurdb_seq === null || row.tableurdb_seq === undefined
                   ? row.id
-                  : t`Row ${{ number: cellText(row.tableurdb_seq) }}`}
+                  : t`No. ${{ number: cellText(row.tableurdb_seq) }}`}
               </p>
               <h1 className="mb-4 text-title font-semibold">
                 {title || t`Untitled`}

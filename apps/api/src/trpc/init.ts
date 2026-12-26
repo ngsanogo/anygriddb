@@ -49,7 +49,11 @@ export const t = initTRPC
           ...shape.data,
           stack: undefined,
           // What the client translates (ADR 0013); the message is for logs.
-          reason: { code: reason.code, detail: reason.detail },
+          reason: {
+            code: reason.code,
+            detail: reason.detail,
+            record: reason.record,
+          },
         },
       };
     },

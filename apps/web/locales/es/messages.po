@@ -147,6 +147,10 @@ msgstr "No se ha podido enviar «{name}» en este momento. Vuelva a intentarlo d
 msgid "“{name}” is too large"
 msgstr "«{name}» es demasiado grande"
 
+#: components/record/take-step.tsx
+msgid "“{name}” needs a value in: {fields}"
+msgstr "«{name}» necesita un valor en: {fields}"
+
 #: lib/file-refusal.ts
 msgid "“{name}” was not kept. {reason}"
 msgstr "No se ha guardado «{name}». {reason}"
@@ -586,12 +590,17 @@ msgstr "{0, plural, one {# rol de un grupo que ha dejado la base o se ha elimina
 msgid "{0, plural, one {# row deleted from the client's database} other {# rows deleted from the client's database}}"
 msgstr "{0, plural, one {# fila eliminada de la base de datos del cliente} other {# filas eliminadas de la base de datos del cliente}}"
 
+#. placeholder {0}: links.unnamed
+#: components/record/record-panel.tsx
+msgid "{0, plural, one {# row deleted or not shared with you} other {# rows deleted or not shared with you}}"
+msgstr "{0, plural, one {# fila eliminada o no compartida con usted} other {# filas eliminadas o no compartidas con usted}}"
+
 #. placeholder {0}: deleted.length
 #: components/table/use-row-writes.ts
 msgid "{0, plural, one {# row deleted} other {# rows deleted}}"
 msgstr "{0, plural, one {# fila eliminada} other {# filas eliminadas}}"
 
-#. placeholder {0}: links.unlinked
+#. placeholder {0}: links.unnamed
 #: components/record/record-panel.tsx
 msgid "{0, plural, one {# row no longer linked} other {# rows no longer linked}}"
 msgstr "{0, plural, one {# fila ya no está vinculada} other {# filas ya no están vinculadas}}"
@@ -11593,6 +11602,10 @@ msgstr "Todavía no hay ningún webhook. El propietario de una base añade uno e
 msgid "No write yet."
 msgstr "Todavía no hay ninguna escritura."
 
+#: components/record/record-panel.tsx
+msgid "No. {number}"
+msgstr "N.º {number}"
+
 #: components/table/automation-runs.tsx
 #: components/table/automation-trial.tsx
 msgid "nobody"
@@ -14215,9 +14228,12 @@ msgid "Row {line}, {field}. {problem}"
 msgstr "Fila {line}, {field}. {problem}"
 
 #: components/grid/grid-rows.tsx
-#: components/record/record-panel.tsx
 msgid "Row {number}"
 msgstr "Fila {number}"
+
+#: components/table/refusal-notice.ts
+msgid "Row {number} is the one refused."
+msgstr "La fila rechazada es la {number}."
 
 #: components/table/automation-runs.tsx
 msgid "row {row}"

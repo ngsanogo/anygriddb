@@ -329,6 +329,7 @@ function OpenTable({
     columns: allColumns,
     rows,
     rowsById,
+    people,
     external: external !== null,
     stacked: read.layout === "stacks",
     byHand,

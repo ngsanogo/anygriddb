@@ -109,6 +109,7 @@ import {
 import { fieldNames, readableView, settingsToRead } from "../data/views.js";
 import { proveSigner } from "../auth/proofs.js";
 import { recordExport } from "../data/export-audit.js";
+import { historyTitles } from "../data/history-links.js";
 import { readViewPrint } from "../data/view-print.js";
 import { publishCatalog, publishComments } from "../realtime/channels.js";
 import { enrichAttachments } from "../attachments.js";
@@ -775,10 +776,10 @@ export const rowsRouter = t.router({
             hidden,
             ctx.readBudget,
           );
-          return { ...history, next: null };
+          return { ...history, next: null, linked: {} };
         }
         if (!UUID.test(input.recordId)) {
-          return { events: [], next: null, cut: false };
+          return { events: [], next: null, cut: false, linked: {} };
         }
         const page = await readAudit(
           ctx.db,
@@ -807,6 +808,7 @@ export const rowsRouter = t.router({
           })),
           next: page.next,
           cut: false,
+          linked: await historyTitles(ctx.db, engine, page.events),
         };
       }),
     ),

@@ -92,6 +92,19 @@ describe("planReplace", () => {
     expect(ids({ matchCase: true, wholeCell: true })).toEqual(["r1"]);
   });
 
+  it("counts what a field that can only be read holds, and leaves it", () => {
+    const rows = [row("r1", { name: "Paris", shown: "Paris" })];
+    expect(
+      plan(rows, { find: "Paris", replace: "Lille" }, [name, shown]),
+    ).toMatchObject({
+      updates: [{ rowId: "r1", values: { name: "Lille" } }],
+      locked: 1,
+    });
+    expect(
+      plan([row("r1", { amount: "12" })], { find: "12" }, [amount]),
+    ).toMatchObject({ updates: [], locked: 0 });
+  });
+
   it("takes both texts as they are typed, never as a pattern", () => {
     const signs = String.raw`a.*+?^$ {1}(2)|[3]\/-b`;
     expect(
