@@ -45,10 +45,13 @@ API checks the bounds again (`POLICY_BOUNDS`, `packages/core/src/instance.ts`).
   it. The default is temporary: a lock that waits for an administrator
   lets anyone who knows an address lock its account. Single sign-on is
   the provider's to lock; its second step here is locked.
-- **Passwords**: a person changes theirs (their other sessions end), asks
+- **Passwords**: a person changes theirs (their other sessions end, and a
+  sign-in the old one began, waiting for its second factor), asks
   for a reset link by email when the instance allows it, or gets one from
   an administrator. A link works once, an hour (asked) or a day (sent by
-  an administrator); only its hash is kept. A reset ends every session
+  an administrator); only its hash is kept. A person is mailed three in an
+  hour at most while the last one works, and the request is answered before
+  the address is looked up (amended 2026-12-26). A reset ends every session
   and the lock, and keeps the second factors, so a reset alone never opens
   an account that has one. An account with no password (single sign-on
   only) gets no link. Length is the rule, with no character classes and

@@ -13930,6 +13930,10 @@ msgstr "Reenviar"
 msgid "Reset link sent"
 msgstr "Enlace de restablecimiento enviado"
 
+#: components/admin/limits-tab.tsx
+msgid "Reset links an hour"
+msgstr "Enlaces de restablecimiento por hora"
+
 #: components/views/map-view.tsx
 msgid "Reset the map"
 msgstr "Restablecer el mapa"

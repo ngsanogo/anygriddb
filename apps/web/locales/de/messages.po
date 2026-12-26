@@ -13930,6 +13930,10 @@ msgstr "Erneut senden"
 msgid "Reset link sent"
 msgstr "Link zum Zurücksetzen gesendet"
 
+#: components/admin/limits-tab.tsx
+msgid "Reset links an hour"
+msgstr "Links zum Zurücksetzen pro Stunde"
+
 #: components/views/map-view.tsx
 msgid "Reset the map"
 msgstr "Karte zurücksetzen"

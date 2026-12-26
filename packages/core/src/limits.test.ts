@@ -82,6 +82,7 @@ describe("the catalogue of limits", () => {
       "auth.email_code_attempts": 5,
       "auth.email_codes_per_hour": 5,
       "auth.pending_sign_ups": 3,
+      "auth.reset_links_per_hour": 3,
       "auth.waiting_guesses": 4,
       "link.password_attempts": 10,
       "link.lock_minutes": 15,

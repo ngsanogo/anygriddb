@@ -17,8 +17,9 @@ import { giveOwnInstanceRole } from "./instance-roles.js";
 /** A link works for a day. */
 const SIGNUP_LINK_TTL_MS = ceilingOf("protocol.sign_up_link_ms");
 /**
- * Live requests one address may have: past this, a sign-up gets the same
- * answer and mails nothing, so nobody can flood a mailbox with links.
+ * Live requests one address may have, whether it has an account or not:
+ * past this, a sign-up gets the same answer and mails nothing, so nobody
+ * can flood a mailbox.
  */
 export const MAX_PENDING_PER_ADDRESS = ceilingOf("auth.pending_sign_ups");
 

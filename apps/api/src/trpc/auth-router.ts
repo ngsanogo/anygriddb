@@ -74,12 +74,10 @@ import {
   setOwnLocale,
 } from "../auth/profile.js";
 import {
-  SELF_RESET_TTL_MS,
   changePassword,
-  createResetLink,
+  createAskedResetLink,
   findResetLink,
   hasPassword,
-  passwordState,
   resetPassword,
 } from "../auth/password-reset.js";
 import {
@@ -281,6 +279,31 @@ async function sendFactorCode(
 
 function mailDeps(ctx: Context): SecurityMailDeps {
   return { db: ctx.db, env: ctx.env, log: ctx.req.log };
+}
+
+/**
+ * Mails the link a person asked for, if the address has an enabled account
+ * that keeps a password here, or may set its first: what follows the
+ * answer, whoever the address is.
+ */
+async function mailAskedReset(ctx: Context, email: string): Promise<void> {
+  const ip = ctx.req.ip;
+  const account = await ctx.db
+    .selectFrom("users as u")
+    .select("u.id")
+    .where("u.email", "=", email)
+    .where("u.disabledAt", "is", null)
+    .executeTakeFirst();
+  const link = account && (await createAskedResetLink(ctx.db, account.id));
+  if (!link) return;
+  await recordAuthEvent(ctx.db, {
+    action: "password_reset_requested",
+    userId: account.id,
+    method: "password",
+    detail: "self_service",
+    ip,
+  });
+  await sendResetLink(mailDeps(ctx), account.id, { ...link, byAdmin: false });
 }
 
 /**
@@ -550,20 +573,20 @@ export const authRouter = t.router({
         .select("id")
         .where("email", "=", email)
         .executeTakeFirst();
-      const link = existing
-        ? null
-        : await createSignupRequest(ctx.db, {
-            email,
-            displayName: input.displayName,
-            passwordHash,
-          });
+      // Kept for an address that has an account too, though its link goes
+      // nowhere: it counts what the mailbox gets, and takes the same time.
+      const link = await createSignupRequest(ctx.db, {
+        email,
+        displayName: input.displayName,
+        passwordHash,
+      });
       // Not awaited: how long the mail takes tells nothing of the address.
-      if (existing || link) {
+      if (link) {
         void sendSignupMail(
           mailDeps(ctx),
-          link
-            ? { to: email, locale, kind: "link", ...link }
-            : { to: email, locale, kind: "exists" },
+          existing
+            ? { to: email, locale, kind: "exists" }
+            : { to: email, locale, kind: "link", ...link },
         ).catch((error: unknown) => {
           logFault(ctx.req, error, "sign-up mail failed");
         });
@@ -1157,7 +1180,9 @@ export const authRouter = t.router({
     }),
   /**
    * Public: mails a reset link when the instance lets people ask for one.
-   * The answer is the same whether the address has an account or not.
+   * The answer is the same whether the address has an account or not, and
+   * is given before the address is looked up: how long it takes tells
+   * nothing either.
    */
   requestPasswordReset: asking({ exception: "signIn" })
     .input(z.object({ email: z.email().max(254) }))
@@ -1170,39 +1195,11 @@ export const authRouter = t.router({
       ) {
         throw new AppError("password_reset_disabled");
       }
-      const found = await ctx.db
-        .selectFrom("users as u")
-        .select("u.id")
-        .where("u.email", "=", input.email.toLowerCase())
-        .where("u.disabledAt", "is", null)
-        .executeTakeFirst();
-      // A password to reset, or a first one to set: an account that signs
-      // in through its provider has neither.
-      const account =
-        found && (await passwordState(ctx.db, found.id)) !== "provider"
-          ? found
-          : undefined;
-      if (account) {
-        const link = await createResetLink(ctx.db, {
-          userId: account.id,
-          createdBy: null,
-          ttlMs: SELF_RESET_TTL_MS,
-        });
-        await recordAuthEvent(ctx.db, {
-          action: "password_reset_requested",
-          userId: account.id,
-          method: "password",
-          detail: "self_service",
-          ip: ctx.req.ip,
-        });
-        // Not awaited: how long the mail takes tells nothing of the account.
-        void sendResetLink(mailDeps(ctx), account.id, {
-          ...link,
-          byAdmin: false,
-        }).catch((error: unknown) => {
+      void mailAskedReset(ctx, input.email.toLowerCase()).catch(
+        (error: unknown) => {
           logFault(ctx.req, error, "reset mail failed");
-        });
-      }
+        },
+      );
       return { ok: true as const };
     }),
   /**

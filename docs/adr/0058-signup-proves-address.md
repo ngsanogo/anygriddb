@@ -34,7 +34,10 @@ one chose.
   gets "check your email", like any other, and a mail saying an account
   exists already. The page no longer tells who has an account.
 - **Bounded.** At most three live requests per address, after which a
-  sign-up mails nothing more; the link's page is counted as a public link,
+  sign-up mails nothing more, whether the address has an account or not
+  (amended 2026-12-26: a request is kept for one that has, whose link goes
+  nowhere, so that both take the same time); the link's page is counted as
+  a public link,
   its confirmation as a sign-in; expired requests are deleted hourly.
 - **Without email**, an instance cannot prove an address: a sign-up past
   the first account is refused (`signup_needs_mail`). People get in by an
