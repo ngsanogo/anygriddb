@@ -126,7 +126,7 @@ export default defineConfig({
         // files beside the bundler's own few lines, the libraries apart
         // from the app's own code, which changes with every version; what
         // several pages share goes by who shares it, the parts under
-        // 30 kB with their nearest. What draws a field and fills a form is
+        // 20 kB with their nearest. What draws a field and fills a form is
         // named apart: a visitor's page needs little else, and its parts
         // went with the app's own navigation.
         //
@@ -150,17 +150,19 @@ export default defineConfig({
               test: /[\\/]components[\\/](?:views[\\/]answer-fields|fields[\\/]cell-value|public[\\/]share-access|sort-header)\.tsx$/,
               priority: 0.5,
             },
-            // Three small parts most pages draw with, one file for them all.
+            // Small parts most pages draw with, one file for them all: each
+            // was a file of its own, or tied a page to one it has no use for.
             {
               name: "dialogs",
-              test: /[\\/](?:shell[\\/]dialogs|table-scroll|table-clearance|role-label|role-end)\.tsx?$/,
+              test: /[\\/](?:shell[\\/]dialogs|table-scroll|table-clearance|role-label|role-end|admin-list|admin-access|instant-range|cell-format|submit-guard|act|give-back|identity|narrow-screen|core[\\/]src[\\/](?:rbac|revert|scim)|icons[\\/](?:arrow-right|chevron-up|copy|trash))\.(?:tsx?|mjs)$/,
+              includeDependenciesRecursively: false,
               priority: 0.4,
             },
             {
               name: "shared",
               minShareCount: 2,
               entriesAware: true,
-              entriesAwareMergeThreshold: 30_000,
+              entriesAwareMergeThreshold: 20_000,
             },
           ],
         },
