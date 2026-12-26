@@ -53,7 +53,7 @@ export function samlCertificates(text: string): string[] {
 export function proveSamlCertificate(pem: string): void {
   const certificates = samlCertificates(pem);
   if (pem.split("-----BEGIN ").length - 1 > certificates.length) {
-    throw new AppError("invalid_saml");
+    throw new AppError("invalid_saml_certificate");
   }
   const now = Date.now();
   for (const certificate of certificates) {
@@ -61,11 +61,11 @@ export function proveSamlCertificate(pem: string): void {
     try {
       cert = new X509Certificate(certificate);
     } catch (error) {
-      throw new AppError("invalid_saml", { cause: error });
+      throw new AppError("invalid_saml_certificate", { cause: error });
     }
     const notAfter = Date.parse(cert.validTo);
     if (!Number.isFinite(notAfter) || notAfter <= now) {
-      throw new AppError("invalid_saml");
+      throw new AppError("invalid_saml_certificate");
     }
   }
 }
@@ -269,7 +269,7 @@ export async function saveSaml(
   const idpCert = input.idpCert
     ? samlCertificateText(input.idpCert)
     : existing?.idpCert;
-  if (!idpCert) throw new AppError("invalid_saml");
+  if (!idpCert) throw new AppError("invalid_saml_certificate");
   proveSamlCertificate(idpCert);
 
   const row = {

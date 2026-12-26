@@ -159,7 +159,14 @@ describe("a review of who has access, from Administration", () => {
       reviews: [summary],
     });
     const page = await admin.call().admin.reviews.get({ reviewId });
-    expect(page).toMatchObject(summary);
+    // The base's one owner, and the three roles of Administration.
+    expect(page).toMatchObject({ ...summary, administratorsAlone: 4 });
+    const alone = await admin
+      .call()
+      .admin.reviews.lines({ reviewId, show: "administrators" });
+    expect(alone.lines.map((line) => line.userId).sort()).toEqual(
+      [ids.owner, ids.auditor, ids.support, ids.manager].sort(),
+    );
     // The base's owner is told there are lines of theirs to answer.
     const told = await owner.call().notifications.list({});
     expect(
@@ -328,7 +335,7 @@ describe("a review of who has access, from Administration", () => {
     const { csv } = await admin.call().admin.reviews.export({ reviewId });
     const [header, ...rows] = csv.trimEnd().split("\r\n");
     expect(header).toBe(
-      "review,base,table,email,displayName,group,role,endsAt,now,answer,answeredBy,answeredAt,note",
+      "review,base,table,email,displayName,group,role,endsAt,now,answer,answeredBy,answeredAt,note,reviewStartedBy,reviewStartedAt,reviewDueAt,reviewClosedBy,reviewClosedAt",
     );
     expect(rows).toHaveLength(7);
     const tomRow = rows.find((row) => row.includes(account("tom").email));
@@ -339,7 +346,7 @@ describe("a review of who has access, from Administration", () => {
       ),
     );
     expect(rows.find((row) => row.includes(account("nina").email))).toMatch(
-      /,editor,,same,keep,.*,Still on the ward$/u,
+      /,editor,,same,keep,.*,Still on the ward,[^,]+,[^,]+Z,[^,]+Z,,$/u,
     );
     // The auditor takes it out too, and support may not.
     expect(await auditor.call().admin.reviews.export({ reviewId })).toEqual({

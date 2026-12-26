@@ -278,6 +278,35 @@ first.
   neither Escape nor Tab reached the dialog again, and only a pointer closed
   it. The keyboard goes back to the button that was pressed, in every dialog
   that runs an action.
+- The language chosen in one browser did not follow the account: another
+  browser, set to English, showed English and turned the account's mail to
+  English with it. The app is read in the account's language wherever it
+  signs in, and only a choice made in the account's menu changes it (ADR
+  0241). **At the first visit after the update, a browser takes the language
+  its account last had: choose it again if it is not the one you want.**
+- An access review did not say which roles wait for an administrator alone (a
+  base's one owner, a role of Administration, a base in the trash): they
+  ended "not reviewed" among those its managers answer. Their number is on
+  the review's page, "Administrators only" lists them, and the
+  administrators' notice counts them, in the bell and by mail.
+- An access review's CSV did not date itself. Five columns come after the
+  note, on each line: who started the review and when, its last day, who
+  closed it and when.
+- A wrong password when deleting one's own account was said in the dialog as
+  "Invalid email or password", over the field to correct. The dialog closes,
+  and "Wrong password" is written under the field, with the keyboard in it.
+- A page of Administration outside one's role, opened by its address, drew
+  its buttons over lists that never came. It says that it is not part of the
+  role.
+- A new person's first link spoke of a password changed and of sessions
+  ended. It asks for a password, and says that it is set.
+- "Test certificate" on a SAML certificate that cannot be used spoke of the
+  entry point too: the certificate has its own refusal
+  (`invalid_saml_certificate`; `invalid_saml` is the entry point's alone). An
+  entry point or an email address that is no address is said so, in place of
+  "Invalid input: entryPoint".
+- A base's page in Administration gave its tables' rows without saying that
+  they are the database's estimates.
 - An invitation's "Create an account" and "Sign in" opened a form with an
   empty address, to be typed again: one letter off made an account the
   invitation then refused. The form starts on the address the invitation was

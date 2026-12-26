@@ -639,7 +639,7 @@ describe("collectors and identity providers, in Administration", () => {
         `${authority}\n-----BEGIN PUBLIC KEY-----\nMII\n-----END PUBLIC KEY-----`,
       ]) {
         expect(await errorCode(admin.call().admin.saml.test({ idpCert }))).toBe(
-          "invalid_saml",
+          "invalid_saml_certificate",
         );
       }
       expect(

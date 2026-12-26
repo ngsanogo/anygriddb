@@ -3,10 +3,10 @@
  * followed, answered line by line, closed, and taken out as the evidence.
  */
 import {
+  allReviewLinesInputSchema,
   AppError,
   answerReviewLineInputSchema,
   reviewIdInputSchema,
-  reviewLinesInputSchema,
   reviewRepeatInputSchema,
   startReviewInputSchema,
 } from "@tableurdb/core";
@@ -21,6 +21,7 @@ import {
   reviewCsv,
   setReviewRepeat,
   startReview,
+  whoAnswers,
 } from "../data/access-reviews.js";
 import { recordExport } from "../data/export-audit.js";
 import { resolveSmtp } from "../integrations/smtp.js";
@@ -56,11 +57,17 @@ export const reviewsAdminRouter = t.router({
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
         await requireInstance(ctx);
-        return readReview(ctx.db, input.reviewId);
+        const review = await readReview(ctx.db, input.reviewId);
+        // Of what is left to answer, what no manager of a base may.
+        const { alone } =
+          review.closedAt === null && review.toAnswer > 0
+            ? await whoAnswers(ctx.db, review.id)
+            : { alone: [] };
+        return { ...review, administratorsAlone: alone.length };
       }),
     ),
   lines: asking({ asks: ["access.oversee"] })
-    .input(reviewLinesInputSchema)
+    .input(allReviewLinesInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
         const admin = await requireInstance(ctx);

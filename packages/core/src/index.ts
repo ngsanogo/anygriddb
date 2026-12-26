@@ -677,6 +677,8 @@ export {
   reviewIdInputSchema,
   reviewLinesInputSchema,
   type ReviewLinesInput,
+  allReviewLinesInputSchema,
+  type AllReviewLinesInput,
   answerReviewLineInputSchema,
   type AnswerReviewLineInput,
   madeRoleInputSchema,

@@ -10,15 +10,9 @@ import { ErrorBoundary } from "../components/shell/error-boundary";
 import { useErrorText } from "../lib/errors";
 import { I18nProvider, useLocale } from "../lib/i18n";
 import { ThemeProvider, useTheme } from "../lib/theme";
-import {
-  createClient,
-  queryClient,
-  trpc,
-  TRPCProvider,
-  useTRPC,
-} from "../lib/trpc";
+import { createClient, queryClient, TRPCProvider, useTRPC } from "../lib/trpc";
 import { intlLocale } from "../lib/format";
-import { languageToTell, useSession } from "../lib/session";
+import { languageToTell, useKeepLanguage, useSession } from "../lib/session";
 import { sayUncaughtRefusals } from "../lib/uncaught-refusals";
 
 /**
@@ -60,26 +54,23 @@ function InstanceLocale() {
 }
 
 /**
- * Tells the server the language the person reads the app in, once the
- * session is known and whenever it changes (ADR 0219): what is mailed to
- * them is written in it. A language not kept is tried again next time,
- * and said to nobody.
+ * The language follows the account (ADR 0241): the page takes the one it
+ * keeps once the session is known, and again when another browser changed
+ * it. An account that keeps none is told the one shown; one not kept is
+ * tried again next time, and said to nobody.
  */
 function AccountLocale() {
-  const api = useTRPC();
-  const { locale } = useLocale();
-  const told = languageToTell(useSession().data, locale);
+  const { locale, settled, setLocale } = useLocale();
+  const session = useSession().data;
+  const kept = session?.locale;
   useEffect(() => {
-    if (!told) return;
-    trpc.auth.setLanguage
-      .mutate({ locale: told })
-      .then(() =>
-        queryClient.invalidateQueries({
-          queryKey: api.session.current.queryKey(),
-        }),
-      )
-      .catch(() => undefined);
-  }, [api, told]);
+    if (kept) setLocale(kept);
+  }, [kept, setLocale]);
+  const told = languageToTell(session, { locale, settled });
+  const keep = useKeepLanguage();
+  useEffect(() => {
+    if (told) keep(told).catch(() => undefined);
+  }, [told, keep]);
   return null;
 }
 

@@ -543,6 +543,11 @@ msgstr "{0, plural, one {# more series is not shown.} other {# more series are n
 msgid "{0, plural, one {# more step would succeed, not listed here.} other {# more steps would succeed, not listed here.}}"
 msgstr "{0, plural, one {# more step would succeed, not listed here.} other {# more steps would succeed, not listed here.}}"
 
+#. placeholder {0}: data.administratorsAlone
+#: components/admin/review-page.tsx
+msgid "{0, plural, one {# of the roles left waits for an administrator: nobody who manages members there may answer it.} other {# of the roles left wait for an administrator: nobody who manages members there may answer them.}}"
+msgstr "{0, plural, one {# of the roles left waits for an administrator: nobody who manages members there may answer it.} other {# of the roles left wait for an administrator: nobody who manages members there may answer them.}}"
+
 #. placeholder {0}: workspace.otherBases
 #: components/shell/workspace-page.tsx
 msgid "{0, plural, one {# other base here is not open to you.} other {# other bases here are not open to you.}}"
@@ -900,6 +905,10 @@ msgstr "{address} cannot be used: an address starts with https://, or http:// on
 #: components/admin/admin-overview.tsx
 msgid "{alertCount, plural, one {alert is open} other {alerts are open}}"
 msgstr "{alertCount, plural, one {alert is open} other {alerts are open}}"
+
+#: components/shell/notification-items.ts
+msgid "{alone} for an administrator only"
+msgstr "{alone} for an administrator only"
 
 #: components/admin/trails.tsx
 msgid "{base}, closed by the administrator who had opened it, on {date}"
@@ -3473,6 +3482,7 @@ msgid "Administrators"
 msgstr "Administrators"
 
 #: components/admin/account-actions.tsx
+#: components/admin/review-page.tsx
 #: components/admin/sessions-tab.tsx
 msgid "Administrators only"
 msgstr "Administrators only"
@@ -5099,6 +5109,10 @@ msgstr "Choose the link it reads through."
 #: components/admin/reviews-tab.tsx
 msgid "Choose the review's last day."
 msgstr "Choose the review's last day."
+
+#: components/auth/reset-page.tsx
+msgid "Choose your password"
+msgstr "Choose your password"
 
 #: components/settings/notification-preferences.tsx
 msgid "Choose, for each kind of notice, where you want to hear it. Some security notices cannot leave email."
@@ -6906,6 +6920,10 @@ msgstr "Email now"
 msgid "email, SMTP, single sign-on, OpenID Connect, SAML, GitHub, syslog, SIEM, collector, TLS"
 msgstr "email, SMTP, single sign-on, OpenID Connect, SAML, GitHub, syslog, SIEM, collector, TLS"
 
+#: lib/errors.ts
+msgid "Email: a whole address, such as ada@example.org"
+msgstr "Email: a whole address, such as ada@example.org"
+
 #: components/table/share-dialog.tsx
 msgid "Embed code copied"
 msgstr "Embed code copied"
@@ -7061,6 +7079,7 @@ msgctxt "keyboard key"
 msgid "Enter"
 msgstr "Enter"
 
+#: components/admin/accounts-tab.tsx
 #: components/auth/auth-page.tsx
 msgid "Enter an address such as name@example.com."
 msgstr "Enter an address such as name@example.com."
@@ -7117,6 +7136,10 @@ msgstr "Entity ID of this instance"
 #: components/admin/integrations-tab.tsx
 msgid "Entry point (SSO URL)"
 msgstr "Entry point (SSO URL)"
+
+#: lib/errors.ts
+msgid "Entry point: a whole address, such as https://idp.example.org/sso"
+msgstr "Entry point: a whole address, such as https://idp.example.org/sso"
 
 #: components/admin/auth-labels.ts
 msgid "Environment"
@@ -9156,10 +9179,6 @@ msgstr "Invalid request body"
 #: lib/errors.ts
 msgid "Invalid row identifier"
 msgstr "Invalid row identifier"
-
-#: lib/errors.ts
-msgid "Invalid SAML settings: the entry point must be an address in https://, and the certificate must be valid and not expired"
-msgstr "Invalid SAML settings: the entry point must be an address in https://, and the certificate must be valid and not expired"
 
 #: lib/errors.ts
 msgid "Invalid table name"
@@ -12557,6 +12576,7 @@ msgstr "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an
 #: components/admin/step-up.tsx
 #: components/auth/auth-page.tsx
 #: components/auth/confirm-signup-page.tsx
+#: components/auth/reset-page.tsx
 #: components/record/take-step.tsx
 #: components/settings/account-settings.tsx
 #: components/settings/base-links.tsx
@@ -12609,6 +12629,10 @@ msgstr "Password sign-in is off: use single sign-on. An administrator signing in
 #: lib/errors.ts
 msgid "Password too short. Minimum length"
 msgstr "Password too short. Minimum length"
+
+#: components/auth/reset-page.tsx
+msgid "Password, again"
+msgstr "Password, again"
 
 #: components/admin/security-tab.tsx
 msgid "Passwords"
@@ -14288,6 +14312,7 @@ msgstr "Row condition (creations, updates, statuses)"
 msgid "Row count"
 msgstr "Row count"
 
+#: components/admin/base-admin-page.tsx
 #: components/admin/bases-tab.tsx
 msgid "Row counts are the database's estimates: a table gets one once it has been analyzed."
 msgstr "Row counts are the database's estimates: a table gets one once it has been analyzed."
@@ -17046,6 +17071,10 @@ msgstr "The day of the week, from 0 (Sunday) to 6 (Saturday)."
 msgid "The day: 03/04/2026 is 3 April"
 msgstr "The day: 03/04/2026 is 3 April"
 
+#: lib/errors.ts
+msgid "The entry point must be an address in https://"
+msgstr "The entry point must be an address in https://"
+
 #: components/admin/limits-tab.tsx
 msgid "The environment"
 msgstr "The environment"
@@ -18373,6 +18402,10 @@ msgid "This cannot be undone. Your email and factors are removed. Comments stay 
 msgstr "This cannot be undone. Your email and factors are removed. Comments stay under “Erased account”. Row values in bases are not wiped."
 
 #: lib/errors.ts
+msgid "This certificate cannot be used: it is cut short, of another kind, or expired. Paste it whole, as a PEM file or as the provider's metadata writes it."
+msgstr "This certificate cannot be used: it is cut short, of another kind, or expired. Paste it whole, as a PEM file or as the provider's metadata writes it."
+
+#: lib/errors.ts
 msgid "This change would put the row outside what you can reach"
 msgstr "This change would put the row outside what you can reach"
 
@@ -18787,6 +18820,10 @@ msgstr "This page is for instance administrators."
 #: components/table/table-pages.tsx
 msgid "This page is not open to you."
 msgstr "This page is not open to you."
+
+#: components/admin/admin-shell.tsx
+msgid "This page of Administration is not part of your role. Yours are in the list: ask an administrator for this one."
+msgstr "This page of Administration is not part of your role. Yours are in the list: ask an administrator for this one."
 
 #: components/shell/route-failed.tsx
 msgid "This page opens by itself once it is back."
@@ -20627,16 +20664,22 @@ msgstr "Writes a line to the run's log."
 msgid "Writes allowed in this base"
 msgstr "Writes allowed in this base"
 
+#: components/settings/account-settings.tsx
+msgid "Wrong code"
+msgstr "Wrong code"
+
 #: components/admin/auth-labels.ts
 msgid "Wrong email or password"
 msgstr "Wrong email or password"
 
 #: components/public/share-access.tsx
+#: components/settings/account-settings.tsx
 msgid "Wrong password"
 msgstr "Wrong password"
 
 #: components/admin/step-up.tsx
 #: components/record/take-step.tsx
+#: components/settings/account-settings.tsx
 msgid "Wrong password or code"
 msgstr "Wrong password or code"
 
@@ -20868,6 +20911,10 @@ msgstr "Your password changed"
 #: components/auth/reset-page.tsx
 msgid "Your password is changed, and every session of the account ended. Sign in with the new one."
 msgstr "Your password is changed, and every session of the account ended. Sign in with the new one."
+
+#: components/auth/reset-page.tsx
+msgid "Your password is set. Sign in with it."
+msgstr "Your password is set. Sign in with it."
 
 #: components/settings/second-factor.tsx
 msgid "Your password, to confirm a change of second factor"

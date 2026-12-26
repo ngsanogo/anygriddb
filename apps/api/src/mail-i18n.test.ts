@@ -586,6 +586,7 @@ describe("roles to review (ADR 0150)", () => {
       link: "https://grid.example.org/reviews/1",
       when: "started",
       to: "manager",
+      alone: 0,
     });
     expect(mail.subject).toBe(
       `${EN.name}: 12 roles to review for the access review "Q4"`,
@@ -604,6 +605,7 @@ describe("roles to review (ADR 0150)", () => {
       link: "https://grid.example.org/admin/people/reviews/1",
       when: "reminder",
       to: "administrator",
+      alone: 1,
     });
     expect(mail.subject).toBe(
       `${FR.name}\u00a0: la revue des accès «\u00a0T4\u00a0» se termine bientôt`,
@@ -611,6 +613,29 @@ describe("roles to review (ADR 0150)", () => {
     expect(mail.text).toContain("1 rôle reste à revoir dans l’Administration");
     expect(mail.text).toContain("se termine le 15 décembre 2026\u00a0:");
     expect(mail.text).not.toContain("restent");
+    expect(mail.text).toContain("Seul un administrateur peut le revoir.");
+  });
+
+  it("tells administrators what waits for them alone, and says nothing when nothing does", () => {
+    const text = (voice: MailVoice, alone: number, count = 1500) =>
+      accessReviewMail(voice, {
+        review: "Q4",
+        dueAt,
+        count,
+        link: "https://grid.example.org/admin/people/reviews/1",
+        when: "started",
+        to: "administrator",
+        alone,
+      }).text;
+    expect(text(EN, 1200)).toContain(
+      "remove it. Only an administrator can review 1,200 of them.\n\nhttps://",
+    );
+    expect(text(EN, 1500)).toContain("Only an administrator can review them.");
+    expect(text(FR, 2)).toContain("Seul un administrateur peut en revoir 2.");
+    expect(text(FR, 2, 2)).toContain("Seul un administrateur peut les revoir.");
+    for (const voice of [EN, FR]) {
+      expect(text(voice, 0)).not.toMatch(/administrat(or|eur) /u);
+    }
   });
 
   it("gives the last day chosen, whatever the zone whose midnight ends it", () => {
@@ -624,6 +649,7 @@ describe("roles to review (ADR 0150)", () => {
         link: "https://grid.example.org/reviews/1",
         when: "reminder",
         to: "manager",
+        alone: 0,
       });
       expect(text, String(offset)).toContain("ends on 31 December 2026:");
     }
@@ -760,6 +786,7 @@ function everyMail(voice: MailVoice): string[] {
           link,
           when,
           to,
+          alone: to === "administrator" ? Math.ceil(count / 2) : 0,
         }),
       ),
     ),
@@ -948,6 +975,7 @@ describe("every mail, in every language", () => {
         link: "https://grid.example.org/r",
         when: "reminder",
         to: "manager",
+        alone: 0,
       }).text;
     expect(review(en, 1500)).toContain("1,500 roles are");
     expect(review(fr, 1500)).toContain("1\u202f500 rôles restent");

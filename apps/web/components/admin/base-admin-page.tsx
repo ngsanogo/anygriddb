@@ -116,6 +116,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
+              {t`Row counts are the database's estimates: a table gets one once it has been analyzed.`}{" "}
               {t`Last activity is the newest change or export in one of the base's tables. Reading leaves no trace, unless a table records who opens it.`}
             </p>
             <TableScroll

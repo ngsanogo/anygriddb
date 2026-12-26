@@ -14,6 +14,8 @@ export type ReviewLine =
 
 /** Which lines a page shows. */
 export type ReviewShow = "to_answer" | "answered" | "all";
+/** In Administration, also those no manager of a base may answer. */
+export type AllReviewShow = ReviewShow | "administrators";
 
 /** A role of Administration by its name. */
 function useInstanceRoleLabel() {
@@ -30,14 +32,19 @@ function useInstanceRoleLabel() {
             : (role ?? "—");
 }
 
-/** The three filters of a review's lines, as a row of buttons. */
-export function ShowChoice(props: {
-  show: ReviewShow;
-  onShow: (show: ReviewShow) => void;
+/**
+ * The filters of a review's lines, as a row of buttons: `between` is what
+ * a page adds after the lines to answer.
+ */
+export function ShowChoice<Show extends string = ReviewShow>(props: {
+  show: Show | ReviewShow;
+  onShow: (show: Show | ReviewShow) => void;
+  between?: { value: Show; label: string } | undefined;
 }) {
   const { t } = useLingui();
-  const choices: { value: ReviewShow; label: string }[] = [
+  const choices: { value: Show | ReviewShow; label: string }[] = [
     { value: "to_answer", label: t`To answer` },
+    ...(props.between ? [props.between] : []),
     { value: "answered", label: t`Answered` },
     { value: "all", label: t`All` },
   ];

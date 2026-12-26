@@ -983,6 +983,7 @@ refusal oidc_tls 400
 refusal oidc_no_discovery 400
 refusal oidc_other_issuer 400
 refusal invalid_saml 400
+refusal invalid_saml_certificate 400
 refusal github_unreachable 400
 refusal github_client_unknown 400
 refusal github_no_organization 400

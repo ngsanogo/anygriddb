@@ -27,7 +27,7 @@ import { FileUp, LockKeyhole, MoreHorizontal, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
-import { useNeeds } from "../../lib/form-needs";
+import { looksLikeAddress, useNeeds } from "../../lib/form-needs";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useWhen } from "../../lib/i18n";
@@ -680,6 +680,11 @@ function AddPersonDialog({
       {
         missing: !email.trim(),
         say: t`Give their email address.`,
+        field: "add-person-email",
+      },
+      {
+        missing: !looksLikeAddress(email.trim()),
+        say: t`Enter an address such as name@example.com.`,
         field: "add-person-email",
       },
     ]);

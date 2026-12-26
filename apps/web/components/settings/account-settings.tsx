@@ -25,7 +25,8 @@ import { ProfileForm } from "./profile-form";
 import { SecondFactorSetup } from "./second-factor";
 import { useLingui } from "@lingui/react/macro";
 import { useAct } from "../../lib/act";
-import { useNeeds } from "../../lib/form-needs";
+import { refusedAs } from "../../lib/errors";
+import { type Need, useNeeds } from "../../lib/form-needs";
 import { useWhen } from "../../lib/i18n";
 
 export function AccountSettings() {
@@ -80,6 +81,16 @@ export function AccountSettings() {
     ((user.mfaMethods.includes("webauthn") ||
       user.mfaMethods.includes("email")) &&
       !eraseAsksCode);
+  // The server does not say which of the two was wrong.
+  const wrongProof: Need = {
+    missing: true,
+    say: !eraseAsksCode
+      ? t`Wrong password`
+      : user.hasPassword
+        ? t`Wrong password or code`
+        : t`Wrong code`,
+    field: user.hasPassword ? "erase-password" : "erase-code",
+  };
 
   return (
     <NotebookPage
@@ -405,14 +416,29 @@ export function AccountSettings() {
           title={t`Permanently delete your account?`}
           description={t`This cannot be undone. Your email and factors are removed. Comments stay under “Erased account”. Row values in bases are not wiped.`}
           confirmLabel={t`Delete`}
-          onConfirm={async () => {
-            await trpc.auth.erase.mutate({
-              ...(user.hasPassword ? { password: erasePassword } : {}),
-              ...(eraseAsksCode ? { factorCode: eraseCode } : {}),
-            });
-            queryClient.clear();
-            await navigate({ to: "/login", replace: true });
-          }}
+          onConfirm={() =>
+            trpc.auth.erase
+              .mutate({
+                ...(user.hasPassword ? { password: erasePassword } : {}),
+                ...(eraseAsksCode ? { factorCode: eraseCode } : {}),
+              })
+              .then(
+                () => {
+                  queryClient.clear();
+                  return navigate({ to: "/login", replace: true });
+                },
+                (cause: unknown) => {
+                  if (!refusedAs(cause, "invalid_credentials")) throw cause;
+                  // Corrected on the page: the dialog closes, and what is
+                  // wrong is said there once it has given the keyboard back.
+                  requestAnimationFrame(() =>
+                    requestAnimationFrame(() => {
+                      eraseNeeds.met([wrongProof]);
+                    }),
+                  );
+                },
+              )
+          }
         />
       </DrawnTogether>
     </NotebookPage>

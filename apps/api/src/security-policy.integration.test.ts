@@ -561,6 +561,7 @@ describe("the security policy", () => {
       expect(token).not.toBe("");
       expect(await page.call().auth.resetLink({ token })).toEqual({
         valid: true,
+        first: false,
         passwordMinLength: 12,
       });
       expect(

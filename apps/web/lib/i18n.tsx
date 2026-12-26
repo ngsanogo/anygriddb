@@ -1,7 +1,9 @@
 /**
  * The person's language (ADR 0041). Messages are Lingui catalogs, one per
- * language; English is the source. A language the person picked wins, then
- * the browser's when the app speaks it, then the instance's default.
+ * language; English is the source. The account's language wins once the
+ * session is known (ADR 0241); until then, and signed out, the one last
+ * read here, then the browser's when the app speaks it, then the
+ * instance's default.
  */
 import { intlTag, isLocale, type Locale } from "@tableurdb/core";
 import { i18n } from "@lingui/core";
@@ -22,6 +24,13 @@ const STORAGE_KEY = "tableurdb_locale";
 
 const LocaleContext = createContext<{
   locale: Locale;
+  /**
+   * Whether the language shown was asked for: picked, the account's, the
+   * browser's, or the instance's default once it is known. English drawn
+   * while waiting for that default is nobody's.
+   */
+  settled: boolean;
+  /** Shows a language, and keeps it for this browser's next page. */
   setLocale: (locale: Locale) => void;
   /**
    * The instance's language, used until the person picks one, when their
@@ -30,11 +39,12 @@ const LocaleContext = createContext<{
   adoptDefault: (locale: Locale) => void;
 }>({
   locale: "en",
+  settled: false,
   setLocale: () => undefined,
   adoptDefault: () => undefined,
 });
 
-/** The language the person picked, if any. */
+/** The language last shown here to someone who picked it, if any. */
 function storedLocale(): Locale | null {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -82,13 +92,19 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   );
   // The instance's default applies only when neither the person nor their
   // browser named a language the app speaks.
-  const [settled] = useState(
+  const [settled, setSettled] = useState(
     () => storedLocale() !== null || navigatorLocale() !== null,
   );
   const chosen = useRef(settled);
+  const wanted = useRef(locale);
   const change = useCallback(async (next: Locale) => {
+    wanted.current = next;
     await activateLocale(next);
-    setLocaleState(next);
+    // Another was asked for while this one's catalog came.
+    const last = wanted.current;
+    if (last !== next) await activateLocale(last);
+    setLocaleState(last);
+    setSettled(true);
   }, []);
   const adoptDefault = useCallback(
     (next: Locale) => {
@@ -109,7 +125,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     [change],
   );
   return (
-    <LocaleContext value={{ locale, setLocale, adoptDefault }}>
+    <LocaleContext value={{ locale, settled, setLocale, adoptDefault }}>
       <LinguiProvider i18n={i18n}>{children}</LinguiProvider>
     </LocaleContext>
   );

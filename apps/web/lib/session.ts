@@ -1,6 +1,6 @@
 import { mayRead, type Locale } from "@tableurdb/core";
-import { useQuery } from "@tanstack/react-query";
-import { useTRPC, type reads } from "./trpc";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { trpc, useTRPC, type reads } from "./trpc";
 
 export { mayRead };
 
@@ -20,15 +20,33 @@ export function useSession() {
 }
 
 /**
- * The language to tell the server the person reads the app in (ADR 0219):
- * the app's, once a session is known whose kept language is another.
- * Nothing while signed out or not yet known.
+ * The language to tell the server without being asked (ADR 0241): the one
+ * shown, for an account that keeps none yet. Nothing while signed out or
+ * not yet known, nor while the language shown is nobody's choice; and
+ * never over the one an account keeps, which the page takes instead.
  */
 export function languageToTell(
   session: { locale: Locale | null } | null | undefined,
-  locale: Locale,
+  shown: { locale: Locale; settled: boolean },
 ): Locale | null {
-  return session && session.locale !== locale ? locale : null;
+  return session?.locale === null && shown.settled ? shown.locale : null;
+}
+
+/**
+ * Tells the server the account's language, which its mail is written in
+ * and its other browsers take (ADR 0219, 0241).
+ */
+export function useKeepLanguage(): (locale: Locale) => Promise<void> {
+  const api = useTRPC();
+  const queryClient = useQueryClient();
+  // The React Compiler keeps it the same between two renders, which the
+  // effect that tells a first language counts on.
+  return async (locale) => {
+    await trpc.auth.setLanguage.mutate({ locale });
+    await queryClient.invalidateQueries({
+      queryKey: api.session.current.queryKey(),
+    });
+  };
 }
 
 /** `mayRead` of the session the page has. */

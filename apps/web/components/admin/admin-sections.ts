@@ -303,6 +303,24 @@ export function useAdminSections(): AdminSection[] {
 }
 
 /**
+ * Whether an address is a page of Administration outside this person's
+ * part: it is said to be so, in place of a page whose every read would be
+ * refused. Whoever sees every page is never outside, nor is the address
+ * of the people, which opens the first page of them.
+ */
+export function outsideOwnPart(
+  sections: readonly AdminSection[],
+  pathname: string,
+  seesAll: boolean,
+): boolean {
+  return (
+    !seesAll &&
+    trimEndRun(pathname, "/") !== "/admin/people" &&
+    locate(sections, pathname) === null
+  );
+}
+
+/**
  * The section and page an address belongs to: the page whose address is
  * the longest start of it, so an account's page belongs to Accounts.
  */

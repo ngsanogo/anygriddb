@@ -949,14 +949,15 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     const theirs = await browser.newContext(from("198.51.100.34"));
     const newcomer = await theirs.newPage();
     await newcomer.goto(await mailedLink(newcomerEmail, "reset"));
+    // Their first password: nothing is said of one they never had.
     await newcomer
-      .getByLabel("New password", { exact: true })
+      .getByLabel("Password", { exact: true })
       .fill("a-first-long-passphrase");
     await newcomer
-      .getByLabel("New password, again")
+      .getByLabel("Password, again")
       .fill("a-first-long-passphrase");
     await newcomer.getByRole("button", { name: "Set the password" }).click();
-    await expect(newcomer.getByText("Your password is changed")).toBeVisible();
+    await expect(newcomer.getByText("Your password is set")).toBeVisible();
     await signIn(newcomer, newcomerEmail, "a-first-long-passphrase");
     // Support now, they are asked for a second factor of their own before
     // anything else (ADR 0163): their base opens once they have one.
@@ -967,6 +968,21 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await enableTotp(newcomer);
     await newcomer.goto("/");
     await expect(newcomer.getByText(baseName).first()).toBeVisible();
+    // A page of Administration outside their part says so: none of its
+    // buttons is drawn, and nothing it reads is asked of the server.
+    const refused: string[] = [];
+    newcomer.on("response", (response) => {
+      if (response.status() >= 400) refused.push(response.url());
+    });
+    await newcomer.goto("/admin/security");
+    await expect(
+      newcomer.getByText("is not part of your role", { exact: false }),
+    ).toBeVisible();
+    await expect(
+      newcomer.getByRole("button", { name: "Sign everyone else out" }),
+    ).toHaveCount(0);
+    expect(await accessibilityViolations(newcomer)).toEqual([]);
+    expect(refused).toEqual([]);
     await theirs.close();
 
     // From their page, the administrator changes the role, takes it away,
@@ -2448,6 +2464,16 @@ test("an administrator starts an access review, and a base's owner removes a rol
   await expect(
     page.getByText("Your own role: someone else reviews it"),
   ).toBeVisible();
+  expect(await accessibilityViolations(page)).toEqual([]);
+  // The one owner's role waits for an administrator: shown apart.
+  await expect(
+    page.getByText("1 of the roles left waits for an administrator"),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Administrators only", exact: true })
+    .click();
+  await expect(page.getByText(memberEmail)).toHaveCount(0);
+  await expect(page.getByText(ownerEmail)).toBeVisible();
   expect(await accessibilityViolations(page)).toEqual([]);
 
   // Whoever manages the base answers from the home page's way in, never

@@ -28,12 +28,12 @@ test("a person deletes their own account with their password and a code", async 
   await signUp(page, { email, name: `Leaving ${stamp}`, password });
 
   await openAccountSettings(page);
-  // A confirmation that is refused keeps the keyboard: its button takes it
+  // A confirmation that failed keeps the keyboard: its button takes it
   // back, and Escape still closes the dialog.
   const remove = page.getByRole("button", { name: "Delete", exact: true });
-  await page
-    .getByRole("textbox", { name: "Password", exact: true })
-    .fill("not-the-password");
+  const proof = page.getByRole("textbox", { name: "Password", exact: true });
+  await proof.fill("not-the-password");
+  await page.route("**/trpc/auth.erase**", (route) => route.abort());
   await remove.click();
   const confirming = page.getByRole("dialog");
   const confirm = confirming.getByRole("button", {
@@ -45,6 +45,17 @@ test("a person deletes their own account with their password and a code", async 
   await expect(confirm).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(confirming).toBeHidden();
+  await page.unroute("**/trpc/auth.erase**");
+
+  // A wrong password is said on the page, where it is typed again: the
+  // dialog closes, and the keyboard is in the field.
+  await remove.click();
+  await confirm.click();
+  await expect(confirming).toBeHidden();
+  await expect(page.getByText("Wrong password", { exact: true })).toBeVisible();
+  await expect(proof).toBeFocused();
+  await expect(proof).toHaveAttribute("aria-invalid", "true");
+  expect(await accessibilityViolations(page)).toEqual([]);
 
   const secret = await enableTotp(page);
 

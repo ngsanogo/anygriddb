@@ -5,6 +5,7 @@ import {
   Loading,
   SkeletonRows,
 } from "@tableurdb/ui";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Lock } from "lucide-react";
@@ -15,10 +16,10 @@ import { unreadable } from "../../lib/failed-reads";
 import { useWhen } from "../../lib/i18n";
 import { trpc, useTRPC } from "../../lib/trpc";
 import {
+  type AllReviewShow,
   answerInput,
   LinePager,
   ReviewLines,
-  type ReviewShow,
   sendAnswer,
   ShowChoice,
   useLinePages,
@@ -44,7 +45,7 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
   const when = useWhen();
   const errorText = useErrorText();
   const progress = useReviewProgress();
-  const [show, setShow] = useState<ReviewShow>("to_answer");
+  const [show, setShow] = useState<AllReviewShow>("to_answer");
   const pages = useLinePages();
   const [closing, setClosing] = useState(false);
   const review = useQuery(api.admin.reviews.get.queryOptions({ reviewId }));
@@ -97,6 +98,15 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
         }
       >
         <p>{progress(data)}</p>
+        {data.administratorsAlone === 0 ? null : (
+          <p>
+            {plural(data.administratorsAlone, {
+              one: "# of the roles left waits for an administrator: nobody who manages members there may answer it.",
+              other:
+                "# of the roles left wait for an administrator: nobody who manages members there may answer them.",
+            })}
+          </p>
+        )}
         {data.repeatOf === null && data.repeatedAs === null ? null : (
           <p className="flex flex-wrap gap-x-4 gap-y-1">
             {data.repeatOf === null ? null : (
@@ -180,6 +190,11 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
             setShow(next);
             pages.reset();
           }}
+          between={
+            data.closedAt === null
+              ? { value: "administrators", label: t`Administrators only` }
+              : undefined
+          }
         />
         {unreadable(lines) ? (
           <LoadFailed error={lines.error} />
@@ -189,7 +204,7 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
               lines={lines.data.lines}
               answering={data.closedAt === null}
               empty={
-                show === "to_answer"
+                show === "to_answer" || show === "administrators"
                   ? t`Nothing left to answer.`
                   : t`No role here.`
               }

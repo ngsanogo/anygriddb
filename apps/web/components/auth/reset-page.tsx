@@ -35,14 +35,16 @@ export function ResetPasswordPage({ token }: { token: string }) {
   const [again, setAgain] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  // What was set, once it is: a spent link no longer says it was a first.
+  const [done, setDone] = useState<{ first: boolean } | null>(null);
   const needs = useNeeds();
   const minLength = link.data?.passwordMinLength ?? 12;
   const shownError = needs.said ?? error;
+  const first = (done ?? link.data)?.first ?? false;
   return (
     <AuthFrame>
       <h1 className="mb-6 text-display font-semibold">
-        {t`Choose a new password`}
+        {first ? t`Choose your password` : t`Choose a new password`}
       </h1>
       {link.isLoading ? (
         <Loading>
@@ -53,7 +55,9 @@ export function ResetPasswordPage({ token }: { token: string }) {
       {done ? (
         <div className="flex flex-col gap-3">
           <p role="status" className="text-sm">
-            {t`Your password is changed, and every session of the account ended. Sign in with the new one.`}
+            {first
+              ? t`Your password is set. Sign in with it.`
+              : t`Your password is changed, and every session of the account ended. Sign in with the new one.`}
           </p>
           <Button asChild>
             <Link to="/login">{t`Sign in`}</Link>
@@ -92,7 +96,7 @@ export function ResetPasswordPage({ token }: { token: string }) {
             setBusy(true);
             trpc.auth.resetPassword
               .mutate({ token, password })
-              .then(() => setDone(true))
+              .then(() => setDone({ first }))
               .catch((cause: unknown) => {
                 setError(errorText(cause));
                 // The button was off while it was sent: the keyboard goes
@@ -102,7 +106,9 @@ export function ResetPasswordPage({ token }: { token: string }) {
               .finally(() => setBusy(false));
           }}
         >
-          <Label htmlFor="reset-password">{t`New password`}</Label>
+          <Label htmlFor="reset-password">
+            {first ? t`Password` : t`New password`}
+          </Label>
           <Input
             id="reset-password"
             type="password"
@@ -112,7 +118,9 @@ export function ResetPasswordPage({ token }: { token: string }) {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
-          <Label htmlFor="reset-again">{t`New password, again`}</Label>
+          <Label htmlFor="reset-again">
+            {first ? t`Password, again` : t`New password, again`}
+          </Label>
           <Input
             id="reset-again"
             type="password"

@@ -308,7 +308,8 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   oidc_tls: msg`The identity provider answered, but its certificate could not be verified. If a private authority signed it, paste that authority under Certificate.`,
   oidc_no_discovery: msg`Something answers at this address, but not as an OpenID Connect issuer. Copy the issuer from the provider's own page, without /.well-known/openid-configuration at its end.`,
   oidc_other_issuer: msg`The identity provider calls itself by another address. Type the issuer exactly as it gives it`,
-  invalid_saml: msg`Invalid SAML settings: the entry point must be an address in https://, and the certificate must be valid and not expired`,
+  invalid_saml: msg`The entry point must be an address in https://`,
+  invalid_saml_certificate: msg`This certificate cannot be used: it is cut short, of another kind, or expired. Paste it whole, as a PEM file or as the provider's metadata writes it.`,
   github_unreachable: msg`GitHub did not answer as expected. Check that this instance may reach github.com and api.github.com, then try again.`,
   github_client_unknown: msg`GitHub does not know an application by this client ID and this secret. Copy both from the application's page at GitHub.`,
   github_no_organization: msg`GitHub knows no organization by this name. Type it as it is written in its address: github.com/name.`,
@@ -475,6 +476,8 @@ const SAID_OF_INPUT: Readonly<Record<string, MessageDescriptor>> = {
   timeZone: msg`Unknown time zone: choose one of the list, such as Europe/Paris`,
   sideSchema: msg`The name of the schema takes letters without accents, digits and underscores, and does not start with a digit`,
   issuer: msg`Issuer URL: a whole address, such as https://id.example.org`,
+  entryPoint: msg`Entry point: a whole address, such as https://idp.example.org/sso`,
+  email: msg`Email: a whole address, such as ada@example.org`,
   displayName: msg`A display name takes at most 80 characters, with a letter or a digit among them.`,
 };
 

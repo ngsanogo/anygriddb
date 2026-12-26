@@ -36,6 +36,7 @@ import {
   setReviewRepeat,
   startReview,
   startReviewAgain,
+  whoAnswers,
 } from "./access-reviews.js";
 import { attributionsOfOne } from "./attributions.js";
 import { withAudit } from "./audit-context.js";
@@ -349,6 +350,48 @@ describe("a review of who has access", () => {
     expect(await answer("owner", own, "keep")).toBe("review_own_role");
   });
 
+  it("tells apart what no manager of a base may answer, an administrator's alone", async () => {
+    const alone = async (review: string, page: { after?: number } = {}) => {
+      const read = await readLines(
+        db,
+        { reviewId: review, show: "administrators", limit: 2, ...page },
+        ids.ada,
+      );
+      return {
+        next: read.next,
+        lines: read.lines.map((line) => [line.base, line.person]),
+      };
+    };
+    // Each base's one owner, and the role of Administration, by pages.
+    const first = await alone(reviewId);
+    expect(first.lines).toEqual([
+      ["Lab", "owner"],
+      ["Ward", "owner"],
+    ]);
+    expect(await alone(reviewId, { after: first.next ?? 0 })).toEqual({
+      next: null,
+      lines: [[null, "audrey"]],
+    });
+    // A base in the trash asks nothing of its managers: all of it is left.
+    const attic = await insertBase(db, ids.owner, { name: "Attic" });
+    await setMemberRole(db, ids.owner, {
+      baseId: attic.id,
+      userId: ids.tom,
+      role: "viewer",
+    });
+    const review = await startReview(db, ids.ada, {
+      name: "Attic",
+      dueAt: inDays(30),
+      baseIds: [attic.id],
+      administration: false,
+    });
+    expect((await alone(review.id)).lines).toEqual([["Attic", "owner"]]);
+    await trashBase(db, ids.owner, attic.id);
+    expect((await alone(review.id)).lines).toHaveLength(2);
+    await closeReview(db, ids.ada, review.id);
+    await db.deleteFrom("accessReviews").where("id", "=", review.id).execute();
+  });
+
   it("keeps a role, and removes one as its own page would", async () => {
     const nina = await lineOf(reviewId, "nina", bases.ward);
     expect(await answer("owner", nina, "keep", "Night shift")).toBe("ok");
@@ -429,6 +472,8 @@ describe("a review of who has access", () => {
     );
     if (!night) throw new Error("no line");
     expect(await answer("owner", night, "keep")).toBe("review_own_role");
+    // Lola could not give that role either: an administrator's to answer.
+    expect((await whoAnswers(db, reviewId)).alone).toContain(night.id);
     const listed = await readLines(
       db,
       { reviewId, show: "all", limit: 100 },
@@ -485,7 +530,12 @@ describe("a review of who has access", () => {
       }),
     ]);
     expect(await bell("bob")).toEqual([
-      expect.objectContaining({ to: "administrator", count: "5" }),
+      expect.objectContaining({
+        to: "administrator",
+        count: "5",
+        // The owner's own role: nobody else could give it.
+        alone: "1",
+      }),
     ]);
     expect(await bell("ada")).toEqual([]);
     const mail = mailText(await smtp.next(at("owner")));
@@ -534,12 +584,12 @@ describe("a review of who has access", () => {
     const csv = await reviewCsv(db, reviewId);
     const [header, ...rows] = csv.trim().split("\r\n");
     expect(header).toBe(
-      "review,base,table,email,displayName,group,role,endsAt,now,answer,answeredBy,answeredAt,note",
+      "review,base,table,email,displayName,group,role,endsAt,now,answer,answeredBy,answeredAt,note,reviewStartedBy,reviewStartedAt,reviewDueAt,reviewClosedBy,reviewClosedAt",
     );
     expect(rows).toHaveLength(9);
     expect(rows.find((row) => row.includes(at("tom")))).toMatch(
       new RegExp(
-        `^Q4,Lab,,${at("tom")},tom,,viewer,,gone,remove,${at("owner")},[^,]+,Left the lab$`,
+        `^Q4,Lab,,${at("tom")},tom,,viewer,,gone,remove,${at("owner")},[^,]+,Left the lab,${at("ada")},[^,]+Z,[^,]+Z,${at("ada")},[^,]+Z$`,
       ),
     );
     expect(rows.find((row) => row.includes(at("gil")))).toContain(

@@ -773,6 +773,17 @@ export const reviewLinesInputSchema = z
   .strict();
 export type ReviewLinesInput = z.infer<typeof reviewLinesInputSchema>;
 
+/**
+ * The same in Administration, which also reads apart the lines still to
+ * answer that no manager of a base may: an administrator's alone.
+ */
+export const allReviewLinesInputSchema = reviewLinesInputSchema.extend({
+  show: z
+    .enum(["to_answer", "administrators", "answered", "all"])
+    .default("to_answer"),
+});
+export type AllReviewLinesInput = z.infer<typeof allReviewLinesInputSchema>;
+
 /** One line kept or removed, with a note if one is wished. */
 export const answerReviewLineInputSchema = z
   .object({
