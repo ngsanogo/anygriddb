@@ -1833,7 +1833,10 @@ test.describe("a timeline", () => {
 
     // On a phone the names leave the axis most of the page: they took
     // more than half of it. A day's bar beside them is still a target.
+    // Its scale waits there with the view's settings.
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(scale).toBeHidden();
+    await page.getByRole("button", { name: "View settings" }).click();
     await scale.selectOption("week");
     const head = page.getByRole("button", { name: "Tasting", exact: true });
     await expect(head.first()).toBeInViewport();
