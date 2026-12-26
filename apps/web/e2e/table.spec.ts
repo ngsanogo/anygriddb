@@ -1948,7 +1948,7 @@ test("an automation keeps its actions, says what they lack, and tells its author
   await expect(steps.getByText(/Invalid value.*amount/)).toBeVisible();
   // On which row, and the list says it too, before anything is opened.
   await expect(main.getByRole("link", { name: "Bravo" })).toBeVisible();
-  await expect(main.getByText(/^Failed .*\d/)).toBeVisible();
+  await expect(main.getByText(/^Failed \d/)).toBeVisible();
 });
 
 test("an automation keeps a call's headers and a secret's name", async ({
