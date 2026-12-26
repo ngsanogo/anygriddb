@@ -1,6 +1,6 @@
 # 0219 — Mail in the language its reader reads the app in
 
-- Status: Accepted
+- Status: Accepted; amended by 0241
 - Date: 2026-12-21
 - Amends: [0041](0041-english-source-locale.md)
 

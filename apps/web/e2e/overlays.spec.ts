@@ -2,6 +2,7 @@ import type { Locator } from "@playwright/test";
 import { expect, test } from "./journey";
 import {
   accessibilityViolations,
+  readIn,
   signUpWithTable,
   watchPolicy,
 } from "./setup.ts";
@@ -10,6 +11,7 @@ import {
 // role, moves focus into itself, and closes with Escape.
 test("menus, submenus, a context menu, and a popover work from the keyboard", async ({
   page,
+  browser,
 }) => {
   const blocked = watchPolicy(page);
   await signUpWithTable(page, "Menu User");
@@ -98,15 +100,32 @@ test("menus, submenus, a context menu, and a popover work from the keyboard", as
   await page.getByRole("button", { name: "Menu User" }).click();
   await page.getByRole("menuitem", { name: "Language" }).focus();
   await page.keyboard.press("ArrowRight");
+  const kept = page.waitForResponse(/auth\.setLanguage/u);
   await page.getByRole("menuitem", { name: "Français" }).click();
   await expect(
     page.getByRole("button", { name: "Ajouter une ligne", exact: true }),
   ).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  expect((await kept).status()).toBe(200);
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Ajouter une ligne", exact: true }),
   ).toBeVisible();
+  // It is the account's: another browser, whose own language is English,
+  // opens the same page in French, and does not make the account English.
+  const elsewhere = await browser.newContext({
+    locale: "en-US",
+    storageState: { cookies: await page.context().cookies(), origins: [] },
+  });
+  const there = await elsewhere.newPage();
+  await there.goto(page.url());
+  await expect(there.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(
+    there.getByRole("button", { name: "Ajouter une ligne", exact: true }),
+  ).toBeVisible();
+  await elsewhere.close();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
 
   // So does each other language, whose catalog is asked when it is chosen.
   const addRow = {
@@ -115,13 +134,8 @@ test("menus, submenus, a context menu, and a popover work from the keyboard", as
     pt: "Adicionar uma linha",
   };
   for (const [language, name] of Object.entries(addRow)) {
-    await page.evaluate(
-      (spoken) => window.localStorage.setItem("tableurdb_locale", spoken),
-      language,
-    );
-    await page.reload();
+    await readIn(page, language);
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
-    await expect(page.locator("html")).toHaveAttribute("lang", language);
     expect(await accessibilityViolations(page), language).toEqual([]);
   }
 
@@ -454,11 +468,7 @@ test.describe("a narrow screen", () => {
       pt: ["Regras", "Filtrar"],
     };
     for (const [language, names] of Object.entries(longer)) {
-      await page.evaluate(
-        (spoken) => window.localStorage.setItem("tableurdb_locale", spoken),
-        language,
-      );
-      await page.reload();
+      await readIn(page, language);
       for (const name of names) {
         await expect(
           page.getByRole("button", { name, exact: true }),
@@ -470,10 +480,7 @@ test.describe("a narrow screen", () => {
         language,
       ).toBeLessThanOrEqual(390);
     }
-    await page.evaluate(() =>
-      window.localStorage.removeItem("tableurdb_locale"),
-    );
-    await page.reload();
+    await readIn(page, "en");
     await expect(cards).toBeVisible();
 
     // A row opens over the whole page, which waits under it until Escape.

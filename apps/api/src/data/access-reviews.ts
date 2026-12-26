@@ -7,6 +7,7 @@
  */
 import {
   AppError,
+  type AllReviewLinesInput,
   type AnswerReviewLineInput,
   type Binding,
   ceilingOf,
@@ -30,6 +31,7 @@ import { csvField } from "../admin-control.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import { isAdminOf } from "../auth/instance-roles.js";
 import { sqlArray } from "../auth/delegated.js";
+import { attributionsOf } from "./attributions.js";
 import { withAudit } from "./audit-context.js";
 import { ERASED_USER_ID } from "./erasure.js";
 import { givenOf } from "./made-roles.js";
@@ -673,13 +675,18 @@ function shown(query: Lines, show: ReviewLinesInput["show"]): Lines {
 /** One page of a review's lines, for Administration: every line. */
 export async function readLines(
   db: Database,
-  input: ReviewLinesInput,
+  input: AllReviewLinesInput,
   readerId: string,
 ): Promise<{ lines: ReviewLine[]; next: number | null }> {
-  let query = shown(
-    linesQuery(db).where("l.reviewId", "=", input.reviewId),
-    input.show,
-  );
+  const { show } = input;
+  let query = linesQuery(db).where("l.reviewId", "=", input.reviewId);
+  if (show === "administrators") {
+    const { alone } = await whoAnswers(db, input.reviewId);
+    if (alone.length === 0) return { lines: [], next: null };
+    query = query.where(sql<boolean>`l.id = any(${sqlArray(alone, "uuid")})`);
+  } else {
+    query = shown(query, show);
+  }
   if (input.after !== undefined) {
     query = query.where("l.place", ">", input.after);
   }
@@ -1033,13 +1040,29 @@ async function removeRole(
 
 /**
  * A review whole as CSV, line by line: the role reviewed, where it stands
- * now, the answer, who gave it and when, and its note.
+ * now, the answer, who gave it and when, and its note; then, on each line,
+ * what dates the evidence: who started the review and when, its last day,
+ * who closed it and when.
  */
 export async function reviewCsv(
   db: Database,
   reviewId: string,
 ): Promise<string> {
-  const review = await readReview(db, reviewId);
+  const review = await db
+    .selectFrom("accessReviews as r")
+    .leftJoin("users as s", "s.id", "r.startedBy")
+    .leftJoin("users as c", "c.id", "r.closedBy")
+    .select([
+      "r.name",
+      "r.startedAt",
+      "r.dueAt",
+      "r.closedAt",
+      "s.email as startedByEmail",
+      "c.email as closedByEmail",
+    ])
+    .where("r.id", "=", reviewId)
+    .executeTakeFirst();
+  if (!review) throw new AppError("no_row");
   const rows = await readLineRows(
     linesQuery(db).where("l.reviewId", "=", reviewId).orderBy("l.place"),
     null,
@@ -1058,6 +1081,18 @@ export async function reviewCsv(
     "answeredBy",
     "answeredAt",
     "note",
+    "reviewStartedBy",
+    "reviewStartedAt",
+    "reviewDueAt",
+    "reviewClosedBy",
+    "reviewClosedAt",
+  ];
+  const dated = [
+    review.startedByEmail ?? "",
+    review.startedAt.toISOString(),
+    review.dueAt.toISOString(),
+    review.closedByEmail ?? "",
+    review.closedAt?.toISOString() ?? "",
   ];
   const lines = rows.map((row) => [
     review.name,
@@ -1073,6 +1108,7 @@ export async function reviewCsv(
     row.answeredByEmail ?? "",
     row.answeredAt?.toISOString() ?? "",
     row.note ?? "",
+    ...dated,
   ]);
   return `${[header, ...lines]
     .map((line) => line.map(csvField).join(","))
@@ -1084,17 +1120,23 @@ export async function reviewCsv(
 /* ------------------------------------------------------------------ */
 
 /**
- * For each person who manages a base the review covers, how many of its
- * lines still to answer are theirs to answer: each manager is matched
- * with the lines of the bases they manage only.
+ * Who the lines still to answer wait for: for each person who manages a
+ * base the review covers, how many are theirs to answer, each manager
+ * matched with the lines of the bases they manage only; how many there
+ * are; and those no manager may answer, an administrator's alone: a role
+ * of Administration, the one owner of a base, a base in the trash.
  */
-export async function managersToTell(
+export async function whoAnswers(
   db: Database,
   reviewId: string,
-  bindingsOf: (userIds: readonly string[]) => Promise<Map<string, Binding[]>>,
-): Promise<Map<string, number>> {
+): Promise<{
+  managers: Map<string, number>;
+  toAnswer: number;
+  alone: string[];
+}> {
   const open = await linesQuery(db)
     .select([
+      "l.id",
       "l.baseId",
       "l.tableId",
       "l.scope",
@@ -1105,19 +1147,29 @@ export async function managersToTell(
       "l.madeRoleName",
       "m.permissions as madePermissions",
     ])
-    .where("l.reviewId", "=", reviewId)
-    .where("l.scope", "<>", "instance")
-    .where(toAnswer)
     // A base or a table in the trash asks nothing of its managers.
-    .where(sql<boolean>`b.deleted_at is null`)
-    .where(sql<boolean>`(l.scope <> 'table' or t.deleted_at is null)`)
+    .select(
+      sql<boolean>`l.scope <> 'instance' and b.deleted_at is null
+        and (l.scope <> 'table' or t.deleted_at is null)`.as("asksManagers"),
+    )
+    .where("l.reviewId", "=", reviewId)
+    .where(toAnswer)
     .execute();
   const linesOf = new Map<string, typeof open>();
   for (const line of open) {
-    if (!line.baseId) continue;
-    linesOf.set(line.baseId, [...(linesOf.get(line.baseId) ?? []), line]);
+    if (!line.baseId || !line.asksManagers) continue;
+    const lines = linesOf.get(line.baseId);
+    if (lines) lines.push(line);
+    else linesOf.set(line.baseId, [line]);
   }
-  if (linesOf.size === 0) return new Map();
+  const managers = new Map<string, number>();
+  const answered = new Set<string>();
+  const found = () => ({
+    managers,
+    toAnswer: open.length,
+    alone: open.flatMap((line) => (answered.has(line.id) ? [] : [line.id])),
+  });
+  if (linesOf.size === 0) return found();
   // Who manages members on those bases, by their own role or a group's.
   const packs = ROLES.filter((role) => roleGrants(role, "members.manage"));
   const pairs = await db
@@ -1147,8 +1199,8 @@ export async function managersToTell(
     held.add(pair.baseId);
     basesOf.set(pair.userId, held);
   }
-  if (basesOf.size === 0) return new Map();
-  const bindings = await bindingsOf([...basesOf.keys()]);
+  if (basesOf.size === 0) return found();
+  const bindings = await attributionsOf(db, [...basesOf.keys()]);
   const groups = await db
     .selectFrom("groupMembers")
     .select(["groupId", "userId"])
@@ -1157,7 +1209,6 @@ export async function managersToTell(
   const inGroup = new Set(
     groups.map((row) => `${row.groupId}\u0000${row.userId}`),
   );
-  const counts = new Map<string, number>();
   for (const [userId, bases] of basesOf) {
     const held = bindings.get(userId) ?? [];
     let count = 0;
@@ -1170,36 +1221,26 @@ export async function managersToTell(
           mayAnswerAsManager(held, { ...line, given: lineGiven(line) }, userId)
         ) {
           count += 1;
+          answered.add(line.id);
         }
       }
     }
-    if (count > 0) counts.set(userId, count);
+    if (count > 0) managers.set(userId, count);
   }
-  return counts;
+  return found();
 }
 
-/**
- * The administrators to tell, but the one named, and how many lines of
- * the review are left to answer.
- */
+/** The administrators to tell, but the one named. */
 export async function administratorsToTell(
   db: Database,
-  reviewId: string,
   but: string | null,
-): Promise<{ ids: string[]; toAnswer: number }> {
-  const [admins, count] = await Promise.all([
-    db
-      .selectFrom("users as u")
-      .select("u.id")
-      .where("u.disabledAt", "is", null)
-      .where(isAdminOf("u.id"))
-      .where("u.id", "<>", but ?? ERASED_USER_ID)
-      .execute(),
-    linesQuery(db)
-      .select(sql<number>`count(*)::int`.as("count"))
-      .where("l.reviewId", "=", reviewId)
-      .where(toAnswer)
-      .executeTakeFirstOrThrow(),
-  ]);
-  return { ids: admins.map((row) => row.id), toAnswer: count.count };
+): Promise<string[]> {
+  const admins = await db
+    .selectFrom("users as u")
+    .select("u.id")
+    .where("u.disabledAt", "is", null)
+    .where(isAdminOf("u.id"))
+    .where("u.id", "<>", but ?? ERASED_USER_ID)
+    .execute();
+  return admins.map((row) => row.id);
 }

@@ -5,7 +5,7 @@ import { useSession } from "../../lib/session";
 import { BackLink } from "../shell/back-link";
 import { NotebookPage } from "../shell/notebook-page";
 import { AdminNav } from "./admin-nav";
-import { locate, useAdminSections } from "./admin-sections";
+import { locate, outsideOwnPart, useAdminSections } from "./admin-sections";
 import { ProofGate } from "./step-up";
 
 /** Where support acts (ADR 0054): accounts, sessions, and the trails. */
@@ -80,6 +80,11 @@ export function AdminShell() {
   // with Administration over it as the way back to the first page. Without
   // a first page (a source manager's), the page heads itself alone.
   const home = here === null || here.page.to === "/admin";
+  const outside = outsideOwnPart(
+    sections,
+    pathname,
+    session.data.isAdmin || session.data.isAuditor,
+  );
   const overview = sections.some((section) => section.id === "overview");
   return (
     <NotebookPage
@@ -92,7 +97,7 @@ export function AdminShell() {
       }
       tab={[here?.page.label, t`Administration`]}
       description={
-        home
+        home && !outside
           ? t`People, security, connections, sources, trails, and the instance itself.`
           : undefined
       }
@@ -113,9 +118,15 @@ export function AdminShell() {
           here={here?.page ?? null}
         />
         <div className="min-w-0 flex-1">
-          <ReadOnly when={reading}>
-            <Outlet />
-          </ReadOnly>
+          {outside ? (
+            <p className="text-sm">
+              {t`This page of Administration is not part of your role. Yours are in the list: ask an administrator for this one.`}
+            </p>
+          ) : (
+            <ReadOnly when={reading}>
+              <Outlet />
+            </ReadOnly>
+          )}
         </div>
       </div>
     </NotebookPage>

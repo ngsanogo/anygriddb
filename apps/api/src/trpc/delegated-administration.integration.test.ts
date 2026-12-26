@@ -98,6 +98,21 @@ describe("delegated administration", () => {
         (user) => user.id === made.userId,
       ),
     ).toBe(true);
+    // Their link gives a first password, and says so while it works.
+    if (made.sent) throw new Error("no mail is set up here");
+    const token = made.link.split("/reset/")[1] ?? "";
+    const newcomer = browser();
+    expect(await newcomer.call().auth.resetLink({ token })).toMatchObject({
+      valid: true,
+      first: true,
+    });
+    await newcomer
+      .call()
+      .auth.resetPassword({ token, password: "a first long passphrase" });
+    expect(await newcomer.call().auth.resetLink({ token })).toMatchObject({
+      valid: false,
+      first: false,
+    });
     const group = await accounts
       .call()
       .admin.groups.create({ displayName: `Team ${suffix}` });

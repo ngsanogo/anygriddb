@@ -1205,7 +1205,10 @@ export const authRouter = t.router({
       }
       return { ok: true as const };
     }),
-  /** Public: whether a reset link still works, and the length to choose. */
+  /**
+   * Public: whether a reset link still works, whether it gives an account
+   * its first password, and the length to choose.
+   */
   resetLink: asking({ exception: "signIn" })
     .input(z.object({ token: z.string().max(100) }))
     .query(async ({ ctx, input }) => {
@@ -1215,6 +1218,7 @@ export const authRouter = t.router({
       ]);
       return {
         valid: link !== null,
+        first: link?.first ?? false,
         passwordMinLength: settings.passwordMinLength,
       };
     }),

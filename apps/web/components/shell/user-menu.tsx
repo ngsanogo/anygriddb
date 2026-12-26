@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useLocale } from "../../lib/i18n";
-import { useMayRead } from "../../lib/session";
+import { useKeepLanguage, useMayRead } from "../../lib/session";
 import { useTheme, type ThemeChoice } from "../../lib/theme";
 import { trpc } from "../../lib/trpc";
 import { unsentWords } from "../../lib/unsent-words";
@@ -53,6 +53,7 @@ export function UserMenu({
   const queryClient = useQueryClient();
   const { theme, setTheme } = useTheme();
   const { locale, setLocale } = useLocale();
+  const keepLanguage = useKeepLanguage();
   // Administration opens once the second factor the policy asks for is
   // set up: until then its pages lead back to the account's.
   const reads = useMayRead();
@@ -115,7 +116,14 @@ export function UserMenu({
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               {LOCALES.map((value) => (
-                <DropdownMenuItem key={value} onSelect={() => setLocale(value)}>
+                <DropdownMenuItem
+                  key={value}
+                  onSelect={() => {
+                    // Shown at once; one the server does not keep is said.
+                    setLocale(value);
+                    void keepLanguage(value);
+                  }}
+                >
                   {LOCALE_ENDONYMS[value]}
                   {locale === value ? (
                     <Check className="ml-auto h-4 w-4" aria-hidden />

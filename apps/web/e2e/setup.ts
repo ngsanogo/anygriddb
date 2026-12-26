@@ -302,6 +302,24 @@ export async function signIn(
 }
 
 /**
+ * Reads the app in a language, kept with the account as its menu keeps it:
+ * the page takes the account's language, whatever this browser holds.
+ */
+export async function readIn(page: Page, locale: string): Promise<void> {
+  const status = await page.evaluate(async (spoken) => {
+    const answer = await fetch("/trpc/auth.setLanguage", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ locale: spoken }),
+    });
+    return answer.status;
+  }, locale);
+  expect(status, `the language ${locale} kept`).toBe(200);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", locale);
+}
+
+/**
  * Sets up an authenticator for the signed-in account, on a page that
  * offers it (the welcome page, the account page), and returns its secret.
  */

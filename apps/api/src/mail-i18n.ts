@@ -1163,6 +1163,8 @@ export type AccessReviewNotice = {
   link: string;
   when: "started" | "reminder";
   to: "manager" | "administrator";
+  /** Of those roles, how many only an administrator may review. */
+  alone: number;
 };
 
 /**
@@ -1172,6 +1174,26 @@ export type AccessReviewNotice = {
  * behind UTC) to New Zealand (thirteen ahead).
  */
 const LAST_DAY_LEAD_MS = 10 * 60 * 60 * 1000 + 1;
+
+/**
+ * What a review leaves to administrators alone, in a sentence of its own:
+ * their own part among roles the managers of the bases answer too.
+ */
+function aloneSaid(locale: MailLocale, notice: AccessReviewNotice): string {
+  if (notice.alone === 0) return "";
+  const some = numberIn(locale, notice.alone);
+  const all = notice.alone === notice.count;
+  const one = oneIn(locale, notice.alone);
+  return ` ${phrase(locale, {
+    en: `Only an administrator can review ${all ? (one ? "it" : "them") : `${some} of them`}.`,
+    fr: `Seul un administrateur peut ${all ? (one ? "le" : "les") : "en"} revoir${all ? "" : ` ${some}`}.`,
+    de: all
+      ? "Nur ein Administrator kann sie prüfen."
+      : `Davon kann nur ein Administrator ${some} prüfen.`,
+    es: `Solo un administrador puede ${all ? (one ? "revisarlo" : "revisarlos") : `revisar ${some} de ellos`}.`,
+    pt: `Só um administrador ${all ? (one ? "o pode rever" : "os pode rever") : `pode rever ${some} deles`}.`,
+  })}`;
+}
 
 export function accessReviewMail(
   voice: MailVoice,
@@ -1184,7 +1206,7 @@ export function accessReviewMail(
   const review = tableQuoted(voice.locale, notice.review);
   const said = (subject: string, body: string) => ({
     subject: `${voice.name}${subjectSeparator(voice.locale)}${subject}`,
-    text: `${body}\n\n${notice.link}`,
+    text: `${body}${aloneSaid(voice.locale, notice)}\n\n${notice.link}`,
   });
   const count = numberIn(voice.locale, notice.count);
   const one = oneIn(voice.locale, notice.count);

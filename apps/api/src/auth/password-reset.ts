@@ -114,12 +114,16 @@ export async function findResetLink(
   userId: string;
   email: string;
   byAdmin: boolean;
+  /** Whether the account has no password yet: the link gives its first. */
+  first: boolean;
 } | null> {
   if (!RESET_TOKEN.test(token)) return null;
   const row = await db
     .selectFrom("passwordResets as r")
     .innerJoin("users as u", "u.id", "r.userId")
+    .leftJoin("passwordHashes as p", "p.userId", "r.userId")
     .select(["r.id", "r.userId", "r.createdBy", "u.email"])
+    .select("p.userId as withPassword")
     .where("r.tokenHash", "=", hashResetToken(token))
     .where("r.usedAt", "is", null)
     .where("r.expiresAt", ">", new Date())
@@ -131,6 +135,7 @@ export async function findResetLink(
         userId: row.userId,
         email: row.email,
         byAdmin: row.createdBy !== null,
+        first: row.withPassword === null,
       }
     : null;
 }

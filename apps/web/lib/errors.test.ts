@@ -185,6 +185,14 @@ describe("what a failure says", () => {
       "Unknown time zone: choose one of the list, such as Europe/Paris",
       undefined,
     ]);
+    expect(input("entryPoint")).toEqual([
+      "Entry point: a whole address, such as https://idp.example.org/sso",
+      undefined,
+    ]);
+    expect(input("email")).toEqual([
+      "Email: a whole address, such as ada@example.org",
+      undefined,
+    ]);
     expect(input("columns.0.label")).toEqual([
       "Invalid input",
       "columns.0.label",

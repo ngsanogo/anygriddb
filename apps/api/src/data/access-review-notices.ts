@@ -13,12 +13,11 @@ import {
 } from "../notify/deliver-person.js";
 import {
   administratorsToTell,
-  managersToTell,
   REMINDER_LEAD_MS,
   reviewsToStartAgain,
   startReviewAgain,
+  whoAnswers,
 } from "./access-reviews.js";
-import { attributionsOf } from "./attributions.js";
 
 type Told = { id: string; name: string; dueAt: Date };
 
@@ -28,9 +27,9 @@ async function tell(
   when: AccessReviewNotice["when"],
   but: string | null,
 ): Promise<number> {
-  const [managers, admins] = await Promise.all([
-    managersToTell(deps.db, review.id, (ids) => attributionsOf(deps.db, ids)),
-    administratorsToTell(deps.db, review.id, but),
+  const [{ managers, toAnswer, alone }, admins] = await Promise.all([
+    whoAnswers(deps.db, review.id),
+    administratorsToTell(deps.db, but),
   ]);
   const origin = trimEndRun(deps.webOrigin, "/");
   const notices: PersonNotice[] = [];
@@ -50,6 +49,7 @@ async function tell(
         count: String(count),
         when,
         to,
+        ...(to === "administrator" ? { alone: String(alone.length) } : {}),
       },
       link,
       mail: (voice) =>
@@ -60,20 +60,20 @@ async function tell(
           link,
           when,
           to,
+          alone: to === "administrator" ? alone.length : 0,
         }),
     });
   };
   // An administrator answers every line in Administration: told once,
   // there, even when they also manage a base.
-  const administrators = new Set(admins.ids);
+  const administrators = new Set(admins);
   for (const [userId, count] of managers) {
     if (userId !== but && !administrators.has(userId)) {
       add(userId, count, "manager");
     }
   }
-  if (admins.toAnswer > 0) {
-    for (const userId of admins.ids)
-      add(userId, admins.toAnswer, "administrator");
+  if (toAnswer > 0) {
+    for (const userId of admins) add(userId, toAnswer, "administrator");
   }
   await deliverPersonNotices(deps, notices);
   return notices.length;

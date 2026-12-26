@@ -475,6 +475,8 @@ export const ERRORS = {
   /** The provider names itself otherwise: the detail is the name it gives. */
   oidc_other_issuer: [BAD, "The identity provider names another issuer"],
   invalid_saml: [BAD, "Invalid SAML settings"],
+  /** Missing, unreadable, cut, of another kind, or expired. */
+  invalid_saml_certificate: [BAD, "Invalid SAML certificate"],
   github_unreachable: [BAD, "GitHub does not answer"],
   /** GitHub knows no application by this client ID and secret. */
   github_client_unknown: [BAD, "GitHub refused the client ID or its secret"],

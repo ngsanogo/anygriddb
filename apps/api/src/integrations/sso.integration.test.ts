@@ -206,7 +206,7 @@ describe("operator OIDC and SAML", () => {
           idpCert: "not-a-certificate",
         }),
       ),
-    ).toBe("invalid_saml");
+    ).toBe("invalid_saml_certificate");
   });
 
   it("refuses SSO-only without a provider, then allows it once OIDC is saved", async () => {

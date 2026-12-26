@@ -1,6 +1,6 @@
 import { LayoutDashboard, ScrollText, Users } from "lucide-react";
 import { describe, expect, it } from "vitest";
-import { locate, type AdminSection } from "./admin-sections";
+import { locate, outsideOwnPart, type AdminSection } from "./admin-sections";
 
 const sections: AdminSection[] = [
   {
@@ -55,5 +55,29 @@ describe("where an address sits in Administration", () => {
     expect(locate(sections, "/admin/security")).toBeNull();
     expect(locate(sections, "/admin/trailsx")).toBeNull();
     expect(locate([], "/admin")).toBeNull();
+  });
+});
+
+describe("a page of Administration outside one's part", () => {
+  it("is one the person's sections do not hold", () => {
+    expect(outsideOwnPart(sections, "/admin/security", false)).toBe(true);
+    expect(outsideOwnPart(sections, "/admin/people/roles", false)).toBe(true);
+    expect(outsideOwnPart(sections, "/admin/instance/", false)).toBe(true);
+  });
+
+  it("is none of theirs, nor the address that opens the people's first page", () => {
+    for (const path of [
+      "/admin",
+      "/admin/people",
+      "/admin/people/",
+      "/admin/people/accounts/0b9f6c1e-0000-4000-8000-000000000001",
+      "/admin/trails",
+    ]) {
+      expect(outsideOwnPart(sections, path, false), path).toBe(false);
+    }
+  });
+
+  it("is none for whoever sees every page", () => {
+    expect(outsideOwnPart(sections, "/admin/security", true)).toBe(false);
   });
 });

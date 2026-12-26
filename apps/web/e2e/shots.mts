@@ -1736,17 +1736,32 @@ async function main(): Promise<void> {
       .filter((screen) => !options.only || options.only(screen.id));
     const failures: string[] = [];
     let count = 0;
-    const variants = options.locales.flatMap((locale) =>
-      options.themes.flatMap((theme) =>
-        options.widths.map((width) => ({ locale, theme, width })),
-      ),
-    );
+    // An account reads one language at a time, in every browser.
+    const readIn = async (locale: Locale) => {
+      for (const account of [made.admin, made.member]) {
+        if (!account?.storage) continue;
+        const context = await newContext(browser, {
+          width: 1440,
+          theme: "light",
+          locale,
+          storage: account.storage,
+        });
+        const page = await context.newPage();
+        await page.goto("/");
+        await call(page, "auth.setLanguage", { locale });
+        await context.close();
+      }
+    };
     // Variants side by side, each in its own contexts.
     const shoot = async ({
       locale,
       theme,
       width,
-    }: (typeof variants)[number]) => {
+    }: {
+      locale: Locale;
+      theme: Theme;
+      width: number;
+    }) => {
       const variant = `${locale}-${theme}-${String(width)}`;
       const folder = resolve(options.out, variant);
       mkdirSync(folder, { recursive: true });
@@ -1799,19 +1814,25 @@ async function main(): Promise<void> {
       for (const context of contexts.values()) await context.close();
       console.log(`shots: ${variant} done`);
     };
-    let next = 0;
-    await Promise.all(
-      Array.from(
-        { length: Math.min(options.jobs, variants.length) },
-        async () => {
-          while (next < variants.length) {
-            const variant = variants[next];
-            next += 1;
-            if (variant) await shoot(variant);
-          }
-        },
-      ),
-    );
+    for (const locale of options.locales) {
+      await readIn(locale);
+      const variants = options.themes.flatMap((theme) =>
+        options.widths.map((width) => ({ locale, theme, width })),
+      );
+      let next = 0;
+      await Promise.all(
+        Array.from(
+          { length: Math.min(options.jobs, variants.length) },
+          async () => {
+            while (next < variants.length) {
+              const variant = variants[next];
+              next += 1;
+              if (variant) await shoot(variant);
+            }
+          },
+        ),
+      );
+    }
     writeIndex(
       options.out,
       all.map((screen) => screen.name),

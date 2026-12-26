@@ -230,9 +230,14 @@ export function useDescribeNotification() {
         const review = item.data?.review ?? "—";
         const count = Number(item.data?.count ?? "0");
         const roles = plural(count, { one: "# role", other: "# roles" });
-        return item.data?.when === "reminder"
-          ? t`The access review ${review} ends on ${day}: ${roles} still to review`
-          : t`The access review ${review} asks you to review ${roles} by ${day}`;
+        const said =
+          item.data?.when === "reminder"
+            ? t`The access review ${review} ends on ${day}: ${roles} still to review`
+            : t`The access review ${review} asks you to review ${roles} by ${day}`;
+        const alone = Number(item.data?.alone ?? "0");
+        return alone > 0
+          ? `${said} · ${t`${alone} for an administrator only`}`
+          : said;
       }
     }
   };
