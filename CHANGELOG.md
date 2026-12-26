@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A request with an address too long for the server is told so** (431). The
+  connection could be cut before that answer arrived, the more often the
+  longer the address.
+
 ## 0.36.0 - 2026-12-26
 
 **Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
