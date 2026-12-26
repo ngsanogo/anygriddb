@@ -190,6 +190,7 @@ export {
   PRIMARY_TYPES,
   physicalSqlType,
   WRITABLE_TYPES,
+  IMPORTED_TYPES,
   hasPhysicalColumn,
   isComputedType,
   type HeldKeys,

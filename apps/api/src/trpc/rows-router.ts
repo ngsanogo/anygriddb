@@ -69,7 +69,7 @@ import { attachExternalStatuses, type Drift } from "../sources/statuses.js";
 import { loadEngine, type CatalogRows } from "../data/engine.js";
 import { eventView, newTableColumns } from "../data/import-options.js";
 import { keepStagedImport, loadStagedImport } from "../data/import-staging.js";
-import { insertTable } from "../data/schema-ops.js";
+import { assertColumnsAddable, insertTable } from "../data/schema-ops.js";
 import { linkCandidates } from "../data/relations.js";
 import { createView } from "../data/views.js";
 import {
@@ -913,13 +913,21 @@ export const rowsRouter = t.router({
         ) {
           throw new AppError("invalid_mapping");
         }
-        await keepStagedImport(ctx.db, input.importId);
         if (
           !canManage &&
           input.mapping.some((entry) => entry.create && !created)
         ) {
           throw new AppError("access_denied");
         }
+        // Said now, not by the job once it has made some of them.
+        if (!created) {
+          await assertColumnsAddable(
+            ctx.db,
+            access.table.id,
+            newTableColumns(input.mapping),
+          );
+        }
+        await keepStagedImport(ctx.db, input.importId);
         const job = await enqueueJob(queueDeps(ctx), {
           kind: "import",
           userId: access.user.id,

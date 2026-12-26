@@ -1986,6 +1986,7 @@ msgstr "A delivery of a webhook or a channel"
 msgid "A display name takes at most 80 characters, with a letter or a digit among them."
 msgstr "A display name takes at most 80 characters, with a letter or a digit among them."
 
+#: components/table/import-page.tsx
 #: lib/errors.ts
 msgid "A field already has this name"
 msgstr "A field already has this name"
@@ -8210,6 +8211,10 @@ msgstr "Give an address that starts with https://."
 #: components/table/automations-page.tsx
 msgid "Give at least one recipient."
 msgstr "Give at least one recipient."
+
+#: components/table/import-page.tsx
+msgid "Give each new field a name of its own to continue."
+msgstr "Give each new field a name of its own to continue."
 
 #: components/fields/field-settings.tsx
 msgid "Give each option a name of its own."

@@ -17,7 +17,7 @@ import {
 } from "./import-options.js";
 import type { ImportRequest } from "./import-request.js";
 import { writeColumns } from "./rows.js";
-import { addColumn, updateColumn } from "./schema-ops.js";
+import { addColumn, assertColumnsAddable, updateColumn } from "./schema-ops.js";
 
 /** The columns an import writes to, once those it makes are made. */
 export type ImportColumns = {
@@ -144,6 +144,8 @@ async function makeColumns(
 ): Promise<string[]> {
   const created = [...(input.created ?? [])];
   if (toCreate.length === 0) return created;
+  // All of them or none: the table may have changed since it was asked.
+  await assertColumnsAddable(db, input.table.id, newTableColumns(toCreate));
   await input.onColumns?.(created, false);
   for (const entry of toCreate) {
     const [definition] = newTableColumns(

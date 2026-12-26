@@ -69,6 +69,28 @@ export function initialChoices(
 }
 
 /**
+ * The columns whose new field takes a name the table has, or another new
+ * field has, by their place: two fields of a table never share one. The
+ * case and the spaces around it tell no name apart.
+ */
+export function namesTaken(
+  choices: readonly Choice[],
+  into: readonly CatalogColumn[],
+  nameOf: (choice: Choice, source: number) => string,
+): ReadonlySet<number> {
+  const folded = (name: string) => name.trim().toLowerCase();
+  const held = new Set(into.map((column) => folded(column.label)));
+  const taken = new Set<number>();
+  choices.forEach((choice, source) => {
+    if (choice.target !== "new") return;
+    const name = folded(nameOf(choice, source));
+    if (held.has(name)) taken.add(source);
+    held.add(name);
+  });
+  return taken;
+}
+
+/**
  * The column an import into a table starts matched on: a calendar's last,
  * which names each of its events, when it goes to a field. A calendar read
  * again then updates its rows, where it added every one of them a second

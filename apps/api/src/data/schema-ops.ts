@@ -697,6 +697,38 @@ async function shiftPositions(
     .execute();
 }
 
+/**
+ * Refuses what `addColumn` would of several fields about to be made, all of
+ * them asked before the first exists: a name the table or another of them
+ * has, a type a client's table cannot hold, more fields than a table takes.
+ */
+export async function assertColumnsAddable(
+  db: Database,
+  tableId: string,
+  definitions: readonly ColumnDefinition[],
+): Promise<void> {
+  if (definitions.length === 0) return;
+  const { table, rows } = await tableRows(db, tableId);
+  const trashed = await trashedColumnNames(db, table.id);
+  const held: { name: string; label: string }[] = [
+    ...ownColumns(rows, table.id),
+  ];
+  for (const definition of definitions) {
+    if (held.length >= MAX_TABLE_FIELDS) {
+      throw new AppError("invalid_column_count");
+    }
+    const planned = planColumn(definition, held, trashed);
+    if (
+      table.storage === "external" &&
+      !isHomeTable(table) &&
+      !isSideFieldType(planned.fieldType)
+    ) {
+      throw new AppError("external_table_schema");
+    }
+    held.push(planned);
+  }
+}
+
 export async function addColumn(
   db: Database,
   userId: string,

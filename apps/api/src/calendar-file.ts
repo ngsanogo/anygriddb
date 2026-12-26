@@ -188,6 +188,13 @@ function datesOf(
     .some((rule) => /BYWEEKNO/i.test(String(rule.getFirstValue())));
   if (byWeek) return undefined;
   try {
+    // A rule gives the event's own date first; dates that are only named
+    // (`RDATE`) leave it out, which the format counts all the same.
+    if (!event.component.hasProperty("rrule")) {
+      const own = new ICAL.Property("rdate");
+      own.setValue(event.startDate);
+      event.component.addProperty(own);
+    }
     const dates = event.iterator();
     return () => {
       try {
@@ -213,6 +220,7 @@ function* seriesRows(
   until: string,
 ): Generator<EventRow> {
   const next = datesOf(event);
+  let before = "";
   for (let passed = 1; ; passed += 1) {
     const found = next?.();
     if (found === undefined) {
@@ -221,7 +229,10 @@ function* seriesRows(
     }
     if (found === "end" || dayText(found.date) > until) return;
     if (passed > SERIES_DATES) throw new AppError("import_too_large");
-    yield found.row;
+    // A date named twice, or named and given by the rule, is one date.
+    const date = found.date.toICALString();
+    if (date !== before) yield found.row;
+    before = date;
   }
 }
 

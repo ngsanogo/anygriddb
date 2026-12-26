@@ -72,6 +72,15 @@ export const WRITABLE_TYPES = [
 export type WritableType = (typeof WRITABLE_TYPES)[number];
 
 /**
+ * What an import makes a field of: a type a file of values can fill. Files
+ * are not in it, and what the product numbers, dates or works out by itself
+ * is never written.
+ */
+export const IMPORTED_TYPES = WRITABLE_TYPES.filter(
+  (type): type is Exclude<WritableType, "attachment"> => type !== "attachment",
+);
+
+/**
  * The kind of value a column yields, which decides filter operators,
  * sorting, formula typing, and how a cell is rendered.
  */

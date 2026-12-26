@@ -215,6 +215,45 @@ describe("an event that repeats", () => {
     ]);
   });
 
+  it("on dates it names, without a rule, keeps its own first", () => {
+    const starts = (...lines: string[]) =>
+      read(PARIS, event("UID:n", ...lines)).map((row) => row.start);
+    expect(
+      starts(
+        "DTSTART;TZID=Heure de Paris:20270322T090000",
+        "RDATE;TZID=Heure de Paris:20270405T090000,20270329T090000",
+      ),
+    ).toEqual([
+      "2027-03-22T08:00:00Z",
+      "2027-03-29T07:00:00Z",
+      "2027-04-05T07:00:00Z",
+    ]);
+    expect(
+      starts("DTSTART;VALUE=DATE:20270301", "RDATE;VALUE=DATE:20270305"),
+    ).toEqual(["2027-03-01", "2027-03-05"]);
+    // A date before its own comes first, and its own is still one.
+    expect(
+      starts("DTSTART;VALUE=DATE:20270301", "RDATE;VALUE=DATE:20270220"),
+    ).toEqual(["2027-02-20", "2027-03-01"]);
+  });
+
+  it("is one row for a date named twice, or given by its rule too", () => {
+    const starts = (...lines: string[]) =>
+      read(event("UID:n", "DTSTART;VALUE=DATE:20270301", ...lines)).map(
+        (row) => row.start,
+      );
+    expect(
+      starts("RDATE;VALUE=DATE:20270301,20270305", "RDATE;VALUE=DATE:20270305"),
+    ).toEqual(["2027-03-01", "2027-03-05"]);
+    expect(
+      starts("RRULE:FREQ=DAILY;COUNT=3", "RDATE;VALUE=DATE:20270302"),
+    ).toEqual(["2027-03-01", "2027-03-02", "2027-03-03"]);
+    // Its own date taken out stays out.
+    expect(
+      starts("RDATE;VALUE=DATE:20270305", "EXDATE;VALUE=DATE:20270301"),
+    ).toEqual(["2027-03-05"]);
+  });
+
   it("without an end stops at the day it is read until", () => {
     const rows = read(
       event("UID:j", "DTSTART;VALUE=DATE:20270601", "RRULE:FREQ=DAILY"),

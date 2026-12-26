@@ -687,6 +687,7 @@ export const catalogBaseProcedures = {
             name: input.name ?? workbookBaseName(staged.filename),
             sheets: input.sheets,
             workspaceId: input.workspaceId,
+            timeZone: input.timeZone,
           },
         });
         return { jobId: job.id };

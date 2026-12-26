@@ -1397,6 +1397,77 @@ describe("the worksheet an import reads", () => {
     expect(cellsOf(read.rows)).toEqual([["R-1", "12"]]);
   });
 
+  it.each([
+    ["from the workbook's folder", "worksheets/"],
+    ["from the archive's root", "/xl/worksheets/"],
+  ])(
+    "knows its tabs when their parts are named %s, in any order",
+    async (_how, folder) => {
+      const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+      const DOC =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+      const PACKAGE =
+        "http://schemas.openxmlformats.org/package/2006/relationships";
+      const tabs = ["Notes", "People", "Salaries"];
+      const sheet = (name: string, n: number) =>
+        [
+          `xl/worksheets/sheet${n + 1}.xml`,
+          `<worksheet xmlns="${MAIN}"><sheetData>${
+            name === "Notes"
+              ? ""
+              : ["Name", name]
+                  .map(
+                    (text, row) =>
+                      `<row r="${row + 1}"><c r="A${row + 1}" t="inlineStr"><is><t>${text}</t></is></c></row>`,
+                  )
+                  .join("")
+          }</sheetData></worksheet>`,
+        ] as const;
+      const rels = [
+        "xl/_rels/workbook.xml.rels",
+        `<Relationships xmlns="${PACKAGE}">${tabs
+          .map(
+            (_, n) =>
+              `<Relationship Id="rId${n + 1}" Type="${DOC}/worksheet" Target="${folder}sheet${n + 1}.xml"/>`,
+          )
+          .join("")}</Relationships>`,
+      ] as const;
+      const book = [
+        "xl/workbook.xml",
+        `<workbook xmlns="${MAIN}" xmlns:r="${DOC}"><sheets>${tabs
+          .map(
+            (name, n) =>
+              `<sheet name="${name}" sheetId="${n + 1}" r:id="rId${n + 1}"${name === "Salaries" ? ' state="hidden"' : ""}/>`,
+          )
+          .join("")}</sheets></workbook>`,
+      ] as const;
+      const strings = [
+        "xl/sharedStrings.xml",
+        `<sst xmlns="${MAIN}"></sst>`,
+      ] as const;
+      const sheets = tabs.map(sheet);
+      for (const parts of [
+        [rels, book, strings, ...sheets],
+        [...sheets, strings, book, rels],
+        // The tabs' names come after the sheets, all else before.
+        [rels, strings, ...sheets, book],
+      ]) {
+        const bytes = archiveOf(parts);
+        const read = await readImport("xlsx", bytes);
+        expect(read.preview.sheet).toBe("People");
+        expect(read.preview.sheets).toEqual(["Notes", "People"]);
+        expect(cellsOf(read.rows)).toEqual([["People"]]);
+        const found = await onDisk(bytes, (path) =>
+          scanWorkbook(path, 100, "Field"),
+        );
+        expect(found.map(({ name, hidden }) => [name, hidden])).toEqual([
+          ["People", false],
+          ["Salaries", true],
+        ]);
+      }
+    },
+  );
+
   it("is the file's first when no tab holds anything", async () => {
     const empty = await bookBytes([
       { name: "One", rows: [] },

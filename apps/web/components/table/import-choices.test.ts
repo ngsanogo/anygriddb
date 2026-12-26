@@ -4,6 +4,7 @@ import {
   initialChoices,
   initialKey,
   leftOut,
+  namesTaken,
   wholeDayZone,
   writableColumns,
 } from "./import-choices";
@@ -50,6 +51,28 @@ describe("where a file's columns go", () => {
     expect(chosen(["owner"], writableColumns(FIELDS, true))).toEqual(["owner"]);
     expect(chosen(["owner"], writableColumns(FIELDS, false))).toEqual([""]);
     expect(chosen(["title", "total"], null)).toEqual(["new", "new"]);
+  });
+});
+
+describe("a new field's name", () => {
+  const made = (...labels: string[]) =>
+    labels.map((label) => ({ target: "new", label, fieldType: "text" }));
+  const taken = (choices: ReturnType<typeof made>, into = FIELDS) => [
+    ...namesTaken(choices, into, (choice, n) => choice.label || `Field ${n}`),
+  ];
+
+  it("is taken by a field the table has, whatever it holds, or by another new one", () => {
+    expect(taken(made("Total", "Free", " free"))).toEqual([0, 2]);
+    expect(taken(made("Same", "SAME", "same"), [])).toEqual([1, 2]);
+    expect(taken(made("", "Field 0"), [])).toEqual([1]);
+  });
+
+  it("is free otherwise, and a column that makes no field takes none", () => {
+    expect(taken(made("Title 2", "Free"))).toEqual([]);
+    const [first, second] = made("Same", "Same");
+    expect(
+      taken(first && second ? [{ ...first, target: "" }, second] : [], []),
+    ).toEqual([]);
   });
 });
 

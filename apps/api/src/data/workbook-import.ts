@@ -7,7 +7,7 @@
  */
 import {
   AppError,
-  CREATABLE_TYPES,
+  IMPORTED_TYPES,
   type ImportCommitInput,
   type MadeNames,
   MAX_WORKBOOK_SHEETS,
@@ -53,7 +53,7 @@ const sheetSchema = z.object({
   fields: z
     .array(
       z.object({
-        fieldType: z.enum(CREATABLE_TYPES),
+        fieldType: z.enum(IMPORTED_TYPES),
         options: z
           .array(
             z.object({
