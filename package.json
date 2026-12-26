@@ -1,6 +1,6 @@
 {
   "name": "tableurdb-root",
-  "version": "0.35.2",
+  "version": "0.36.0",
   "description": "TableurDB — open-source spreadsheet databases (MIT, no paid feature locks)",
   "private": true,
   "type": "module",

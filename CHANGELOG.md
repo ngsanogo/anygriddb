@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+## 0.36.0 - 2026-12-26
+
+**Upgrading from 0.35.2: nothing to do by hand.** Three migrations, each
+quick. The language now follows the account (ADR 0241), and a rule of rows
+that says a field **is** the reader's attribute leaves case aside: both are
+told below.
+
 ### Added
 
 - **A table's proposed changes that wait** (ADR 0238): a row with a change
@@ -378,9 +385,6 @@ first.
   and a "Try again" that could only answer the same. It says what is gone
   and where to restore it, or to edit the widget; its form says that the
   view it read is gone and saves what its list shows.
-- The example extension (`integrations/extensions/row-cards`) drew an
-  option changed in its widget only once the rows were sent again: it draws
-  the rows it holds when its options change.
 - A widget's size could be set only through the API: while a dashboard is
   arranged, its menu makes it wider, narrower, taller or shorter, a step at a
   time, and Undo takes it back.
@@ -394,8 +398,6 @@ first.
 - The list of a calendar day's rows ("+2") gives each its hour, and goes in
   the day's order: it wrote no hour, and followed the order the rows were
   added in.
-- A page of an extension is no longer sent a policy directive (`webrtc`)
-  that no browser knows, which each wrote in its console.
 - A chart or a pivot table grouped by a formula, a lookup or a rollup that
   gives dates offered no week, month, quarter or year, and wrote each day as
   the database gives it: the server grouped such a field by a period already,
